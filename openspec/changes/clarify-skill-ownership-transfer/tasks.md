@@ -8,9 +8,9 @@
 
 ## 1. Delivery 1: TEAM access-rule fix
 
-- [ ] Require current membership for internal reads by the owner (REQ-DEP-01), for sessions and Tokens, including auto-provisioned namespaces (REQ-OM-06).
-- [ ] Replace the read-only UI message; release note on the behavior change and the download-link boundary (REQ-DEP-07).
-- [ ] Tests: departed owner denied on old and new records; public content still readable; admin paths unchanged.
+- [x] Require current membership for internal reads by the owner (REQ-DEP-01), for sessions and Tokens, including auto-provisioned namespaces (REQ-OM-06). Delivered in #1134 (`06f23ee42`).
+- [x] Replace the read-only UI message; release note on the behavior change and the download-link boundary (REQ-DEP-07). Delivered in #1134.
+- [x] Tests: departed owner denied on old and new records; public content still readable; admin paths unchanged. Delivered in #1134; the review attempt-history route is covered in the same PR.
 
 ## 2a. Delivery 2 prerequisite: exact addressing and compatibility
 
