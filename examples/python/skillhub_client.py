@@ -9,7 +9,7 @@ API reference: https://iflytek.github.io/skillhub/ (Developer Docs -> API)
 
 Endpoints used (see docs/04-developer/api):
     Public (no auth):
-        GET  /api/v1/skills?keyword=&namespace=&page=&size=
+        GET  /api/web/skills?q=&namespace=&page=&size=
         GET  /api/v1/skills/{namespace}/{slug}
         GET  /api/v1/skills/{namespace}/{slug}/versions
         GET  /api/v1/skills/{namespace}/{slug}/resolve?version=&tag=
@@ -25,7 +25,6 @@ Endpoints used (see docs/04-developer/api):
 from __future__ import annotations
 
 import os
-import stat
 import tempfile
 from typing import Any, Dict, Optional
 
@@ -40,22 +39,6 @@ class SkillHubError(RuntimeError):
         self.request_id = request_id
         super().__init__(f"SkillHub API error {code}: {message}"
                          + (f" (requestId={request_id})" if request_id else ""))
-
-
-def _replacement_mode(dest: str) -> int:
-    """Mode the staged file needs so replacement keeps the destination's permissions.
-
-    A plain ``open(dest, "wb")`` keeps an existing file's mode and creates a new
-    file as ``0o666`` filtered by the process umask. ``NamedTemporaryFile``
-    creates ``0o600``, so the staged file's mode has to be restored explicitly
-    before it replaces the destination.
-    """
-    try:
-        return stat.S_IMODE(os.stat(dest).st_mode)
-    except FileNotFoundError:
-        umask = os.umask(0)
-        os.umask(umask)
-        return 0o666 & ~umask
 
 
 class SkillHubClient:
@@ -124,12 +107,16 @@ class SkillHubClient:
         page: int = 1,
         size: int = 20,
     ) -> Any:
-        """Search public skills."""
-        params = {"keyword": keyword, "namespace": namespace, "page": page, "size": size}
+        """Search visible skills. Python pages are one-based; the API is zero-based."""
+        if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+            raise ValueError("page must be a positive integer (one-based)")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError("size must be a positive integer")
+        params = {"q": keyword, "namespace": namespace, "page": page - 1, "size": size}
         params = {k: v for k, v in params.items() if v is not None}
         return self._unwrap(
             self.session.get(
-                self._url("/api/v1/skills"),
+                self._url("/api/web/skills"),
                 params=params,
                 headers=self._headers(),
                 timeout=self.timeout,
@@ -210,8 +197,6 @@ class SkillHubClient:
                     for chunk in resp.iter_content(chunk_size=8192):
                         if chunk:
                             fh.write(chunk)
-            # The staged file was created as 0600; match what a direct open() would use.
-            os.chmod(temporary_path, _replacement_mode(dest))
             os.replace(temporary_path, dest)
             temporary_path = None
         finally:
