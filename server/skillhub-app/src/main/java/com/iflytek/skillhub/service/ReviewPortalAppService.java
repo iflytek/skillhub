@@ -376,10 +376,13 @@ public class ReviewPortalAppService {
         );
     }
 
-    public List<ReviewTaskResponse> listMyAttempts(Long reviewTaskId, String userId) {
+    public List<ReviewTaskResponse> listMyAttempts(Long reviewTaskId,
+                                                   String userId,
+                                                   Map<Long, NamespaceRole> userNsRoles) {
         ReviewTask anchor = reviewTaskRepository.findById(reviewTaskId)
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
-        if (!anchor.getSubmittedBy().equals(userId)) {
+        // Same rule as the detail route: a departed TEAM submitter keeps no read access to the attempt history.
+        if (!canViewReview(anchor, userId, normalizeRoles(userNsRoles))) {
             throw new DomainForbiddenException("review.no_permission");
         }
 
