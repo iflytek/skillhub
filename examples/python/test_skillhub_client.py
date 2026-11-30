@@ -1,4 +1,6 @@
 """Offline regression tests: python -m unittest discover -s examples/python -p 'test_*.py'."""
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,6 +81,29 @@ class DownloadTests(unittest.TestCase):
         self.response.iter_content.return_value = [b"zip bytes"]
         self.client.download("global", "demo", dest=str(self.dest))
         self.assertEqual(self.dest.read_bytes(), b"zip bytes")
+        self.assert_no_temporary_files()
+
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits only")
+    def test_success_keeps_existing_destination_mode(self):
+        self.dest.write_bytes(b"original")
+        os.chmod(self.dest, 0o640)
+        self.response.iter_content.return_value = [b"new"]
+
+        self.client.download("global", "demo", dest=str(self.dest))
+
+        self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o640)
+        self.assert_no_temporary_files()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits only")
+    def test_success_creates_new_destination_with_umask_mode(self):
+        previous_umask = os.umask(0o022)
+        self.addCleanup(os.umask, previous_umask)
+        self.response.iter_content.return_value = [b"new"]
+
+        self.client.download("global", "demo", dest=str(self.dest))
+
+        self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o644)
         self.assert_no_temporary_files()
 
 

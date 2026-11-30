@@ -25,6 +25,7 @@ Endpoints used (see docs/04-developer/api):
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 from typing import Any, Dict, Optional
 
@@ -39,6 +40,22 @@ class SkillHubError(RuntimeError):
         self.request_id = request_id
         super().__init__(f"SkillHub API error {code}: {message}"
                          + (f" (requestId={request_id})" if request_id else ""))
+
+
+def _replacement_mode(dest: str) -> int:
+    """Mode the staged file needs so replacement keeps the destination's permissions.
+
+    A plain ``open(dest, "wb")`` keeps an existing file's mode and creates a new
+    file as ``0o666`` filtered by the process umask. ``NamedTemporaryFile``
+    creates ``0o600``, so the staged file's mode has to be restored explicitly
+    before it replaces the destination.
+    """
+    try:
+        return stat.S_IMODE(os.stat(dest).st_mode)
+    except FileNotFoundError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
 
 
 class SkillHubClient:
@@ -193,6 +210,8 @@ class SkillHubClient:
                     for chunk in resp.iter_content(chunk_size=8192):
                         if chunk:
                             fh.write(chunk)
+            # The staged file was created as 0600; match what a direct open() would use.
+            os.chmod(temporary_path, _replacement_mode(dest))
             os.replace(temporary_path, dest)
             temporary_path = None
         finally:
