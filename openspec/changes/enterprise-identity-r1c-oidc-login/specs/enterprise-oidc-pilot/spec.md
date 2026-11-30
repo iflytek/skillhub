@@ -14,6 +14,11 @@
 - **WHEN** 开关关闭、组织不在试点名单、标识未知或连接不可用
 - **THEN** 系统不给出该组织的登录连接或内部信息，公共登录保持可用
 
+#### Scenario: Recovery after an unavailable sign-in
+
+- **WHEN** 组织登录跳转或回调未能完成并返回 SkillHub 登录页
+- **THEN** 登录页给出通用重试提示。组织登录已启用时，直接显示组织登录表单。用户仍可切换到其他已启用的登录方式。
+
 ### Requirement: The authorization transaction is used once by the initiating browser
 
 系统 SHALL 使用固定回调 origin、state、nonce、PKCE 和短期浏览器绑定校验回调，在通过事务绑定检查后原子消费事务。OIDC adapter SHALL 完成规定的授权码交换、出站安全和身份令牌校验。

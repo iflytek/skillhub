@@ -281,9 +281,10 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
   beforeLoad: redirectAuthenticated,
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string; enterpriseError?: 'unavailable' } => ({
     returnTo: isSafeAuthReturnTo(search.returnTo) ? search.returnTo : undefined,
     reason: typeof search.reason === 'string' ? search.reason : undefined,
+    enterpriseError: search.enterpriseError === 'unavailable' ? 'unavailable' : undefined,
   }),
   component: LoginPage,
 })

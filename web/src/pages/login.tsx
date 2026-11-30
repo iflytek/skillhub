@@ -27,10 +27,13 @@ export function LoginPage() {
   const loginMutation = usePasswordLogin()
   const bootstrapConfig = getSessionBootstrapRuntimeConfig()
   const enterpriseOidcConfig = getEnterpriseOidcRuntimeConfig()
+  const enterpriseUnavailable = search.enterpriseError === 'unavailable'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [loginMode, setLoginMode] = useState<'personal' | 'organization'>('personal')
+  const [loginMode, setLoginMode] = useState<'personal' | 'organization'>(
+    enterpriseUnavailable && enterpriseOidcConfig.enabled ? 'organization' : 'personal',
+  )
   const [fieldErrors, setFieldErrors] = useState<{ username?: string, password?: string }>({})
   const returnTo = resolveAuthReturnTo(search.returnTo)
   const {
@@ -97,6 +100,11 @@ export function LoginPage() {
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {disabledMessage}
           </div>
+        ) : null}
+        {enterpriseUnavailable ? (
+          <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+            {t('login.enterpriseSignInUnavailable')}
+          </p>
         ) : null}
 
         {hasOrganizationMethod && passwordEnabled ? (

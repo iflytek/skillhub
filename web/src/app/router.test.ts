@@ -53,6 +53,17 @@ describe('router', () => {
     expect(childPaths).toContain('/device')
   })
 
+  it('only accepts the generic unavailable error on the login route', () => {
+    const children = (router.routeTree.children ?? []) as Array<{
+      fullPath?: string
+      options?: { validateSearch?: (search: Record<string, unknown>) => { enterpriseError?: string } }
+    }>
+    const validate = children.find((route) => route.fullPath === '/login')?.options?.validateSearch
+    expect(validate).toBeDefined()
+    expect(validate?.({ enterpriseError: 'unavailable' }).enterpriseError).toBe('unavailable')
+    expect(validate?.({ enterpriseError: 'private details' }).enterpriseError).toBeUndefined()
+  })
+
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string

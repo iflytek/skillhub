@@ -489,6 +489,7 @@
     "tabEnterprise": "조직 로그인",
     "tabPersonal": "개인 로그인",
     "loginMode": "로그인 방식",
+    "enterpriseSignInUnavailable": "조직 로그인을 완료하지 못했습니다. 조직 로그인을 다시 시작하세요. 문제가 계속되면 조직 관리자에게 문의하세요.",
     "enterpriseTitle": "기업 SSO",
     "enterpriseHint": "관리자가 업무용 로그인 항목을 설정하면 기업 계정으로 로그인할 수 있습니다.",
     "enterpriseConfigHint": "업무용 로그인 항목은 관리자가 활성화합니다.",

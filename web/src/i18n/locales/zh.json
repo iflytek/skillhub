@@ -499,6 +499,7 @@
     "tabEnterprise": "组织登录",
     "tabPersonal": "个人登录",
     "loginMode": "登录方式",
+    "enterpriseSignInUnavailable": "组织登录未能完成。请重新发起组织登录。如果仍无法登录，请联系组织管理员。",
     "enterpriseTitle": "企业单点登录",
     "enterpriseHint": "当管理员配置了企业登录入口时，可直接使用企业身份继续。",
     "enterpriseConfigHint": "企业登录入口由管理员开通。",
