@@ -73,6 +73,17 @@ public class SkillPublishAppService {
             String uploadId, String expectedSlug, String displayName, String shortDescription,
             String overview, boolean resetPresentation, AuditRequestContext context, Set<String> tokenCapabilities,
             String changelog) {
+        return publish(namespace, entries, actor, visibility, roles, confirmWarnings, action, uploadId,
+                expectedSlug, displayName, shortDescription, overview, resetPresentation, context,
+                tokenCapabilities, changelog, null);
+    }
+
+    @Transactional
+    public SkillPublishService.PublishResult publish(String namespace, List<PackageEntry> entries, String actor,
+            SkillVisibility visibility, Set<String> roles, boolean confirmWarnings, AvatarAction action,
+            String uploadId, String expectedSlug, String displayName, String shortDescription,
+            String overview, boolean resetPresentation, AuditRequestContext context, Set<String> tokenCapabilities,
+            String changelog, Long skillId) {
         if (action == AvatarAction.REPLACE && (uploadId == null || uploadId.isBlank())
                 || action != AvatarAction.REPLACE && uploadId != null && !uploadId.isBlank()) {
             throw new DomainBadRequestException("error.skill.avatar.invalidUpload");
@@ -91,6 +102,9 @@ public class SkillPublishAppService {
         SkillPublishService.PublishResult result = tokenCapabilities != null
                 ? publications.publishCandidateFromEntries(namespace, entries, actor, visibility, roles,
                         confirmWarnings, displayName, shortDescription, overview, resetPresentation, tokenCapabilities)
+                : skillId != null
+                ? publications.publishFromEntries(namespace, entries, actor, visibility, roles, confirmWarnings,
+                        displayName, shortDescription, overview, resetPresentation, skillId)
                 : (shortDescription == null || shortDescription.isBlank())
                 && (overview == null || overview.isBlank()) && !resetPresentation
                 ? (displayName == null || displayName.isBlank()
