@@ -3607,6 +3607,7 @@
     "noOverview": "作者暂未提供详细概述。",
     "viewMember": "查看技能：{{name}}",
     "workflowTab": "工作流",
+    "tabInstructions": "说明 Instructions",
     "workflowTitle": "这套技能怎么跑",
     "workflowNote": "顺序与版本取自当前套件版本；点击成员可查看它的完整指令。",
     "startHere": "从这里开始",

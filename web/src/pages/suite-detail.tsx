@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { AlertTriangle, Boxes, CheckCircle2, Copy, Download } from 'lucide-react'
+import { AlertTriangle, BookOpen, Boxes, CheckCircle2, Copy, Download } from 'lucide-react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
+import { SkillInstructions } from '@/features/skill/skill-instructions'
 import { getBaseUrl, isPortableSkillVersion } from '@/features/skill/install-command'
 import { SuiteMemberTable } from '@/features/suite/suite-member-table'
 import { SuiteVersionLedger } from '@/features/suite/suite-version-ledger'
@@ -56,17 +57,6 @@ export function SuiteDetailPage() {
     }
   }
 
-  const copyEntryCoordinate = async () => {
-    if (!entryMember) return
-    const coordinate = `@${entryMember.namespace}/${entryMember.slug}@${entryMember.version}`
-    try {
-      await copyToClipboard(coordinate)
-      toast.success(t('suite.coordinateCopied'), coordinate)
-    } catch (copyError) {
-      toast.error(t('suite.actionFailed'), copyError instanceof Error ? copyError.message : '')
-    }
-  }
-
   const submit = async () => {
     try {
       await submitMutation.mutateAsync({
@@ -102,60 +92,6 @@ export function SuiteDetailPage() {
               <p className="mt-1 font-mono text-sm text-muted-foreground">@{suite.namespace}/{suite.slug}</p>
             </div>
             <p className="text-sm leading-6 text-muted-foreground">{suite.summary || t('suite.noSummary')}</p>
-            {entryMember ? (
-              <section
-                aria-labelledby="suite-entry-skill"
-                className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-4"
-                data-analytics-id="suite.entry.card"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 id="suite-entry-skill" className="text-xs font-semibold text-blue-700 dark:text-blue-300">
-                    {t('suite.entrySkill')}
-                  </h2>
-                  <span className="badge-soft badge-soft-blue text-[11px]">{t('suite.startHere')}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    @{entryMember.namespace}/{entryMember.slug}@{entryMember.version}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-start gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-blue-500/25 bg-background text-sm font-bold text-blue-700 dark:text-blue-300">
-                    {(entryMember.displayName || entryMember.slug).slice(0, 1).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium">{entryMember.displayName || `@${entryMember.namespace}/${entryMember.slug}`}</p>
-                    <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                      {entryMember.summary || t('suite.entrySummaryFallback')}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    data-analytics-id="suite.entry.instructions"
-                    size="sm"
-                    variant="outline"
-                    disabled={!entryMember.browsable || !!entryMember.blockingReason || !entryMember.skillId || !entryMember.skillVersionId}
-                    onClick={() => navigate({
-                      to: '/space/$namespace/$slug',
-                      params: { namespace: entryMember.namespace, slug: entryMember.slug },
-                      search: { returnTo, version: entryMember.version },
-                    })}
-                  >
-                    {t('suite.viewEntryInstructions')}
-                  </Button>
-                  <Button
-                    data-analytics-id="suite.entry.coordinate"
-                    size="sm"
-                    variant="soft"
-                    onClick={() => { void copyEntryCoordinate() }}
-                  >
-                    {t('suite.copyCoordinate')}
-                  </Button>
-                </div>
-                {!entryMember.browsable || entryMember.blockingReason ? (
-                  <p className="mt-2 text-xs text-amber-700">{t('suite.memberUnavailable')}</p>
-                ) : null}
-              </section>
-            ) : null}
             {suiteLabels?.length ? (
               <div className="flex flex-wrap gap-2" aria-label={t('suite.assignedLabels')}>
                 {suiteLabels.map(label => (
@@ -225,6 +161,10 @@ export function SuiteDetailPage() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger data-analytics-id="suite.overview.tab" value="overview" className="py-2 text-xs">{t('suite.workflowTab')}</TabsTrigger>
+          <TabsTrigger data-analytics-id="suite.instructions.tab" value="instructions" className="flex items-center gap-1.5 py-2 text-xs">
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('suite.tabInstructions')}
+          </TabsTrigger>
           <TabsTrigger data-analytics-id="suite.members.tab" value="members" className="py-2 text-xs">{t('suite.membersTabShort', { count: suite.members.length })}</TabsTrigger>
           <TabsTrigger data-analytics-id="suite.versions.tab" value="versions" className="py-2 text-xs">{t('suite.versionsTab', { count: versions.length })}</TabsTrigger>
         </TabsList>
@@ -280,6 +220,51 @@ export function SuiteDetailPage() {
               )}
               </section>
           </article>
+        </TabsContent>
+
+        <TabsContent value="instructions" className="mt-4">
+          {entryMember && entryMember.browsable && !entryMember.blockingReason && entryMember.skillId && entryMember.skillVersionId ? (
+            <div className="space-y-4">
+              <section
+                aria-labelledby="suite-entry-guide"
+                className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                  <h2 id="suite-entry-guide" className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                    {t('suite.entryGuideTitle')}
+                  </h2>
+                  <span className="badge-soft badge-soft-blue text-[11px]">{t('suite.entrySkill')}</span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {t('suite.entryGuideSource', { coordinate: `@${entryMember.namespace}/${entryMember.slug}`, version: entryMember.version })}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {entryMember.summary || t('suite.entrySummaryFallback')}
+                </p>
+              </section>
+              <SkillInstructions
+                key={`${entryMember.namespace}/${entryMember.slug}/${entryMember.version}`}
+                namespace={entryMember.namespace}
+                slug={entryMember.slug}
+                version={entryMember.version}
+                available
+                loading={false}
+                error={null}
+                retryFiles={() => {}}
+                onLinkClick={(_href, event) => {
+                  event.preventDefault()
+                  navigate({
+                    to: '/space/$namespace/$slug',
+                    params: { namespace: entryMember.namespace, slug: entryMember.slug },
+                    search: { returnTo, version: entryMember.version },
+                  })
+                }}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('suite.entryGuideUnavailable')}</p>
+          )}
         </TabsContent>
 
         <TabsContent value="members" className="mt-4">
