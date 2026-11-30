@@ -95,6 +95,23 @@ SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
 grep -Fq 'https://skillhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
   || fail "compose must derive the default Feishu redirect URI from SKILLHUB_PUBLIC_BASE_URL"
 
+# The Debian nginx runtime provides curl but not wget. Keep the release Compose
+# probe aligned with the tool available in the release web image.
+compose_healthchecks="$tmp/compose-healthchecks.json"
+SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+  docker compose -f "$REPO_ROOT/compose.release.yml" config --format json \
+  >"$compose_healthchecks"
+python3 - "$compose_healthchecks" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    healthcheck = json.load(source)["services"]["web"]["healthcheck"]["test"]
+
+expected = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
+assert healthcheck == expected, healthcheck
+PY
+
 # Preserve empty device overrides so the backend derives /device from the public
 # URL, including a deployment sub-path, rather than forcing a root-level route.
 for device_override in '' ' ' 'https://login.example.com/custom/device'; do
