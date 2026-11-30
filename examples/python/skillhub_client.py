@@ -25,6 +25,8 @@ Endpoints used (see docs/04-developer/api):
 from __future__ import annotations
 
 import os
+import stat
+import tempfile
 from typing import Any, Dict, Optional
 
 import requests
@@ -38,6 +40,22 @@ class SkillHubError(RuntimeError):
         self.request_id = request_id
         super().__init__(f"SkillHub API error {code}: {message}"
                          + (f" (requestId={request_id})" if request_id else ""))
+
+
+def _replacement_mode(dest: str) -> int:
+    """Mode the staged file needs so replacement keeps the destination's permissions.
+
+    A plain ``open(dest, "wb")`` keeps an existing file's mode and creates a new
+    file as ``0o666`` filtered by the process umask. ``NamedTemporaryFile``
+    creates ``0o600``, so the staged file's mode has to be restored explicitly
+    before it replaces the destination.
+    """
+    try:
+        return stat.S_IMODE(os.stat(dest).st_mode)
+    except FileNotFoundError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
 
 
 class SkillHubClient:
@@ -176,14 +194,29 @@ class SkillHubClient:
             path = f"/api/v1/skills/{namespace}/{slug}/download"
         if dest is None:
             dest = f"{slug}-{version}.zip" if version else f"{slug}.zip"
-        with self.session.get(
-            self._url(path), headers=self._headers(), timeout=self.timeout, stream=True
-        ) as resp:
-            resp.raise_for_status()
-            with open(dest, "wb") as fh:
-                for chunk in resp.iter_content(chunk_size=8192):
-                    if chunk:
-                        fh.write(chunk)
+        # Stage beside the destination so replacement stays on one filesystem.
+        # Failed HTTP requests or interrupted streams must preserve existing files.
+        temporary_path = None
+        try:
+            with self.session.get(
+                self._url(path), headers=self._headers(), timeout=self.timeout, stream=True
+            ) as resp:
+                resp.raise_for_status()
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", dir=os.path.dirname(os.path.abspath(dest)),
+                    prefix=".skillhub-download-", suffix=".tmp", delete=False,
+                ) as fh:
+                    temporary_path = fh.name
+                    for chunk in resp.iter_content(chunk_size=8192):
+                        if chunk:
+                            fh.write(chunk)
+            # The staged file was created as 0600; match what a direct open() would use.
+            os.chmod(temporary_path, _replacement_mode(dest))
+            os.replace(temporary_path, dest)
+            temporary_path = None
+        finally:
+            if temporary_path is not None:
+                os.unlink(temporary_path)
         return dest
 
     # -- authenticated API ----------------------------------------------
