@@ -3597,6 +3597,7 @@
     "noOverview": "작성자가 상세 개요를 제공하지 않았습니다.",
     "viewMember": "스킬 보기: {{name}}",
     "workflowTab": "워크플로",
+    "tabInstructions": "설명 Instructions",
     "workflowTitle": "이 스위트가 실행되는 방식",
     "workflowNote": "순서와 버전은 현재 스위트 버전을 따릅니다. 구성원을 열면 전체 지침을 볼 수 있습니다.",
     "startHere": "여기서 시작",

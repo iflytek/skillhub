@@ -3611,6 +3611,7 @@
     "noOverview": "The author has not provided a detailed overview.",
     "viewMember": "View skill: {{name}}",
     "workflowTab": "Workflow",
+    "tabInstructions": "Instructions",
     "workflowTitle": "How this suite runs",
     "workflowNote": "Order and versions come from this suite version. Open a member to read its full instructions.",
     "startHere": "Start here",
