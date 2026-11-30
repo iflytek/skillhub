@@ -1,45 +1,58 @@
 package com.iflytek.skillhub.controller;
 
+import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationActionResponse;
+import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryRequest;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
+import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
-import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.time.Duration;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.CookieValue;
-import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class EnterpriseLoginDiscoveryController extends BaseApiController {
+    private static final String AUTH_PATH = "/api/v1/auth/enterprise/";
+    private static final String AUTHORIZATION_BINDING = "SKILLHUB_ENT_BINDING";
+    private static final String CONFIRMATION_BINDING = "__Secure-SKILLHUB_ENT_CONFIRMATION";
+    private static final String LOGIN_ERROR = "/login?enterpriseError=unavailable";
+
     private final EnterpriseLoginDiscoveryService discovery;
     private final EnterpriseLoginStartService start;
     private final EnterpriseLoginCallbackService callback;
+    private final EnterpriseIdentityRolloutProperties rollout;
 
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
             EnterpriseLoginDiscoveryService discovery,
             EnterpriseLoginStartService start,
-            EnterpriseLoginCallbackService callback
+            EnterpriseLoginCallbackService callback,
+            EnterpriseIdentityRolloutProperties rollout
     ) {
         super(responseFactory);
         this.discovery = discovery;
         this.start = start;
         this.callback = callback;
+        this.rollout = rollout;
     }
 
     @PostMapping("/enterprise/discovery")
@@ -52,17 +65,18 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     @GetMapping("/enterprise/{publicHandle}/start")
     public ResponseEntity<Void> start(
             @PathVariable String publicHandle,
-            @RequestParam(required = false) String returnTo
+            @RequestParam(required = false) String returnTo,
+            @RequestParam(defaultValue = "false") boolean reauthenticate
     ) {
+        String basePath = "";
         try {
-            var result = start.start(publicHandle, returnTo);
-            ResponseCookie cookie = ResponseCookie.from("SKILLHUB_ENT_BINDING", result.browserBinding())
-                    .path("/api/v1/auth/enterprise/" + publicHandle)
-                    .httpOnly(true).secure(true).sameSite("Lax").maxAge(Duration.ofMinutes(5)).build();
-            return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, result.authorizationUri().toString())
-                    .header(HttpHeaders.SET_COOKIE, cookie.toString()).build();
+            basePath = rollout.callbackBasePath();
+            var result = start.start(publicHandle, returnTo, reauthenticate);
+            return redirect(result.authorizationUri().toString())
+                    .header(HttpHeaders.SET_COOKIE, bindingCookie(AUTHORIZATION_BINDING, result.browserBinding(),
+                            basePath + AUTH_PATH + publicHandle, Duration.ofMinutes(5))).build();
         } catch (RuntimeException rejected) {
-            return redirect("/login?enterpriseError=unavailable", "/api/v1/auth/enterprise/" + publicHandle);
+            return failedRedirect(basePath, publicHandle);
         }
     }
 
@@ -71,22 +85,89 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @PathVariable String publicHandle,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String code,
-            @CookieValue(name = "SKILLHUB_ENT_BINDING", required = false) String binding,
-            HttpServletRequest request
+            @CookieValue(name = AUTHORIZATION_BINDING, required = false) String binding
     ) {
-        String clearPath = "/api/v1/auth/enterprise/" + publicHandle;
+        String basePath = "";
         try {
-            var result = callback.complete(publicHandle, state, code, binding, request);
-            return redirect(result.returnTo(), clearPath);
+            basePath = rollout.callbackBasePath();
+            var ticket = callback.prepare(publicHandle, state, code, binding);
+            return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
+                    .header(HttpHeaders.SET_COOKIE,
+                            clearAuthorizationBinding(basePath, publicHandle),
+                            bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
+                                    confirmationPath(basePath, ticket.attempt()), EnterpriseLoginConfirmationStore.LIFETIME))
+                    .build();
         } catch (RuntimeException rejected) {
-            return redirect("/login?enterpriseError=unavailable", clearPath);
+            return failedRedirect(basePath, publicHandle);
         }
     }
 
-    private static ResponseEntity<Void> redirect(String target, String cookiePath) {
-        ResponseCookie clearCookie = ResponseCookie.from("SKILLHUB_ENT_BINDING", "")
-                .path(cookiePath).httpOnly(true).secure(true).sameSite("Lax").maxAge(Duration.ZERO).build();
-        return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, target)
-                .header(HttpHeaders.SET_COOKIE, clearCookie.toString()).build();
+    @GetMapping("/enterprise/confirmation/{attempt}")
+    public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationResponse>> enterpriseLoginConfirmation(
+            @PathVariable String attempt,
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+    ) {
+        var confirmation = callback.confirmation(attempt, binding);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok("response.success.read",
+                new EnterpriseLoginConfirmationResponse(confirmation.organizationName(), confirmation.accountName())));
+    }
+
+    @PostMapping("/enterprise/confirmation/{attempt}/continue")
+    public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> continueEnterpriseLogin(
+            @PathVariable String attempt,
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
+            HttpServletRequest request
+    ) {
+        String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
+        return actionResponse(cookiePath, callback.confirm(attempt, binding, request));
+    }
+
+    @PostMapping("/enterprise/confirmation/{attempt}/switch-account")
+    public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> switchEnterpriseLoginAccount(
+            @PathVariable String attempt,
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+    ) {
+        String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
+        return actionResponse(cookiePath, callback.switchAccount(attempt, binding));
+    }
+
+    @PostMapping("/enterprise/confirmation/{attempt}/cancel")
+    public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> cancelEnterpriseLogin(
+            @PathVariable String attempt,
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+    ) {
+        String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
+        return actionResponse(cookiePath, callback.cancel(attempt, binding));
+    }
+
+    private ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> actionResponse(
+            String cookiePath, String redirectTo
+    ) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, bindingCookie(CONFIRMATION_BINDING, "", cookiePath, Duration.ZERO))
+                .body(ok("response.success", new EnterpriseLoginConfirmationActionResponse(redirectTo)));
+    }
+
+    private static String confirmationPath(String basePath, String attempt) {
+        return basePath + AUTH_PATH + "confirmation/" + attempt;
+    }
+
+    private static ResponseEntity<Void> failedRedirect(String basePath, String publicHandle) {
+        return redirect(basePath + LOGIN_ERROR)
+                .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
+    }
+
+    private static ResponseEntity.BodyBuilder redirect(String target) {
+        return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.LOCATION, target).header("Referrer-Policy", "no-referrer");
+    }
+
+    private static String clearAuthorizationBinding(String basePath, String publicHandle) {
+        return bindingCookie(AUTHORIZATION_BINDING, "", basePath + AUTH_PATH + publicHandle, Duration.ZERO);
+    }
+
+    private static String bindingCookie(String name, String value, String path, Duration lifetime) {
+        return ResponseCookie.from(name, value).path(path).httpOnly(true).secure(true).sameSite("Lax")
+                .maxAge(lifetime).build().toString();
     }
 }

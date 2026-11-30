@@ -35,6 +35,16 @@ public class EnterpriseIdentityRolloutProperties {
     }
 
     public URI callbackUri(String publicHandle) {
+        URI base = callbackBaseUri();
+        return URI.create(base.getScheme() + "://" + base.getRawAuthority() + callbackBasePath(base)
+                + "/api/v1/auth/enterprise/" + publicHandle + "/callback");
+    }
+
+    public String callbackBasePath() {
+        return callbackBasePath(callbackBaseUri());
+    }
+
+    private URI callbackBaseUri() {
         if (oidcCallbackBaseUri.isBlank()) {
             throw new IllegalStateException("enterprise OIDC callback origin is unavailable");
         }
@@ -43,9 +53,16 @@ public class EnterpriseIdentityRolloutProperties {
                 || base.getRawFragment() != null || base.getRawUserInfo() != null) {
             throw new IllegalStateException("enterprise OIDC callback origin is invalid");
         }
-        String path = base.getPath() == null ? "" : base.getPath().replaceAll("/$", "");
-        return URI.create(base.getScheme() + "://" + base.getRawAuthority() + path
-                + "/api/v1/auth/enterprise/" + publicHandle + "/callback");
+        return base;
+    }
+
+    private static String callbackBasePath(URI base) {
+        String path = base.getRawPath().replaceFirst("/$", "");
+        if (!path.matches("(/[A-Za-z0-9._~-]+)*") || !base.normalize().getRawPath().equals(base.getRawPath())
+                || path.endsWith("/.") || path.endsWith("/..")) {
+            throw new IllegalStateException("enterprise OIDC callback path is invalid");
+        }
+        return path;
     }
 
     public void setOrganizationAllowlist(Set<String> organizationAllowlist) {

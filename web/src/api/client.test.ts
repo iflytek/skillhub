@@ -36,6 +36,7 @@ vi.mock('@/shared/lib/api-error', () => ({
 
 import {
   WEB_API_PREFIX,
+  authApi,
   buildApiUrl,
   fetchText,
   getAppBaseUrl,
@@ -134,6 +135,26 @@ describe('fetchText', () => {
         headers: expect.any(Headers),
       }),
     )
+  })
+})
+
+describe('organization login confirmation API', () => {
+  it('uses uncached reads and CSRF-protected POST actions under the configured API base', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    const attempt = `a${'b'.repeat(43)}`
+    const url = `/skillhub/api/v1/auth/enterprise/confirmation/${attempt}`
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=test-token' })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, msg: 'ok', data: { organizationName: 'Nebula', accountName: 'Alice' } }))
+      .mockResolvedValueOnce(Response.json({ code: 0, msg: 'ok', data: { redirectTo: '/login' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(authApi.getEnterpriseLoginConfirmation(attempt)).resolves.toEqual({ organizationName: 'Nebula', accountName: 'Alice' })
+    await expect(authApi.completeEnterpriseLoginConfirmation(attempt, 'cancel')).resolves.toEqual({ redirectTo: '/login' })
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, url, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${url}/cancel`, expect.objectContaining({ method: 'POST', cache: 'no-store' }))
+    expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
   })
 })
 

@@ -117,8 +117,18 @@ public class EnterpriseIdentityAssociationService {
             IdentityAssertion assertion,
             IdentityCorrelationPolicySettings policySettings
     ) {
+        return associateWithAuthorityCheck(assertion, policySettings, () -> {});
+    }
+
+    /** Runs the caller's authority check before each attempt, inside the transaction that writes the association. */
+    public EnterpriseIdentityAssociation associateWithAuthorityCheck(
+            IdentityAssertion assertion,
+            IdentityCorrelationPolicySettings policySettings,
+            Runnable checkAuthority
+    ) {
         Objects.requireNonNull(assertion, "assertion must not be null");
         Objects.requireNonNull(policySettings, "policySettings must not be null");
+        Objects.requireNonNull(checkAuthority, "checkAuthority must not be null");
         if (assertion.organizationId().isEmpty()) {
             throw new EnterpriseIdentityAssociationException(
                     EnterpriseIdentityAssociationFailure.ORGANIZATION_REQUIRED
@@ -129,9 +139,10 @@ public class EnterpriseIdentityAssociationService {
             RuntimeException lastConflict = null;
             for (int attempt = 1; attempt <= MAX_ASSOCIATION_ATTEMPTS; attempt++) {
                 try {
-                    EnterpriseIdentityAssociation result = transactions.execute(
-                            ignored -> associateInTransaction(assertion, policySettings)
-                    );
+                    EnterpriseIdentityAssociation result = transactions.execute(ignored -> {
+                        checkAuthority.run();
+                        return associateInTransaction(assertion, policySettings);
+                    });
                     return Objects.requireNonNull(result, "association result must not be null");
                 } catch (DataIntegrityViolationException | OptimisticLockingFailureException conflict) {
                     lastConflict = conflict;

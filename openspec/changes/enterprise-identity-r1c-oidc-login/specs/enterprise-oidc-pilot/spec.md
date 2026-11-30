@@ -7,7 +7,7 @@
 #### Scenario: Organization and connection are ready
 
 - **WHEN** 员工从组织登录入口选择已启用的 OIDC 连接
-- **THEN** 系统绑定该组织和生效版本，安全跳转企业身份源，成功后返回原站内目标或首页
+- **THEN** 系统绑定该组织和生效版本，安全跳转企业身份源，认证成功后进入账号确认，确认成功后返回原站内目标或首页
 
 #### Scenario: Organization sign-in is unavailable
 
@@ -26,7 +26,7 @@
 #### Scenario: The callback arrives with a valid transaction
 
 - **WHEN** 同一浏览器携带匹配的一次性事务，且交换的令牌来自绑定的 OIDC 连接并通过验证
-- **THEN** 系统输出同一组织与连接的可信身份事实，由统一身份核心完成账号关联和会话决策
+- **THEN** 系统保存同一组织与连接的可信身份事实，进入账号确认
 
 #### Scenario: The callback cannot be accepted
 
@@ -46,3 +46,22 @@
 
 - **WHEN** 没有有效绑定或明确预授权，或管理员暂停组织、成员或连接
 - **THEN** 系统拒绝新增企业会话或后续企业资源访问，不按邮箱关联、不创建替代成员
+
+### Requirement: Organization OIDC sign-in requires account confirmation
+
+系统 SHALL 在 OIDC 认证通过后、写入账号关联和建立 SkillHub 会话前展示组织及可用的账号显示名。待确认记录 SHALL 短期有效、绑定发起浏览器，每次只能执行一个动作。页面及接口不得回显授权码、token 或原始 subject。
+
+#### Scenario: Employee continues with the displayed account
+
+- **WHEN** 同一浏览器的员工确认继续登录
+- **THEN** 系统重新校验组织、连接及成员授权，按已验证身份完成会话并回到可信站内目标。
+
+#### Scenario: Employee cancels or chooses another account
+
+- **WHEN** 员工取消确认或选择换个账号
+- **THEN** 当前待确认记录作废，不创建身份绑定、不消耗首登预授权且不建立会话。换账号发起保持组织、连接及站内回跳的新认证并请求身份源重新认证。
+
+#### Scenario: The confirmation can no longer be completed
+
+- **WHEN** 记录过期、被重放、来自其他浏览器或确认前的连接／授权条件失效
+- **THEN** 系统拒绝登录，不创建会话，并能重新发起组织登录。

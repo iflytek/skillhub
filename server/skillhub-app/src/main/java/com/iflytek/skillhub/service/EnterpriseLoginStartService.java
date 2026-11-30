@@ -65,7 +65,7 @@ public class EnterpriseLoginStartService {
         this.redis = redis;
     }
 
-    public StartResult start(String publicHandle, String returnTo) {
+    public StartResult start(String publicHandle, String returnTo, boolean reauthenticate) {
         if (!rollout.isOidcLoginEnabled()) {
             throw unavailable();
         }
@@ -100,7 +100,7 @@ public class EnterpriseLoginStartService {
             redis.opsForValue().set(key, binding + "\n" + mapper.writeValueAsString(transaction),
                     TRANSACTION_TTL_SECONDS, TimeUnit.SECONDS);
             URI authorization = authorizationUri(metadata.authorizationEndpoint(), config.clientId(), callback,
-                    state, nonce, verifier);
+                    state, nonce, verifier, reauthenticate);
             return new StartResult(authorization, binding, transaction);
         } catch (JsonProcessingException invalid) {
             throw unavailable();
@@ -123,7 +123,7 @@ public class EnterpriseLoginStartService {
     }
 
     private static URI authorizationUri(URI endpoint, String clientId, URI callback,
-                                        String state, String nonce, String verifier) {
+                                        String state, String nonce, String verifier, boolean reauthenticate) {
         String query = String.join("&",
                 parameter("response_type", "code"),
                 parameter("client_id", clientId),
@@ -133,6 +133,9 @@ public class EnterpriseLoginStartService {
                 parameter("nonce", nonce),
                 parameter("code_challenge", codeChallenge(verifier)),
                 parameter("code_challenge_method", "S256"));
+        if (reauthenticate) {
+            query += "&" + parameter("prompt", "login");
+        }
         return URI.create(endpoint + (endpoint.getQuery() == null ? "?" : "&") + query);
     }
 

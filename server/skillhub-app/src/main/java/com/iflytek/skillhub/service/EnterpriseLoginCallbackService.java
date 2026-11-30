@@ -10,6 +10,7 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionR
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociation;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
@@ -23,12 +24,14 @@ import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
 import com.iflytek.skillhub.auth.session.PlatformSessionService;
 import com.iflytek.skillhub.auth.session.IdentitySessionOriginService;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.PendingLogin;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -39,11 +42,13 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.util.UriComponentsBuilder;
 
-/** Completes an enterprise OIDC callback and hands only verified facts to the identity core. */
+/** Verifies a callback before the user confirms the verified identity for SkillHub sign-in. */
 @Service
 public class EnterpriseLoginCallbackService {
     private final EnterpriseLoginStartService transactions;
+    private final EnterpriseLoginConfirmationStore confirmations;
     private final LoginConnectionRepository connections;
     private final LoginConnectionRevisionRepository revisions;
     private final OrganizationRepository organizations;
@@ -59,6 +64,7 @@ public class EnterpriseLoginCallbackService {
 
     public EnterpriseLoginCallbackService(
             EnterpriseLoginStartService transactions,
+            EnterpriseLoginConfirmationStore confirmations,
             LoginConnectionRepository connections,
             LoginConnectionRevisionRepository revisions,
             OrganizationRepository organizations,
@@ -73,6 +79,7 @@ public class EnterpriseLoginCallbackService {
             IdentitySessionOriginService sessionOrigins
     ) {
         this.transactions = transactions;
+        this.confirmations = confirmations;
         this.connections = connections;
         this.revisions = revisions;
         this.organizations = organizations;
@@ -87,30 +94,22 @@ public class EnterpriseLoginCallbackService {
         this.sessionOrigins = sessionOrigins;
     }
 
-    public CompleteResult complete(String publicHandle, String state, String code, String binding,
-                                   HttpServletRequest request) {
+    public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
+                                                           String binding) {
         EnterpriseLoginStartService.EnterpriseLoginTransaction transaction = transactions.consume(state, binding);
         if (!publicHandle.equals(transaction.publicHandle()) || !state.equals(transaction.state())
                 || code == null || code.isBlank()
                 || !transaction.redirectUri().equals(rollout.callbackUri(publicHandle).toString())) {
-            throw unavailable();
+            throw EnterpriseLoginConfirmationStore.unavailable();
         }
-        LoginConnection connection = connections.findByPublicHandle(publicHandle)
-                .filter(item -> item.getId().equals(transaction.connectionId()))
-                .filter(item -> item.getOrganizationId().equals(transaction.organizationId()))
-                .filter(item -> item.getStatus() == LoginConnectionStatus.ACTIVE)
-                .filter(item -> transaction.revisionId().equals(item.getActiveRevisionId()))
-                .orElseThrow(this::unavailable);
-        if (organizations.findById(transaction.organizationId())
-                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
-                .filter(item -> rollout.getOrganizationAllowlist().contains(item.getId())).isEmpty()) {
-            throw unavailable();
-        }
-        LoginConnectionRevision revision = revisions.findById(transaction.revisionId()).orElseThrow(this::unavailable);
+        ActiveConnection active = requireActiveConnection(publicHandle, transaction.connectionId(),
+                transaction.organizationId(), transaction.revisionId());
+        LoginConnectionRevision revision = revisions.findById(transaction.revisionId())
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         OidcConnectionConfiguration config = revision.getConfiguration();
         long version = revision.getSecretBindingVersion() == null ? 0 : revision.getSecretBindingVersion();
-        String secret = secrets.read(transaction.organizationId(), connection.getId(), version)
-                .orElseThrow(this::unavailable);
+        String secret = secrets.read(transaction.organizationId(), active.connection().getId(), version)
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         OidcLoginProtocolClient.ProviderMetadata metadata = oidc.metadata(config);
         OidcLoginProtocolClient.TokenResponse token = oidc.exchangeCode(
                 metadata, config.clientId(), secret, code, transaction.redirectUri(), transaction.codeVerifier());
@@ -119,21 +118,43 @@ public class EnterpriseLoginCallbackService {
         JsonNode userInfo = oidc.userInfo(metadata, token.accessToken());
         verifyUserInfoSubject(userInfo, idToken.getSubject());
         IdentityAssertion assertion = assertion(transaction, config, idToken, userInfo);
-        EnterpriseIdentityAssociation association = associations.getIfAvailable(() -> {
-            throw unavailable();
-        }).associate(
-                assertion, IdentityCorrelationPolicySettings.disabled());
+        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
+                assertion, accountName(idToken, userInfo)));
+    }
+
+    public Confirmation confirmation(String attempt, String binding) {
+        PendingLogin pending = confirmations.read(attempt, binding);
+        ActiveConnection active = requireActiveConnection(pending);
+        return new Confirmation(active.organization().getDisplayName(), pending.accountName());
+    }
+
+    public String confirm(String attempt, String binding, HttpServletRequest request) {
+        PendingLogin pending = confirmations.consume(attempt, binding);
+        String organizationId = requireActiveConnection(pending).organization().getId();
+        EnterpriseIdentityAssociationService associationService = associations.getIfAvailable();
+        if (associationService == null) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+        EnterpriseIdentityAssociation association;
+        try {
+            association = associationService.associateWithAuthorityCheck(
+                    pending.assertion(), IdentityCorrelationPolicySettings.disabled(),
+                    () -> lockActiveConnection(pending, organizationId));
+        } catch (EnterpriseIdentityAssociationException rejected) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
         UserAccount account = accounts.findById(association.userId()).filter(UserAccount::isActive)
-                .orElseThrow(this::unavailable);
-        var organization = organizations.findById(transaction.organizationId())
-                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
-                .orElseThrow(this::unavailable);
-        var membership = memberships.findByOrganizationIdAndId(transaction.organizationId(), association.membershipId())
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        var membership = memberships.findByOrganizationIdAndId(organizationId, association.membershipId())
                 .filter(item -> item.getUserId().equals(account.getId()))
                 .filter(item -> item.getStatus() == OrganizationMembershipStatus.ACTIVE)
-                .orElseThrow(this::unavailable);
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         Set<String> platformRoles = new HashSet<>();
         roles.findByUserId(account.getId()).forEach(bindingRole -> platformRoles.add(bindingRole.getRole().getCode()));
+        // A writer can change authority after the association transaction releases its locks.
+        ActiveConnection active = requireActiveConnection(pending);
+        LoginConnection connection = active.connection();
+        Organization organization = active.organization();
         PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
                 account.getAvatarUrl(), "enterprise-oidc:" + connection.getId(),
                 PlatformRoleDefaults.withDefaultUserRole(platformRoles));
@@ -145,10 +166,73 @@ public class EnterpriseLoginCallbackService {
             request.getSession().invalidate();
             throw persistenceFailure;
         }
-        request.getSession().setAttribute("enterprise.organizationId", transaction.organizationId());
+        request.getSession().setAttribute("enterprise.organizationId", organization.getId());
         request.getSession().setAttribute("enterprise.connectionId", connection.getId());
         request.getSession().setAttribute("enterprise.membershipId", association.membershipId());
-        return new CompleteResult(association, transaction.returnTo());
+        return pending.returnTo();
+    }
+
+    public String switchAccount(String attempt, String binding) {
+        PendingLogin pending = confirmations.consume(attempt, binding);
+        requireActiveConnection(pending);
+        return UriComponentsBuilder.fromPath("/api/v1/auth/enterprise/{handle}/start")
+                .queryParam("reauthenticate", "true")
+                .queryParam("returnTo", "{returnTo}")
+                .encode()
+                .buildAndExpand(pending.publicHandle(), pending.returnTo())
+                .toUriString();
+    }
+
+    public String cancel(String attempt, String binding) {
+        PendingLogin pending = confirmations.consume(attempt, binding);
+        return UriComponentsBuilder.fromPath("/login")
+                .queryParam("returnTo", "{returnTo}")
+                .encode()
+                .buildAndExpand(pending.returnTo())
+                .toUriString();
+    }
+
+    private ActiveConnection requireActiveConnection(PendingLogin pending) {
+        IdentityAssertion assertion = pending.assertion();
+        return requireActiveConnection(pending.publicHandle(), assertion.connectionId(),
+                assertion.organizationId().orElseThrow(EnterpriseLoginConfirmationStore::unavailable),
+                pending.revisionId());
+    }
+
+    private ActiveConnection requireActiveConnection(String publicHandle, String connectionId, String organizationId,
+                                                      String revisionId) {
+        requireRollout(organizationId);
+        LoginConnection connection = connections.findByPublicHandle(publicHandle)
+                .filter(item -> connectionId.equals(item.getId()))
+                .filter(item -> organizationId.equals(item.getOrganizationId()))
+                .filter(item -> isActiveRevision(item, revisionId))
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        Organization organization = organizations.findById(organizationId)
+                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        return new ActiveConnection(connection, organization);
+    }
+
+    private void lockActiveConnection(PendingLogin pending, String organizationId) {
+        requireRollout(organizationId);
+        // Match the management writer's organization-then-connection lock order.
+        organizations.findByIdForUpdate(organizationId)
+                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        connections.findByOrganizationIdAndIdForRead(organizationId, pending.assertion().connectionId())
+                .filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
+                .filter(item -> isActiveRevision(item, pending.revisionId()))
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+    }
+
+    private void requireRollout(String organizationId) {
+        if (!rollout.isOidcLoginEnabled() || !rollout.getOrganizationAllowlist().contains(organizationId)) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+    }
+
+    private static boolean isActiveRevision(LoginConnection connection, String revisionId) {
+        return connection.getStatus() == LoginConnectionStatus.ACTIVE && revisionId.equals(connection.getActiveRevisionId());
     }
 
     private static IdentityAssertion assertion(
@@ -193,15 +277,38 @@ public class EnterpriseLoginCallbackService {
         return null;
     }
 
+    private static String accountName(JWTClaimsSet idToken, JsonNode userInfo) {
+        String[] candidates = {firstText(idToken, "preferred_username"), userInfo.path("preferred_username").textValue(),
+                firstText(idToken, "name"), userInfo.path("name").textValue()};
+        for (String candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            String label = sanitizeAccountName(candidate);
+            if (!label.isEmpty() && !label.equals(idToken.getSubject())) {
+                return label;
+            }
+        }
+        return null;
+    }
+
+    private static String sanitizeAccountName(String label) {
+        StringBuilder sanitized = new StringBuilder();
+        label.strip().codePoints()
+                .filter(character -> !Character.isISOControl(character)
+                        && Character.getType(character) != Character.FORMAT)
+                .limit(128)
+                .forEach(sanitized::appendCodePoint);
+        return sanitized.toString().strip();
+    }
+
     private static void verifyUserInfoSubject(JsonNode userInfo, String idSubject) {
-        if (userInfo.path("sub").isTextual() && !idSubject.equals(userInfo.path("sub").asText())) {
-            throw new IllegalStateException("enterprise login unavailable");
+        if (!userInfo.isEmpty() && !idSubject.equals(userInfo.path("sub").textValue())) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
         }
     }
 
-    private IllegalStateException unavailable() {
-        return new IllegalStateException("enterprise login unavailable");
-    }
+    private record ActiveConnection(LoginConnection connection, Organization organization) {}
 
-    public record CompleteResult(EnterpriseIdentityAssociation association, String returnTo) {}
+    public record Confirmation(String organizationName, String accountName) {}
 }

@@ -441,6 +441,15 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void enterpriseConfirmationAlwaysRequiresCsrfForBrowserCookieActions() {
+        for (String action : List.of("continue", "switch-account", "cancel")) {
+            String path = "/api/v1/auth/enterprise/confirmation/attempt/" + action;
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, null, false));
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer token", false));
+        }
+    }
+
+    @Test
     void requestPathUsesApplicationRouteBehindForwardedPrefix() {
         MockHttpServletRequest request = new MockHttpServletRequest(
                 "GET",
