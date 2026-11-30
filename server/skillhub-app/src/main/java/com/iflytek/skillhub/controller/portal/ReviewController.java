@@ -172,8 +172,13 @@ public class ReviewController extends BaseApiController {
     @GetMapping("/my-progress/{id}/attempts")
     public ApiResponse<List<ReviewTaskResponse>> listMyAttempts(
             @PathVariable Long id,
-            @RequestAttribute("userId") String userId) {
-        return ok("response.success.read", governanceWorkflowAppService.listMyReviewAttempts(id, userId));
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "userNsRoles", required = false)
+            Map<Long, NamespaceRole> userNsRoles) {
+        return ok(
+                "response.success.read",
+                governanceWorkflowAppService.listMyReviewAttempts(id, userId, userNsRoles)
+        );
     }
 
     @GetMapping("/{id}/attempts")

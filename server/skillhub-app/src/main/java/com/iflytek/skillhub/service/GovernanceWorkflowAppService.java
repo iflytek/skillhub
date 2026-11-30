@@ -132,8 +132,10 @@ public class GovernanceWorkflowAppService {
         return reviewPortalAppService.listMyProgress(subjectType, status, query, page, size, userId);
     }
 
-    public List<ReviewTaskResponse> listMyReviewAttempts(Long reviewTaskId, String userId) {
-        return reviewPortalAppService.listMyAttempts(reviewTaskId, userId);
+    public List<ReviewTaskResponse> listMyReviewAttempts(Long reviewTaskId,
+                                                         String userId,
+                                                         Map<Long, NamespaceRole> userNsRoles) {
+        return reviewPortalAppService.listMyAttempts(reviewTaskId, userId, userNsRoles);
     }
 
     public List<ReviewTaskResponse> listReviewAttempts(

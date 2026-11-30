@@ -349,7 +349,7 @@ class ReviewPortalControllerTest {
     }
 
     @Test
-    void listMyReviewAttempts_returnsOnlyTheAuthorsVersionHistory() throws Exception {
+    void listMyReviewAttempts_allowsActiveMemberSubmitter() throws Exception {
         ReviewTask latest = createReviewTask(12L, 20L, "author-1", ReviewTaskStatus.REJECTED);
         setField(latest, "skillId", 30L);
         setField(latest, "skillVersion", "1.0.0");
@@ -359,7 +359,14 @@ class ReviewPortalControllerTest {
         ReviewTask otherAuthor = createReviewTask(7L, 20L, "author-2", ReviewTaskStatus.REJECTED);
         setField(otherAuthor, "skillId", 30L);
         setField(otherAuthor, "skillVersion", "1.0.0");
+        Namespace namespace = createNamespace(20L, "team-a");
+        stubNamespaceRoles("author-1", List.of(new NamespaceMember(20L, "author-1", NamespaceRole.MEMBER)));
         given(reviewTaskRepository.findById(12L)).willReturn(Optional.of(latest));
+        given(namespaceRepository.findById(20L)).willReturn(Optional.of(namespace));
+        given(rbacService.getUserRoleCodes("author-1")).willReturn(Set.of());
+        given(reviewService.canViewReview(
+                latest, "author-1", namespace.getType(), Map.of(20L, NamespaceRole.MEMBER), Set.of()))
+                .willReturn(true);
         given(reviewTaskRepository.findBySubmittedByAndSkillIdAndSkillVersionOrderBySubmittedAtDescIdDesc(
                 "author-1", 30L, "1.0.0"))
                 .willReturn(List.of(latest, previous));
@@ -378,6 +385,50 @@ class ReviewPortalControllerTest {
 
         verify(reviewTaskRepository, never())
                 .findBySkillIdAndSkillVersionOrderBySubmittedAtDescIdDesc(30L, "1.0.0");
+    }
+
+    @Test
+    void listMyReviewAttempts_forbidsDepartedSubmitter() throws Exception {
+        ReviewTask task = createReviewTask(12L, 20L, "author-1", ReviewTaskStatus.PENDING);
+        setField(task, "skillId", 30L);
+        setField(task, "skillVersion", "1.0.0");
+        Namespace namespace = createNamespace(20L, "team-a");
+        stubNamespaceRoles("author-1", List.of());
+        given(reviewTaskRepository.findById(12L)).willReturn(Optional.of(task));
+        given(namespaceRepository.findById(20L)).willReturn(Optional.of(namespace));
+        given(rbacService.getUserRoleCodes("author-1")).willReturn(Set.of());
+        given(reviewService.canViewReview(task, "author-1", namespace.getType(), Map.of(), Set.of()))
+                .willReturn(false);
+
+        mockMvc.perform(get("/api/v1/reviews/my-progress/12/attempts").with(auth("author-1")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        verify(reviewTaskRepository, never())
+                .findBySubmittedByAndSkillIdAndSkillVersionOrderBySubmittedAtDescIdDesc("author-1", 30L, "1.0.0");
+        verify(governanceQueryRepository, never()).getReviewTaskResponses(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void listMyReviewAttempts_allowsPlatformAdminWithoutMembership() throws Exception {
+        ReviewTask task = createReviewTask(12L, 20L, "author-1", ReviewTaskStatus.PENDING);
+        setField(task, "skillId", 30L);
+        setField(task, "skillVersion", "1.0.0");
+        Namespace namespace = createNamespace(20L, "team-a");
+        stubNamespaceRoles("admin", List.of());
+        given(reviewTaskRepository.findById(12L)).willReturn(Optional.of(task));
+        given(namespaceRepository.findById(20L)).willReturn(Optional.of(namespace));
+        given(rbacService.getUserRoleCodes("admin")).willReturn(Set.of("SUPER_ADMIN"));
+        given(reviewService.canViewReview(task, "admin", namespace.getType(), Map.of(), Set.of("SUPER_ADMIN")))
+                .willReturn(true);
+        given(reviewTaskRepository.findBySubmittedByAndSkillIdAndSkillVersionOrderBySubmittedAtDescIdDesc(
+                "admin", 30L, "1.0.0"))
+                .willReturn(List.of());
+        given(governanceQueryRepository.getReviewTaskResponses(List.of())).willReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/reviews/my-progress/12/attempts").with(auth("admin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
