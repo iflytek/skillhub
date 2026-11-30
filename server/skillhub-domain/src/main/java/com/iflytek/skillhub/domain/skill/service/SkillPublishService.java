@@ -360,6 +360,25 @@ public class SkillPublishService {
                 confirmWarnings, false, false, null, null, displayName, shortDescription, overview, resetPresentation);
     }
 
+
+    /**
+     * Publishes into one explicitly selected record (REQ-ADDR-05).
+     *
+     * <p>The record must exist under the same namespace and slug, and the publisher must be allowed to
+     * update it. Without an id the established rule applies: an own record is updated, otherwise a new
+     * record is created unless the publication-coordinate rules refuse it.
+     */
+    @Transactional
+    public PublishResult publishFromEntries(
+            String namespaceSlug, List<PackageEntry> entries, String publisherId,
+            SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
+            String displayName, String shortDescription, String overview, boolean resetPresentation,
+            Long requestedSkillId) {
+        return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, false, false, null, null, displayName, shortDescription, overview,
+                resetPresentation, null, false, requestedSkillId);
+    }
+
     /** Publishes a request carrying an explicit Token capability ceiling. */
     @Transactional
     public PublishResult publishCandidateFromEntries(
@@ -507,7 +526,7 @@ public class SkillPublishService {
                 presentationOverrideForRerelease(publishedVersion, "overviewOverride"),
                 presentationOverrideForRerelease(publishedVersion, "shortDescriptionOverride") == null
                         && presentationOverrideForRerelease(publishedVersion, "overviewOverride") == null,
-                tokenCapabilities, true
+                tokenCapabilities, true, null
         );
     }
 
@@ -597,7 +616,7 @@ public class SkillPublishService {
             String shortDescription, String overview, boolean resetPresentation, Set<String> tokenCapabilities) {
         return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
                 confirmWarnings, forceAutoPublish, bypassMembershipCheck, bundleTarget, syncTarget,
-                displayName, shortDescription, overview, resetPresentation, tokenCapabilities, false);
+                displayName, shortDescription, overview, resetPresentation, tokenCapabilities, false, null);
     }
 
     private PublishResult publishFromEntriesInternal(
@@ -606,7 +625,7 @@ public class SkillPublishService {
             boolean forceAutoPublish, boolean bypassMembershipCheck,
             BundlePublicationTarget bundleTarget, GithubSyncPublicationTarget syncTarget, String displayName,
             String shortDescription, String overview, boolean resetPresentation,
-            Set<String> tokenCapabilities, boolean rerelease) {
+            Set<String> tokenCapabilities, boolean rerelease, Long requestedSkillId) {
 
         // 1. Find namespace by slug
         Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
@@ -746,12 +765,26 @@ public class SkillPublishService {
                     .filter(existing -> Objects.equals(existing.getId(), syncTarget.expectedSkillId()))
                     .findFirst().orElseThrow();
         } else if (bundleTarget == null) {
-            var owned = skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId);
-            if (owned.isPresent()) {
-                skill = owned.get();
+            if (requestedSkillId != null) {
+                // An explicitly selected record is updated or refused; a wrong id never falls back to
+                // creating a new record (REQ-ADDR-05).
+                Skill selected = existingSkills.stream()
+                        .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
+                        .findFirst()
+                        .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
+                if (!selected.getOwnerId().equals(publisherId)) {
+                    throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
+                }
+                skill = selected;
             } else {
-                skill = createSkill(namespace, skillSlug, publisherId, visibility);
-                newSkill = true;
+                var owned = skillRepository.findByNamespaceIdAndSlugAndOwnerId(
+                        namespace.getId(), skillSlug, publisherId);
+                if (owned.isPresent()) {
+                    skill = owned.get();
+                } else {
+                    skill = createSkill(namespace, skillSlug, publisherId, visibility);
+                    newSkill = true;
+                }
             }
         } else {
             skill = resolveBundleTargetSkill(namespace, existingSkills, publisherId, visibility,

@@ -15,6 +15,7 @@ import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.review.TeamAutoPublicationPolicy;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
@@ -2412,5 +2413,56 @@ class SkillPublishServiceTest {
         Field idField = entity.getClass().getDeclaredField("id");
         idField.setAccessible(true);
         idField.set(entity, id);
+    }
+
+    @Test
+    void publishFromEntries_SelectedSkillIdUpdatesThatRecord() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        own.setLatestVersionId(70L);
+        Skill other = new Skill(1L, "sample", "someone-else", SkillVisibility.NAMESPACE_ONLY);
+        setId(other, 8L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own, other));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.eq(SkillVersionStatus.PUBLISHED)))
+                .thenReturn(List.of());
+
+        SkillPublishService.PublishResult result = service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 7L);
+
+        assertEquals(7L, result.skillId());
+    }
+
+    @Test
+    void publishFromEntries_RejectsSelectedRecordOfAnotherOwner() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        Skill other = new Skill(1L, "sample", "someone-else", SkillVisibility.NAMESPACE_ONLY);
+        setId(other, 8L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own, other));
+
+        assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 8L));
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void publishFromEntries_RejectsUnknownSelectedRecord() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
+
+        assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 999L));
+        verify(skillVersionRepository, never()).save(any());
     }
 }

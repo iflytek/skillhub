@@ -90,6 +90,8 @@ public class SkillPublishController extends BaseApiController {
             @Parameter(description = "Optional release note for this version, at most 4000 characters")
             @RequestParam(value = "changelog", required = false) String changelog,
             @RequestParam(value = "resetPresentation", defaultValue = "false") boolean resetPresentation,
+            @Parameter(description = "Optional exact Skill record to update (REQ-ADDR-05)")
+            @RequestParam(value = "skillId", required = false) Long skillId,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request) throws IOException {
 
         SkillVisibility skillVisibility = SkillVisibility.valueOf(visibility.toUpperCase());
@@ -119,7 +121,7 @@ public class SkillPublishController extends BaseApiController {
                 principal.platformRoles(),
                 confirmWarnings, avatarAction, avatarUploadId, expectedSlug, displayName,
                 shortDescription, overview, resetPresentation, AuditRequestContext.from(request),
-                principal.tokenCapabilities(), ReleaseNote.normalize(changelog)
+                principal.tokenCapabilities(), ReleaseNote.normalize(changelog), skillId
         );
 
         PublishResponse response = new PublishResponse(
