@@ -499,6 +499,7 @@
     "tabEnterprise": "Organization login",
     "tabPersonal": "Personal login",
     "loginMode": "Login method",
+    "enterpriseSignInUnavailable": "Organization sign-in could not be completed. Start organization sign-in again. If the problem persists, contact your organization administrator.",
     "enterpriseTitle": "Enterprise SSO",
     "enterpriseHint": "When administrators configure a work login entry, you can continue with your enterprise identity.",
     "enterpriseConfigHint": "Work login entries are enabled by administrators.",
