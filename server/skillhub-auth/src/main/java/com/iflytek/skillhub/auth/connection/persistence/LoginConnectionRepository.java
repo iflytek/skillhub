@@ -17,6 +17,14 @@ public interface LoginConnectionRepository extends JpaRepository<LoginConnection
 
     Optional<LoginConnection> findByPublicHandle(String publicHandle);
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+            select connection from LoginConnection connection
+            where connection.organizationId = :organizationId and connection.id = :id
+            """)
+    Optional<LoginConnection> findByOrganizationIdAndIdForRead(@Param("organizationId") String organizationId,
+                                                               @Param("id") String id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select connection from LoginConnection connection

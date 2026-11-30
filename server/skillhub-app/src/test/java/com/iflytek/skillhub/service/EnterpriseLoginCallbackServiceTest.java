@@ -1,14 +1,19 @@
 package com.iflytek.skillhub.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcLoginProtocolClient;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
@@ -18,8 +23,11 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionR
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociation;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationFailure;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
 import com.iflytek.skillhub.auth.session.IdentitySessionOriginService;
@@ -30,23 +38,31 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.PendingLogin;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class EnterpriseLoginCallbackServiceTest {
+    private static final Ticket TICKET = new Ticket("attempt-1", "confirmation-binding-1");
+    private static final EnterpriseIdentityAssociation ASSOCIATION = new EnterpriseIdentityAssociation(
+            "external-1", "user-1", "membership-1", IdentityCorrelationStage.EXACT_BINDING, false);
+
     private final EnterpriseLoginStartService transactions = mock(EnterpriseLoginStartService.class);
+    private final EnterpriseLoginConfirmationStore confirmations = mock(EnterpriseLoginConfirmationStore.class);
     private final LoginConnectionRepository connections = mock(LoginConnectionRepository.class);
     private final LoginConnectionRevisionRepository revisions = mock(LoginConnectionRevisionRepository.class);
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
@@ -71,13 +87,15 @@ class EnterpriseLoginCallbackServiceTest {
     void setUp() throws Exception {
         rollout.setOidcLoginEnabled(true);
         rollout.setOidcCallbackBaseUri("https://skillhub.example.test");
-        rollout.setOrganizationAllowlist(java.util.Set.of("org-1"));
+        rollout.setOrganizationAllowlist(Set.of("org-1"));
         transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state-1234567890123456789012345678901234567890123", "handle-1", "connection-1",
                 "org-1", "revision-1", "nonce-1", "verifier-1", "binding-1234567890123456789012345678901234567890123",
                 "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard");
         when(transactions.consume(anyString(), anyString())).thenReturn(transaction);
         when(connections.findByPublicHandle("handle-1")).thenReturn(Optional.of(connection));
+        when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(connection));
+        when(connection.getPublicHandle()).thenReturn("handle-1");
         when(connection.getId()).thenReturn("connection-1");
         when(connection.getOrganizationId()).thenReturn("org-1");
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
@@ -86,7 +104,9 @@ class EnterpriseLoginCallbackServiceTest {
         when(revision.getConfiguration()).thenReturn(new OidcConnectionConfiguration("https://idp.example.test", "client-1"));
         when(revision.getSecretBindingVersion()).thenReturn(1L);
         when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
+        when(organizations.findByIdForUpdate("org-1")).thenReturn(Optional.of(organization));
         when(organization.getId()).thenReturn("org-1");
+        when(organization.getDisplayName()).thenReturn("Example Organization");
         when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
         when(memberships.findByOrganizationIdAndId("org-1", "membership-1")).thenReturn(Optional.of(membership));
         when(membership.getId()).thenReturn("membership-1");
@@ -103,23 +123,57 @@ class EnterpriseLoginCallbackServiceTest {
                         .audience("client-1").expirationTime(java.util.Date.from(Instant.now().plusSeconds(300)))
                         .claim("nonce", "nonce-1").build());
         when(oidc.userInfo(any(), anyString())).thenReturn(JsonNodeFactory.instance.objectNode());
-        when(associationProvider.getIfAvailable(ArgumentMatchers.any())).thenReturn(associations);
-        when(associations.associate(any(), any())).thenReturn(
-                new EnterpriseIdentityAssociation("external-1", "user-1", "membership-1",
-                        IdentityCorrelationStage.EXACT_BINDING, false));
+        when(associationProvider.getIfAvailable()).thenReturn(associations);
+        when(associations.associateWithAuthorityCheck(any(), any(), any())).thenAnswer(invocation -> {
+            invocation.getArgument(2, Runnable.class).run();
+            return ASSOCIATION;
+        });
         UserAccount account = new UserAccount("user-1", "User", "user@example.com", null);
         when(accounts.findById("user-1")).thenReturn(Optional.of(account));
-        service = new EnterpriseLoginCallbackService(transactions, connections, revisions, organizations,
+        when(confirmations.save(any())).thenReturn(TICKET);
+        service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
                 memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins);
     }
 
     @Test
-    void validCallbackAssociatesIdentityAndRecordsSessionOrigin() {
+    void validCallbackStagesIdentityWithoutAssociatingOrLoggingIn() {
+        stubUserInfoWithAccountName();
+
+        assertThat(prepare()).isEqualTo(TICKET);
+
+        ArgumentCaptor<PendingLogin> captor = ArgumentCaptor.forClass(PendingLogin.class);
+        verify(confirmations).save(captor.capture());
+        assertThat(captor.getValue().accountName()).isEqualTo("alice");
+        assertThat(captor.getValue().assertion().subject().value()).isEqualTo("subject-1");
+        assertThat(captor.getValue().returnTo()).isEqualTo("/dashboard");
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void confirmationShowsOrganizationAndVerifiedLabelWithoutConsumingOrAssociating() {
+        stubUserInfoWithAccountName();
+        PendingLogin pending = pendingLogin();
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+
+        var result = service.confirmation(TICKET.attempt(), TICKET.binding());
+
+        assertThat(result.organizationName()).isEqualTo("Example Organization");
+        assertThat(result.accountName()).isEqualTo("alice");
+        verify(confirmations, never()).consume(anyString(), anyString());
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void explicitConfirmationAssociatesIdentityAndRecordsSessionOrigin() {
+        stubConsumedPendingLogin();
         HttpServletRequest request = new MockHttpServletRequest();
 
-        service.complete("handle-1", transaction.state(), "code-1", transaction.browserBinding(), request);
+        assertThat(service.confirm(TICKET.attempt(), TICKET.binding(), request)).isEqualTo("/dashboard");
 
-        verify(associations).associate(any(), any());
+        verify(associations).associateWithAuthorityCheck(any(), any(), any());
+        var lockOrder = inOrder(organizations, connections);
+        lockOrder.verify(organizations).findByIdForUpdate("org-1");
+        lockOrder.verify(connections).findByOrganizationIdAndIdForRead("org-1", "connection-1");
         verify(sessions).establishSession(any(PlatformPrincipal.class), any(HttpServletRequest.class), ArgumentMatchers.eq(true));
         verify(origins).record(anyString(), ArgumentMatchers.eq("user-1"), ArgumentMatchers.eq(organization),
                 ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"), any(EnterpriseIdentityAssociation.class));
@@ -129,9 +183,151 @@ class EnterpriseLoginCallbackServiceTest {
     void callbackRejectsWhenConnectionRevisionWasRotated() {
         when(connection.getActiveRevisionId()).thenReturn("revision-2");
 
-        assertThatThrownBy(() -> service.complete("handle-1", transaction.state(), "code-1",
-                transaction.browserBinding(), new MockHttpServletRequest()))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(this::prepare).isInstanceOf(DomainBadRequestException.class);
         verify(oidc, never()).exchangeCode(any(), anyString(), anyString(), anyString(), anyString(), anyString());
+        verifyNoInteractions(confirmations, associations, sessions, origins);
+    }
+
+    @Test
+    void confirmationCannotUseAConnectionRevisionThatChangedAfterCallback() {
+        stubConsumedPendingLogin();
+        when(connection.getActiveRevisionId()).thenReturn("revision-2");
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void confirmationRejectsTheChangedRevisionWhenAssociationAcquiresItsLocks() {
+        stubConsumedPendingLogin();
+        LoginConnection rotated = mock(LoginConnection.class);
+        when(rotated.getPublicHandle()).thenReturn("handle-1");
+        when(rotated.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
+        when(rotated.getActiveRevisionId()).thenReturn("revision-2");
+        when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(rotated));
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        verifyNoInteractions(accounts, sessions, origins);
+    }
+
+    @Test
+    void confirmationDoesNotEstablishSessionAfterRevisionChangesWhenAssociationReleasesItsLocks() {
+        stubConsumedPendingLogin();
+        doAnswer(invocation -> {
+            invocation.getArgument(2, Runnable.class).run();
+            when(connection.getActiveRevisionId()).thenReturn("revision-2");
+            return ASSOCIATION;
+        }).when(associations).associateWithAuthorityCheck(any(), any(), any());
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        verifyNoInteractions(sessions, origins);
+    }
+
+    @Test
+    void confirmationDoesNotEstablishSessionAfterOrganizationChangesWhenAssociationReleasesItsLocks() {
+        stubConsumedPendingLogin();
+        doAnswer(invocation -> {
+            invocation.getArgument(2, Runnable.class).run();
+            when(organizations.findById("org-1")).thenReturn(Optional.empty());
+            return ASSOCIATION;
+        }).when(associations).associateWithAuthorityCheck(any(), any(), any());
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        verifyNoInteractions(sessions, origins);
+    }
+
+    @Test
+    void confirmationFailsAfterRolloutDisabledAndAfterGrantRevoked() {
+        stubConsumedPendingLogin();
+        rollout.setOidcLoginEnabled(false);
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verifyNoInteractions(associations);
+
+        rollout.setOidcLoginEnabled(true);
+        doThrow(new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH))
+                .when(associations).associateWithAuthorityCheck(any(), any(), any());
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(associations).associateWithAuthorityCheck(any(), any(), any());
+        verifyNoInteractions(sessions, origins);
+    }
+
+    @Test
+    void cancellingConsumesOnlyThePendingAttempt() {
+        stubConsumedPendingLogin();
+
+        assertThat(service.cancel(TICKET.attempt(), TICKET.binding())).isEqualTo("/login?returnTo=%2Fdashboard");
+        verify(confirmations).consume(TICKET.attempt(), TICKET.binding());
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void switchingConsumesOnlyThePendingAttemptAndStartsAFreshLoginForTheSameTarget() {
+        stubConsumedPendingLogin();
+
+        assertThat(service.switchAccount(TICKET.attempt(), TICKET.binding())).isEqualTo(
+                "/api/v1/auth/enterprise/handle-1/start?reauthenticate=true&returnTo=%2Fdashboard");
+        verify(confirmations).consume(TICKET.attempt(), TICKET.binding());
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void callbackDoesNotUseAnOpaqueSubjectAsAVisibleAccountName() {
+        assertThat(pendingLogin().accountName()).isNull();
+    }
+
+    @Test
+    void callbackFallsBackToALaterLabelAfterRedactionOrControlCharacterRemoval() {
+        when(oidc.verifyIdToken(anyString(), any(), anyString(), anyString(), anyString()))
+                .thenReturn(new JWTClaimsSet.Builder().subject("subject-1").claim("preferred_username", "subject-1")
+                        .claim("name", "Alice Example").build());
+        when(oidc.userInfo(any(), anyString())).thenReturn(JsonNodeFactory.instance.objectNode()
+                .put("sub", "subject-1")
+                .put("preferred_username", "\u202E"));
+
+        assertThat(pendingLogin().accountName()).isEqualTo("Alice Example");
+    }
+
+    @Test
+    void callbackRejectsProfileWithMissingOrMismatchedSubject() {
+        var userInfo = JsonNodeFactory.instance.objectNode().put("name", "Alice");
+        when(oidc.userInfo(any(), anyString())).thenReturn(userInfo);
+        assertThatThrownBy(this::prepare).isInstanceOf(DomainBadRequestException.class);
+
+        userInfo.put("sub", "different-subject");
+        assertThatThrownBy(this::prepare).isInstanceOf(DomainBadRequestException.class);
+        verifyNoInteractions(confirmations, associations, sessions, origins);
+    }
+
+    private Ticket prepare() {
+        return service.prepare("handle-1", transaction.state(), "code-1", transaction.browserBinding());
+    }
+
+    private PendingLogin pendingLogin() {
+        prepare();
+        ArgumentCaptor<PendingLogin> captor = ArgumentCaptor.forClass(PendingLogin.class);
+        verify(confirmations).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private void stubConsumedPendingLogin() {
+        PendingLogin pending = pendingLogin();
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+    }
+
+    private void stubUserInfoWithAccountName() {
+        when(oidc.userInfo(any(), anyString())).thenReturn(JsonNodeFactory.instance.objectNode()
+                .put("sub", "subject-1")
+                .put("preferred_username", "alice"));
     }
 }

@@ -760,6 +760,9 @@ export async function getCurrentUser(): Promise<User | null> {
   }
 }
 
+export type EnterpriseLoginConfirmation = components['schemas']['EnterpriseLoginConfirmationResponse']
+export type EnterpriseLoginConfirmationAction = 'continue' | 'switch-account' | 'cancel'
+
 export const authApi = {
   getMe: getCurrentUser,
 
@@ -801,6 +804,20 @@ export const authApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, returnTo }),
     })
+  },
+
+  getEnterpriseLoginConfirmation(attempt: string, signal?: AbortSignal): Promise<EnterpriseLoginConfirmation> {
+    return fetchJson<EnterpriseLoginConfirmation>(
+      `/api/v1/auth/enterprise/confirmation/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store' },
+    )
+  },
+
+  async completeEnterpriseLoginConfirmation(attempt: string, action: EnterpriseLoginConfirmationAction) {
+    return fetchJson<components['schemas']['EnterpriseLoginConfirmationActionResponse']>(
+      `/api/v1/auth/enterprise/confirmation/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store' },
+    )
   },
 
   async localLogin(request: LocalLoginRequest): Promise<User> {

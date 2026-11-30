@@ -76,7 +76,7 @@ class EnterpriseLoginStartServiceTest {
 
     @Test
     void startCreatesBoundTransactionAndPkceAuthorization() {
-        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "/dashboard?tab=members");
+        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "/dashboard?tab=members", false);
 
         assertThat(result.authorizationUri().toString())
                 .startsWith("https://idp.example.test/authorize?")
@@ -84,15 +84,29 @@ class EnterpriseLoginStartServiceTest {
                 .contains("client_id=client-1")
                 .contains("redirect_uri=https%3A%2F%2Fskillhub.example.test%2Fapi%2Fv1%2Fauth%2Fenterprise%2Fconn-public%2Fcallback")
                 .contains("code_challenge_method=S256")
-                .contains("state=" ).contains("nonce=").contains("code_challenge=");
+                .contains("state=").contains("nonce=").contains("code_challenge=")
+                .doesNotContain("prompt=");
         assertThat(result.transaction().returnTo()).isEqualTo("/dashboard?tab=members");
         assertThat(result.transaction().browserBinding()).isEqualTo(result.browserBinding());
         verify(values).set(any(), any(), eq(300L), any());
     }
 
     @Test
+    void switchAccountUsesFreshStateNonceAndPkceAndRequestsReauthentication() {
+        var original = service.start("conn-public", "/dashboard?tab=members", false);
+        var switched = service.start("conn-public", original.transaction().returnTo(), true);
+
+        assertThat(switched.authorizationUri().getQuery()).contains("prompt=login");
+        assertThat(switched.transaction().returnTo()).isEqualTo("/dashboard?tab=members");
+        assertThat(switched.transaction().state()).isNotEqualTo(original.transaction().state());
+        assertThat(switched.transaction().nonce()).isNotEqualTo(original.transaction().nonce());
+        assertThat(switched.transaction().codeVerifier()).isNotEqualTo(original.transaction().codeVerifier());
+        assertThat(switched.browserBinding()).isNotEqualTo(original.browserBinding());
+    }
+
+    @Test
     void startDropsExternalReturnTo() {
-        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "https://evil.example");
+        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "https://example.invalid", false);
 
         assertThat(result.transaction().returnTo()).isEqualTo("/");
     }
@@ -101,7 +115,7 @@ class EnterpriseLoginStartServiceTest {
     void disabledRolloutDoesNotReadConnection() {
         rollout.setOidcLoginEnabled(false);
 
-        assertThatThrownBy(() -> service.start("conn-public", "/"))
+        assertThatThrownBy(() -> service.start("conn-public", "/", false))
                 .isInstanceOf(IllegalStateException.class);
         org.mockito.Mockito.verifyNoInteractions(connections);
     }

@@ -3715,6 +3715,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/enterprise/confirmation/{attempt}/switch-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["switchEnterpriseLoginAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/confirmation/{attempt}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["continueEnterpriseLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/confirmation/{attempt}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelEnterpriseLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/direct/login": {
         parameters: {
             query?: never;
@@ -7459,6 +7507,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/enterprise/confirmation/{attempt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["enterpriseLoginConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -10342,6 +10406,20 @@ export interface components {
             displayName?: string;
             loginOptions?: components["schemas"]["LoginOption"][];
         };
+        ApiResponseEnterpriseLoginConfirmationActionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EnterpriseLoginConfirmationActionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EnterpriseLoginConfirmationActionResponse: {
+            redirectTo: string;
+        };
         DirectLoginRequest: {
             provider: string;
             username: string;
@@ -10622,6 +10700,7 @@ export interface components {
             slug?: string;
             version?: string;
             visibility?: string;
+            status?: string;
         };
         ApiResponseCliDryRunResponse: {
             /** Format: int32 */
@@ -12972,6 +13051,21 @@ export interface components {
             passwordLoginEnabled?: boolean;
             selfRegistrationEnabled?: boolean;
             registrationAvailable?: boolean;
+        };
+        ApiResponseEnterpriseLoginConfirmationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EnterpriseLoginConfirmationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EnterpriseLoginConfirmationResponse: {
+            organizationName: string;
+            accountName?: string | null;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -18155,6 +18249,8 @@ export interface operations {
                 displayName?: string;
                 shortDescription?: string;
                 overview?: string;
+                /** @description Optional release note for this version, at most 4000 characters */
+                changelog?: string;
                 resetPresentation?: boolean;
             };
             header?: never;
@@ -18194,6 +18290,8 @@ export interface operations {
                 displayName?: string;
                 shortDescription?: string;
                 overview?: string;
+                /** @description Optional release note for this version, at most 4000 characters */
+                changelog?: string;
                 resetPresentation?: boolean;
             };
             header?: never;
@@ -21395,6 +21493,78 @@ export interface operations {
             };
         };
     };
+    switchEnterpriseLoginAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: {
+                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
+                };
+            };
+        };
+    };
+    continueEnterpriseLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: {
+                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
+                };
+            };
+        };
+    };
+    cancelEnterpriseLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: {
+                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
+                };
+            };
+        };
+    };
     directLogin: {
         parameters: {
             query?: never;
@@ -22480,6 +22650,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     visibility?: string;
+                    changelog?: string;
                 };
             };
         };
@@ -27080,6 +27251,7 @@ export interface operations {
         parameters: {
             query?: {
                 returnTo?: string;
+                reauthenticate?: boolean;
             };
             header?: never;
             path: {
@@ -27120,6 +27292,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    enterpriseLoginConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: {
+                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationResponse"];
+                };
             };
         };
     };

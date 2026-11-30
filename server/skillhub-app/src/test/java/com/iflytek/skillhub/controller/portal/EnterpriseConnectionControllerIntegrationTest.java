@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -19,11 +20,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionProbe;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
+import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -32,6 +35,7 @@ import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -99,6 +103,8 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
+    @Autowired OrganizationRepository organizations;
+    @Autowired LoginConnectionRepository connections;
     @Autowired EnterpriseOidcProperties settings;
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
@@ -308,6 +314,31 @@ class EnterpriseConnectionControllerIntegrationTest {
                 Integer.class, id)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM login_connection_revision WHERE connection_id = ?",
                 Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    void confirmationAuthorityReadLocksBlockAConcurrentConnectionWriteUntilCommit() throws Exception {
+        Tenant tenant = tenant();
+        String connectionId = data(submit(tenant.identity(), tenant.base(), CONNECTION_CONFIG)).path("id").asText();
+        try (var writer = Executors.newSingleThreadExecutor()) {
+            transaction.executeWithoutResult(ignored -> {
+                assertThat(organizations.findByIdForUpdate(tenant.id())).isPresent();
+                assertThat(connections.findByOrganizationIdAndIdForRead(tenant.id(), connectionId)).isPresent();
+
+                var blocked = writer.submit(() -> transaction.execute(status -> {
+                    jdbc.execute("SET LOCAL lock_timeout = '500ms'");
+                    return jdbc.update("UPDATE login_connection SET status = 'DISABLED' WHERE id = ?", connectionId);
+                }));
+                assertThatThrownBy(() -> blocked.get(5, TimeUnit.SECONDS))
+                        .rootCause().isInstanceOfSatisfying(SQLException.class,
+                                failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
+            });
+        }
+
+        assertThat(jdbc.update("UPDATE login_connection SET status = 'DISABLED' WHERE id = ?", connectionId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM login_connection WHERE id = ?", String.class, connectionId))
+                .isEqualTo("DISABLED");
     }
 
     private Tenant tenant() {

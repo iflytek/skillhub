@@ -674,6 +674,12 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 这一阶段的激活仅选定连接版本。匿名企业登录入口仍需后续登录功能启用。关闭管理开关会停止连接写入和探测，保留组织功能和已保存的版本。
 
+### 8.2 企业 OIDC 登录试点
+
+员工登录有独立试点开关和组织名单。后端的 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 使用外部 HTTPS 地址，子路径部署时包含与 Web 一致的前缀。身份源登记该公开地址下的 `/api/v1/auth/enterprise/{publicHandle}/callback`。
+
+员工从组织登录发起认证，返回后会看到组织和企业账号。即使身份源复用已有登录会话，也要在 SkillHub 点击「继续登录」才建立会话。「换个账号」会请求身份源重新认证，取消会保留未使用的首登预授权。试点配置和验收边界见 [企业 OIDC 登录设计](../openspec/changes/enterprise-identity-r1c-oidc-login/design.md)。
+
 ## 9 裸金属上线清单
 
 推荐顺序：
