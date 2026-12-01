@@ -41,8 +41,8 @@
 - [x] Batched, idempotent, retryable conversion worker with progress shown in namespace management (REQ-DEP-09). `SkillOwnershipConversionTask` plus `GET /namespaces/{slug}/ownership/conversions`.
 - [x] Restriction bound to the removal event: a pending item restricts only its recorded responsibility while the recorded `ownership_revision` is current (REQ-DEP-09). `SkillResponsibilityResolver.responsibleUser` filters through `SkillOwnershipConversionService.isRestricted`.
 - [ ] Large-data validation: removal-transaction duration, lock waits and rollback on failure. Add a snapshot mechanism only if the results require it.
-- [ ] Remediation list and explicit audited actions for historical records (REQ-DEP-05). Read side delivered (`GET /namespaces/{slug}/ownership/departed`); the audited convert/assign actions are still open.
-- [ ] Remove-member dialog, "no maintainer" list and messages for old links (REQ-DEP-06). Backend reads delivered (`removal-impact`, `ownership/without-maintainer`); the web UI is still open.
+- [x] Remediation list and explicit audited actions for historical records (REQ-DEP-05). `GET /namespaces/{slug}/ownership/departed` plus `POST .../departed/{skillId}/convert`; the conversion is audited as `SKILL_OWNERSHIP_CONVERTED` with `trigger=HISTORICAL_REMEDIATION`, the real operator and the reason. Starting a maintainer assignment still uses the handover flow.
+- [ ] Remove-member dialog, "no maintainer" list and messages for old links (REQ-DEP-06). Backend reads delivered (`removal-impact`, `ownership/without-maintainer`); the remove dialog and the remediation list are in the web UI, the "no maintainer" list screen and the old-link messages are still open.
 - [ ] Tests: removal not blocked by pending work, retry after partial failure, rejoin while incomplete, rejoin then valid reassignment then retry of the old item, source/copy consistency, audit operator, historical access denial. Unit 6 and real-database 5 delivered covering conversion, retry-after-reassignment, rejoin restriction, idempotency and copy exclusion; the remaining concurrency pairs are still open.
 
 ---

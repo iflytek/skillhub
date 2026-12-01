@@ -215,6 +215,30 @@ class SkillOwnershipConversionPostgresTest {
                 .hasSize(2);
     }
 
+    @Test
+    void historicalRemediationConvertsOnlyWhenAskedAndAuditsTheOperator() {
+        Fixture fixture = fixture("remediation");
+
+        // Nothing converts on its own: the departed owner's Skill is still user-owned.
+        Skill before = reload(fixture.ownedSkillId());
+        assertThat(before.isNamespaceOwned()).isFalse();
+
+        inTransaction(() -> {
+            conversions.remediateDepartedSkill(fixture.ownedSkillId(), fixture.adminId(), "owner left");
+            return null;
+        });
+
+        Skill after = reload(fixture.ownedSkillId());
+        assertThat(after.isNamespaceOwned()).isTrue();
+        assertThat(after.getOwnerId()).isNull();
+        assertThat(after.getMaintainerId()).isNull();
+        assertThat(after.getOwnershipRevision()).isEqualTo(before.getOwnershipRevision() + 1);
+
+        assertThat(audits.search(fixture.adminId(), "SKILL_OWNERSHIP_CONVERTED", org.springframework.data.domain.Pageable.unpaged())
+                .getContent())
+                .anySatisfy(log -> assertThat(log.getDetailJson()).contains("HISTORICAL_REMEDIATION"));
+    }
+
     private Fixture fixture(String label) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String leaverId = "conv-" + label + "-leaver-" + suffix;

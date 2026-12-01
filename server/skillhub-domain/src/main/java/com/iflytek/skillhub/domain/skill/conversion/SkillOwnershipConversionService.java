@@ -186,6 +186,39 @@ public class SkillOwnershipConversionService {
                 .isPresent();
     }
 
+    /**
+     * Explicitly converts one historical Skill whose owner already left the namespace
+     * (REQ-DEP-05). Nothing converts on upgrade; an operator has to ask for it, and the action is
+     * audited with the real operator and the before/after responsibility.
+     */
+    @Transactional
+    public void remediateDepartedSkill(Long skillId, String operatorId, String reason) {
+        Instant now = Instant.now(clock);
+        Skill skill = skillRepository.findLockedById(skillId)
+                .orElseThrow(() -> new com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException(
+                        "skill.not_found", skillId));
+        if (skill.isNamespaceOwned() || skill.getOwnerId() == null) {
+            throw new com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException(
+                    "error.skill.remediation.notUserOwned", skillId);
+        }
+        String previousOwner = skill.getOwnerId();
+        skill.convertToNamespaceOwned();
+        skillRepository.save(skill);
+        auditLogService.record(operatorId, "SKILL_OWNERSHIP_CONVERTED", "SKILL", skill.getId(), null, null, null,
+                AuditDetail.builder()
+                        .put("trigger", "HISTORICAL_REMEDIATION")
+                        .put("skillId", skill.getId())
+                        .put("namespaceId", skill.getNamespaceId())
+                        .put("responsibility", SkillConversionResponsibility.OWNER.name())
+                        .put("fromOwnerId", previousOwner)
+                        .put("toOwnerId", skill.getOwnerId())
+                        .put("toMaintainerId", skill.getMaintainerId())
+                        .put("toOwnershipRevision", skill.getOwnershipRevision())
+                        .put("reason", reason)
+                        .build());
+        publishResponsibilityChanged(skill, now);
+    }
+
     /** Progress for one namespace screen: unfinished events, newest first. */
     @Transactional(readOnly = true)
     public List<SkillOwnershipConversion> unfinishedEvents(Long namespaceId, int limit) {

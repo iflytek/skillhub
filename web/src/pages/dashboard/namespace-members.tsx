@@ -7,6 +7,7 @@ import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-member-dialog'
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
 import { InvitationControls } from '@/features/namespace/invitation-controls'
+import { DepartedSkillRemediation } from '@/features/namespace/departed-skill-remediation'
 import { InvitationHistory } from '@/features/namespace/invitation-history'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
@@ -253,6 +254,22 @@ export function NamespaceMembersPage() {
             <TransferOwnershipDialog namespace={namespace} members={members}>
               <Button data-analytics-id="namespace.ownership.open" variant="outline">{t('members.transferOwnership')}</Button>
             </TransferOwnershipDialog>
+          ) : null}
+          {canManageMembers ? (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button data-analytics-id="namespace.remediation.open" variant="outline">
+                  {t('members.remediationTitle')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogTitle>{t('members.remediationTitle')}</DialogTitle>
+                <DialogDescription className="break-words">
+                  {namespace.displayName} <span className="text-muted-foreground">@{slug}</span>
+                </DialogDescription>
+                <DepartedSkillRemediation slug={slug} />
+              </DialogContent>
+            </Dialog>
           ) : null}
           {canManageMembers ? (
             <>

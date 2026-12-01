@@ -2583,7 +2583,16 @@
     "cancelRole": "取消角色修改",
     "removeImpactOwned": "{{count}} 个该用户拥有的技能将转为命名空间所有且暂无维护者。",
     "removeImpactMaintained": "{{count}} 个该用户维护的技能将失去维护者。",
-    "removeImpactAccess": "移除立即生效，该用户随即失去内部内容访问权；公开内容仍公开。"
+    "removeImpactAccess": "移除立即生效，该用户随即失去内部内容访问权；公开内容仍公开。",
+    "remediationTitle": "责任待处理",
+    "remediationHint": "这些技能的拥有者已不是本命名空间成员。转换会使其归命名空间所有且暂无维护者，并记录操作人与原因。",
+    "remediationEmpty": "没有待处理的技能。",
+    "remediationLoading": "正在加载…",
+    "remediationConvert": "转换为命名空间所有",
+    "remediationNoOwner": "无拥有者",
+    "remediationSuccessTitle": "已转换",
+    "remediationSuccessDescription": "该技能现归命名空间所有，暂无维护者。",
+    "remediationErrorTitle": "转换失败"
   },
   "namespaceEdit": {
     "editButton": "编辑",

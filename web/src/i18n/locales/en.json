@@ -2586,7 +2586,16 @@
     "cancelRole": "Cancel role change",
     "removeImpactOwned": "{{count}} Skill(s) they own become namespace-owned with no maintainer.",
     "removeImpactMaintained": "{{count}} Skill(s) they maintain lose their maintainer.",
-    "removeImpactAccess": "Access ends as soon as the removal commits; public content stays public."
+    "removeImpactAccess": "Access ends as soon as the removal commits; public content stays public.",
+    "remediationTitle": "Ownership needs attention",
+    "remediationHint": "These Skills are still owned by someone who is no longer a member. Converting makes them namespace-owned with no maintainer and records the operator and reason.",
+    "remediationEmpty": "Nothing needs attention.",
+    "remediationLoading": "Loading…",
+    "remediationConvert": "Convert to namespace-owned",
+    "remediationNoOwner": "no owner",
+    "remediationSuccessTitle": "Converted",
+    "remediationSuccessDescription": "The Skill is now namespace-owned with no maintainer.",
+    "remediationErrorTitle": "Conversion failed"
   },
   "namespaceEdit": {
     "editButton": "Edit",

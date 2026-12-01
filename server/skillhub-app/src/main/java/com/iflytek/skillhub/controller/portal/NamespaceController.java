@@ -18,6 +18,7 @@ import com.iflytek.skillhub.dto.NamespaceResponse;
 import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.dto.ownership.DepartedSkillResponse;
 import com.iflytek.skillhub.dto.ownership.MemberRemovalImpactResponse;
+import com.iflytek.skillhub.dto.ownership.SkillRemediationRequest;
 import com.iflytek.skillhub.dto.ownership.SkillConversionProgressResponse;
 import com.iflytek.skillhub.dto.TeamAutoPublicationRequest;
 import com.iflytek.skillhub.dto.TransferOwnershipRequest;
@@ -180,6 +181,18 @@ public class NamespaceController extends BaseApiController {
         return ok("response.success.read",
                 namespacePortalQueryAppService.listMembers(slug, pageable, userId,
                         principal != null && "api_token".equals(principal.oauthProvider()) ? Set.of() : platformRoles(principal)));
+    }
+
+    /** Explicitly convert one historical Skill whose owner left the namespace (REQ-DEP-05). */
+    @PostMapping("/namespaces/{slug}/ownership/departed/{skillId}/convert")
+    public ApiResponse<MessageResponse> convertDepartedSkill(
+            @PathVariable String slug,
+            @PathVariable Long skillId,
+            @RequestBody(required = false) SkillRemediationRequest request,
+            @RequestAttribute("userId") String userId) {
+        String reason = request == null ? null : request.reason();
+        return ok("response.success.updated",
+                namespacePortalCommandAppService.remediateDepartedSkill(slug, skillId, reason, userId));
     }
 
     /** What removing one member would take away, shown before the operator confirms (REQ-DEP-06). */

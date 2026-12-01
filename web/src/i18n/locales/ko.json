@@ -2573,7 +2573,16 @@
     "cancelRole": "역할 변경 취소",
     "removeImpactOwned": "해당 사용자가 소유한 Skill {{count}}개가 유지 관리자 없이 네임스페이스 소유로 전환됩니다.",
     "removeImpactMaintained": "해당 사용자가 관리하는 Skill {{count}}개에서 유지 관리자가 해제됩니다.",
-    "removeImpactAccess": "제거가 커밋되는 즉시 접근이 종료되며, 공개 콘텐츠는 계속 공개됩니다."
+    "removeImpactAccess": "제거가 커밋되는 즉시 접근이 종료되며, 공개 콘텐츠는 계속 공개됩니다.",
+    "remediationTitle": "소유권 확인 필요",
+    "remediationHint": "이 Skill의 소유자는 더 이상 이 네임스페이스의 구성원이 아닙니다. 변환하면 유지 관리자 없이 네임스페이스 소유가 되고 운영자와 사유가 기록됩니다.",
+    "remediationEmpty": "처리할 항목이 없습니다.",
+    "remediationLoading": "불러오는 중…",
+    "remediationConvert": "네임스페이스 소유로 변환",
+    "remediationNoOwner": "소유자 없음",
+    "remediationSuccessTitle": "변환됨",
+    "remediationSuccessDescription": "이 Skill은 이제 유지 관리자 없이 네임스페이스 소유입니다.",
+    "remediationErrorTitle": "변환 실패"
   },
   "namespaceEdit": {
     "editButton": "편집",
