@@ -2595,7 +2595,11 @@
     "remediationNoOwner": "no owner",
     "remediationSuccessTitle": "Converted",
     "remediationSuccessDescription": "The Skill is now namespace-owned with no maintainer.",
-    "remediationErrorTitle": "Conversion failed"
+    "remediationErrorTitle": "Conversion failed",
+    "noMaintainerTitle": "Skills without a maintainer",
+    "noMaintainerHint": "These Skills are namespace-owned and nobody maintains them. Assign a maintainer through handover before work continues.",
+    "noMaintainerEmpty": "No Skill is missing a maintainer.",
+    "noMaintainerLoading": "Loading…"
   },
   "namespaceEdit": {
     "editButton": "Edit",

@@ -2592,7 +2592,11 @@
     "remediationNoOwner": "无拥有者",
     "remediationSuccessTitle": "已转换",
     "remediationSuccessDescription": "该技能现归命名空间所有，暂无维护者。",
-    "remediationErrorTitle": "转换失败"
+    "remediationErrorTitle": "转换失败",
+    "noMaintainerTitle": "无维护者的技能",
+    "noMaintainerHint": "这些技能归命名空间所有但暂无维护者。通过交接指派维护者后才能继续维护。",
+    "noMaintainerEmpty": "没有缺少维护者的技能。",
+    "noMaintainerLoading": "正在加载…"
   },
   "namespaceEdit": {
     "editButton": "编辑",

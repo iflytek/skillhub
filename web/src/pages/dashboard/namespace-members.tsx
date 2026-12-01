@@ -8,6 +8,7 @@ import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-mem
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
 import { InvitationControls } from '@/features/namespace/invitation-controls'
 import { DepartedSkillRemediation } from '@/features/namespace/departed-skill-remediation'
+import { SkillsWithoutMaintainer } from '@/features/namespace/skills-without-maintainer'
 import { InvitationHistory } from '@/features/namespace/invitation-history'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
@@ -254,6 +255,22 @@ export function NamespaceMembersPage() {
             <TransferOwnershipDialog namespace={namespace} members={members}>
               <Button data-analytics-id="namespace.ownership.open" variant="outline">{t('members.transferOwnership')}</Button>
             </TransferOwnershipDialog>
+          ) : null}
+          {canManageMembers ? (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button data-analytics-id="namespace.maintainer.open" variant="outline">
+                  {t('members.noMaintainerTitle')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogTitle>{t('members.noMaintainerTitle')}</DialogTitle>
+                <DialogDescription className="break-words">
+                  {namespace.displayName} <span className="text-muted-foreground">@{slug}</span>
+                </DialogDescription>
+                <SkillsWithoutMaintainer slug={slug} />
+              </DialogContent>
+            </Dialog>
           ) : null}
           {canManageMembers ? (
             <Dialog>

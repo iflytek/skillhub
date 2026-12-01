@@ -2656,7 +2656,11 @@
     "remediationNoOwner": "нет владельца",
     "remediationSuccessTitle": "Преобразовано",
     "remediationSuccessDescription": "Skill теперь принадлежит пространству имён без сопровождающего.",
-    "remediationErrorTitle": "Не удалось преобразовать"
+    "remediationErrorTitle": "Не удалось преобразовать",
+    "noMaintainerTitle": "Skill без сопровождающего",
+    "noMaintainerHint": "Эти Skill принадлежат пространству имён, но никто их не сопровождает. Назначьте сопровождающего через передачу.",
+    "noMaintainerEmpty": "Нет Skill без сопровождающего.",
+    "noMaintainerLoading": "Загрузка…"
   },
   "namespaceEdit": {
     "editButton": "Редактировать",

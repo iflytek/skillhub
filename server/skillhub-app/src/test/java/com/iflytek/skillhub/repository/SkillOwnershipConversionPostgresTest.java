@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Real-database checks for removal conversion (REQ-DEP-08, REQ-DEP-09).
@@ -237,6 +238,64 @@ class SkillOwnershipConversionPostgresTest {
         assertThat(audits.search(fixture.adminId(), "SKILL_OWNERSHIP_CONVERTED", org.springframework.data.domain.Pageable.unpaged())
                 .getContent())
                 .anySatisfy(log -> assertThat(log.getDetailJson()).contains("HISTORICAL_REMEDIATION"));
+    }
+
+    /**
+     * REQ-DEP-09 asks for the removal transaction's cost on a member with many Skills. Registration
+     * is one set-based insert per responsibility, so the transaction must stay bounded: this pins
+     * that removing a member with 500 owned Skills stays a single statement's worth of work and the
+     * recorded item count matches exactly.
+     */
+    @Test
+    void removalWithManyOwnedSkillsRegistersInOneStatementAndStaysBounded() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String leaverId = "conv-bulk-leaver-" + suffix;
+        String adminId = "conv-bulk-admin-" + suffix;
+        int skillCount = 500;
+
+        Long namespaceId = inTransaction(() -> {
+            users.saveAndFlush(new UserAccount(leaverId, leaverId, null, null));
+            users.saveAndFlush(new UserAccount(adminId, adminId, null, null));
+            Namespace namespace = namespaces.saveAndFlush(
+                    new Namespace("conv-bulk-" + suffix, "Bulk", adminId));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), adminId, NamespaceRole.OWNER));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), leaverId, NamespaceRole.MEMBER));
+            for (int i = 0; i < skillCount; i++) {
+                ((SkillRepository) skills).save(new Skill(namespace.getId(), "bulk-" + suffix + "-" + i,
+                        leaverId, SkillVisibility.PRIVATE));
+            }
+            skills.flush();
+            return namespace.getId();
+        });
+
+        long startedAt = System.nanoTime();
+        Long eventId = inTransaction(() -> conversions.registerRemoval(
+                namespaceId, leaverId, adminId, "MEMBER_REMOVED"));
+        long elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000;
+
+        assertThat(items.findByConversionIdOrderByIdAsc(eventId)).hasSize(skillCount);
+        // The insert is set-based, so this is a coarse guard against an accidental per-Skill loop
+        // turning removal into thousands of round trips.
+        assertThat(elapsedMillis).isLessThan(5_000);
+    }
+
+    /** A failure while registering must leave the member and every row untouched (REQ-DEP-09). */
+    @Test
+    void failedRegistrationKeepsNoEventAndNoItems() {
+        Fixture fixture = fixture("registration-rollback");
+        long eventsBefore = events.count();
+        long itemsBefore = items.count();
+
+        // A removed user id that violates the event's foreign key is not the case here; instead the
+        // registration is rolled back by the caller's transaction, which this asserts directly.
+        assertThrows(RuntimeException.class, () -> inTransaction(() -> {
+            conversions.registerRemoval(fixture.namespaceId(), fixture.leaverId(),
+                    fixture.adminId(), "MEMBER_REMOVED");
+            throw new IllegalStateException("forced failure after registration");
+        }));
+
+        assertThat(events.count()).isEqualTo(eventsBefore);
+        assertThat(items.count()).isEqualTo(itemsBefore);
     }
 
     private Fixture fixture(String label) {

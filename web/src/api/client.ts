@@ -1669,6 +1669,14 @@ export const namespaceApi = {
     )
   },
 
+  /** Namespace-owned Skills nobody maintains; they need a handover to get a maintainer (REQ-DEP-06). */
+  async skillsWithoutMaintainer(slug: string, page: number, size: number): Promise<DepartedSkillPage> {
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    return fetchJson<DepartedSkillPage>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/without-maintainer?${params}`,
+    )
+  },
+
   /** Explicitly converts one historical Skill; the server audits operator and reason. */
   async convertDepartedSkill(slug: string, skillId: number, reason: string): Promise<void> {
     await fetchJson<void>(

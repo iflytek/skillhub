@@ -2582,7 +2582,11 @@
     "remediationNoOwner": "소유자 없음",
     "remediationSuccessTitle": "변환됨",
     "remediationSuccessDescription": "이 Skill은 이제 유지 관리자 없이 네임스페이스 소유입니다.",
-    "remediationErrorTitle": "변환 실패"
+    "remediationErrorTitle": "변환 실패",
+    "noMaintainerTitle": "유지 관리자가 없는 Skill",
+    "noMaintainerHint": "이 Skill은 네임스페이스 소유이지만 유지 관리자가 없습니다. 작업을 계속하려면 인수인계로 유지 관리자를 지정하세요.",
+    "noMaintainerEmpty": "유지 관리자가 없는 Skill이 없습니다.",
+    "noMaintainerLoading": "불러오는 중…"
   },
   "namespaceEdit": {
     "editButton": "편집",
