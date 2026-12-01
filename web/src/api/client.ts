@@ -1453,6 +1453,41 @@ export const organizationDirectoryConnectionApi = {
   },
 }
 
+type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
+export type FeishuDirectorySource = components['schemas']['FeishuDirectorySource']
+export type FeishuDirectoryRun = components['schemas']['FeishuDirectoryRun']
+type FeishuDirectorySourceRequest = components['schemas']['FeishuDirectorySourceRequest']
+
+function directoryReconciliationPath(organizationId: string, connectionId?: string): string {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-reconciliation`
+  return connectionId ? `${base}/${encodeURIComponent(connectionId)}` : base
+}
+
+export const organizationDirectoryReconciliationApi = {
+  list(organizationId: string) {
+    return fetchJson<FeishuDirectoryIndex>(directoryReconciliationPath(organizationId))
+  },
+  create(organizationId: string, groupId: string) {
+    return postConnection<FeishuDirectorySource>(directoryReconciliationPath(organizationId), {
+      groupId,
+    } satisfies FeishuDirectorySourceRequest)
+  },
+  changeSource(organizationId: string, connectionId: string, action: 'test' | 'activate' | 'suspend') {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/${action}`)
+  },
+  runs(organizationId: string, connectionId: string) {
+    return fetchJson<FeishuDirectoryRun[]>(`${directoryReconciliationPath(organizationId, connectionId)}/runs`)
+  },
+  preview(organizationId: string, connectionId: string) {
+    return postConnection<FeishuDirectoryRun>(`${directoryReconciliationPath(organizationId, connectionId)}/preview`)
+  },
+  apply(organizationId: string, connectionId: string, runId: string) {
+    return postConnection<FeishuDirectoryRun>(
+      `${directoryReconciliationPath(organizationId, connectionId)}/runs/${encodeURIComponent(runId)}/apply`,
+    )
+  },
+}
+
 export const namespaceApi = {
   async invitationHistory(slug: string, page = 0, size = 10): Promise<NamespaceInvitationHistoryPage> {
     const params = new URLSearchParams({ page: String(page), size: String(size) })

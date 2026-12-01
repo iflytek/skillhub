@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
@@ -31,7 +32,7 @@ class DirectoryScimAppServiceTest {
     private final DirectoryScimAppService service = new DirectoryScimAppService(
             connections, memberships, audit, requestIds,
             Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC),
-            new DirectoryProvisioningProperties(), new ObjectMapper());
+            new DirectoryProvisioningProperties(), new ObjectMapper(), mock(DirectoryGroupRepository.class));
 
     private DirectoryConnection connection;
 
@@ -42,6 +43,7 @@ class DirectoryScimAppServiceTest {
                 Instant.parse("2026-11-26T00:00:00Z"));
         connection.activate(Instant.parse("2026-11-26T00:00:01Z"));
         when(connections.requireActiveScimConnection("org-1", connection.getId())).thenReturn(connection);
+        when(connections.lockActiveScimConnection("org-1", connection.getId())).thenReturn(connection);
         when(requestIds.current()).thenReturn("request-1");
     }
 

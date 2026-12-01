@@ -25,6 +25,25 @@ class DirectoryConnectionTest {
     }
 
     @Test
+    void feishuConnectionCannotAuthenticateOrRotateAScimBearer() {
+        DirectoryConnection connection = DirectoryConnection.createFeishu("org-1", "admin", NOW);
+
+        assertThat(connection.getProtocol()).isEqualTo(DirectoryConnectionProtocol.FEISHU);
+        assertThat(connection.getStatus()).isEqualTo(DirectoryConnectionStatus.DRAFT);
+        assertThat(connection.getSecretHash()).isNull();
+        assertThat(connection.getTokenHint()).isNull();
+        assertThat(connection.getSecretVersion()).isZero();
+
+        connection.activate(NOW.plusSeconds(1));
+
+        assertThat(connection.acceptsSecret("a".repeat(64))).isFalse();
+        assertThat(connection.acceptsSecret(null)).isFalse();
+        assertThatThrownBy(() -> connection.rotateSecret("a".repeat(64), "token1234", NOW.plusSeconds(2)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(connection.getSecretVersion()).isZero();
+    }
+
+    @Test
     void suspendAndDisableRejectFurtherRequests() {
         DirectoryConnection connection = DirectoryConnection.create(
                 "org-1", "admin", "a".repeat(64), "token1234", NOW);

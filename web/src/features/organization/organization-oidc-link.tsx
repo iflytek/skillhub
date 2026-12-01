@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 interface OrganizationOidcLinkProps {
   viewerId: string
+  hasLinkedOidc?: boolean
   organizationId: string
   organizationName: string
 }
@@ -25,20 +26,21 @@ function readAuthorizationUrl(value: unknown): URL {
   return url
 }
 
-export function OrganizationOidcLink({ viewerId, organizationId, organizationName }: OrganizationOidcLinkProps) {
+export function OrganizationOidcLink({ viewerId, organizationId, organizationName, hasLinkedOidc }: OrganizationOidcLinkProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const action = hasLinkedOidc ? 'organizationOidcLink.openAnother' : 'organizationOidcLink.open'
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={t('organizationOidcLink.openFor', { organizationName })}>
-          {t('organizationOidcLink.open')}
+        <Button variant="outline" size="sm" aria-label={t(hasLinkedOidc ? 'organizationOidcLink.openAnotherFor' : 'organizationOidcLink.openFor', { organizationName })}>
+          {t(action)}
         </Button>
       </DialogTrigger>
       <DialogContent hideClose>
         <DialogHeader>
-          <DialogTitle>{t('organizationOidcLink.open')}</DialogTitle>
+          <DialogTitle>{t(action)}</DialogTitle>
           <DialogDescription className="break-words">
             {t('organizationOidcLink.description', { organizationName })}
           </DialogDescription>

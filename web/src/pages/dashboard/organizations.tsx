@@ -1,19 +1,20 @@
 import { Link, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, ChevronRight, UserPlus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ArrowLeft, Building2, ChevronRight, KeyRound, UserPlus, Users, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationRole } from '@/api/client'
+import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
+import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
-import { OrganizationDirectoryConnections } from '@/features/organization/organization-directory-connections'
+import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
 import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { Pagination } from '@/shared/components/pagination'
 import { toast } from '@/shared/lib/toast'
-import { Button } from '@/shared/ui/button'
+import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
@@ -77,6 +78,8 @@ export function OrganizationsPage() {
       ) : null}
       <div className="grid items-start gap-3 xl:grid-cols-2">
         {organizations?.items.map((organization) => {
+          const canViewDetails = organization.permissions?.canViewLoginConnections
+            || organization.permissions?.canViewDirectoryConnections
           return (
             <Card key={organization.id} className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border/70 bg-muted text-muted-foreground">
@@ -88,25 +91,32 @@ export function OrganizationsPage() {
                   <p className="mt-0.5 break-words text-xs text-muted-foreground">{organization.slug}</p>
                 ) : null}
               </div>
+              {oidcEnabled && organization.hasLinkedOidc === true ? (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                  {t('organizationOidcLink.bound')}
+                </span>
+              ) : null}
               {oidcEnabled && viewerId && organization.id && organization.canSelfLinkOidc === true ? (
                 <OrganizationOidcLink
                   key={viewerId}
                   viewerId={viewerId}
+                  hasLinkedOidc={organization.hasLinkedOidc === true}
                   organizationId={organization.id}
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />
               ) : null}
-              {organization.id && (organization.permissions?.canViewMembers || organization.permissions?.canViewLoginConnections) ? (
+              {organization.id && (organization.permissions?.canViewMembers || canViewDetails) ? (
                 <Link
                   to="/dashboard/organizations/$organizationId"
                   params={{ organizationId: organization.id }}
-                  aria-label={t(organization.permissions.canViewLoginConnections
+                  search={canViewDetails ? {} : { section: 'members' }}
+                  aria-label={t(canViewDetails
                     ? 'organizationConnections.viewOrganization' : 'organizations.viewOrganizationMembers', {
                     name: organization.displayName || organization.slug,
                   })}
                   className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {t(organization.permissions.canViewLoginConnections ? 'organizationConnections.view' : 'organizations.viewMembers')}
+                  {t(canViewDetails ? 'organizationConnections.view' : 'organizations.viewMembers')}
                   <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 </Link>
               ) : null}
@@ -121,15 +131,153 @@ export function OrganizationsPage() {
   )
 }
 
+const organizationRoute = '/dashboard/organizations/$organizationId' as const
+const organizationSections = [
+  { value: 'members', label: 'organizations.members', icon: Users },
+  { value: 'identity', label: 'organizations.identityAccess', icon: KeyRound },
+] as const
+
+type OrganizationScope = { viewerId: string; organizationId: string }
+
 export function OrganizationMembersPage() {
-  const { organizationId } = useParams({ from: '/dashboard/organizations/$organizationId' })
-  const { user } = useRouteContext({ from: '/dashboard/organizations/$organizationId' })
+  const { organizationId } = useParams({ from: organizationRoute })
+  const { section, view } = useSearch({ from: organizationRoute })
+  const { user } = useRouteContext({ from: organizationRoute })
   const viewerId = useOrganizationViewerId(user?.userId)
   if (!viewerId) return null
-  return <OrganizationMembers key={JSON.stringify([viewerId, organizationId])} viewerId={viewerId} organizationId={organizationId} />
+  return <OrganizationDetailPage key={JSON.stringify([viewerId, organizationId])}
+    viewerId={viewerId} organizationId={organizationId} section={section} view={view} />
 }
 
-function OrganizationMembers({ viewerId, organizationId }: { viewerId: string; organizationId: string }) {
+function OrganizationDetailPage({ viewerId, organizationId, section, view }: OrganizationScope & OrganizationDetailSearch) {
+  const { t } = useTranslation()
+  const detail = useQuery({
+    queryKey: ['organizations', viewerId, 'detail', organizationId],
+    queryFn: () => organizationApi.get(organizationId),
+    refetchOnWindowFocus: true,
+  })
+  const organization = detail.error ? undefined : detail.data
+  const permissions = organization?.permissions
+  const canViewLogin = permissions?.canViewLoginConnections === true
+  const canViewDirectory = permissions?.canViewDirectoryConnections === true
+  const canViewIdentity = canViewLogin || canViewDirectory
+  const visibleSections = organizationSections.filter((item) => item.value === 'identity'
+    ? canViewIdentity
+    : permissions?.canViewMembers === true)
+  const showFeishuHistory = view === 'feishu-history'
+  const canViewSection = section === 'identity'
+    ? view === 'login' ? canViewLogin : view ? canViewDirectory : canViewIdentity
+    : visibleSections.some((item) => item.value === section)
+  const loginConnections = useRef<HTMLDivElement>(null)
+  const directorySources = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (section !== 'identity' || !canViewSection) return
+    const target = view === 'login' ? loginConnections.current : view === 'directory' ? directorySources.current : null
+    target?.querySelector('h2')?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'start' })
+  }, [section, view, canViewSection])
+
+  const navClass = 'inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground'
+
+  return (
+    <div className={APP_SHELL_PAGE_CLASS_NAME}>
+      <div className="space-y-3">
+        <Link to="/dashboard/organizations" className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t('organizations.title')}
+        </Link>
+        <DashboardPageHeader
+          title={organization?.displayName || organization?.slug || t('organizationConnections.view')}
+          subtitle={organization?.slug !== organization?.displayName ? organization?.slug : undefined}
+        />
+      </div>
+      {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
+      {detail.error ? (
+        <Card className="flex flex-wrap items-center gap-3 p-4">
+          <p role="alert" className="min-w-0 break-words text-sm text-destructive">{detail.error.message}</p>
+          <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
+        </Card>
+      ) : null}
+      {organization ? (
+        <>
+          <nav aria-label={t('organizations.sectionNavigation')} className="flex flex-wrap gap-1 border-b border-border pb-2">
+            <Link to={organizationRoute} params={{ organizationId }} search={{}}
+              activeOptions={{ exact: true }} aria-current={section === undefined ? 'page' : undefined} className={navClass}>
+              {t('organizations.overview')}
+            </Link>
+            {visibleSections.map((item) => (
+              <Link key={item.value} to={organizationRoute} params={{ organizationId }}
+                search={{ section: item.value }} activeOptions={{ exact: true }}
+                aria-current={section === item.value ? 'page' : undefined} className={navClass}>
+                {t(item.label)}
+              </Link>
+            ))}
+          </nav>
+          {section && !canViewSection ? (
+            <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
+          ) : null}
+          {!section && visibleSections.length > 0 ? (
+            <Card>
+              <ul className="divide-y divide-border">
+                {visibleSections.map(({ value, label, icon: Icon }) => (
+                  <li key={value}>
+                    <Link to={organizationRoute} params={{ organizationId }} search={{ section: value }}
+                      className="flex min-h-12 items-center gap-3 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5">
+                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 break-words">{t(label)}</span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+          {!section && visibleSections.length === 0 ? (
+            <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
+          ) : null}
+          {canViewSection && section === 'members' ? (
+            <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} />
+          ) : null}
+          {canViewSection && section === 'identity' ? (
+            <div className="space-y-8">
+              {!showFeishuHistory && canViewLogin ? (
+                <div ref={loginConnections} className="scroll-mt-24">
+                  <OrganizationLoginConnections viewerId={viewerId} organizationId={organizationId}
+                    canManage={permissions?.canManageLoginConnections === true}
+                    canWriteSecret={permissions?.canRotateLoginSecrets === true} />
+                </div>
+              ) : null}
+              {canViewDirectory ? (
+                <div ref={directorySources} className="scroll-mt-24">
+                  <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
+                    canManage={permissions?.canManageDirectoryConnections === true}
+                    canRotateSecret={permissions?.canRotateDirectorySecrets === true}
+                    view={showFeishuHistory ? 'runs' : 'sources'}
+                    historyLink={
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'feishu-history' }}
+                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                        {t('organizations.directoryRuns')}
+                      </Link>
+                    }
+                    backToSourcesLink={
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'directory' }}
+                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        {t('organizations.backToDirectorySources')}
+                      </Link>
+                    } />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function OrganizationMembers({ viewerId, organizationId, organization }: OrganizationScope & { organization: OrganizationDetail }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
@@ -141,16 +289,9 @@ function OrganizationMembers({ viewerId, organizationId }: { viewerId: string; o
   const revokeTrigger = useRef<HTMLButtonElement | null>(null)
   const membersHeading = useRef<HTMLHeadingElement | null>(null)
   const organizationKey = ['organizations', viewerId, 'detail', organizationId] as const
-  const detail = useQuery({
-    queryKey: organizationKey,
-    queryFn: () => organizationApi.get(organizationId),
-    refetchOnWindowFocus: true,
-  })
-  const organization = detail.error ? undefined : detail.data
   const members = useQuery({
     queryKey: [...organizationKey, 'members', page],
     queryFn: () => organizationApi.members(organizationId, page, PAGE_SIZE),
-    enabled: !!organization?.permissions?.canViewMembers,
     refetchOnWindowFocus: true,
   })
   const memberPage = members.error ? undefined : members.data
@@ -182,9 +323,9 @@ function OrganizationMembers({ viewerId, organizationId }: { viewerId: string; o
     },
     onError: (error) => toast.error(t('organizations.failed'), error.message),
   })
-  const canManageMembers = !members.error && organization?.permissions?.canManageMembers === true
-  const canViewRoles = organization?.permissions?.canViewRoles === true
-  const canManageRoles = !members.error && organization?.roles?.includes('ORG_OWNER') === true
+  const canManageMembers = !members.error && organization.permissions?.canManageMembers === true
+  const canViewRoles = organization.permissions?.canViewRoles === true
+  const canManageRoles = !members.error && organization.roles?.includes('ORG_OWNER') === true
   const visibleEditor = editor?.kind === 'add' ? (canManageMembers ? editor : null) : (canManageRoles ? editor : null)
   const isAdding = visibleEditor?.kind === 'add'
   const editorMutation = isAdding ? add : grant
@@ -205,119 +346,90 @@ function OrganizationMembers({ viewerId, organizationId }: { viewerId: string; o
   }
 
   return (
-    <div className={`${APP_SHELL_PAGE_CLASS_NAME} space-y-6`}>
-      <div className="space-y-3">
-        <Link to="/dashboard/organizations" className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {t('organizations.title')}
-        </Link>
-        <DashboardPageHeader
-          title={organization?.displayName || organization?.slug || t('organizations.members')}
-          subtitle={organization?.slug !== organization?.displayName ? organization?.slug : undefined}
-          actions={canManageMembers ? (
+    <div className="space-y-4">
+      <Card className="divide-y divide-border/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 ref={membersHeading} tabIndex={-1} className="text-base font-semibold">{t('organizations.members')}</h2>
+            {memberPage ? <span className="text-xs text-muted-foreground">{t('organizations.memberCount', { count: memberPage.total })}</span> : null}
+          </div>
+          {canManageMembers ? (
             <Button aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'add' }, event.currentTarget)}>
               <UserPlus className="size-4" aria-hidden="true" />
               {t('organizations.addMember')}
             </Button>
-          ) : undefined}
-        />
-      </div>
-      {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-      {detail.error ? (
-        <Card className="p-4">
-          <p role="alert" className="break-words text-sm text-destructive">{detail.error.message}</p>
-        </Card>
-      ) : null}
-      {organization && !organization.permissions?.canViewMembers && !organization.permissions?.canViewLoginConnections ? (
-        <Card className="p-5 text-sm text-muted-foreground">{t('organizations.noMemberAccess')}</Card>
-      ) : null}
-      {organization?.permissions?.canViewMembers ? (
-        <Card className="divide-y divide-border/60">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 sm:px-5">
-            <h2 ref={membersHeading} tabIndex={-1} className="text-base font-semibold">{t('organizations.members')}</h2>
-            {memberPage ? <span className="text-xs text-muted-foreground">{t('organizations.memberCount', { count: memberPage.total })}</span> : null}
+          ) : null}
+        </div>
+        {members.isPending ? <p role="status" className="p-5 text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
+        {members.error ? (
+          <div className="flex flex-wrap items-center gap-3 p-5">
+            <p role="alert" className="text-sm text-destructive">{members.error.message}</p>
+            <Button size="sm" variant="outline" onClick={() => void members.refetch()}>{t('organizations.retry')}</Button>
           </div>
-          {members.isPending ? <p role="status" className="p-5 text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-          {members.error ? (
-            <div className="flex flex-wrap items-center gap-3 p-5">
-              <p role="alert" className="text-sm text-destructive">{members.error.message}</p>
-              <Button size="sm" variant="outline" onClick={() => void members.refetch()}>{t('organizations.retry')}</Button>
-            </div>
-          ) : null}
-          {!members.isPending && !members.error && !memberPage?.items.length ? (
-            <p className="p-5 text-sm text-muted-foreground">{t('organizations.noMembers')}</p>
-          ) : null}
-          {memberPage?.items.length ? (
-            <ul className="divide-y divide-border/60">
-              {memberPage.items.map((member) => {
-                const name = member.displayName || member.userId || t('organizations.unnamedMember')
-                const secondaryLabel = member.userId
-                const targetUserId = member.userId
-                const roles = member.roles ?? []
-                const availableRoles = DELEGABLE_ROLES.filter((item) => !roles.some((binding) => binding.role === item))
-                return (
-                  <li key={member.id} className={`grid items-center gap-2.5 px-4 py-3 sm:px-5 lg:gap-4 ${canViewRoles ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_auto]'}`}>
-                    <div className="min-w-0">
-                      <p className="break-words text-sm font-medium">{name}</p>
-                      {secondaryLabel && secondaryLabel !== name ? (
-                        <p className="mt-0.5 break-words text-xs text-muted-foreground">{secondaryLabel}</p>
-                      ) : null}
-                      {member.status && member.status !== 'ACTIVE' ? (
-                        <p className="mt-0.5 text-xs text-muted-foreground">{t(`organizations.memberStatus.${member.status}`, { defaultValue: member.status })}</p>
-                      ) : null}
-                    </div>
-                    {canViewRoles ? <div className="flex flex-wrap gap-1.5">
-                      {roles.length ? roles.map((binding) => {
-                        const roleName = t(`organizations.roles.${binding.role}`)
-                        return (
-                          <span key={binding.id} className="inline-flex min-h-6 max-w-full items-center gap-0.5 rounded-md border border-border/70 bg-muted/50 px-2 text-xs leading-5">
-                            <span className="min-w-0 break-words">{roleName}</span>
-                            {canManageRoles && binding.id ? (
-                              <Button size="xs" variant="ghost" type="button"
-                                className="-mr-1.5 w-6 shrink-0 px-0 text-muted-foreground hover:text-destructive"
-                                aria-haspopup="dialog"
-                                aria-label={t('organizations.revokeRole', { name, role: roleName })}
-                                onClick={(event) => {
-                                  if (!binding.id) return
-                                  revokeTrigger.current = event.currentTarget
-                                  setPendingRevoke({ id: binding.id, name, role: roleName })
-                                }}
-                              >
-                                <X className="size-3" aria-hidden="true" />
-                              </Button>
-                            ) : null}
-                          </span>
-                        )
-                      }) : <span className="text-xs text-muted-foreground">{t('organizations.noRoles')}</span>}
-                    </div> : null}
-                    {canManageRoles && targetUserId && member.status === 'ACTIVE' && availableRoles.length ? (
-                      <Button size="sm" variant="outline" className="justify-self-start"
-                        aria-label={t('organizations.grantMemberRole', { name })}
-                        aria-haspopup="dialog"
-                        onClick={(event) => openEditor({ kind: 'grant', userId: targetUserId, name, availableRoles }, event.currentTarget)}
-                      >
-                        {t('organizations.grantRole')}
-                      </Button>
+        ) : null}
+        {!members.isPending && !members.error && !memberPage?.items.length ? (
+          <p className="p-5 text-sm text-muted-foreground">{t('organizations.noMembers')}</p>
+        ) : null}
+        {memberPage?.items.length ? (
+          <ul className="divide-y divide-border/60">
+            {memberPage.items.map((member) => {
+              const name = member.displayName || member.userId || t('organizations.unnamedMember')
+              const secondaryLabel = member.userId
+              const targetUserId = member.userId
+              const roles = member.roles ?? []
+              const availableRoles = DELEGABLE_ROLES.filter((item) => !roles.some((binding) => binding.role === item))
+              return (
+                <li key={member.id} className={`grid items-center gap-2.5 px-4 py-3 sm:px-5 lg:gap-4 ${canViewRoles ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_auto]'}`}>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-medium">{name}</p>
+                    {secondaryLabel && secondaryLabel !== name ? (
+                      <p className="mt-0.5 break-words text-xs text-muted-foreground">{secondaryLabel}</p>
                     ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : null}
-        </Card>
-      ) : null}
-      {memberPage && organization?.permissions?.canViewMembers && memberPage.total > PAGE_SIZE ? (
+                    {member.status && member.status !== 'ACTIVE' ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t(`organizations.memberStatus.${member.status}`, { defaultValue: member.status })}</p>
+                    ) : null}
+                  </div>
+                  {canViewRoles ? <div className="flex flex-wrap gap-1.5">
+                    {roles.length ? roles.map((binding) => {
+                      const roleName = t(`organizations.roles.${binding.role}`)
+                      return (
+                        <span key={binding.id} className="inline-flex min-h-6 max-w-full items-center gap-0.5 rounded-md border border-border/70 bg-muted/50 px-2 text-xs leading-5">
+                          <span className="min-w-0 break-words">{roleName}</span>
+                          {canManageRoles && binding.id ? (
+                            <Button size="xs" variant="ghost" type="button"
+                              className="-mr-1.5 w-6 shrink-0 px-0 text-muted-foreground hover:text-destructive"
+                              aria-haspopup="dialog"
+                              aria-label={t('organizations.revokeRole', { name, role: roleName })}
+                              onClick={(event) => {
+                                if (!binding.id) return
+                                revokeTrigger.current = event.currentTarget
+                                setPendingRevoke({ id: binding.id, name, role: roleName })
+                              }}
+                            >
+                              <X className="size-3" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </span>
+                      )
+                    }) : <span className="text-xs text-muted-foreground">{t('organizations.noRoles')}</span>}
+                  </div> : null}
+                  {canManageRoles && targetUserId && member.status === 'ACTIVE' && availableRoles.length ? (
+                    <Button size="sm" variant="outline" className="justify-self-start"
+                      aria-label={t('organizations.grantMemberRole', { name })}
+                      aria-haspopup="dialog"
+                      onClick={(event) => openEditor({ kind: 'grant', userId: targetUserId, name, availableRoles }, event.currentTarget)}
+                    >
+                      {t('organizations.grantRole')}
+                    </Button>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
+      </Card>
+      {memberPage && memberPage.total > PAGE_SIZE ? (
         <Pagination page={page} totalPages={Math.ceil(memberPage.total / PAGE_SIZE)} onPageChange={setPage} />
-      ) : null}
-      {organization?.permissions?.canViewLoginConnections ? (
-        <OrganizationLoginConnections viewerId={viewerId} organizationId={organizationId}
-          canManage={organization.permissions.canManageLoginConnections === true}
-          canWriteSecret={organization.permissions.canRotateLoginSecrets === true} />
-      ) : null}
-      {organization?.permissions?.canViewDirectoryConnections ? (
-        <OrganizationDirectoryConnections viewerId={viewerId} organizationId={organizationId}
-          canManage={organization.permissions.canManageDirectoryConnections === true}
-          canRotateSecret={organization.permissions.canRotateDirectorySecrets === true} />
       ) : null}
       <Dialog open={!!visibleEditor} onOpenChange={(open) => { if (!open && !editorMutation.isPending) setEditor(null) }}>
         <DialogContent hideClose={editorMutation.isPending} onCloseAutoFocus={(event) => restoreFocus(event, editorTrigger.current)}>

@@ -91,6 +91,17 @@ describe('OrganizationLoginConnections', () => {
     expect(api.get).not.toHaveBeenCalled()
   })
 
+  it('shows a retryable message if the server omits both configuration versions', async () => {
+    api.get.mockResolvedValueOnce({ id: fixture.id, displayName: fixture.displayName, status: 'ACTIVE' })
+    renderConnections(true, true)
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
+
+    expect(await screen.findByText('organizationConnections.revisionUnavailable')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'organizations.retry' }))
+    expect(await screen.findByText(fixture.latestRevision.issuer)).toBeTruthy()
+    expect(screen.queryByText('organizationConnections.revisionUnavailable')).toBeNull()
+  })
+
   it('pins credential input to the reviewed version and clears it when a write fails', async () => {
     api.writeSecret.mockRejectedValue(new Error('server accidentally echoes fake-secret'))
     renderConnections(false, true)

@@ -870,11 +870,10 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 - `scripts/verify-scanner.sh`
 - `docs/security-scanning.md`
 
-## 12 SCIM 2.0 用户目录
+## 12 SCIM 2.0 组织目录
 
 SCIM 是组织目录的 provisioning 接口，与 OIDC、OAuth、CAS、LDAP 登录连接分开配置。
-当前 P1 只支持 Users，不支持 Groups、部门树或 Namespace entitlement。Directory Connection
-默认关闭，并且必须同时满足 `SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true` 和组织 allowlist。
+支持同步 Users 和直接用户群组。Directory Connection 默认关闭，并且必须同时满足 `SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true` 和组织 allowlist。
 
 启用方式（仅用于隔离测试组织）：
 
@@ -883,15 +882,19 @@ export SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true
 export SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST=<test-organization-id>
 ```
 
-请求边界默认值如下，可按部署环境收紧，但不建议随意放大：
+使用发布版 Docker Compose 时，将上述变量写入 `.env.release`，并用部署时的 `--env-file` 参数加载。配置变更需重建 Server 容器才会生效。默认两项开关均关闭。
+
+### 12.1 SCIM Users
+
+请求边界默认值如下，可按部署环境收紧：
 
 | 配置 | 默认值 | 作用 |
 |---|---:|---|
-| `SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES` | `65536` | SCIM 写请求 Content-Length 上限 |
-| `SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH` | `256` | externalId、userName、资料字段长度上限 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES` | `65536` | SCIM 写请求字节上限。Users 校验 Content-Length，Groups 同时校验实际字节数 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH` | `256` | externalId、userName、群组显示名及资料字段的长度上限 |
 | `SKILLHUB_IDENTITY_DIRECTORY_MAX_FILTER_LENGTH` | `512` | filter 表达式长度上限 |
 | `SKILLHUB_IDENTITY_DIRECTORY_MAX_PATCH_OPERATIONS` | `32` | 单次 PATCH 操作数上限 |
-| `SKILLHUB_IDENTITY_DIRECTORY_MAX_PAGE_COUNT` | `100` | 单页最多返回用户数 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_PAGE_COUNT` | `100` | 单页最多返回的资源数 |
 | `SKILLHUB_IDENTITY_DIRECTORY_MAX_START_INDEX` | `10000` | 最大 SCIM 起始位置 |
 
 组织管理员在组织详情创建并激活 Directory Connection 后，复制 SCIM endpoint 和一次性
@@ -913,6 +916,46 @@ SCIM_TOKEN="<one-time-token>" \
 脚本覆盖 ServiceProviderConfig、Users create/list/filter/replay/replace/PATCH/deactivate，
 不会打印 token；验收完成后应暂停或禁用测试连接并清理临时组织和容器。该脚本是一次性
 SCIM 客户端 fixture，不代表已经完成 OIDC 登录或厂商通讯录接入。
+
+### 12.2 SCIM Groups 试点
+
+沿用 Users 的 SCIM base URL、组织 allowlist 和活跃目录连接。在部署配置中添加
+`SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=true` 后，已授权的目录客户端会在
+`/ResourceTypes` 和 `/Schemas` 看到 Group。该开关默认关闭。
+
+先同步 Users，再向 `/Groups` 提交群组。`members[].value` 使用 SkillHub 返回的 User ID。
+客户端可传稳定的 `externalId` 用于创建重试。群组可改名、同名查询及分页，客户端可用
+`excludedAttributes=members` 获取轻量列表，用 `count=0` 获取满足筛选条件的总数。
+更新和删除时回传 `ETag` 作为 `If-Match`，避免并发覆盖。
+
+`SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS` 默认 `1000`，支持 `1–1000`。Groups 写入同时
+受上表的请求体和 PATCH 操作数上限约束。请求没有 Content-Length 时仍按实际字节数限制。
+目录用户暂停时保留群组关系，Users DELETE 会清理该用户的群组关系并更新受影响的版本。
+关闭 Groups 开关可回退群组接口，已有群组仍保留，Users DELETE 继续清理成员关系。
+群组记录提供目录归属，Namespace 授权需要后续显式映射。
+
+本地使用隔离 PostgreSQL 和 Spring 测试有界验收，命令见
+[SCIM Groups OpenSpec](../openspec/changes/enterprise-identity-p2-scim-groups/README.md)。
+
+### 12.3 飞书目录对账试点
+
+使用飞书中国站企业自建应用，为一个普通通讯录用户组授予只读权限。组内仅支持直属用户，
+当前支持最多 100 人，应用的通讯录授权范围须显式包含该组。先在飞书后台发布应用权限，
+再为 SkillHub 服务配置以下变量。凭证由部署 secret 提供。飞书 OAuth 登录沿用自己的应用配置。
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED` | `false` | 开启飞书目录试点 |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID` | 空 | 唯一允许接入的 SkillHub 组织 ID |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID` | 空 | 飞书企业自建应用 ID |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET` | 空 | 飞书企业自建应用凭证 |
+
+身份管理员在组织详情添加用户组 ID。保存前验证实际读取权限。启用后点击「预览变更」，
+核对差异再点击「应用变更」。预览在 15 分钟后失效。范围变化或分页读取失败会保留原有数据，
+组员移出只清除该来源的组员关系。应用不授予 Namespace 权限。
+
+暂停来源或关闭试点开关可以停止对账并保留数据。数据库应用 V132 并创建飞书连接后，
+旧镜像可能无法读取 `FEISHU` 协议记录。回退试点应在支持 V132 的镜像上关闭开关。
 
 ## 13 数据迁移
 

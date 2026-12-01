@@ -138,8 +138,15 @@ spring:
 
 skillhub:
   identity:
+    feishu-directory:
+      enabled: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:false}
+      organization-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID:}
+      app-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID:}
+      app-secret: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET:}
     directory:
       enabled: ${SKILLHUB_IDENTITY_DIRECTORY_ENABLED:false}
+      groups-enabled: ${SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED:false}
+      max-group-members: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS:1000}
       organization-allowlist: ${SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST:}
       max-request-bytes: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES:65536}
       max-field-length: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH:256}

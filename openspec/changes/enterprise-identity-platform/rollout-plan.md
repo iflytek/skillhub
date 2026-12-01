@@ -385,8 +385,8 @@ LDAP 可能同时被用作“用户输入企业密码直接登录”和“后台
 
 ### P2：Group 与组织关系同步
 
-- 同步 Group、成员关系和删除/停用语义。
-- 定义全量调和、增量事件、游标、水位和冲突处理。
+- P2-A 先交付入站 SCIM Groups、直接用户成员及删除和停用语义，详见 [P2-A 方案](../enterprise-identity-p2-scim-groups/proposal.md)。
+- P2-B 首个来源为飞书企业通讯录，用普通用户组和直接用户成员验证完整分页、差异预览、确认应用与历史。后续按真实来源契约设计事件和增量。详见 [P2-B 方案](../enterprise-identity-p2b-directory-reconciliation/proposal.md)。
 - 手工 Membership 与目录 Membership 不互相覆盖。
 
 ### P3：Namespace entitlement 投影
@@ -395,7 +395,7 @@ LDAP 可能同时被用作“用户输入企业密码直接登录”和“后台
 - 使用 source-aware grant，删除目录来源时不误删手工授权。
 - 提供 dry-run、差异预览、审计和可恢复撤权。
 
-厂商连接器按需建立在 P1/P2 之后。钉钉、飞书、企业微信或 LDAP Directory 的数据模型差异由各自 Adapter 吸收，不能把厂商字段直接扩散到 Platform Account、Organization 或 Namespace 核心模型。
+飞书试点之外的厂商连接器按需建立在 P1/P2 之后。钉钉、企业微信或 LDAP Directory 的数据模型差异由各自 Adapter 吸收，不能把厂商字段直接扩散到 Platform Account、Organization 或 Namespace 核心模型。
 
 ## 10. 人工评审需要确认的决定
 
