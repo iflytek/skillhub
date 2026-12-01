@@ -146,7 +146,7 @@ class SkillHandoverServiceTest {
     @Test
     void acceptConvertsTheSkillAndRecordsTheDecision() {
         SkillHandoverRequest request = pendingRequest();
-        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
         when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
 
         service.accept(1L, RECIPIENT);
@@ -162,7 +162,7 @@ class SkillHandoverServiceTest {
     void acceptInvalidatesARequestWhoseOwnershipSnapshotIsStale() {
         SkillHandoverRequest request = pendingRequest();
         setField(skill, "ownershipRevision", 4);
-        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
         when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
 
         assertThrows(DomainConflictException.class, () -> service.accept(1L, RECIPIENT));
@@ -176,13 +176,19 @@ class SkillHandoverServiceTest {
     void aDecidedRequestCannotBeAcceptedAgain() {
         SkillHandoverRequest request = pendingRequest();
         request.accept(RECIPIENT, Instant.parse("2026-12-01T00:01:00Z"));
-        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
         when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
 
         assertThrows(DomainConflictException.class, () -> service.accept(1L, RECIPIENT));
         assertEquals(SkillOwnershipType.USER, skill.getOwnershipType());
         assertEquals(OWNER, skill.getOwnerId());
         assertEquals(3, skill.getOwnershipRevision());
+    }
+
+    private static com.iflytek.skillhub.domain.skill.handover.SkillHandoverRouting routing(
+            SkillHandoverRequest request) {
+        return new com.iflytek.skillhub.domain.skill.handover.SkillHandoverRouting(
+                request.getNamespaceId(), request.getFromOwnerId(), request.getFromMaintainerId());
     }
 
     @Test
@@ -205,7 +211,7 @@ class SkillHandoverServiceTest {
     @Test
     void acceptWritesAuditAndPublishesAfterTheDecision() {
         SkillHandoverRequest request = pendingRequest();
-        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
         when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
 
         service.accept(1L, RECIPIENT);

@@ -20,6 +20,10 @@ public interface SkillHandoverRequestJpaRepository extends JpaRepository<SkillHa
     @Query("select r from SkillHandoverRequest r where r.id = :id")
     Optional<SkillHandoverRequest> findLockedById(@Param("id") Long id);
 
+    @Query("select new com.iflytek.skillhub.domain.skill.handover.SkillHandoverRouting(r.namespaceId, r.fromOwnerId, r.fromMaintainerId) "
+            + "from SkillHandoverRequest r where r.id = :id")
+    Optional<com.iflytek.skillhub.domain.skill.handover.SkillHandoverRouting> findRoutingById(@Param("id") Long id);
+
     Optional<SkillHandoverRequest> findBySkillIdAndStatus(Long skillId, SkillHandoverStatus status);
 
     List<SkillHandoverRequest> findByToUserIdAndStatus(String toUserId, SkillHandoverStatus status);

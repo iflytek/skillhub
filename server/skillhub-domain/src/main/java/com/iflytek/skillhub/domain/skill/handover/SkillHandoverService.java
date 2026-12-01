@@ -137,10 +137,10 @@ public class SkillHandoverService {
 
     @Transactional(noRollbackFor = DomainConflictException.class)
     public SkillHandoverRequest accept(Long requestId, String recipientId) {
-        SkillHandoverRequest preview = requestRepository.findById(requestId)
+        SkillHandoverRouting routing = requestRepository.findRoutingById(requestId)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.handover.request.notFound", requestId));
-        lockUsers(java.util.Arrays.asList(recipientId, preview.getFromOwnerId(), preview.getFromMaintainerId()));
-        Namespace namespace = lockActiveNamespace(preview.getNamespaceId());
+        lockUsers(java.util.Arrays.asList(recipientId, routing.fromOwnerId(), routing.fromMaintainerId()));
+        Namespace namespace = lockActiveNamespace(routing.namespaceId());
         SkillHandoverRequest request = lockRequest(requestId);
         Skill skill = lockSkill(request.getSkillId());
         Instant now = Instant.now(clock);

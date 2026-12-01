@@ -34,6 +34,11 @@ public class JpaSkillHandoverRequestRepositoryAdapter implements SkillHandoverRe
     }
 
     @Override
+    public Optional<com.iflytek.skillhub.domain.skill.handover.SkillHandoverRouting> findRoutingById(Long id) {
+        return delegate.findRoutingById(id);
+    }
+
+    @Override
     public Optional<SkillHandoverRequest> findLockedById(Long id) {
         return delegate.findLockedById(id);
     }

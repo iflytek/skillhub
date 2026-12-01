@@ -17,6 +17,9 @@ public interface SkillHandoverRequestRepository {
 
     Optional<SkillHandoverRequest> findById(Long id);
 
+    /** Routing fields for a decision, without loading the entity into the persistence context. */
+    Optional<SkillHandoverRouting> findRoutingById(Long id);
+
     /** Loads the request with a write lock so a second decision waits for the first to commit. */
     Optional<SkillHandoverRequest> findLockedById(Long id);
 
