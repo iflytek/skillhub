@@ -278,15 +278,18 @@ class SkillHandoverConcurrencyPostgresTest {
 
         Skill skill = reload(fixture.skillId());
         SkillHandoverRequest request = requests.findById(fixture.requestId()).orElseThrow();
-        // Responsibility is a single value: either the recipient holds it, or the conversion moved
-        // the Skill to namespace ownership. Never both, and never neither.
-        boolean recipientHoldsIt = fixture.recipientId().equals(skill.getMaintainerId());
-        boolean namespaceOwnsIt = skill.getOwnershipType() == SkillOwnershipType.NAMESPACE;
-        assertThat(recipientHoldsIt || namespaceOwnsIt).isTrue();
+        // Exactly one path may own the outcome, and the Skill must agree with it. An accepted
+        // request must have moved responsibility to the recipient; an invalidated one must not
+        // have, so the recorded conversion keeps the Skill for the namespace instead.
         assertThat(request.getStatus()).isIn(
                 SkillHandoverStatus.ACCEPTED, SkillHandoverStatus.INVALIDATED);
-        if (request.getStatus() == SkillHandoverStatus.INVALIDATED) {
-            assertThat(accepted.get()).isZero();
+        assertThat(accepted.get()).isEqualTo(request.getStatus() == SkillHandoverStatus.ACCEPTED ? 1 : 0);
+        if (request.getStatus() == SkillHandoverStatus.ACCEPTED) {
+            assertThat(skill.getOwnershipType()).isEqualTo(SkillOwnershipType.NAMESPACE);
+            assertThat(skill.getMaintainerId()).isEqualTo(fixture.recipientId());
+            assertThat(skill.getOwnershipRevision()).isEqualTo(1);
+        } else {
+            assertThat(skill.getMaintainerId()).isNotEqualTo(fixture.recipientId());
         }
     }
 
