@@ -15,8 +15,8 @@ const effects = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, search }: { children: React.ReactNode; to: string; search: Record<string, string> }) => (
-    <a href={`${to}?${new URLSearchParams(search)}`}>{children}</a>
+  Link: ({ children, to, search }: { children: React.ReactNode; to: string; search?: Record<string, string> }) => (
+    <a href={search ? `${to}?${new URLSearchParams(search)}` : to}>{children}</a>
   ),
   useSearch: () => ({ attempt: effects.attempt }),
 }))
@@ -39,7 +39,7 @@ vi.mock('@/shared/lib/base-path', () => ({
 import { OrganizationLoginConfirmationPage } from './organization-login-confirmation'
 
 const i18n = createInstance()
-const confirmation = { organizationName: 'Nebula', accountName: 'Alice Example' } satisfies EnterpriseLoginConfirmation
+const confirmation = { organizationName: 'Nebula', accountName: 'Alice Example', linking: false } satisfies EnterpriseLoginConfirmation
 const attempt = `a${'a'.repeat(43)}`
 let client: QueryClient
 
@@ -93,7 +93,7 @@ describe('organization login confirmation', () => {
     expect(screen.getByRole('status').textContent).toBe('Loading...')
     expect(screen.queryByRole('button', { name: 'Continue sign-in' })).toBeNull()
 
-    await act(async () => { resolve({ organizationName: 'Nebula', accountName: null }) })
+    await act(async () => { resolve({ ...confirmation, accountName: null }) })
     expect(await screen.findByText('Account name unavailable')).toBeTruthy()
   })
 
@@ -108,6 +108,48 @@ describe('organization login confirmation', () => {
     fireEvent.click(await screen.findByRole('button', { name: label }))
     await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${redirectTo}`))
     expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, choice)
+  })
+
+  it('confirms binding distinctly from signing in and follows the binding result', async () => {
+    effects.load.mockResolvedValue({ ...confirmation, linking: true })
+    effects.submit.mockResolvedValue({ redirectTo: '/dashboard/organizations?oidcLink=linked' })
+    renderConfirmation()
+
+    expect(await screen.findByRole('heading', { name: 'Link organization account' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Continue sign-in' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm link' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/dashboard/organizations?oidcLink=linked'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, 'continue')
+  })
+
+  it('returns an expired binding attempt to My organizations before receiving confirmation data', async () => {
+    effects.attempt = `b${'a'.repeat(43)}`
+    effects.load.mockRejectedValue(new Error('expired attempt'))
+    renderConfirmation()
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not link this account/)
+    expect(screen.getByRole('heading', { name: 'Link organization account' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to My organizations' }).getAttribute('href')).toBe('/dashboard/organizations')
+    expect(effects.submit).not.toHaveBeenCalled()
+  })
+
+  it('uses the server-provided mode for a successful confirmation response', async () => {
+    effects.attempt = `b${'a'.repeat(43)}`
+    renderConfirmation()
+
+    expect(await screen.findByRole('button', { name: 'Continue sign-in' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Confirm link' })).toBeNull()
+  })
+
+  it('returns to My organizations after a binding error', async () => {
+    effects.load.mockResolvedValue({ ...confirmation, linking: true })
+    effects.submit.mockRejectedValue(new Error('sensitive provider error'))
+    renderConfirmation()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm link' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByText('sensitive provider error')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to My organizations' }).getAttribute('href')).toBe('/dashboard/organizations')
   })
 
   it('disables competing actions and submits once while continuation is pending', async () => {

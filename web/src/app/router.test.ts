@@ -68,11 +68,27 @@ describe('router', () => {
     const route = router.routesById['/login/organization-confirmation']
     const validate = route.options.validateSearch
     if (typeof validate !== 'function') throw new Error('Expected a search validator')
-    const attempt = `a${'0'.repeat(43)}`
+    const opaqueSuffix = '0'.repeat(43)
+    const loginAttempt = `a${opaqueSuffix}`
+    const linkAttempt = `b${opaqueSuffix}`
 
-    expect(validate({ attempt, accountName: 'forged' })).toEqual({ attempt })
+    expect(validate({ attempt: loginAttempt, accountName: 'forged' })).toEqual({ attempt: loginAttempt })
+    expect(validate({ attempt: linkAttempt, linking: false })).toEqual({ attempt: linkAttempt })
+    expect(validate({ attempt: `c${opaqueSuffix}` })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: linkAttempt + '0' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: linkAttempt + '\n' })).toEqual({ attempt: undefined })
     expect(validate({ attempt: '../other' })).toEqual({ attempt: undefined })
-    expect(validate({ attempt: ['a', 'b'] })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: [loginAttempt, linkAttempt] })).toEqual({ attempt: undefined })
+  })
+
+  it('only accepts known OIDC link result notices on My organizations', () => {
+    const validate = router.routesById['/dashboard/organizations'].options.validateSearch
+    if (typeof validate !== 'function') throw new Error('Expected a search validator')
+
+    expect(validate({ oidcLink: 'linked' })).toEqual({ oidcLink: 'linked' })
+    expect(validate({ oidcLink: 'restart' })).toEqual({ oidcLink: 'restart' })
+    expect(validate({ oidcLink: 'unavailable' })).toEqual({ oidcLink: 'unavailable' })
+    expect(validate({ oidcLink: ['linked'], error: 'internal details' })).toEqual({ oidcLink: undefined })
   })
 
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {

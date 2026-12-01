@@ -1308,6 +1308,26 @@ type ConnectionCredential = components['schemas']['LoginConnectionSecretRequest'
 type ConnectionProbe = components['schemas']['LoginConnectionTestResponse']
 type ConnectionConfirmation = components['schemas']['ConfirmedConnectionActionRequest']
 
+export const organizationOidcLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
 export const organizationApi = {
   list(page = 0, size = 20) {
     return fetchJson<PagedResponse<OrganizationSummary>>(`/api/v1/organizations?page=${page}&size=${size}`)

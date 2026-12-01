@@ -6,12 +6,14 @@ import com.iflytek.skillhub.auth.federation.core.EnterpriseIdentitySecurityEvent
 import com.iflytek.skillhub.auth.federation.core.EnterpriseIdentitySecurityEventType;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationCandidates;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicy;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationTarget;
 import com.iflytek.skillhub.auth.federation.core.IdentityLoginResolution;
+import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.federation.core.VerifiedEmail;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
@@ -37,6 +39,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -126,8 +129,28 @@ public class EnterpriseIdentityAssociationService {
             IdentityCorrelationPolicySettings policySettings,
             Runnable checkAuthority
     ) {
-        Objects.requireNonNull(assertion, "assertion must not be null");
         Objects.requireNonNull(policySettings, "policySettings must not be null");
+        return Objects.requireNonNull(withAssociationRetry(assertion, checkAuthority,
+                () -> associateInTransaction(assertion, policySettings)), "association result must not be null");
+    }
+
+    /** Binds a verified OIDC subject to the employee who already proved ownership of their account. */
+    public void linkVerifiedActor(
+            IdentityAssertion assertion, String actorUserId, String membershipId,
+            long expectedMembershipAuthorityVersion, Instant proofExpiresAt, Runnable checkAuthority
+    ) {
+        Objects.requireNonNull(actorUserId, "actorUserId must not be null");
+        Objects.requireNonNull(membershipId, "membershipId must not be null");
+        Objects.requireNonNull(proofExpiresAt, "proofExpiresAt must not be null");
+        withAssociationRetry(assertion, checkAuthority, () -> {
+            linkActorInTransaction(assertion, actorUserId, membershipId, expectedMembershipAuthorityVersion,
+                    proofExpiresAt);
+            return null;
+        });
+    }
+
+    private <T> T withAssociationRetry(IdentityAssertion assertion, Runnable checkAuthority, Supplier<T> associate) {
+        Objects.requireNonNull(assertion, "assertion must not be null");
         Objects.requireNonNull(checkAuthority, "checkAuthority must not be null");
         if (assertion.organizationId().isEmpty()) {
             throw new EnterpriseIdentityAssociationException(
@@ -139,11 +162,10 @@ public class EnterpriseIdentityAssociationService {
             RuntimeException lastConflict = null;
             for (int attempt = 1; attempt <= MAX_ASSOCIATION_ATTEMPTS; attempt++) {
                 try {
-                    EnterpriseIdentityAssociation result = transactions.execute(ignored -> {
+                    return transactions.execute(ignored -> {
                         checkAuthority.run();
-                        return associateInTransaction(assertion, policySettings);
+                        return associate.get();
                     });
-                    return Objects.requireNonNull(result, "association result must not be null");
                 } catch (DataIntegrityViolationException | OptimisticLockingFailureException conflict) {
                     lastConflict = conflict;
                 }
@@ -163,6 +185,55 @@ public class EnterpriseIdentityAssociationService {
             }
             throw failure;
         }
+    }
+
+    private void linkActorInTransaction(
+            IdentityAssertion assertion, String actorUserId, String membershipId,
+            long expectedMembershipAuthorityVersion, Instant proofExpiresAt
+    ) {
+        if (activation.modeFor(assertion.organizationId()) != IdentityCoreMode.ACTIVE
+                || !SubjectType.OIDC.equals(assertion.subject().type())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        String organizationId = assertion.organizationId().orElseThrow();
+        ExternalIdentityCoordinate coordinate = ExternalIdentityCoordinate.from(assertion);
+        // The authority callback holds the organization and connection locks. This account lock
+        // serializes self-service links for the same actor, including ones with different subjects.
+        requireUsableAccount(accounts.findLockedFreshById(actorUserId));
+        // SCIM can update the membership row independently of the organization lock.
+        if (!memberships.lockActiveAuthorityForRead(
+                organizationId, membershipId, actorUserId, expectedMembershipAuthorityVersion)) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+        }
+        if (!clock.instant().isBefore(proofExpiresAt)) {
+            throw new EnterpriseIdentityAssociationException(
+                    EnterpriseIdentityAssociationFailure.ACCOUNT_REAUTHENTICATION_REQUIRED);
+        }
+
+        preProvisionedSubjects.findByCoordinate(coordinate).ifPresent(claim -> {
+            if (!claim.isActive() || !membershipId.equals(claim.getMembershipId())) {
+                throw new EnterpriseIdentityAssociationException(
+                        EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+            }
+        });
+        Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
+        if (existing.isPresent()) {
+            ExternalIdentity identity = existing.orElseThrow();
+            if (!actorUserId.equals(identity.getUserId())) {
+                throw new EnterpriseIdentityAssociationException(
+                        EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+            }
+            identity.requireActive();
+            return;
+        }
+        if (externalIdentities.existsByOrganizationIdAndUserIdAndConnectionId(
+                organizationId, actorUserId, coordinate.connectionId())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+        }
+        ExternalIdentity linked = externalIdentities.saveAndFlush(
+                ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
+        events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
+                actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
     }
 
     private EnterpriseIdentityAssociation associateInTransaction(
@@ -462,10 +533,13 @@ public class EnterpriseIdentityAssociationService {
     }
 
     private UserAccount requireUsableAccount(String userId) {
-        UserAccount account = accounts.findById(userId)
-                .orElseThrow(() -> new EnterpriseIdentityAssociationException(
-                        EnterpriseIdentityAssociationFailure.ACCOUNT_UNAVAILABLE
-                ));
+        return requireUsableAccount(accounts.findById(userId));
+    }
+
+    private UserAccount requireUsableAccount(Optional<UserAccount> candidate) {
+        UserAccount account = candidate.orElseThrow(() -> new EnterpriseIdentityAssociationException(
+                EnterpriseIdentityAssociationFailure.ACCOUNT_UNAVAILABLE
+        ));
         if (!account.isActive()
                 || account.isSystemAccount()
                 || account.getMergedToUserId() != null) {

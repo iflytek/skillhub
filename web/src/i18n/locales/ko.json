@@ -1316,6 +1316,27 @@
       "ORG_AUDITOR": "조직 감사 담당자"
     }
   },
+  "organizationOidcLink": {
+    "open": "조직 계정 연결",
+    "openFor": "{{organizationName}} 계정 연결",
+    "description": "SkillHub 비밀번호를 확인한 후 {{organizationName}}에서 로그인하여 계정을 연결하세요.",
+    "connection": "조직 로그인 방식",
+    "selectConnection": "로그인 방식 선택",
+    "password": "현재 SkillHub 비밀번호",
+    "start": "조직 로그인으로 이동",
+    "starting": "확인 중…",
+    "optionsError": "로그인 방식을 불러오지 못했습니다. 다시 시도하세요.",
+    "unavailable": "현재 이 조직 또는 계정에서는 연결을 사용할 수 없습니다.",
+    "startError": "비밀번호를 확인하거나 조직 로그인을 시작할 수 없습니다. 비밀번호를 확인하고 다시 시도하세요.",
+    "linked": "조직 계정이 연결되었습니다. 이제 조직 로그인을 사용할 수 있습니다.",
+    "restart": "다른 계정을 연결하려면 조직을 선택하고 SkillHub 비밀번호를 다시 확인하세요.",
+    "callbackUnavailable": "계정 연결을 완료하지 못했습니다. 조직을 다시 선택하고 시도하세요.",
+    "confirmTitle": "조직 계정 연결",
+    "confirmDescription": "현재 SkillHub 계정에 연결할 조직과 계정을 확인하세요.",
+    "confirmAction": "연결 확인",
+    "confirmUnavailable": "계정을 연결할 수 없습니다. 내 조직으로 돌아가 다시 시도하세요.",
+    "backToOrganizations": "내 조직으로 돌아가기"
+  },
   "organizationConnections": {
     "view": "조직 상세 정보",
     "viewOrganization": "{{name}} 조직 보기",

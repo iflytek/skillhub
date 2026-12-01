@@ -11,6 +11,7 @@ import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.PendingLogin;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
+import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,7 +39,7 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
             new IdentityAssertion(Optional.of("org-1"), "connection-1", URI.create("https://idp.example.test"),
                     new SubjectRef(SubjectType.OIDC, "subject-1"), Optional.empty(), Optional.of("alice"),
                     Optional.of("Alice"), Optional.empty(), Set.of(new Assurance("oidc.id_token")),
-                    Instant.parse("2026-09-01T00:00:00Z"), Map.of()), "alice");
+                    Instant.parse("2026-09-01T00:00:00Z"), Map.of()), "alice", null);
 
     private static LettuceConnectionFactory connections;
     private static StringRedisTemplate redis;
@@ -79,6 +80,28 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
 
         redis.expire(KEY_PREFIX + other.attempt(), Duration.ZERO);
         assertThatThrownBy(() -> store.read(other.attempt(), other.binding())).isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
+    void selfLinkNeedsItsOwnAttemptPrefixAndRedisNamespace() {
+        var proof = new ActorProof("user-1", "membership-1", 4, "session-proof",
+                Instant.parse("2026-09-01T00:00:00Z"));
+        var pending = new PendingLogin(PENDING.publicHandle(), PENDING.revisionId(), PENDING.returnTo(),
+                PENDING.assertion(), PENDING.accountName(), proof);
+        var ticket = store.save(pending);
+
+        assertThat(ticket.attempt()).matches("b[A-Za-z0-9_-]{43}");
+        var key = "skillhub:enterprise:oidc:self-link:confirmation:" + ticket.attempt();
+        assertThat(redis.hasKey(key)).isTrue();
+        assertThat(redis.hasKey(KEY_PREFIX + ticket.attempt())).isFalse();
+        String ordinaryAttempt = "a" + ticket.attempt().substring(1);
+        assertThatThrownBy(() -> store.read(ordinaryAttempt, ticket.binding())).isInstanceOf(DomainBadRequestException.class);
+
+        // Even an inconsistent migrated record cannot change a binding into an ordinary sign-in.
+        redis.opsForValue().set(KEY_PREFIX + ordinaryAttempt, redis.opsForValue().get(key), Duration.ofMinutes(1));
+        assertThatThrownBy(() -> store.read(ordinaryAttempt, ticket.binding())).isInstanceOf(DomainBadRequestException.class);
+        assertThat(store.read(ticket.attempt(), ticket.binding())).isEqualTo(pending);
+        assertThat(store.consume(ticket.attempt(), ticket.binding())).isEqualTo(pending);
     }
 
     @Test

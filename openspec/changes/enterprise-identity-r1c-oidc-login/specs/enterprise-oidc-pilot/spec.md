@@ -65,3 +65,28 @@
 
 - **WHEN** 记录过期、被重放、来自其他浏览器或确认前的连接／授权条件失效
 - **THEN** 系统拒绝登录，不创建会话，并能重新发起组织登录。
+
+
+### Requirement: Active organization members can link their own account
+
+系统 SHALL 在默认关闭的组织 OIDC 自助绑定入口内，要求员工持有有效的 SkillHub 浏览器会话、当前组织有效成员资格，并在同一短期事务内重新验证自己的既有本地密码和组织连接上的外部身份。系统 SHALL 通过确认页收集明确同意后写入绑定。
+
+#### Scenario: The member has no eligible self-link connection
+
+- **WHEN** the self-link rollout is disabled or the current member has no usable local password or active organization OIDC connection
+- **THEN** the organization list omits the self-link action. Existing organization sign-in continues to follow its own rollout.
+
+#### Scenario: Employee confirms a valid first link
+
+- **WHEN** 同一员工完成两项认证并从发起会话确认，且组织、成员、连接和生效版本保持有效
+- **THEN** 系统将该外部身份绑定到发起员工的现有平台账号，保留原会话，重复同一绑定不会产生第二条记录，后续组织登录可使用该绑定。
+
+#### Scenario: Wrong proof, invalid authority or conflicting identity
+
+- **WHEN** 绑定未开启、请求来自其他会话、账号或成员已不可用、连接版本变更、证明过期或重放，或者外部身份已有冲突归属
+- **THEN** 系统拒绝绑定，保持既有账号、绑定、角色及 Namespace 权限。
+
+#### Scenario: Employee cancels or wants to use a different provider account
+
+- **WHEN** 员工选择取消或换个企业账号
+- **THEN** 系统作废本轮绑定，保留当前平台会话。换账号回到组织页发起新的绑定，重新完成两项认证。

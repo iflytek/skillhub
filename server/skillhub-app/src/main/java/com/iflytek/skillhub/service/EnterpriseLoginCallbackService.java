@@ -61,6 +61,7 @@ public class EnterpriseLoginCallbackService {
     private final UserRoleBindingRepository roles;
     private final PlatformSessionService sessions;
     private final IdentitySessionOriginService sessionOrigins;
+    private final OrganizationOidcSelfLinkService selfLinks;
 
     public EnterpriseLoginCallbackService(
             EnterpriseLoginStartService transactions,
@@ -76,7 +77,8 @@ public class EnterpriseLoginCallbackService {
             UserAccountRepository accounts,
             UserRoleBindingRepository roles,
             PlatformSessionService sessions,
-            IdentitySessionOriginService sessionOrigins
+            IdentitySessionOriginService sessionOrigins,
+            OrganizationOidcSelfLinkService selfLinks
     ) {
         this.transactions = transactions;
         this.confirmations = confirmations;
@@ -92,11 +94,27 @@ public class EnterpriseLoginCallbackService {
         this.roles = roles;
         this.sessions = sessions;
         this.sessionOrigins = sessionOrigins;
+        this.selfLinks = selfLinks;
     }
 
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
-                                                           String binding) {
-        EnterpriseLoginStartService.EnterpriseLoginTransaction transaction = transactions.consume(state, binding);
+                                                           String binding, HttpServletRequest request) {
+        var transaction = transactions.consume(state, binding);
+        try {
+            return prepare(transaction, publicHandle, state, code, request);
+        } catch (RuntimeException rejected) {
+            if (transaction.selfLink() != null) {
+                throw new SelfLinkCallbackRejected();
+            }
+            throw rejected;
+        }
+    }
+
+    private EnterpriseLoginConfirmationStore.Ticket prepare(
+            EnterpriseLoginStartService.EnterpriseLoginTransaction transaction, String publicHandle,
+            String state, String code, HttpServletRequest request
+    ) {
+        selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
         if (!publicHandle.equals(transaction.publicHandle()) || !state.equals(transaction.state())
                 || code == null || code.isBlank()
                 || !transaction.redirectUri().equals(rollout.callbackUri(publicHandle).toString())) {
@@ -115,25 +133,42 @@ public class EnterpriseLoginCallbackService {
                 metadata, config.clientId(), secret, code, transaction.redirectUri(), transaction.codeVerifier());
         JWTClaimsSet idToken = oidc.verifyIdToken(token.idToken(), metadata, config.issuer(),
                 config.clientId(), transaction.nonce());
+        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
         JsonNode userInfo = oidc.userInfo(metadata, token.accessToken());
         verifyUserInfoSubject(userInfo, idToken.getSubject());
         IdentityAssertion assertion = assertion(transaction, config, idToken, userInfo);
         return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
-                assertion, accountName(idToken, userInfo)));
+                assertion, accountName(idToken, userInfo), transaction.selfLink()));
     }
 
-    public Confirmation confirmation(String attempt, String binding) {
+    public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {
         PendingLogin pending = confirmations.read(attempt, binding);
         ActiveConnection active = requireActiveConnection(pending);
-        return new Confirmation(active.organization().getDisplayName(), pending.accountName());
+        selfLinks.requireProof(active.organization().getId(), pending.selfLink(), request);
+        return new Confirmation(active.organization().getDisplayName(), pending.accountName(),
+                pending.selfLink() != null);
     }
 
     public String confirm(String attempt, String binding, HttpServletRequest request) {
-        PendingLogin pending = confirmations.consume(attempt, binding);
+        PendingLogin pending = consumeAuthorizedAttempt(attempt, binding, request);
         String organizationId = requireActiveConnection(pending).organization().getId();
         EnterpriseIdentityAssociationService associationService = associations.getIfAvailable();
         if (associationService == null) {
             throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+        if (pending.selfLink() != null) {
+            var proof = pending.selfLink();
+            try {
+                associationService.linkVerifiedActor(
+                        pending.assertion(), proof.userId(), proof.membershipId(),
+                        proof.membershipAuthorityVersion(), proof.expiresAt(), () -> {
+                            lockActiveConnection(pending, organizationId);
+                            selfLinks.requireProof(organizationId, proof, request);
+                        });
+            } catch (EnterpriseIdentityAssociationException rejected) {
+                throw OrganizationOidcSelfLinkService.unavailable();
+            }
+            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=linked";
         }
         EnterpriseIdentityAssociation association;
         try {
@@ -172,9 +207,12 @@ public class EnterpriseLoginCallbackService {
         return pending.returnTo();
     }
 
-    public String switchAccount(String attempt, String binding) {
-        PendingLogin pending = confirmations.consume(attempt, binding);
+    public String switchAccount(String attempt, String binding, HttpServletRequest request) {
+        PendingLogin pending = consumeAuthorizedAttempt(attempt, binding, request);
         requireActiveConnection(pending);
+        if (pending.selfLink() != null) {
+            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=restart";
+        }
         return UriComponentsBuilder.fromPath("/api/v1/auth/enterprise/{handle}/start")
                 .queryParam("reauthenticate", "true")
                 .queryParam("returnTo", "{returnTo}")
@@ -183,13 +221,27 @@ public class EnterpriseLoginCallbackService {
                 .toUriString();
     }
 
-    public String cancel(String attempt, String binding) {
-        PendingLogin pending = confirmations.consume(attempt, binding);
+    public String cancel(String attempt, String binding, HttpServletRequest request) {
+        PendingLogin pending = consumeAuthorizedAttempt(attempt, binding, request);
+        if (pending.selfLink() != null) {
+            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION;
+        }
         return UriComponentsBuilder.fromPath("/login")
                 .queryParam("returnTo", "{returnTo}")
                 .encode()
                 .buildAndExpand(pending.returnTo())
                 .toUriString();
+    }
+
+    private PendingLogin consumeAuthorizedAttempt(String attempt, String binding, HttpServletRequest request) {
+        // Validate the original platform session before burning a self-link attempt.
+        // The Redis consume operation still arbitrates concurrent actions on the same immutable attempt.
+        PendingLogin pending = confirmations.read(attempt, binding);
+        if (pending.selfLink() != null) {
+            selfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        }
+        return confirmations.consume(attempt, binding);
     }
 
     private ActiveConnection requireActiveConnection(PendingLogin pending) {
@@ -219,8 +271,12 @@ public class EnterpriseLoginCallbackService {
         organizations.findByIdForUpdate(organizationId)
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
-        connections.findByOrganizationIdAndIdForRead(organizationId, pending.assertion().connectionId())
-                .filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
+        String connectionId = pending.assertion().connectionId();
+        // Serialize competing self-links on the same connection before inspecting identity claims.
+        var connection = pending.selfLink() == null
+                ? connections.findByOrganizationIdAndIdForRead(organizationId, connectionId)
+                : connections.lockByOrganizationIdAndId(organizationId, connectionId);
+        connection.filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
                 .filter(item -> isActiveRevision(item, pending.revisionId()))
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
     }
@@ -310,5 +366,11 @@ public class EnterpriseLoginCallbackService {
 
     private record ActiveConnection(LoginConnection connection, Organization organization) {}
 
-    public record Confirmation(String organizationName, String accountName) {}
+    public record Confirmation(String organizationName, String accountName, boolean linking) {}
+
+    public static final class SelfLinkCallbackRejected extends RuntimeException {
+        private SelfLinkCallbackRejected() {
+            super("organization OIDC self-link callback rejected");
+        }
+    }
 }
