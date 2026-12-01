@@ -1327,6 +1327,27 @@
       "ORG_AUDITOR": "Organization auditor"
     }
   },
+  "organizationOidcLink": {
+    "open": "Link organization account",
+    "openFor": "Link an account for {{organizationName}}",
+    "description": "Verify your SkillHub password, then sign in through {{organizationName}} to link your account.",
+    "connection": "Organization sign-in method",
+    "selectConnection": "Choose a sign-in method",
+    "password": "Current SkillHub password",
+    "start": "Continue to organization sign-in",
+    "starting": "Verifying…",
+    "optionsError": "Could not load the sign-in methods. Please try again.",
+    "unavailable": "Account linking is currently unavailable for this organization or account.",
+    "startError": "Could not verify your password or start organization sign-in. Check your password and try again.",
+    "linked": "Organization account linked. You can now use organization sign-in.",
+    "restart": "Choose the organization and verify your SkillHub password again to link a different account.",
+    "callbackUnavailable": "Account linking could not be completed. Choose the organization to try again.",
+    "confirmTitle": "Link organization account",
+    "confirmDescription": "Check the organization and account you want to link to your current SkillHub account.",
+    "confirmAction": "Confirm link",
+    "confirmUnavailable": "Could not link this account. Return to My organizations to try again.",
+    "backToOrganizations": "Back to My organizations"
+  },
   "organizationConnections": {
     "view": "Org details",
     "viewOrganization": "View organization {{name}}",

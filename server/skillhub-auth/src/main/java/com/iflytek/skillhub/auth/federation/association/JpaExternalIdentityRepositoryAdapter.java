@@ -42,6 +42,16 @@ public class JpaExternalIdentityRepositoryAdapter implements ExternalIdentityRep
     }
 
     @Override
+    public boolean existsByOrganizationIdAndUserIdAndConnectionId(
+            String organizationId, String userId, String connectionId
+    ) {
+        return delegate.existsByOrganizationIdAndUserIdAndConnectionId(
+                requireText(organizationId, "organizationId"),
+                requireText(userId, "userId"),
+                requireText(connectionId, "connectionId"));
+    }
+
+    @Override
     public ExternalIdentity saveAndFlush(ExternalIdentity identity) {
         return delegate.saveAndFlush(Objects.requireNonNull(identity, "identity must not be null"));
     }

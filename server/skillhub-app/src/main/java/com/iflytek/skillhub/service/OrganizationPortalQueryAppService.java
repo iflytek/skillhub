@@ -32,15 +32,18 @@ public class OrganizationPortalQueryAppService {
     private final OrganizationQueryRepository organizationQueryRepository;
     private final OrganizationAuthorizationService authorizationService;
     private final OrganizationAuthorizationPolicy authorizationPolicy;
+    private final OrganizationOidcSelfLinkService oidcSelfLink;
 
     public OrganizationPortalQueryAppService(
             OrganizationQueryRepository organizationQueryRepository,
             OrganizationAuthorizationService authorizationService,
-            OrganizationAuthorizationPolicy authorizationPolicy
+            OrganizationAuthorizationPolicy authorizationPolicy,
+            OrganizationOidcSelfLinkService oidcSelfLink
     ) {
         this.organizationQueryRepository = organizationQueryRepository;
         this.authorizationService = authorizationService;
         this.authorizationPolicy = authorizationPolicy;
+        this.oidcSelfLink = oidcSelfLink;
     }
 
     @Transactional(readOnly = true)
@@ -54,12 +57,11 @@ public class OrganizationPortalQueryAppService {
                 userId,
                 pageable
         );
-        Map<String, Set<String>> roleNames = organizationQueryRepository.findActiveRoleNames(
-                userId,
-                memberships.stream().map(OrganizationMembershipProjection::id).toList()
-        );
+        var organizationIds = memberships.stream().map(OrganizationMembershipProjection::id).toList();
+        Map<String, Set<String>> roleNames = organizationQueryRepository.findActiveRoleNames(userId, organizationIds);
+        Set<String> linkable = oidcSelfLink.discoverForActiveMemberships(userId, organizationIds);
         return PageResponse.from(memberships.map(membership ->
-                toSummary(membership, roleNames.getOrDefault(membership.id(), Set.of()))));
+                toSummary(membership, roleNames.getOrDefault(membership.id(), Set.of()), linkable.contains(membership.id()))));
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +112,8 @@ public class OrganizationPortalQueryAppService {
 
     private OrganizationSummaryResponse toSummary(
             OrganizationMembershipProjection membership,
-            Set<String> roleNames
+            Set<String> roleNames,
+            boolean canSelfLinkOidc
     ) {
         Set<OrganizationRole> roles = roles(roleNames);
         return new OrganizationSummaryResponse(
@@ -124,7 +127,8 @@ public class OrganizationPortalQueryAppService {
                 roleNames(roleNames),
                 membership.memberSince(),
                 membership.updatedAt(),
-                permissions(roles)
+                permissions(roles),
+                canSelfLinkOidc
         );
     }
 

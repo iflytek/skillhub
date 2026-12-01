@@ -10,5 +10,8 @@ public interface ExternalIdentityRepository {
 
     Optional<ExternalIdentity> findByOrganizationIdAndId(String organizationId, String id);
 
+    boolean existsByOrganizationIdAndUserIdAndConnectionId(
+            String organizationId, String userId, String connectionId);
+
     ExternalIdentity saveAndFlush(ExternalIdentity identity);
 }

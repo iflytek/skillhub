@@ -26,6 +26,8 @@ public interface OrganizationQueryRepository {
             Collection<String> organizationIds
     );
 
+    Set<String> findOrganizationsWithActiveOidcConnection(Collection<String> organizationIds);
+
     Page<LoginConnectionSummaryProjection> findLoginConnections(
             String organizationId,
             Pageable pageable

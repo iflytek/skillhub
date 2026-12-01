@@ -6,23 +6,28 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.iflytek.skillhub.dto.OrganizationOidcLinkOptionsResponse;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
+import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -45,11 +50,52 @@ class EnterpriseLoginConfirmationControllerTest {
     @MockBean
     private EnterpriseLoginCallbackService callback;
 
+    @MockBean
+    private OrganizationOidcSelfLinkService selfLinks;
+
+    @Test
+    void authenticatedSelfLinkEndpointsUseCsrfAndTheExistingCallbackCookiePath() throws Exception {
+        String link = "/api/v1/organizations/org-1/oidc-link";
+        var body = """
+                {"publicHandle":"connection","password":"fixture-password"}
+                """;
+        var transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
+                "state", "connection", "conn-1", "org-1", "revision", "nonce", "verifier", "browser-binding",
+                "https://skillhub.example.test/portal/api/v1/auth/enterprise/connection/callback",
+                "/dashboard/organizations", null);
+        when(selfLinks.options(eq("org-1"), any())).thenReturn(new OrganizationOidcLinkOptionsResponse(
+                List.of(new OrganizationOidcLinkOptionsResponse.Connection("connection", "Company sign-in"))));
+        when(selfLinks.start(eq("org-1"), eq("connection"), eq("fixture-password"), any()))
+                .thenReturn(new EnterpriseLoginStartService.StartResult(
+                        URI.create("https://idp.example.test/authorize"), "browser-binding", transaction));
+
+        mockMvc.perform(get(link + "/options")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(link + "/start").with(user("employee"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(selfLinks);
+        mockMvc.perform(get(link + "/options").with(user("employee")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.connections[0].publicHandle").value("connection"))
+                .andExpect(jsonPath("$.data.connections[0].displayName").value("Company sign-in"))
+                .andExpect(jsonPath("$.data.connections[0].clientSecret").doesNotExist());
+        var response = mockMvc.perform(post(link + "/start").with(user("employee")).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorizationUrl").value("https://idp.example.test/authorize"))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andReturn().getResponse();
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
+                .anySatisfy(cookie -> assertThat(cookie).contains("SKILLHUB_ENT_BINDING=browser-binding",
+                        "Path=/portal" + AUTH + "/connection", "HttpOnly", "Secure", "SameSite=Lax"));
+    }
+
     @Test
     void callbackPreservesTheDeploymentPrefixAndMovesOnlyPendingBindingToTheBrowser() throws Exception {
         when(start.start("connection", null, false)).thenReturn(new EnterpriseLoginStartService.StartResult(
                 URI.create("https://idp.example.test/authorize"), "old-browser-binding", null));
-        when(callback.prepare("connection", "state", "code", "old-browser-binding"))
+        when(callback.prepare(eq("connection"), eq("state"), eq("code"), eq("old-browser-binding"), any()))
                 .thenReturn(new Ticket(ATTEMPT, BINDING));
 
         var startResponse = mockMvc.perform(get(AUTH + "/connection/start"))
@@ -69,7 +115,14 @@ class EnterpriseLoginConfirmationControllerTest {
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
                 .andReturn();
 
-        assertThat(result.getRequest().getSession(false)).isNull();
+        // Other MockMvc scenarios can initialize a CSRF-only session. The callback must not authenticate it.
+        var callbackSession = result.getRequest().getSession(false);
+        if (callbackSession != null) {
+            assertThat(callbackSession.getAttribute("platformPrincipal")).isNull();
+            assertThat(callbackSession.getAttribute(
+                    org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY))
+                    .isNull();
+        }
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
                 .filteredOn(cookie -> cookie.startsWith("SKILLHUB_ENT_") || cookie.startsWith(COOKIE_NAME))
                 .hasSize(2)
@@ -80,8 +133,8 @@ class EnterpriseLoginConfirmationControllerTest {
 
     @Test
     void browserCanReadConfirmationWithNoSessionAndOnlyContinueWithCsrf() throws Exception {
-        when(callback.confirmation(ATTEMPT, BINDING))
-                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice"));
+        when(callback.confirmation(eq(ATTEMPT), eq(BINDING), any()))
+                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice", false));
         when(callback.confirm(eq(ATTEMPT), eq(BINDING), any())).thenReturn("/dashboard");
 
         mockMvc.perform(get(CONFIRM).cookie(new Cookie(COOKIE_NAME, BINDING)))
@@ -89,6 +142,7 @@ class EnterpriseLoginConfirmationControllerTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(jsonPath("$.data.organizationName").value("Example Organization"))
                 .andExpect(jsonPath("$.data.accountName").value("alice"))
+                .andExpect(jsonPath("$.data.linking").value(false))
                 .andExpect(jsonPath("$.data.subject").doesNotExist());
 
         var response = mockMvc.perform(post(CONFIRM + "/continue").cookie(new Cookie(COOKIE_NAME, BINDING))

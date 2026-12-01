@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.local;
 
+import com.iflytek.skillhub.auth.settings.LocalAuthSettings;
 import com.iflytek.skillhub.auth.settings.LocalAuthSettingsService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -7,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -22,6 +24,7 @@ import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -35,6 +38,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -100,6 +104,94 @@ class LocalAuthServiceTest {
             .isInstanceOf(AuthFlowException.class)
             .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
         verifyNoInteractions(userAccountRepository, credentialRepository);
+    }
+
+    @Test
+    void reauthenticationOptionsRequireAnEnabledLocalCredentialAndAUsableAccount() {
+        given(authSettings.current()).willReturn(new LocalAuthSettings(1, true, false, 1, CLOCK.instant()));
+        given(credentialRepository.existsByUserId("usr_1")).willReturn(true);
+        given(userAccountRepository.findById("usr_1"))
+                .willReturn(Optional.of(new UserAccount("usr_1", "Alice", null, null)));
+
+        assertThat(service.canReauthenticate("usr_1")).isTrue();
+        assertThat(service.canReauthenticate("oauth_only")).isFalse();
+
+        given(authSettings.current()).willReturn(new LocalAuthSettings(1, false, false, 2, CLOCK.instant()));
+        assertThat(service.canReauthenticate("usr_1")).isFalse();
+    }
+
+    @Test
+    void reauthenticationLocksAccountThenCredentialAndClearsAttemptsWithoutBuildingAPrincipal() {
+        LocalCredential credential = new LocalCredential("usr_1", "alice", "password-hash");
+        credential.setFailedAttempts(3);
+        given(userAccountRepository.findLockedFreshById("usr_1"))
+                .willReturn(Optional.of(new UserAccount("usr_1", "Alice", null, null)));
+        given(credentialRepository.findByUserIdForUpdate("usr_1")).willReturn(Optional.of(credential));
+        given(passwordEncoder.matches("valid-input", "password-hash")).willReturn(true);
+
+        service.reauthenticate("usr_1", "valid-input");
+
+        var order = inOrder(userAccountRepository, credentialRepository);
+        order.verify(userAccountRepository).findLockedFreshById("usr_1");
+        order.verify(credentialRepository).findByUserIdForUpdate("usr_1");
+        order.verify(credentialRepository).save(credential);
+        assertThat(credential.getFailedAttempts()).isZero();
+        assertThat(credential.getLockedUntil()).isNull();
+        verifyNoInteractions(userRoleBindingRepository, eventPublisher, globalNamespaceMembershipService);
+    }
+
+    @Test
+    void rejectedReauthenticationUsesTheLocalCredentialLockout() {
+        LocalCredential credential = new LocalCredential("usr_1", "alice", "password-hash");
+        credential.setFailedAttempts(4);
+        given(userAccountRepository.findLockedFreshById("usr_1"))
+                .willReturn(Optional.of(new UserAccount("usr_1", "Alice", null, null)));
+        given(credentialRepository.findByUserIdForUpdate("usr_1")).willReturn(Optional.of(credential));
+
+        assertThatThrownBy(() -> service.reauthenticate("usr_1", "incorrect"))
+                .isInstanceOf(AuthFlowException.class)
+                .extracting("status").isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(credential.getFailedAttempts()).isEqualTo(5);
+        assertThat(credential.getLockedUntil()).isAfter(CLOCK.instant());
+        verify(credentialRepository).save(credential);
+
+        assertThatThrownBy(() -> service.reauthenticate("usr_1", "another-attempt"))
+                .isInstanceOf(AuthFlowException.class)
+                .extracting("status").isEqualTo(HttpStatus.LOCKED);
+        verify(passwordEncoder, never()).matches(eq("another-attempt"), any());
+    }
+
+    @Test
+    void reauthenticationAcceptsAnExistingValidMultibytePasswordOver72Bytes() {
+        String password = "Ab1!" + "密".repeat(24);
+        var passwordPolicy = new PasswordPolicyValidator();
+        assertThat(passwordPolicy.validate(password)).isEmpty();
+        assertThat(password.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(72);
+        var bcrypt = new BCryptPasswordEncoder(4);
+        var localAuth = new LocalAuthService(
+                credentialRepository, userAccountRepository, userRoleBindingRepository, globalNamespaceMembershipService,
+                passwordPolicy, bcrypt, CLOCK, eventPublisher, authSettings);
+        var credential = new LocalCredential("usr_1", "alice", bcrypt.encode(password));
+        credential.setFailedAttempts(2);
+        given(userAccountRepository.findLockedFreshById("usr_1"))
+                .willReturn(Optional.of(new UserAccount("usr_1", "Alice", null, null)));
+        given(credentialRepository.findByUserIdForUpdate("usr_1")).willReturn(Optional.of(credential));
+
+        localAuth.reauthenticate("usr_1", password);
+
+        assertThat(credential.getFailedAttempts()).isZero();
+        verify(credentialRepository).save(credential);
+    }
+
+    @Test
+    void reauthenticationRejectsSystemAccountsBeforeCredentialRead() {
+        given(userAccountRepository.findLockedFreshById("svc_1"))
+                .willReturn(Optional.of(UserAccount.systemAccount("svc_1", "System", null, null)));
+
+        assertThatThrownBy(() -> service.reauthenticate("svc_1", "password"))
+                .isInstanceOf(AuthFlowException.class)
+                .extracting("status").isEqualTo(HttpStatus.UNAUTHORIZED);
+        verifyNoInteractions(credentialRepository, passwordEncoder);
     }
 
     @Test

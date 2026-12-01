@@ -1,13 +1,14 @@
-import { Link, useParams, useRouteContext } from '@tanstack/react-router'
+import { Link, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Building2, ChevronRight, UserPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationApi, type OrganizationRole } from '@/api/client'
+import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
 import { OrganizationDirectoryConnections } from '@/features/organization/organization-directory-connections'
+import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { Pagination } from '@/shared/components/pagination'
@@ -39,6 +40,8 @@ function useOrganizationViewerId(routeUserId: string | undefined) {
 export function OrganizationsPage() {
   const { t } = useTranslation()
   const { user } = useRouteContext({ from: '/dashboard/organizations' })
+  const { oidcLink } = useSearch({ from: '/dashboard/organizations' })
+  const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
   const viewerId = useOrganizationViewerId(user?.userId)
   const [page, setPage] = useState(0)
   const { data, isPending, error, refetch } = useQuery({
@@ -52,6 +55,16 @@ export function OrganizationsPage() {
   return (
     <div className={`${APP_SHELL_PAGE_CLASS_NAME} space-y-6`}>
       <DashboardPageHeader title={t('organizations.title')} />
+      {oidcEnabled && oidcLink === 'unavailable' ? (
+        <p role="alert" className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          {t('organizationOidcLink.callbackUnavailable')}
+        </p>
+      ) : null}
+      {oidcEnabled && (oidcLink === 'linked' || oidcLink === 'restart') ? (
+        <p role="status" className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          {t(oidcLink === 'linked' ? 'organizationOidcLink.linked' : 'organizationOidcLink.restart')}
+        </p>
+      ) : null}
       {isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
       {error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -65,7 +78,7 @@ export function OrganizationsPage() {
       <div className="grid items-start gap-3 xl:grid-cols-2">
         {organizations?.items.map((organization) => {
           return (
-            <Card key={organization.id} className="flex min-w-0 items-center gap-3 px-4 py-3.5">
+            <Card key={organization.id} className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border/70 bg-muted text-muted-foreground">
                 <Building2 className="size-4" aria-hidden="true" />
               </span>
@@ -75,6 +88,14 @@ export function OrganizationsPage() {
                   <p className="mt-0.5 break-words text-xs text-muted-foreground">{organization.slug}</p>
                 ) : null}
               </div>
+              {oidcEnabled && viewerId && organization.id && organization.canSelfLinkOidc === true ? (
+                <OrganizationOidcLink
+                  key={viewerId}
+                  viewerId={viewerId}
+                  organizationId={organization.id}
+                  organizationName={organization.displayName || organization.slug || organization.id}
+                />
+              ) : null}
               {organization.id && (organization.permissions?.canViewMembers || organization.permissions?.canViewLoginConnections) ? (
                 <Link
                   to="/dashboard/organizations/$organizationId"

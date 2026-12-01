@@ -12,6 +12,7 @@ public class EnterpriseIdentityRolloutProperties {
 
     private Set<String> organizationAllowlist = Set.of();
     private boolean oidcLoginEnabled;
+    private boolean oidcSelfLinkEnabled;
     private String oidcCallbackBaseUri = "";
 
     public Set<String> getOrganizationAllowlist() {
@@ -24,6 +25,14 @@ public class EnterpriseIdentityRolloutProperties {
 
     public void setOidcLoginEnabled(boolean oidcLoginEnabled) {
         this.oidcLoginEnabled = oidcLoginEnabled;
+    }
+
+    public boolean isOidcSelfLinkEnabled() {
+        return oidcSelfLinkEnabled;
+    }
+
+    public void setOidcSelfLinkEnabled(boolean oidcSelfLinkEnabled) {
+        this.oidcSelfLinkEnabled = oidcSelfLinkEnabled;
     }
 
     public String getOidcCallbackBaseUri() {

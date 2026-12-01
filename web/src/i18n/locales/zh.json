@@ -1326,6 +1326,27 @@
       "ORG_AUDITOR": "组织审计员"
     }
   },
+  "organizationOidcLink": {
+    "open": "绑定企业账号",
+    "openFor": "为 {{organizationName}} 绑定企业账号",
+    "description": "先验证当前 SkillHub 密码，再通过 {{organizationName}} 的身份服务登录。",
+    "connection": "组织登录方式",
+    "selectConnection": "选择登录方式",
+    "password": "当前 SkillHub 密码",
+    "start": "继续前往组织登录",
+    "starting": "正在验证…",
+    "optionsError": "暂时无法获取登录方式，请重试。",
+    "unavailable": "当前组织或账号暂未开放绑定。",
+    "startError": "无法验证密码或发起组织登录，请核对密码后重试。",
+    "linked": "企业账号已绑定。下次可通过组织登录进入 SkillHub。",
+    "restart": "要换个企业账号，请重新选择组织并验证 SkillHub 密码。",
+    "callbackUnavailable": "账号绑定未完成。请重新选择组织后重试。",
+    "confirmTitle": "绑定企业账号",
+    "confirmDescription": "请核对要与当前 SkillHub 账号绑定的组织和企业账号。",
+    "confirmAction": "确认绑定",
+    "confirmUnavailable": "未能绑定此账号。请返回「我的组织」重试。",
+    "backToOrganizations": "返回我的组织"
+  },
   "organizationConnections": {
     "view": "组织详情",
     "viewOrganization": "查看 {{name}} 组织",
