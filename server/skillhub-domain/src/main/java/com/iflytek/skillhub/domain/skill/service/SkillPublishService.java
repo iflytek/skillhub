@@ -22,6 +22,7 @@ import com.iflytek.skillhub.domain.review.TeamAutoPublicationPolicy;
 import com.iflytek.skillhub.domain.security.SecurityScanService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.LocalizedDomainException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.ComplianceMetadataService;
@@ -715,6 +716,18 @@ public class SkillPublishService {
 
         // 6. Find or create Skill record (with owner isolation)
         List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), skillSlug);
+        Long selectedSkillId = null;
+        if (requestedSkillId != null) {
+            Skill requested = existingSkills.stream()
+                    .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
+                    .findFirst()
+                    .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
+            if (!isResponsiblePublisher(requested, publisherId)) {
+                throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
+            }
+            selectedSkillId = requested.getId();
+        }
+        List<Skill> publishedWithoutPersonalRecord = new ArrayList<>();
         boolean exactBoundSkill = syncTarget != null && syncTarget.expectedSkillId() != null
                 && existingSkills.stream().anyMatch(existing ->
                         Objects.equals(existing.getId(), syncTarget.expectedSkillId()));
@@ -739,6 +752,9 @@ public class SkillPublishService {
             if (syncTarget != null && exactBoundSkill && !isBoundTarget) {
                 continue;
             }
+            if (Objects.equals(existing.getId(), selectedSkillId)) {
+                continue;
+            }
             if (!publisherId.equals(existing.getOwnerId()) && !isBoundTarget) {
                 if ("github-sync-publisher".equals(existing.getOwnerId())) {
                     throw new DomainBadRequestException(
@@ -748,6 +764,12 @@ public class SkillPublishService {
                         .findBySkillIdAndStatus(existing.getId(), SkillVersionStatus.PUBLISHED)
                         .isEmpty();
                 if (hasPublished) {
+                    if (requestedSkillId == null && isResponsiblePublisher(existing, publisherId)) {
+                        // A namespace-owned record the caller now maintains: a slug-only upload cannot
+                        // choose between it and any personal record, so it asks for an explicit id.
+                        publishedWithoutPersonalRecord.add(existing);
+                        continue;
+                    }
                     // Distinguish between PRIVATE and PUBLIC/NAMESPACE_ONLY conflicts
                     if (existing.getVisibility() == SkillVisibility.PRIVATE) {
                         throw new DomainBadRequestException("error.skill.publish.nameConflict.private", skillSlug);
@@ -756,6 +778,17 @@ public class SkillPublishService {
                     }
                 }
             }
+        }
+
+        if (requestedSkillId == null
+                && !publishedWithoutPersonalRecord.isEmpty()
+                && skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId).isEmpty()) {
+            throw new DomainConflictException(
+                    "error.skill.selectionRequired",
+                    skillSlug,
+                    publishedWithoutPersonalRecord.stream()
+                            .map(existing -> String.valueOf(existing.getId()))
+                            .collect(Collectors.joining(", ")));
         }
 
         Skill skill;
@@ -772,7 +805,7 @@ public class SkillPublishService {
                         .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
                         .findFirst()
                         .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
-                if (!publisherId.equals(selected.getOwnerId())) {
+                if (!isResponsiblePublisher(selected, publisherId)) {
                     throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
                 }
                 skill = selected;
@@ -1233,6 +1266,12 @@ public class SkillPublishService {
 
     private String buildBundleStorageKey(Long skillId, Long versionId) {
         return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
+    }
+
+    /** The owner, or the maintainer of a namespace-owned record, may update it. */
+    private boolean isResponsiblePublisher(Skill skill, String publisherId) {
+        return publisherId != null && (publisherId.equals(skill.getOwnerId())
+                || (skill.isNamespaceOwned() && publisherId.equals(skill.getMaintainerId())));
     }
 
     private String formatValidationMessages(List<String> warnings) {

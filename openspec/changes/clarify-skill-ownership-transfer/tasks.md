@@ -20,9 +20,9 @@
 - [x] Responsibility resolver, including global copies through `source_skill_id` (REQ-OM-04, REQ-OM-05, REQ-OM-07 to REQ-OM-09); migrate every "must change" owner read. `SkillResponsibilityResolver` plus the C1 migrations; notification, auto-publication and lifecycle reads use `SkillOwnerAccess.isResponsible`.
 - [x] Extend `SkillSlugResolutionService` with optional `skillId` and the selection-required error (REQ-ADDR-02, REQ-ADDR-03, REQ-ADDR-07, REQ-ADDR-08). 11 resolver tests; 409 verified at runtime.
 - [x] Upload target selection: create vs. update (REQ-ADDR-05). Publish accepts `skillId`; 4 runtime cases plus 3 unit tests.
-- [ ] Web: carry `skillId` through routes, queries and mutations. CLI: `--skill-id` and install-record use.
-- [ ] Regenerate OpenAPI types and check consumers.
-- [ ] Validate the compatibility matrix (REQ-ADDR-06), with maintainer help for populated data and old clients.
+- [x] Web: carry `skillId` through routes, queries and mutations. CLI: `--skill-id` and install-record use. Detail, versions, compare, files and document queries send it; navigation between versions and into compare keeps it; suite member links pass `member.skillId`.
+- [x] Regenerate OpenAPI types and check consumers. Generated against the running 2a backend; `pnpm run typecheck` clean.
+- [x] Validate the compatibility matrix (REQ-ADDR-06), with maintainer help for populated data and old clients. D1-D10 results recorded in `inventory-2a.md` §D.1.
 
 ## 2b. Delivery 2: ownership model and handover
 

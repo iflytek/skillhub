@@ -156,9 +156,19 @@ public class SkillDownloadService {
             String tagName,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadByTag(namespaceSlug, skillSlug, tagName, null, currentUserId, userNsRoles);
+    }
+
+    public DownloadResult downloadByTag(
+            String namespaceSlug,
+            String skillSlug,
+            String tagName,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
         assertCanDownload(namespace, skill, currentUserId, userNsRoles);
 
         SkillTag tag = skillTagRepository.findBySkillIdAndTagName(skill.getId(), tagName)

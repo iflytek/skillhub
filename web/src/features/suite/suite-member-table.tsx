@@ -71,7 +71,7 @@ export function SuiteMemberTable({ suite, returnTo, management = false, onEdit }
                 <Link data-analytics-id="skill.detail.open"
                   to="/space/$namespace/$slug"
                   params={{ namespace: member.namespace, slug: member.slug }}
-                  search={{ returnTo, version: member.version }}
+                  search={{ returnTo, version: member.version, skillId: member.skillId }}
                   className="min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
                 >
                   {identity}
@@ -97,7 +97,7 @@ export function SuiteMemberTable({ suite, returnTo, management = false, onEdit }
                   <Link data-analytics-id="skill.version.open"
                     to="/space/$namespace/$slug"
                     params={{ namespace: member.namespace, slug: member.slug }}
-                    search={{ returnTo, version: member.version }}
+                    search={{ returnTo, version: member.version, skillId: member.skillId }}
                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-300 dark:hover:text-blue-200"
                   >
                     {t('suite.viewPinnedVersion')}

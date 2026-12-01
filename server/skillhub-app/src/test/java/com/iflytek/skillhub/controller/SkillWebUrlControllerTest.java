@@ -28,7 +28,7 @@ class SkillWebUrlControllerTest {
                 "PUBLIC", "ACTIVE", 0L, 0, 0, null, 0, false, 1L,
                 java.time.Instant.EPOCH, java.time.Instant.EPOCH,
                 false, false, true, true, null, null, null, null, "PUBLISHED", null, null);
-        when(query.getSkillDetail(anyString(), anyString(), isNull(), anyMap(), anySet())).thenReturn(detail);
+        when(query.getSkillDetail(anyString(), anyString(), isNull(), isNull(), anyMap(), anySet())).thenReturn(detail);
         var suites = mock(SkillSuiteAppService.class);
         when(suites.findVisibleMemberships(anyLong(), isNull(), anyMap(), anySet(), eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(), 0, 0, 20));

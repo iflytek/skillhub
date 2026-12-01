@@ -156,6 +156,39 @@ Historical data and existing clients, exercised against the 2a build.
 | D9 | Old CLI update after a handover (REQ-ADDR-06) | Reaches the same record as before |
 | D10 | Removed user calling an old link | Denied by REQ-DEP-01 (agreed authorization change, not a compatibility break) |
 
+### D.1 Results (2026-12-01, local stack, `feat/2a-responsibility`)
+
+Data: namespace `dupdemo` (TEAM, members u-a/u-b OWNER, u-c/u-d MEMBER), Skills `demo`
+(101 u-a PUBLIC 1.0.0/1.1.0, 102 u-b PRIVATE 2.0.0, 103 u-c unpublished draft), `solo`
+(104 u-a PUBLIC), `demo2` (105 u-b PUBLIC, 106 u-c PUBLIC), `handover` (107 NAMESPACE,
+maintainer u-b, PUBLISHED 1.0.0). Requests use the local profile's `X-Mock-User-Id` header.
+
+| # | Observed | Result |
+|---|---|---|
+| D1 | `GET /api/web/skills/dupdemo/solo` as u-a → 200, `data.id=104` | pass |
+| D2 | `GET .../demo` as u-a → 200, `data.id=101`, headline PUBLISHED | pass |
+| D3 | anonymous `.../demo` and `.../solo` → 200; old CLI installed `demo` and received `Demo 1001`, not the private record | pass |
+| D4 | `GET .../demo2` as u-a → 409, list `105, 106`; no private record disclosed | pass |
+| D5 | anonymous `GET .../demo?skillId=102` → 403 | pass |
+| D6 | `GET .../solo?skillId=105` as u-a → 404 (`Skill not found: solo`), no fallback to 104 | pass |
+| D7 | `/space/dupdemo/demo?skillId=101` switch 1.0.0 → 1.1.0 and open compare → `/compare?from=1.1.0&to=1.0.0&skillId=101`, content from record 101 | pass |
+| D8 | u-b slug-only publish of `handover` → 409 `Cannot tell which Skill handover means here; choose one of: 107`; Skill and version counts unchanged | pass |
+| D8b | u-b publish with `skillId=107` → 200, new version on record 107 | pass |
+| D9 | main-branch CLI (built from `main`, no `skillId`) installed `dupdemo/solo`; slug-only publish by the owner updated record 104 with the record count unchanged | pass |
+| D10 | u-d removed from the namespace → `GET .../demo?skillId=102` 403, public `solo` still 200 | pass |
+
+Notes:
+
+- D6 changed from 400 to 404 in this pass: an explicit id that does not carry the requested
+  namespace/slug is an unknown resource, not a validation error. Slug-only misses keep the
+  historical 400 for old clients.
+- D8 previously failed because the upload path raised the generic name conflict before the
+  responsibility/selection check. `SkillPublishService` now skips the conflict for the explicitly
+  selected id, selects a record the caller owns or maintains, and raises `selection_required`
+  (409) when a slug-only upload would otherwise touch a namespace-owned record without a
+  personal one.
+- Fixtures were synthetic; no production data was used.
+
 ## E. Decisions to fix in this delivery
 
 | Item | Proposal | Why |

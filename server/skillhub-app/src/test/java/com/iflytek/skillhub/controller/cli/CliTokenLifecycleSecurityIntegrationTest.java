@@ -105,13 +105,13 @@ class CliTokenLifecycleSecurityIntegrationTest {
                 sessionUserId, "Session Matrix", sessionUserId + "@example.com", ""));
         given(cliSkillAppService.search(any(), anyInt(), any(), any()))
                 .willReturn(new CliSkillAppService.CliSearchResult(List.of(), 0, 20));
-        given(cliSkillAppService.resolve(anyString(), anyString(), any(), any(), any()))
+        given(cliSkillAppService.resolve(anyString(), anyString(), any(), any(), any(), any()))
                 .willReturn(new CliResolveResponse(
                         "global", "demo", "1.0.0", 1L, "sha256:empty",
                         "/api/v1/skills/global/demo/versions/1.0.0/download"));
-        given(cliSkillAppService.downloadLatest(anyString(), anyString(), any()))
+        given(cliSkillAppService.downloadLatest(anyString(), anyString(), any(), any()))
                 .willAnswer(ignored -> downloadResponse());
-        given(cliSkillAppService.downloadVersion(anyString(), anyString(), anyString(), any()))
+        given(cliSkillAppService.downloadVersion(anyString(), anyString(), anyString(), any(), any()))
                 .willAnswer(ignored -> downloadResponse());
     }
 
@@ -388,17 +388,17 @@ class CliTokenLifecycleSecurityIntegrationTest {
         }
         if (endpoint == EndpointCase.RESOLVE) {
             ArgumentCaptor<String> userCaptor = ArgumentCaptor.forClass(String.class);
-            verify(cliSkillAppService).resolve(anyString(), anyString(), any(), userCaptor.capture(), any());
+            verify(cliSkillAppService).resolve(anyString(), anyString(), any(), any(), userCaptor.capture(), any());
             assertEquals(expectedUserId, userCaptor.getValue());
             return;
         }
 
         ArgumentCaptor<HttpServletRequest> requestCaptor = ArgumentCaptor.forClass(HttpServletRequest.class);
         if (endpoint == EndpointCase.LATEST_DOWNLOAD) {
-            verify(cliSkillAppService).downloadLatest(anyString(), anyString(), requestCaptor.capture());
+            verify(cliSkillAppService).downloadLatest(anyString(), anyString(), any(), requestCaptor.capture());
         } else {
             verify(cliSkillAppService).downloadVersion(
-                    anyString(), anyString(), anyString(), requestCaptor.capture());
+                    anyString(), anyString(), anyString(), any(), requestCaptor.capture());
         }
         assertEquals(expectedUserId, requestCaptor.getValue().getAttribute("userId"));
     }
