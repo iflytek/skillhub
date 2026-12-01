@@ -213,7 +213,7 @@ class CliSkillAppServiceTest {
 
     @Test
     void resolve_delegatesToQueryService() {
-        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "global", "demo", "2.0.0", 42L, "abc123", null,
                         "/api/v1/skills/global/demo/versions/2.0.0/download"
@@ -237,10 +237,10 @@ class CliSkillAppServiceTest {
                 "RECOGNIZED", List.of(),
                 new GithubSkillSourceResponse.UpstreamTag("AFTER_TAG", "REPOSITORY", "v1.3.2", "d".repeat(40), 3, null),
                 null);
-        given(skillQueryService.resolveVersion("github", "tdd", null, null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("github", "tdd", null, null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "github", "tdd", "0.0.0-gabc", 42L, "sha256:f", null, "/download"));
-        given(skillQueryService.resolveVersion("global", "demo", null, null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("global", "demo", null, null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         11L, "global", "demo", "1.0.0", 43L, "sha256:g", null, "/download"));
         given(sources.findPublishedSyncedVersion(42L)).willReturn(java.util.Optional.of(source));

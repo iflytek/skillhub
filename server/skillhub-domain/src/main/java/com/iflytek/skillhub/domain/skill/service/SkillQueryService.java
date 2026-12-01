@@ -709,12 +709,24 @@ public class SkillQueryService {
             String hash,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return resolveVersion(namespaceSlug, skillSlug, version, tag, hash, null, currentUserId, userNsRoles);
+    }
+
+    public ResolvedVersionDTO resolveVersion(
+            String namespaceSlug,
+            String skillSlug,
+            String version,
+            String tag,
+            String hash,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
         if (version != null && !version.isBlank() && tag != null && !tag.isBlank()) {
             throw new DomainBadRequestException("error.skill.resolve.versionTag.conflict");
         }
 
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
         assertPublishedAccessible(namespace, skill, currentUserId, userNsRoles);
         SkillVersion resolved = resolveVersionEntity(skill, version, tag, hash);
         assertInstallableVersion(resolved, resolved.getVersion());
