@@ -2,6 +2,8 @@ package com.iflytek.skillhub.dto.handover;
 
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverKind;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRecipient;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus;
 
 import java.time.Instant;
@@ -32,5 +34,17 @@ public record SkillHandoverResponse(
                 request.getExpiresAt(),
                 request.getDecidedAt(),
                 request.getCreatedAt());
+    }
+
+    public record Recipient(
+            String userId,
+            String displayName,
+            String avatarUrl,
+            NamespaceRole role) {
+
+        public static Recipient from(SkillHandoverRecipient recipient) {
+            return new Recipient(recipient.userId(), recipient.displayName(),
+                    recipient.avatarUrl(), recipient.role());
+        }
     }
 }

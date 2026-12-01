@@ -16,6 +16,9 @@ import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 
@@ -244,6 +247,49 @@ class SkillHandoverServiceTest {
         verify(auditLogService).record(isNull(), eq("SKILL_HANDOVER_INVALIDATED"),
                 eq("SKILL_HANDOVER_REQUEST"), eq(1L), isNull(), isNull(), isNull(), anyString());
         verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent.class));
+    }
+
+    @Test
+    void recipientsExcludeTheResponsibleUserAndCarryProfileData() {
+        when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(memberRepository.searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
+        when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
+                .thenReturn(List.of(user(RECIPIENT)));
+
+        Page<SkillHandoverRecipient> page = service.searchRecipients(
+                SKILL_ID, OWNER, "   ", PageRequest.of(0, 20));
+
+        assertEquals(1, page.getTotalElements());
+        assertEquals(RECIPIENT, page.getContent().get(0).userId());
+        assertEquals(RECIPIENT, page.getContent().get(0).displayName());
+        assertEquals(NamespaceRole.MEMBER, page.getContent().get(0).role());
+        verify(memberRepository).searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20));
+    }
+
+    @Test
+    void recipientsAreSearchableByTrimmedKeyword() {
+        when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(memberRepository.searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
+        when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
+                .thenReturn(List.of(user(RECIPIENT)));
+
+        service.searchRecipients(SKILL_ID, OWNER, "  rec  ", PageRequest.of(0, 20));
+
+        verify(memberRepository).searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20));
+    }
+
+    @Test
+    void anUnrelatedUserCannotSearchRecipients() {
+        when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(responsibilityResolver.isResponsible(skill, RECIPIENT)).thenReturn(false);
+        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, RECIPIENT))
+                .thenReturn(Optional.of(member(RECIPIENT, NamespaceRole.MEMBER)));
+
+        assertThrows(DomainForbiddenException.class, () -> service.searchRecipients(
+                SKILL_ID, RECIPIENT, null, PageRequest.of(0, 20)));
+        verifyNoInteractions(userAccountRepository);
     }
 
     @Test

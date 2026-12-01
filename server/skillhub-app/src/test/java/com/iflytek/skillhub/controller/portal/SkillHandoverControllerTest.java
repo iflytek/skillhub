@@ -1,7 +1,9 @@
 package com.iflytek.skillhub.controller.portal;
 
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverKind;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRecipient;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus;
@@ -14,6 +16,8 @@ import com.iflytek.skillhub.observability.RequestIdAccessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +33,7 @@ import java.util.Set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -101,6 +106,32 @@ class SkillHandoverControllerTest {
         mvc.perform(post("/api/web/handover-requests/1/cancel"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+    }
+
+    @Test
+    void searchesRecipientsForASessionWithBoundedPaging() throws Exception {
+        authenticate(session("owner-1"));
+        when(service.searchRecipients(10L, "owner-1", "rec", PageRequest.of(0, 100)))
+                .thenReturn(new PageImpl<>(List.of(
+                        new SkillHandoverRecipient("recipient-1", "Recipient One", null, NamespaceRole.MEMBER))));
+
+        mvc(true).perform(get("/api/web/skills/10/handover-recipients")
+                        .param("q", "rec")
+                        .param("size", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userId").value("recipient-1"))
+                .andExpect(jsonPath("$.data.items[0].displayName").value("Recipient One"))
+                .andExpect(jsonPath("$.data.items[0].role").value("MEMBER"))
+                .andExpect(jsonPath("$.data.total").value(1));
+    }
+
+    @Test
+    void recipientSearchIsHiddenWhileTheFeatureIsOff() throws Exception {
+        authenticate(session("owner-1"));
+
+        mvc(false).perform(get("/api/web/skills/10/handover-recipients"))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(service);
     }
 
     private MockMvc mvc(boolean enabled) {

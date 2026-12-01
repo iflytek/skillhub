@@ -20,6 +20,8 @@ import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +31,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Starts and completes Skill handovers (REQ-HO-01 to REQ-HO-06, REQ-HO-09).
@@ -364,6 +368,45 @@ public class SkillHandoverService {
         for (String userId : distinct) {
             userAccountRepository.findLockedById(userId);
         }
+    }
+
+    /**
+     * Paged recipient search for one Skill: only active, non-system members who are not the current
+     * responsible user (REQ-HO-02). The caller must be the responsible user or namespace governance.
+     */
+    public Page<SkillHandoverRecipient> searchRecipients(Long skillId,
+                                                         String requesterId,
+                                                         String keyword,
+                                                         Pageable pageable) {
+        Skill skill = skillRepository.findById(skillId)
+                .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillId));
+        Namespace namespace = namespaceRepository.findById(skill.getNamespaceId())
+                .orElseThrow(() -> new DomainBadRequestException("error.namespace.notFound", skill.getNamespaceId()));
+        boolean responsible = responsibilityResolver.isResponsible(skill, requesterId);
+        boolean governance = hasRole(namespace.getId(), requesterId, NamespaceRole.OWNER, NamespaceRole.ADMIN);
+        if (!responsible && !governance) {
+            throw new DomainForbiddenException("error.skill.handover.recipients.denied");
+        }
+
+        String excluded = responsibilityResolver.responsibleUser(skill).orElse("");
+        Page<NamespaceMember> members = keyword == null || keyword.isBlank()
+                ? memberRepository.searchEligibleMembers(namespace.getId(), excluded, pageable)
+                : memberRepository.searchEligibleMembersByKeyword(
+                        namespace.getId(), keyword.trim(), excluded, pageable);
+        Map<String, UserAccount> accounts = userAccountRepository.findByIdIn(
+                        members.getContent().stream()
+                                .map(NamespaceMember::getUserId)
+                                .toList())
+                .stream()
+                .collect(Collectors.toMap(UserAccount::getId, account -> account));
+        return members.map(member -> {
+            UserAccount account = accounts.get(member.getUserId());
+            return new SkillHandoverRecipient(
+                    member.getUserId(),
+                    account == null ? member.getUserId() : account.getDisplayName(),
+                    account == null ? null : account.getAvatarUrl(),
+                    member.getRole());
+        });
     }
 
     /** Marks overdue pending requests EXPIRED; returns how many moved (REQ-HO-10). */

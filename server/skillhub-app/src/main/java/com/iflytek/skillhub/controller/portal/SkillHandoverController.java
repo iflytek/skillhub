@@ -4,15 +4,19 @@ import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRecipient;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.dto.handover.SkillHandoverRejectRequest;
 import com.iflytek.skillhub.dto.handover.SkillHandoverResponse;
 import com.iflytek.skillhub.dto.handover.SkillHandoverStartRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,6 +49,22 @@ public class SkillHandoverController extends BaseApiController {
         SkillHandoverRequest started = handoverService.start(skillId, request.kind(),
                 request.toUserId(), principal.userId(), request.reason());
         return ok("response.success.created", SkillHandoverResponse.from(started));
+    }
+
+    /** Eligible recipients for one Skill, paged and keyword-filtered (REQ-HO-02). */
+    @GetMapping("/skills/{skillId}/handover-recipients")
+    public ApiResponse<PageResponse<SkillHandoverResponse.Recipient>> recipients(
+            @PathVariable Long skillId,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        assertAvailable(principal);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Page<SkillHandoverRecipient> recipients = handoverService.searchRecipients(
+                skillId, principal.userId(), q, PageRequest.of(Math.max(page, 0), safeSize));
+        return ok("response.success.read",
+                PageResponse.from(recipients.map(SkillHandoverResponse.Recipient::from)));
     }
 
     @PostMapping("/handover-requests/{id}/accept")
