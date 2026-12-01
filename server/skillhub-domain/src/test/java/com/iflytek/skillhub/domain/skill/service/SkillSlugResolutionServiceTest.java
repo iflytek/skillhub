@@ -2,6 +2,7 @@ package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
@@ -86,7 +87,7 @@ class SkillSlugResolutionServiceTest {
         Skill publishedSkill = createSkill(1L, "demo", "user-2", 11L);
         when(skillRepository.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(publishedSkill));
 
-        assertThrows(DomainBadRequestException.class, () -> service.resolve(
+        assertThrows(DomainNotFoundException.class, () -> service.resolve(
                 1L, "demo", 99L, "user-1", SkillSlugResolutionService.Preference.CURRENT_USER));
     }
 

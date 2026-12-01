@@ -9,4 +9,13 @@ public interface SkillOwnerAccess {
      * current members: neither current nor past ownership outlasts membership.
      */
     boolean ownerRetainsAccess(Skill skill);
+
+    /**
+     * Whether {@code userId} is the Skill's responsible user (owner, or maintainer of a namespace-owned
+     * Skill) and may still act. The default keeps owner-only behaviour for lambdas and test doubles; the
+     * policy overrides it with maintainer support and namespace-owned responsibilities.
+     */
+    default boolean isResponsible(Skill skill, String userId) {
+        return userId != null && userId.equals(skill.getOwnerId()) && ownerRetainsAccess(skill);
+    }
 }

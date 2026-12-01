@@ -19,17 +19,18 @@ function getChangeTypeLabel(t: (key: string) => string, changeType: string) {
   return t('skillCompare.changeTypeModified')
 }
 
-export function SkillVersionCompareContent({ namespace, slug, from = '', to = '', onVersionsChange }: {
+export function SkillVersionCompareContent({ namespace, slug, from = '', to = '', skillId, onVersionsChange }: {
   namespace: string
   slug: string
   from?: string
   to?: string
+  skillId?: number
   onVersionsChange: (versions: { from: string; to: string }, replace?: boolean) => void
 }) {
   const { t } = useTranslation()
   const [keyword, setKeyword] = useState('')
   const [activePath, setActivePath] = useState<string | null>(null)
-  const { data: versions, isLoading: isVersionsLoading, error: versionsError, refetch: refetchVersions } = useSkillVersions(namespace, slug)
+  const { data: versions, isLoading: isVersionsLoading, error: versionsError, refetch: refetchVersions } = useSkillVersions(namespace, slug, true, skillId)
 
   const publishedVersions = useMemo(
     () => (versions ?? []).filter((version) => version.status === 'PUBLISHED'),
@@ -81,7 +82,8 @@ export function SkillVersionCompareContent({ namespace, slug, from = '', to = ''
     slug,
     normalizedVersions.from,
     normalizedVersions.to,
-    hasEnoughVersions && !!normalizedVersions.from && !!normalizedVersions.to
+    hasEnoughVersions && !!normalizedVersions.from && !!normalizedVersions.to,
+    skillId
   )
 
   const filteredFiles = useMemo(() => {

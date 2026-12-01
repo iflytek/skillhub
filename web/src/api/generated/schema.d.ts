@@ -22752,6 +22752,7 @@ export interface operations {
                     file: string;
                     visibility?: string;
                     changelog?: string;
+                    skillId?: string;
                 };
             };
         };
@@ -23252,7 +23253,9 @@ export interface operations {
     };
     listFiles: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23276,7 +23279,9 @@ export interface operations {
     };
     listFiles_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23302,6 +23307,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23328,6 +23334,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23352,7 +23359,9 @@ export interface operations {
     };
     downloadVersion: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23384,7 +23393,9 @@ export interface operations {
     };
     downloadVersion_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23416,7 +23427,9 @@ export interface operations {
     };
     getVersionDetail: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23464,7 +23477,9 @@ export interface operations {
     };
     getVersionDetail_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23515,6 +23530,7 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23541,6 +23557,7 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23568,6 +23585,7 @@ export interface operations {
                 page?: number;
                 size?: number;
                 downloadableOnly?: boolean;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23595,6 +23613,7 @@ export interface operations {
                 page?: number;
                 size?: number;
                 downloadableOnly?: boolean;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23618,7 +23637,9 @@ export interface operations {
     };
     listFilesByTag: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23642,7 +23663,9 @@ export interface operations {
     };
     listFilesByTag_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23668,6 +23691,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23694,6 +23718,7 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -23718,7 +23743,9 @@ export interface operations {
     };
     downloadByTag: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23742,7 +23769,9 @@ export interface operations {
     };
     downloadByTag_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23964,7 +23993,9 @@ export interface operations {
     };
     downloadLatest: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -23987,7 +24018,9 @@ export interface operations {
     };
     downloadLatest_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -24104,7 +24137,9 @@ export interface operations {
     };
     getSkillDetail: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -24152,7 +24187,9 @@ export interface operations {
     };
     getSkillDetail_1: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -28143,7 +28180,9 @@ export interface operations {
     };
     downloadVersion_2: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -28169,6 +28208,7 @@ export interface operations {
         parameters: {
             query?: {
                 version?: string;
+                skillId?: number;
             };
             header?: never;
             path: {
@@ -28192,7 +28232,9 @@ export interface operations {
     };
     downloadLatest_2: {
         parameters: {
-            query?: never;
+            query?: {
+                skillId?: number;
+            };
             header?: never;
             path: {
                 namespace: string;

@@ -587,8 +587,8 @@ describe('SkillDetailPage', () => {
 
     render(<SkillDetailPage />)
 
-    expect(useSkillFilesMock).toHaveBeenCalledWith('global', 'demo-skill', '0.9.0', true)
-    expect(useSkillReadmeMock).toHaveBeenCalledWith('global', 'demo-skill', '0.9.0', null, true)
+    expect(useSkillFilesMock).toHaveBeenCalledWith('global', 'demo-skill', '0.9.0', true, undefined)
+    expect(useSkillReadmeMock).toHaveBeenCalledWith('global', 'demo-skill', '0.9.0', null, true, undefined)
   })
 
   it('shows hard delete action for the skill owner', () => {
@@ -878,7 +878,7 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(useSkillVersionsMock).toHaveBeenCalledWith('global', 'demo-skill', false)
+    expect(useSkillVersionsMock).toHaveBeenCalledWith('global', 'demo-skill', false, undefined)
     expect(html).not.toContain('__STAR_WIDGET__')
     expect(html).not.toContain('__RATING_WIDGET__')
   })

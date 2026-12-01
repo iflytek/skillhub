@@ -21,6 +21,12 @@ import { validateReviewSearch } from '@/features/review/review-route-search'
 const ORIGINAL_URL_SEARCH = typeof window !== 'undefined' ? window.location.search : ''
 captureInvitationFragment()
 
+function toOptionalNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value
+  if (typeof value === 'string' && /^[1-9]\d*$/.test(value)) return Number(value)
+  return undefined
+}
+
 // Export for use in cli-auth page
 export { ORIGINAL_URL_SEARCH }
 
@@ -403,9 +409,10 @@ const joinRoute = createRoute({
 const skillDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/space/$namespace/$slug',
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string; skillId?: number } => ({
     returnTo: typeof search.returnTo === 'string' && search.returnTo.startsWith('/') ? search.returnTo : undefined,
     version: typeof search.version === 'string' && search.version ? search.version : undefined,
+    skillId: toOptionalNumber(search.skillId),
   }),
   component: SkillDetailPage,
 })
@@ -413,9 +420,10 @@ const skillDetailRoute = createRoute({
 const skillVersionCompareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/space/$namespace/$slug/compare',
-  validateSearch: (search: Record<string, unknown>): { from: string; to: string } => ({
+  validateSearch: (search: Record<string, unknown>): { from: string; to: string; skillId?: number } => ({
     from: typeof search.from === 'string' ? search.from : '',
     to: typeof search.to === 'string' ? search.to : '',
+    skillId: toOptionalNumber(search.skillId),
   }),
   component: SkillVersionComparePage,
 })

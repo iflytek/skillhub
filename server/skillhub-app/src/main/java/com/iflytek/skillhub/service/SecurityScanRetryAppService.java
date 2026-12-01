@@ -110,7 +110,8 @@ public class SecurityScanRetryAppService {
         if (!roles.contains("SKILL_ADMIN")) {
             ownerAccess.assertCanWrite(skill, userId, roles);
         }
-        boolean allowed = skill.getOwnerId().equals(userId)
+        boolean allowed = (userId != null && userId.equals(skill.getOwnerId()))
+                || ownerAccess.isResponsible(skill, userId)
                 || namespaceRole == NamespaceRole.OWNER
                 || namespaceRole == NamespaceRole.ADMIN
                 || roles.contains("SUPER_ADMIN")

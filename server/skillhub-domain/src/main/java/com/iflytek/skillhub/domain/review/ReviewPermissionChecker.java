@@ -38,7 +38,7 @@ public class ReviewPermissionChecker {
                                       String userId,
                                       Map<Long, NamespaceRole> userNamespaceRoles,
                                       Set<String> platformRoles) {
-        if (skill.getOwnerId().equals(userId)) {
+        if (userId != null && userId.equals(skill.getOwnerId())) {
             return true;
         }
         if (hasPlatformReviewRole(platformRoles)) {

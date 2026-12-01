@@ -62,9 +62,11 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String namespace,
             @PathVariable String slug,
             @RequestParam(required = false) String version,
+            @RequestParam(required = false) Long skillId,
             @RequestAttribute(value = "userId", required = false) String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
-        return ok("response.success.read", cliSkillAppService.resolve(namespace, slug, version, userId, userNsRoles));
+        return ok("response.success.read",
+                cliSkillAppService.resolve(namespace, slug, version, skillId, userId, userNsRoles));
     }
 
     @GetMapping("/{namespace}/{slug}/download")
@@ -72,8 +74,9 @@ public class CliSkillController extends BaseApiController {
     public ResponseEntity<InputStreamResource> downloadLatest(
             @PathVariable String namespace,
             @PathVariable String slug,
+            @RequestParam(required = false) Long skillId,
             HttpServletRequest request) {
-        return cliSkillAppService.downloadLatest(namespace, slug, request);
+        return cliSkillAppService.downloadLatest(namespace, slug, skillId, request);
     }
 
     @GetMapping("/{namespace}/{slug}/versions/{version}/download")
@@ -82,8 +85,9 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String namespace,
             @PathVariable String slug,
             @PathVariable String version,
+            @RequestParam(required = false) Long skillId,
             HttpServletRequest request) {
-        return cliSkillAppService.downloadVersion(namespace, slug, version, request);
+        return cliSkillAppService.downloadVersion(namespace, slug, version, skillId, request);
     }
 
     @DeleteMapping("/{namespace}/{slug}")
@@ -127,6 +131,7 @@ public class CliSkillController extends BaseApiController {
             @RequestPart("file") MultipartFile file,
             @RequestPart(value = "visibility", required = false) String visibility,
             @RequestPart(value = "changelog", required = false) String changelog,
+            @RequestPart(value = "skillId", required = false) String skillId,
             @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
         List<PackageEntry> entries;
         try {
@@ -134,10 +139,17 @@ public class CliSkillController extends BaseApiController {
         } catch (IllegalArgumentException e) {
             throw new DomainBadRequestException("error.skill.publish.package.invalid", e.getMessage());
         }
+        Long selectedSkillId;
+        try {
+            selectedSkillId = skillId == null || skillId.isBlank() ? null : Long.valueOf(skillId.trim());
+        } catch (NumberFormatException e) {
+            throw new DomainBadRequestException("error.skill.notFound", skillId);
+        }
         var result = cliSkillAppService.publish(
                 namespace, entries, principal.userId(),
                 SkillVisibility.valueOf((visibility != null ? visibility : "PUBLIC").toUpperCase()),
-                principal.platformRoles(), principal.tokenCapabilities(), ReleaseNote.normalize(changelog));
+                principal.platformRoles(), principal.tokenCapabilities(), ReleaseNote.normalize(changelog),
+                selectedSkillId);
         return ok("response.success.published", result);
     }
 

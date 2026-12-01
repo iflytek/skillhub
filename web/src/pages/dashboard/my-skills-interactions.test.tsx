@@ -148,8 +148,8 @@ describe('My Skills interactions with real menu and dialog', () => {
     const trigger = await openMenu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'mySkills.compareVersions' }))
     await screen.findByRole('dialog', { name: 'mySkills.compareVersions' })
-    expect(useVersions).toHaveBeenCalledWith('team', 'demo')
-    expect(useCompare).toHaveBeenLastCalledWith('team', 'demo', '1.0.0', '1.1.0', true)
+    expect(useVersions).toHaveBeenCalledWith('team', 'demo', true, undefined)
+    expect(useCompare).toHaveBeenLastCalledWith('team', 'demo', '1.0.0', '1.1.0', true, undefined)
     screen.getByRole('button', { name: 'mySkills.update', hidden: true }).focus()
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
@@ -307,7 +307,7 @@ describe('My Skills interactions with real menu and dialog', () => {
     await openMenu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'mySkills.compareVersions' }))
     await screen.findByText('skillCompare.notEnoughPublishedVersions')
-    expect(useCompare).toHaveBeenLastCalledWith('team', 'demo', '', '', false)
+    expect(useCompare).toHaveBeenLastCalledWith('team', 'demo', '', '', false, undefined)
   })
 
   it('keeps comparison errors retryable without closing or navigating', async () => {

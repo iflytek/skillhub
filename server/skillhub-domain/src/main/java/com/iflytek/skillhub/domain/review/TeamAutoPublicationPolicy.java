@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillOwnerAccess;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,9 +25,18 @@ import org.springframework.stereotype.Component;
 public class TeamAutoPublicationPolicy {
 
     private final NamespaceMemberRepository namespaceMemberRepository;
+    private final SkillOwnerAccess ownerAccess;
 
+    /** Test-friendly constructor: ownership resolves as a plain owner check. */
     public TeamAutoPublicationPolicy(NamespaceMemberRepository namespaceMemberRepository) {
+        this(namespaceMemberRepository, skill -> true);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TeamAutoPublicationPolicy(NamespaceMemberRepository namespaceMemberRepository,
+                                     SkillOwnerAccess ownerAccess) {
         this.namespaceMemberRepository = namespaceMemberRepository;
+        this.ownerAccess = ownerAccess;
     }
 
     /**
@@ -47,7 +57,7 @@ public class TeamAutoPublicationPolicy {
         if (!newSkill && skill.getVisibility() != SkillVisibility.NAMESPACE_ONLY) {
             return Optional.empty();
         }
-        if (skill.isGithubSyncManaged() || !submitterId.equals(skill.getOwnerId())) {
+        if (skill.isGithubSyncManaged() || !ownerAccess.isResponsible(skill, submitterId)) {
             return Optional.empty();
         }
         return activeGrant(namespace.getId(), submitterId);

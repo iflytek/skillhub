@@ -17,6 +17,8 @@ export interface PublishCommandOptions {
   json?: boolean
   dryRun?: boolean
   changelog?: string | undefined
+  /** Update this exact record instead of resolving the slug (REQ-ADDR-05). */
+  skillId?: string | undefined
 }
 
 export async function publishCommand(path: string, options: PublishCommandOptions): Promise<string> {
@@ -111,7 +113,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
     return lines.join('\n')
   }
 
-  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName, false, changelog || undefined)
+  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName, false, changelog || undefined, options.skillId)
 
   const detailUrl = `${registry}/space/${result.namespace}/${encodeURIComponent(result.slug)}`
 

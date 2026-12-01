@@ -404,7 +404,8 @@ public class SkillGovernanceService {
                                           Map<Long, NamespaceRole> userNamespaceRoles, java.util.Set<String> platformRoles) {
         ownerAccess.assertCanWrite(skill, actorUserId, platformRoles);
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        boolean canManage = skill.getOwnerId().equals(actorUserId)
+        boolean canManage = (actorUserId != null && actorUserId.equals(skill.getOwnerId()))
+                || ownerAccess.isResponsible(skill, actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER;
         if (!canManage) {

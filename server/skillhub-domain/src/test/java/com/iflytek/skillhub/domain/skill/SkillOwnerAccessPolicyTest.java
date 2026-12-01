@@ -62,4 +62,47 @@ class SkillOwnerAccessPolicyTest {
         assertTrue(policy.ownerRetainsAccess(skill));
         verifyNoInteractions(members);
     }
+
+    @Test
+    void namespaceOwnedMaintainerIsResponsibleOnlyWhileAMember() {
+        Skill owned = Skill.namespaceOwned(1L, "shared", SkillVisibility.PRIVATE);
+        owned.assignMaintainer("maintainer");
+        Namespace namespace = mock(Namespace.class);
+        when(namespace.getType()).thenReturn(NamespaceType.TEAM);
+        when(namespaces.findById(1L)).thenReturn(Optional.of(namespace));
+        when(members.findByNamespaceIdAndUserId(1L, "maintainer"))
+                .thenReturn(Optional.of(mock(NamespaceMember.class)));
+
+        assertTrue(policy.isResponsible(owned, "maintainer"));
+        assertDoesNotThrow(() -> policy.assertCanWrite(owned, "maintainer", Set.of()));
+
+        when(members.findByNamespaceIdAndUserId(1L, "maintainer")).thenReturn(Optional.empty());
+        assertFalse(policy.isResponsible(owned, "maintainer"));
+        assertThrows(DomainForbiddenException.class, () -> policy.assertCanWrite(owned, "maintainer", Set.of()));
+    }
+
+    @Test
+    void namespaceOwnedSkillWithoutMaintainerHasNoResponsibleUser() {
+        Skill owned = Skill.namespaceOwned(1L, "shared", SkillVisibility.PRIVATE);
+        Namespace namespace = mock(Namespace.class);
+        when(namespace.getType()).thenReturn(NamespaceType.TEAM);
+        when(namespaces.findById(1L)).thenReturn(Optional.of(namespace));
+
+        assertFalse(policy.isResponsible(owned, "someone"));
+        assertFalse(policy.ownerRetainsAccess(owned));
+        assertThrows(DomainForbiddenException.class, () -> policy.assertCanWrite(owned, "someone", Set.of()));
+    }
+
+    @Test
+    void formerOwnerHasNoMaintenanceRightAfterConversion() {
+        Skill owned = Skill.namespaceOwned(1L, "shared", SkillVisibility.PRIVATE);
+        owned.assignMaintainer("someone-else");
+        Namespace namespace = mock(Namespace.class);
+        when(namespace.getType()).thenReturn(NamespaceType.TEAM);
+        when(namespaces.findById(1L)).thenReturn(Optional.of(namespace));
+        when(members.findByNamespaceIdAndUserId(1L, "owner"))
+                .thenReturn(Optional.of(mock(NamespaceMember.class)));
+
+        assertFalse(policy.isResponsible(owned, "owner"));
+    }
 }

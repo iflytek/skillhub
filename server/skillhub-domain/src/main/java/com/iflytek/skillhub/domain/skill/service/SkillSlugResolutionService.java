@@ -2,6 +2,7 @@ package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
@@ -42,16 +43,16 @@ public class SkillSlugResolutionService {
                          String currentUserId,
                          Preference preference) {
         List<Skill> skills = skillRepository.findByNamespaceIdAndSlug(namespaceId, slug);
-        if (skills.isEmpty()) {
-            throw new DomainBadRequestException("error.skill.notFound", slug);
-        }
         if (skillId != null) {
             // An ID selects one record and nothing else: an ID from another namespace or slug, or a
             // record that no longer carries this path, is treated exactly like an unknown ID.
             return skills.stream()
                     .filter(skill -> skillId.equals(skill.getId()))
                     .findFirst()
-                    .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", slug));
+                    .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", slug));
+        }
+        if (skills.isEmpty()) {
+            throw new DomainBadRequestException("error.skill.notFound", slug);
         }
 
         Optional<Skill> ownSkill = currentUserId == null

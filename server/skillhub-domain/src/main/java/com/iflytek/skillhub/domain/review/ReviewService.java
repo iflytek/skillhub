@@ -125,7 +125,9 @@ public class ReviewService {
             ownerAccess.assertCanWrite(skill, userId, platformRoles);
         }
 
-        if (!permissionChecker.canSubmitForReview(skill, userId, userNamespaceRoles, platformRoles)) {
+        // The responsible user (owner, or the maintainer of a namespace-owned Skill) may submit.
+        if (!ownerAccess.isResponsible(skill, userId)
+                && !permissionChecker.canSubmitForReview(skill, userId, userNamespaceRoles, platformRoles)) {
             throw new DomainForbiddenException("review.submit.no_permission");
         }
 
