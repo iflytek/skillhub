@@ -109,13 +109,13 @@ PostgreSQL 全文搜索索引：表增加 `search_vector tsvector` 生成列，�
 
 ### 5.2 演进阶段
 
-| 阶段 | 实现 | 索引粒度 | 切换方式 |
+| 阶段 | 实现 | 索引粒度 | 配置或规划状态 |
 |------|------|---------|---------|
-| 一期 | PostgreSQL Full-Text (tsvector + GIN) | 每 skill 一条（latest published） | 默认 |
-| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 配置 `skillhub.search.semantic.enabled=true` |
-| 二期 | ES / OpenSearch | 每 skill_version 一条 + skill 聚合文档 | 配置 `search.provider=elasticsearch` |
-| 三期 | 向量检索 | 每 skill_version 多条（chunk 级） | 配置 `search.provider=vector` |
-| 四期 | 混合排序 | 关键词 + 向量混合 | 配置 `search.provider=hybrid` |
+| 一期 | PostgreSQL Full-Text (tsvector + GIN) | 每 skill 一条（latest published） | `skillhub.search.engine=postgres`，设 `skillhub.search.semantic.enabled=false` 可关闭语义重排 |
+| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 默认启用 `skillhub.search.semantic.enabled=true` |
+| 二期 | ES / OpenSearch | 每 skill_version 一条 + skill 聚合文档 | 规划中 |
+| 三期 | 向量检索 | 每 skill_version 多条（chunk 级） | 规划中 |
+| 四期 | 混合排序 | 关键词 + 向量混合 | 规划中 |
 
 当前代码实现已落在“一点五期”：
 - 仍然使用 PostgreSQL 全文搜索作为主召回
