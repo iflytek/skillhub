@@ -14,12 +14,12 @@
 
 ## 2a. Delivery 2 prerequisite: exact addressing and compatibility
 
-- [ ] Call-site inventory: every slug lookup and owner read, marked "must change" or "retest only".
-- [ ] Compatibility matrix for historical data and legacy clients, including the REQ-ADDR-05 case (maintainer of 202, no personal record, slug-only upload: selection-required error listing 202, nothing updated or created).
-- [ ] Additive schema migration; no conversion.
-- [ ] Responsibility resolver, including global copies through `source_skill_id` (REQ-OM-04, REQ-OM-05, REQ-OM-07 to REQ-OM-09); migrate every "must change" owner read.
-- [ ] Extend `SkillSlugResolutionService` with optional `skillId` and the selection-required error (REQ-ADDR-02, REQ-ADDR-03, REQ-ADDR-07, REQ-ADDR-08).
-- [ ] Upload target selection: create vs. update (REQ-ADDR-05).
+- [x] Call-site inventory: every slug lookup and owner read, marked "must change" or "retest only". Recorded in `inventory-2a.md`.
+- [x] Compatibility matrix for historical data and legacy clients, including the REQ-ADDR-05 case (maintainer of 202, no personal record, slug-only upload: selection-required error listing 202, nothing updated or created). Scenarios D1-D10 in `inventory-2a.md`.
+- [x] Additive schema migration; no conversion. `V131__skill_ownership_columns.sql`; runtime check kept 35 existing Skills `USER` with revision 0.
+- [x] Responsibility resolver, including global copies through `source_skill_id` (REQ-OM-04, REQ-OM-05, REQ-OM-07 to REQ-OM-09); migrate every "must change" owner read. `SkillResponsibilityResolver` plus the C1 migrations; notification, auto-publication and lifecycle reads use `SkillOwnerAccess.isResponsible`.
+- [x] Extend `SkillSlugResolutionService` with optional `skillId` and the selection-required error (REQ-ADDR-02, REQ-ADDR-03, REQ-ADDR-07, REQ-ADDR-08). 11 resolver tests; 409 verified at runtime.
+- [x] Upload target selection: create vs. update (REQ-ADDR-05). Publish accepts `skillId`; 4 runtime cases plus 3 unit tests.
 - [ ] Web: carry `skillId` through routes, queries and mutations. CLI: `--skill-id` and install-record use.
 - [ ] Regenerate OpenAPI types and check consumers.
 - [ ] Validate the compatibility matrix (REQ-ADDR-06), with maintainer help for populated data and old clients.
