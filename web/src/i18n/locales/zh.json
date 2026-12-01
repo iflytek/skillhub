@@ -4923,6 +4923,7 @@
     "kindLabel": "交接类型",
     "unavailable": "该技能已有待处理的交接，或你当前无法发起交接。",
     "requestsSubtitle": "等待你决定的技能，以及你发起的交接。",
-    "disabledSubtitle": "当前部署未启用技能交接。"
+    "disabledSubtitle": "当前部署未启用技能交接。",
+    "detailHint": "将该技能的责任人转交给其命名空间内的其他成员。"
   }
 }

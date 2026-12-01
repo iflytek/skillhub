@@ -211,6 +211,45 @@ class VisibilityCheckerTest {
     }
 
     @Test
+    void aNamespaceOwnedMaintainerReadsPrivateAndUnpublishedContent() {
+        Skill namespaceOwned = new Skill(NAMESPACE_ID, "maintained", OWNER_ID, SkillVisibility.PRIVATE);
+        namespaceOwned.setLatestVersionId(20L);
+        namespaceOwned.convertToNamespaceOwned(OTHER_USER_ID);
+        SkillOwnerAccess responsible = new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) { return true; }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) {
+                return userId != null && userId.equals(skill.getMaintainerId());
+            }
+        };
+        VisibilityChecker maintained = new VisibilityChecker(responsible);
+
+        assertTrue(maintained.canAccess(namespaceOwned, OTHER_USER_ID, Map.of()));
+        assertFalse(maintained.canAccess(namespaceOwned, OWNER_ID, Map.of()));
+        assertFalse(maintained.isDepartedOwner(namespaceOwned, OTHER_USER_ID));
+    }
+
+    @Test
+    void aMaintainerWhoLeftTheTeamNamespaceLosesInternalReads() {
+        Skill namespaceOwned = new Skill(NAMESPACE_ID, "maintained", OWNER_ID, SkillVisibility.PRIVATE);
+        namespaceOwned.setLatestVersionId(21L);
+        namespaceOwned.convertToNamespaceOwned(OTHER_USER_ID);
+        SkillOwnerAccess departed = new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) { return false; }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) { return false; }
+        };
+        VisibilityChecker maintained = new VisibilityChecker(departed);
+
+        assertFalse(maintained.canAccess(namespaceOwned, OTHER_USER_ID, Map.of()));
+        assertTrue(maintained.isDepartedOwner(namespaceOwned, OTHER_USER_ID));
+    }
+
+    @Test
     void ownerMembershipDoesNotChangeOtherUsersOrAdministrators() {
         VisibilityChecker departed = new VisibilityChecker(skill -> false);
 

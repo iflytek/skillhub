@@ -4927,6 +4927,7 @@
     "kindLabel": "Handover type",
     "unavailable": "A handover is already pending, or you cannot start one for this skill right now.",
     "requestsSubtitle": "Skills waiting for your decision, and handovers you started.",
-    "disabledSubtitle": "Skill handover is not enabled on this deployment."
+    "disabledSubtitle": "Skill handover is not enabled on this deployment.",
+    "detailHint": "Move responsibility for this skill to another member of its namespace."
   }
 }
