@@ -238,17 +238,23 @@ public class SkillQueryService {
 
     public SkillDetailDTO getSkillDetail(String namespaceSlug, String skillSlug, String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
-        return getSkillDetailInternal(namespaceSlug, skillSlug, currentUserId, userNsRoles, Set.of());
+        return getSkillDetail(namespaceSlug, skillSlug, null, currentUserId, userNsRoles);
+    }
+
+    public SkillDetailDTO getSkillDetail(String namespaceSlug, String skillSlug, Long skillId,
+            String currentUserId, Map<Long, NamespaceRole> userNsRoles) {
+        return getSkillDetailInternal(namespaceSlug, skillSlug, skillId, currentUserId, userNsRoles, Set.of());
     }
 
     private SkillDetailDTO getSkillDetailInternal(
             String namespaceSlug,
             String skillSlug,
+            Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles,
             Set<String> platformRoles) {
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
 
         if (namespace.getStatus() == com.iflytek.skillhub.domain.namespace.NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
@@ -308,10 +314,20 @@ public class SkillQueryService {
     public SkillDetailDTO getSkillDetail(
             String namespaceSlug,
             String skillSlug,
+            Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles,
             Set<String> platformRoles) {
-        return getSkillDetailInternal(namespaceSlug, skillSlug, currentUserId, userNsRoles, platformRoles);
+        return getSkillDetailInternal(namespaceSlug, skillSlug, skillId, currentUserId, userNsRoles, platformRoles);
+    }
+
+    public SkillDetailDTO getSkillDetail(
+            String namespaceSlug,
+            String skillSlug,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
+        return getSkillDetail(namespaceSlug, skillSlug, null, currentUserId, userNsRoles, platformRoles);
     }
 
     /**
@@ -760,9 +776,14 @@ public class SkillQueryService {
     }
 
     private Skill resolveVisibleSkill(Long namespaceId, String slug, String currentUserId) {
+        return resolveVisibleSkill(namespaceId, slug, null, currentUserId);
+    }
+
+    private Skill resolveVisibleSkill(Long namespaceId, String slug, Long skillId, String currentUserId) {
         return skillSlugResolutionService.resolve(
                 namespaceId,
                 slug,
+                skillId,
                 currentUserId,
                 SkillSlugResolutionService.Preference.CURRENT_USER);
     }
