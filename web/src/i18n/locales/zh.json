@@ -3473,7 +3473,9 @@
       "promotion": "提升通知",
       "promotionDesc": "提升申请提交、通过或拒绝时通知",
       "report": "举报通知",
-      "reportDesc": "举报提交或处理完成时通知"
+      "reportDesc": "举报提交或处理完成时通知",
+      "ownership": "交接通知",
+      "ownershipDesc": "技能交接请求或处理结果通知"
     }
   },
   "adminNamespaces": {
@@ -4235,6 +4237,30 @@
     "SKILL_PUBLISHED": {
       "title": "技能发布成功",
       "description": "{{skillName}}{{versionSuffix}} 已发布。"
+    },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "技能交接请求",
+      "description": "{{skillName}} 有一条待处理的交接请求。"
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "技能交接已接受",
+      "description": "{{skillName}} 的交接已被接受。"
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "技能交接已拒绝",
+      "description": "{{skillName}} 的交接已被拒绝。"
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "技能交接已取消",
+      "description": "{{skillName}} 的交接已取消。"
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "技能交接已过期",
+      "description": "{{skillName}} 的交接已过期。"
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "技能交接已失效",
+      "description": "{{skillName}} 的交接已失效。"
     },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "订阅技能更新",

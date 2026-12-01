@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Test;
 
 class NotificationEmailPreferencesTest {
     @Test
-    void defaultsAreOffAndFourCategoriesSupportAllModes() {
+    void defaultsAreOffAndEveryCategorySupportsAllModes() {
         var repository = mock(NotificationEmailPreferenceRepository.class);
         var service = new NotificationEmailPreferenceService(repository);
         assertThat(service.current("u"))
-                .hasSize(4)
+                .hasSize(NotificationCategory.values().length)
                 .allSatisfy((category, mode) -> assertThat(mode).isEqualTo(NotificationEmailMode.OFF));
         for (var mode : NotificationEmailMode.values()) {
             var rows = Arrays.stream(NotificationCategory.values())

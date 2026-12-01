@@ -8,7 +8,7 @@ export type EmailSettings = GetData<'/api/v1/admin/system-config/notification/em
 export type EmailBatch = GetData<'/api/v1/notification-email-deliveries/{id}'>
 export type EmailDeliveryPage = GetData<'/api/v1/admin/notification-email-deliveries'>
 export type EmailMode = 'OFF' | 'IMMEDIATE' | 'DIGEST'
-export const EMAIL_CATEGORIES = ['PUBLISH', 'REVIEW', 'PROMOTION', 'REPORT'] as const
+export const EMAIL_CATEGORIES = ['PUBLISH', 'REVIEW', 'PROMOTION', 'REPORT', 'OWNERSHIP'] as const
 export type EmailCategory = typeof EMAIL_CATEGORIES[number]
 
 function write<T>(path: string, method: 'POST' | 'PUT', body: unknown) {

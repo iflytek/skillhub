@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.domain.skill.handover;
 
+import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
@@ -15,6 +16,7 @@ import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -26,6 +28,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class SkillHandoverServiceTest {
@@ -41,6 +45,8 @@ class SkillHandoverServiceTest {
     private NamespaceMemberRepository memberRepository;
     private UserAccountRepository userAccountRepository;
     private SkillResponsibilityResolver responsibilityResolver;
+    private AuditLogService auditLogService;
+    private ApplicationEventPublisher eventPublisher;
     private SkillHandoverService service;
 
     private Skill skill;
@@ -54,9 +60,12 @@ class SkillHandoverServiceTest {
         memberRepository = mock(NamespaceMemberRepository.class);
         userAccountRepository = mock(UserAccountRepository.class);
         responsibilityResolver = mock(SkillResponsibilityResolver.class);
+        auditLogService = mock(AuditLogService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
         service = new SkillHandoverService(skillRepository, requestRepository, namespaceRepository,
-                memberRepository, userAccountRepository, responsibilityResolver, clock);
+                memberRepository, userAccountRepository, responsibilityResolver,
+                auditLogService, eventPublisher, clock);
 
         skill = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PUBLIC);
         setId(skill, SKILL_ID);
@@ -188,11 +197,37 @@ class SkillHandoverServiceTest {
         assertEquals(OWNER, request.getDecidedBy());
     }
 
+    @Test
+    void acceptWritesAuditAndPublishesAfterTheDecision() {
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        service.accept(1L, RECIPIENT);
+
+        verify(auditLogService).record(eq(RECIPIENT), eq("SKILL_HANDOVER_ACCEPTED"),
+                eq("SKILL_HANDOVER_REQUEST"), eq(1L), isNull(), isNull(), isNull(), anyString());
+        verify(auditLogService).record(eq(RECIPIENT), eq("SKILL_OWNERSHIP_CONVERTED"),
+                eq("SKILL"), eq(SKILL_ID), isNull(), isNull(), isNull(), anyString());
+        verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent.class));
+    }
+
+    @Test
+    void startWritesTheRequestedAuditAndEvent() {
+        service.start(SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, null);
+
+        verify(auditLogService).record(eq(OWNER), eq("SKILL_HANDOVER_REQUESTED"),
+                eq("SKILL_HANDOVER_REQUEST"), any(), isNull(), isNull(), isNull(), anyString());
+        verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverRequestedEvent.class));
+    }
+
     private SkillHandoverRequest pendingRequest() {
-        return SkillHandoverRequest.start(
+        SkillHandoverRequest request = SkillHandoverRequest.start(
                 SKILL_ID, NAMESPACE_ID, SkillHandoverKind.VOLUNTARY, SkillOwnershipType.USER,
                 OWNER, null, 3, RECIPIENT, OWNER, "please maintain",
                 Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-15T00:00:00Z"));
+        setId(request, 1L);
+        return request;
     }
 
     private static UserAccount user(String id) {

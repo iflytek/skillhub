@@ -3463,7 +3463,9 @@
       "promotion": "승격 알림",
       "promotionDesc": "승격 요청, 승인, 반려 시 알림",
       "report": "신고 알림",
-      "reportDesc": "신고 제출 또는 처리 시 알림"
+      "reportDesc": "신고 제출 또는 처리 시 알림",
+      "ownership": "인계 알림",
+      "ownershipDesc": "스킬 인계 요청 또는 처리 결과 알림"
     }
   },
   "adminNamespaces": {
@@ -4225,6 +4227,30 @@
     "SKILL_PUBLISHED": {
       "title": "스킬 게시 완료",
       "description": "{{skillName}}{{versionSuffix}}이(가) 게시되었습니다."
+    },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "스킬 인계 요청",
+      "description": "{{skillName}}에 대기 중인 인계 요청이 있습니다."
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "스킬 인계 수락됨",
+      "description": "{{skillName}}의 인계가 수락되었습니다."
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "스킬 인계 거절됨",
+      "description": "{{skillName}}의 인계가 거절되었습니다."
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "스킬 인계 취소됨",
+      "description": "{{skillName}}의 인계가 취소되었습니다."
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "스킬 인계 만료됨",
+      "description": "{{skillName}}의 인계가 만료되었습니다."
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "스킬 인계 무효화됨",
+      "description": "{{skillName}}의 인계가 더 이상 유효하지 않습니다."
     },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "구독한 스킬 업데이트",

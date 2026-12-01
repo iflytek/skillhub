@@ -3477,7 +3477,9 @@
       "promotion": "Promotion Notifications",
       "promotionDesc": "Notify on promotion request, approval, or rejection",
       "report": "Report Notifications",
-      "reportDesc": "Notify on report submission or resolution"
+      "reportDesc": "Notify on report submission or resolution",
+      "ownership": "Handover Notifications",
+      "ownershipDesc": "Notify when a skill handover is requested or decided"
     }
   },
   "adminNamespaces": {
@@ -4239,6 +4241,30 @@
     "SKILL_PUBLISHED": {
       "title": "Skill published",
       "description": "{{skillName}}{{versionSuffix}} was published."
+    },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "Skill handover requested",
+      "description": "{{skillName}} has a pending handover request."
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "Skill handover accepted",
+      "description": "The handover of {{skillName}} was accepted."
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "Skill handover rejected",
+      "description": "The handover of {{skillName}} was rejected."
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "Skill handover cancelled",
+      "description": "The handover of {{skillName}} was cancelled."
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "Skill handover expired",
+      "description": "The handover of {{skillName}} expired."
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "Skill handover invalidated",
+      "description": "The handover of {{skillName}} is no longer valid."
     },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "Subscribed skill updated",

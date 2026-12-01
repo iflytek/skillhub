@@ -6,14 +6,20 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
+import com.iflytek.skillhub.domain.audit.AuditDetail;
+import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent;
+import com.iflytek.skillhub.domain.event.SkillHandoverRequestedEvent;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillOwnershipType;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +50,8 @@ public class SkillHandoverService {
     private final NamespaceMemberRepository memberRepository;
     private final UserAccountRepository userAccountRepository;
     private final SkillResponsibilityResolver responsibilityResolver;
+    private final AuditLogService auditLogService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public SkillHandoverService(SkillRepository skillRepository,
@@ -52,6 +60,8 @@ public class SkillHandoverService {
                                 NamespaceMemberRepository memberRepository,
                                 UserAccountRepository userAccountRepository,
                                 SkillResponsibilityResolver responsibilityResolver,
+                                AuditLogService auditLogService,
+                                ApplicationEventPublisher eventPublisher,
                                 Clock clock) {
         this.skillRepository = skillRepository;
         this.requestRepository = requestRepository;
@@ -59,6 +69,8 @@ public class SkillHandoverService {
         this.memberRepository = memberRepository;
         this.userAccountRepository = userAccountRepository;
         this.responsibilityResolver = responsibilityResolver;
+        this.auditLogService = auditLogService;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -96,16 +108,27 @@ public class SkillHandoverService {
                 skill.getOwnerId(), skill.getMaintainerId(), skill.getOwnershipRevision(),
                 toUserId, initiatorId, reason, now, now.plus(DEFAULT_EXPIRY));
 
+        SkillHandoverRequest saved = requestRepository.save(request);
+        audit(initiatorId, "SKILL_HANDOVER_REQUESTED", saved, skill, null);
+        eventPublisher.publishEvent(new SkillHandoverRequestedEvent(saved.getId(), saved.getSkillId(),
+                saved.getNamespaceId(), saved.getKind(), initiatorId, toUserId, now));
+
         // A recovery/governance request that assigns the Skill to the initiator replaces
         // acceptance with one explicit confirmation (REQ-HO-01).
         if (kind != SkillHandoverKind.VOLUNTARY && toUserId.equals(initiatorId)) {
             Skill locked = lockSkill(skill.getId());
             assertCompletionStillValid(locked, request, namespace, now);
+            String previousResponsible = responsibilityResolver.responsibleUser(locked).orElse(null);
+            Snapshot before = Snapshot.of(locked);
             convert(locked, toUserId);
             skillRepository.save(locked);
-            request.accept(initiatorId, now);
+            saved.accept(initiatorId, now);
+            saved = requestRepository.save(saved);
+            audit(initiatorId, "SKILL_HANDOVER_ACCEPTED", saved, locked, null);
+            auditConversion(initiatorId, saved, before, locked);
+            publishDecided(saved, previousResponsible, now);
         }
-        return requestRepository.save(request);
+        return saved;
     }
 
     @Transactional(noRollbackFor = DomainConflictException.class)
@@ -122,10 +145,16 @@ public class SkillHandoverService {
             throw new DomainForbiddenException("error.skill.handover.recipient.notYou");
         }
         assertCompletionStillValid(skill, request, namespace, now);
+        String previousResponsible = responsibilityResolver.responsibleUser(skill).orElse(null);
+        Snapshot before = Snapshot.of(skill);
         convert(skill, recipientId);
         skillRepository.save(skill);
         request.accept(recipientId, now);
-        return requestRepository.save(request);
+        SkillHandoverRequest saved = requestRepository.save(request);
+        audit(recipientId, "SKILL_HANDOVER_ACCEPTED", saved, skill, null);
+        auditConversion(recipientId, saved, before, skill);
+        publishDecided(saved, previousResponsible, now);
+        return saved;
     }
 
     @Transactional(noRollbackFor = DomainConflictException.class)
@@ -135,8 +164,17 @@ public class SkillHandoverService {
         if (!recipientId.equals(request.getToUserId())) {
             throw new DomainForbiddenException("error.skill.handover.recipient.notYou");
         }
-        request.reject(recipientId, note, Instant.now(clock));
-        return requestRepository.save(request);
+        Instant now = Instant.now(clock);
+        try {
+            request.reject(recipientId, note, now);
+        } catch (DomainConflictException ex) {
+            auditExpiryIfNeeded(request, now);
+            throw ex;
+        }
+        SkillHandoverRequest saved = requestRepository.save(request);
+        audit(recipientId, "SKILL_HANDOVER_REJECTED", saved, null, note);
+        publishDecided(saved, null, now);
+        return saved;
     }
 
     @Transactional(noRollbackFor = DomainConflictException.class)
@@ -149,8 +187,17 @@ public class SkillHandoverService {
         if (!initiator && !namespaceOwner) {
             throw new DomainForbiddenException("error.skill.handover.cancel.denied");
         }
-        request.cancel(actorId, Instant.now(clock));
-        return requestRepository.save(request);
+        Instant now = Instant.now(clock);
+        try {
+            request.cancel(actorId, now);
+        } catch (DomainConflictException ex) {
+            auditExpiryIfNeeded(request, now);
+            throw ex;
+        }
+        SkillHandoverRequest saved = requestRepository.save(request);
+        audit(actorId, "SKILL_HANDOVER_CANCELLED", saved, null, null);
+        publishDecided(saved, null, now);
+        return saved;
     }
 
     private void assertCompletionStillValid(Skill skill,
@@ -160,6 +207,8 @@ public class SkillHandoverService {
         if (request.isExpired(now)) {
             request.expire(now);
             requestRepository.save(request);
+            audit(null, "SKILL_HANDOVER_EXPIRED", request, skill, null);
+            publishDecided(request, null, now);
             throw new DomainConflictException("error.skill.handover.expired");
         }
         if (!request.isPending()) {
@@ -190,6 +239,8 @@ public class SkillHandoverService {
     private void invalidate(SkillHandoverRequest request, String note, Instant now) {
         request.invalidate(note, now);
         requestRepository.save(request);
+        audit(null, "SKILL_HANDOVER_INVALIDATED", request, null, note);
+        publishDecided(request, null, now);
     }
 
     private void convert(Skill skill, String recipientId) {
@@ -312,6 +363,65 @@ public class SkillHandoverService {
         distinct.sort(Comparator.naturalOrder());
         for (String userId : distinct) {
             userAccountRepository.findLockedById(userId);
+        }
+    }
+
+    private void auditExpiryIfNeeded(SkillHandoverRequest request, Instant now) {
+        if (request.getStatus() == SkillHandoverStatus.EXPIRED) {
+            audit(null, "SKILL_HANDOVER_EXPIRED", request, null, null);
+            publishDecided(request, null, now);
+        }
+    }
+
+    private void audit(String actor, String action, SkillHandoverRequest request, Skill skill, String note) {
+        String detail = AuditDetail.builder()
+                .put("requestId", request.getId())
+                .put("skillId", request.getSkillId())
+                .put("kind", request.getKind().name())
+                .put("status", request.getStatus().name())
+                .put("toUserId", request.getToUserId())
+                .put("reason", request.getReason())
+                .put("fromOwnershipType", request.getFromOwnershipType().name())
+                .put("fromOwnerId", request.getFromOwnerId())
+                .put("fromMaintainerId", request.getFromMaintainerId())
+                .put("fromOwnershipRevision", request.getFromOwnershipRevision())
+                .put("currentOwnershipType", skill == null ? null : skill.getOwnershipType().name())
+                .put("currentOwnerId", skill == null ? null : skill.getOwnerId())
+                .put("currentMaintainerId", skill == null ? null : skill.getMaintainerId())
+                .put("currentOwnershipRevision", skill == null ? null : skill.getOwnershipRevision())
+                .put("note", note)
+                .build();
+        auditLogService.record(actor, action, "SKILL_HANDOVER_REQUEST", request.getId(), null, null, null, detail);
+    }
+
+    private void auditConversion(String actor, SkillHandoverRequest request, Snapshot before, Skill after) {
+        String action = before.ownershipType == SkillOwnershipType.USER
+                ? "SKILL_OWNERSHIP_CONVERTED" : "SKILL_MAINTAINER_CHANGED";
+        String detail = AuditDetail.builder()
+                .put("requestId", request.getId())
+                .put("skillId", after.getId())
+                .put("fromOwnershipType", before.ownershipType.name())
+                .put("fromOwnerId", before.ownerId)
+                .put("fromMaintainerId", before.maintainerId)
+                .put("fromOwnershipRevision", before.revision)
+                .put("toOwnershipType", after.getOwnershipType().name())
+                .put("toOwnerId", after.getOwnerId())
+                .put("toMaintainerId", after.getMaintainerId())
+                .put("toOwnershipRevision", after.getOwnershipRevision())
+                .build();
+        auditLogService.record(actor, action, "SKILL", after.getId(), null, null, null, detail);
+    }
+
+    private void publishDecided(SkillHandoverRequest request, String previousResponsibleId, Instant now) {
+        eventPublisher.publishEvent(new SkillHandoverDecidedEvent(request.getId(), request.getSkillId(),
+                request.getNamespaceId(), request.getKind(), request.getStatus(), request.getInitiatedBy(),
+                request.getToUserId(), previousResponsibleId, now));
+    }
+
+    private record Snapshot(SkillOwnershipType ownershipType, String ownerId, String maintainerId, int revision) {
+        static Snapshot of(Skill skill) {
+            return new Snapshot(skill.getOwnershipType(), skill.getOwnerId(), skill.getMaintainerId(),
+                    skill.getOwnershipRevision());
         }
     }
 
