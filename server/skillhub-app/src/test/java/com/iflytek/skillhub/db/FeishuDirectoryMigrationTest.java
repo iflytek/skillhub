@@ -29,7 +29,7 @@ class FeishuDirectoryMigrationTest {
     void preservesScimAndScopesFeishuSourcesAndRunHistory() {
         var dataSource = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        migrate(dataSource, "131");
+        migrate(dataSource, "133");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('directory-admin', 'Directory admin')");
         jdbc.update("""
