@@ -32,8 +32,8 @@
 - [ ] Notifications (`OWNERSHIP`) and audit actions (REQ-HO-07).
 - [ ] UI: handover dialog with recipient search, My Skills requests tab, Skill detail panel. Dialog, `/dashboard/handover` inbox and the Skill detail panel are delivered.
 - [ ] Keep same-slug handover cases off until 2a validation passes (REQ-ADDR-04).
-- [ ] Feature switch, rollback-boundary check and its validation. The default-off `SKILLHUB_HANDOVER_ENABLED` switch and its dev-stack wiring are delivered; the populated-database rollback check is still open.
-- [ ] Tests: unit, controller, real-database concurrency, E2E and populated-database upgrade. E2E (`web/e2e/skill-handover.spec.ts`) is delivered; populated-database upgrade is still open.
+- [x] Feature switch, rollback-boundary check and its validation. The default-off `SKILLHUB_HANDOVER_ENABLED` switch and its dev-stack wiring are delivered. `SkillOwnershipConversionTaskTest` pins that the conversion switch converts nothing when off and one bounded batch when on; the restriction lives in the resolver and the My Skills query, so switching conversions off never restores a removed user's access.
+- [x] Tests: unit, controller, real-database concurrency, E2E and populated-database upgrade. E2E (`web/e2e/skill-handover.spec.ts`) is delivered. `SkillOwnershipUpgradeTest` migrates a populated V130 database to V134 and asserts existing Skills stay user-owned with their owner, revision and version link untouched, pre-migration applications keep a null snapshot, and the ownership shape constraint still rejects a user-owned Skill with no owner.
 
 ## 3. Delivery 3: removal conversion and historical remediation
 
