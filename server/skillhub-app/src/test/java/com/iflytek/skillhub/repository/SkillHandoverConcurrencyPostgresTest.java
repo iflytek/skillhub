@@ -4,6 +4,7 @@ import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
@@ -99,6 +100,7 @@ class SkillHandoverConcurrencyPostgresTest {
     }
 
     @Autowired private SkillHandoverService handover;
+    @Autowired private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversions;
     @Autowired private SkillHandoverRequestJpaRepository requests;
     @Autowired private SkillJpaRepository skills;
     @Autowired private SkillVersionJpaRepository versions;
@@ -166,7 +168,10 @@ class SkillHandoverConcurrencyPostgresTest {
         assertThat(skill.getMaintainerId()).isEqualTo(fixture.ownerId());
         SkillHandoverRequest request = requests.findById(fixture.requestId()).orElseThrow();
         assertThat(request.getStatus()).isEqualTo(SkillHandoverStatus.INVALIDATED);
-        assertThat(audits.search(null, "SKILL_HANDOVER_INVALIDATED", Pageable.unpaged()).getTotalElements()).isEqualTo(1);
+        // Scope the count to this fixture: other tests in the shared database write the same action.
+        assertThat(audits.search(null, "SKILL_HANDOVER_INVALIDATED", Pageable.unpaged()).getContent())
+                .filteredOn(log -> fixture.requestId().equals(log.getTargetId()))
+                .hasSize(1);
     }
 
     @Test
@@ -238,6 +243,105 @@ class SkillHandoverConcurrencyPostgresTest {
                 .count()).isEqualTo(1);
     }
 
+    @Test
+    void pendingHandoverAndRemovalConversionCannotBothClaimResponsibility() throws Exception {
+        Fixture fixture = fixture("accept-vs-conversion");
+
+        AtomicInteger accepted = new AtomicInteger();
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var accept = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                try {
+                    handover.accept(fixture.requestId(), fixture.recipientId());
+                    accepted.incrementAndGet();
+                } catch (DomainConflictException | DomainBadRequestException ignored) {
+                    // Invalidated by the membership loss that the other side records.
+                }
+                return null;
+            });
+            var convert = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                // The removal already invalidates the pending request in its own transaction; here
+                // the recorded conversion runs, so the two paths compete for the same Skill.
+                handover.invalidateForMembershipLoss(fixture.namespaceId(), fixture.ownerId(),
+                        "MEMBER_REMOVED");
+                conversions.registerRemoval(fixture.namespaceId(), fixture.ownerId(), fixture.ownerId(),
+                        "MEMBER_REMOVED");
+                conversions.convertBatch(10);
+                return null;
+            });
+            start.countDown();
+            accept.get(60, TimeUnit.SECONDS);
+            convert.get(60, TimeUnit.SECONDS);
+        }
+
+        Skill skill = reload(fixture.skillId());
+        SkillHandoverRequest request = requests.findById(fixture.requestId()).orElseThrow();
+        // Responsibility is a single value: either the recipient holds it, or the conversion moved
+        // the Skill to namespace ownership. Never both, and never neither.
+        boolean recipientHoldsIt = fixture.recipientId().equals(skill.getMaintainerId());
+        boolean namespaceOwnsIt = skill.getOwnershipType() == SkillOwnershipType.NAMESPACE;
+        assertThat(recipientHoldsIt || namespaceOwnsIt).isTrue();
+        assertThat(request.getStatus()).isIn(
+                SkillHandoverStatus.ACCEPTED, SkillHandoverStatus.INVALIDATED);
+        if (request.getStatus() == SkillHandoverStatus.INVALIDATED) {
+            assertThat(accepted.get()).isZero();
+        }
+    }
+
+    @Test
+    void acceptRacingRecipientRemovalLeavesEitherAcceptedOrInvalidatedButNeverBoth() throws Exception {
+        Fixture fixture = fixture("accept-vs-removal");
+
+        AtomicInteger accepted = new AtomicInteger();
+        AtomicInteger refused = new AtomicInteger();
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var accept = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                try {
+                    handover.accept(fixture.requestId(), fixture.recipientId());
+                    accepted.incrementAndGet();
+                } catch (DomainConflictException | DomainBadRequestException ignored) {
+                    refused.incrementAndGet();
+                }
+                return null;
+            });
+            var remove = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                try {
+                    // The removal path invalidates the pending request for the involved user and
+                    // registers the conversion in the same transaction.
+                    handover.invalidateForMembershipLoss(fixture.namespaceId(), fixture.recipientId(),
+                            "MEMBER_REMOVED");
+                    members.deleteByNamespaceIdAndUserId(fixture.namespaceId(), fixture.recipientId());
+                    members.flush();
+                } catch (RuntimeException ignored) {
+                    // The other side won; the invariant below still has to hold.
+                }
+                return null;
+            });
+            start.countDown();
+            accept.get(60, TimeUnit.SECONDS);
+            remove.get(60, TimeUnit.SECONDS);
+        }
+
+        SkillHandoverRequest request = requests.findById(fixture.requestId()).orElseThrow();
+        Skill skill = reload(fixture.skillId());
+        // Whatever the order, the request ends in exactly one terminal state and the Skill never
+        // records the recipient as responsible while that user is not a member.
+        assertThat(request.getStatus()).isIn(
+                SkillHandoverStatus.ACCEPTED, SkillHandoverStatus.INVALIDATED);
+        assertThat(accepted.get() + refused.get()).isEqualTo(1);
+        if (request.getStatus() == SkillHandoverStatus.ACCEPTED) {
+            assertThat(skill.getMaintainerId()).isEqualTo(fixture.recipientId());
+        } else {
+            assertThat(skill.getMaintainerId()).isNull();
+            assertThat(skill.getOwnerId()).isEqualTo(fixture.ownerId());
+        }
+    }
+
     private Void accept(Fixture fixture, CountDownLatch start, AtomicInteger succeeded, AtomicInteger conflicted) throws Exception {
         start.await(10, TimeUnit.SECONDS);
         try {
@@ -275,7 +379,7 @@ class SkillHandoverConcurrencyPostgresTest {
             SkillVersion published = versions.saveAndFlush(publishedVersion(skill.getId(), ownerId));
             skill.setLatestVersionId(published.getId());
             skills.saveAndFlush(skill);
-            return new Fixture(skill.getId(), null, ownerId, recipientId);
+            return new Fixture(skill.getId(), null, namespace.getId(), ownerId, recipientId);
         });
     }
 
@@ -289,7 +393,7 @@ class SkillHandoverConcurrencyPostgresTest {
                     Instant.now(), Instant.now().plusSeconds(3600));
             return requests.saveAndFlush(request).getId();
         });
-        return new Fixture(base.skillId(), requestId, base.ownerId(), base.recipientId());
+        return new Fixture(base.skillId(), requestId, base.namespaceId(), base.ownerId(), base.recipientId());
     }
 
     private SkillVersion publishedVersion(Long skillId, String ownerId) {
@@ -307,6 +411,6 @@ class SkillHandoverConcurrencyPostgresTest {
         return new TransactionTemplate(transactions).execute(status -> work.get());
     }
 
-    private record Fixture(Long skillId, Long requestId, String ownerId, String recipientId) {
+    private record Fixture(Long skillId, Long requestId, Long namespaceId, String ownerId, String recipientId) {
     }
 }
