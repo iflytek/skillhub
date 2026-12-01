@@ -21,6 +21,10 @@ public interface SkillHandoverRequestRepository {
 
     List<SkillHandoverRequest> findPendingByRecipient(String userId);
 
+    List<SkillHandoverRequest> findPendingByNamespaceAndUserInvolved(Long namespaceId, String userId);
+
+    List<SkillHandoverRequest> findPendingByUserInvolved(String userId);
+
     /** Pending requests whose expiry time has passed, at most {@code limit} rows. */
     List<SkillHandoverRequest> findDue(Instant now, int limit);
 }

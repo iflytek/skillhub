@@ -47,6 +47,16 @@ public class JpaSkillHandoverRequestRepositoryAdapter implements SkillHandoverRe
     }
 
     @Override
+    public List<SkillHandoverRequest> findPendingByNamespaceAndUserInvolved(Long namespaceId, String userId) {
+        return delegate.findPendingByNamespaceAndUserInvolved(namespaceId, userId);
+    }
+
+    @Override
+    public List<SkillHandoverRequest> findPendingByUserInvolved(String userId) {
+        return delegate.findPendingByUserInvolved(userId);
+    }
+
+    @Override
     public List<SkillHandoverRequest> findDue(Instant now, int limit) {
         return delegate.findDue(now, PageRequest.of(0, limit));
     }

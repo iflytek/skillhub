@@ -23,6 +23,13 @@ public interface SkillHandoverRequestJpaRepository extends JpaRepository<SkillHa
 
     List<SkillHandoverRequest> findByToUserIdAndStatus(String toUserId, SkillHandoverStatus status);
 
+    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and r.namespaceId = :namespaceId and (r.toUserId = :userId or r.initiatedBy = :userId)")
+    List<SkillHandoverRequest> findPendingByNamespaceAndUserInvolved(@Param("namespaceId") Long namespaceId,
+                                                                     @Param("userId") String userId);
+
+    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and (r.toUserId = :userId or r.initiatedBy = :userId)")
+    List<SkillHandoverRequest> findPendingByUserInvolved(@Param("userId") String userId);
+
     @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and r.expiresAt <= :now order by r.expiresAt asc")
     List<SkillHandoverRequest> findDue(@Param("now") Instant now, Pageable pageable);
 }

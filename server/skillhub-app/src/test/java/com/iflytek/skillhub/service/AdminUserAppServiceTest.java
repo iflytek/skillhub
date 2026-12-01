@@ -44,7 +44,8 @@ class AdminUserAppServiceTest {
             userAccountRepository,
             userRoleBindingRepository,
             roleRepository,
-            eventPublisher, emailPolicy, emailCancellation, mock(com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle.class)
+            eventPublisher, emailPolicy, emailCancellation, mock(com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle.class),
+            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class)
     );
 
     @Test

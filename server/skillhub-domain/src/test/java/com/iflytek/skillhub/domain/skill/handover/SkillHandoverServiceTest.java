@@ -22,12 +22,14 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
@@ -209,6 +211,38 @@ class SkillHandoverServiceTest {
                 eq("SKILL_HANDOVER_REQUEST"), eq(1L), isNull(), isNull(), isNull(), anyString());
         verify(auditLogService).record(eq(RECIPIENT), eq("SKILL_OWNERSHIP_CONVERTED"),
                 eq("SKILL"), eq(SKILL_ID), isNull(), isNull(), isNull(), anyString());
+        verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent.class));
+    }
+
+    @Test
+    void expireDueMarksOverdueRequestsAndNotifiesTheInitiator() throws Exception {
+        SkillHandoverRequest overdue = pendingRequest();
+        setField(overdue, "expiresAt", Instant.parse("2026-11-30T00:00:00Z"));
+        when(requestRepository.findDue(any(), anyInt())).thenReturn(List.of(overdue));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(overdue));
+
+        int expired = service.expireDue(100);
+
+        assertEquals(1, expired);
+        assertEquals(SkillHandoverStatus.EXPIRED, overdue.getStatus());
+        verify(auditLogService).record(isNull(), eq("SKILL_HANDOVER_EXPIRED"),
+                eq("SKILL_HANDOVER_REQUEST"), eq(1L), isNull(), isNull(), isNull(), anyString());
+        verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent.class));
+    }
+
+    @Test
+    void membershipLossInvalidatesPendingRequestsInThatNamespace() {
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findPendingByNamespaceAndUserInvolved(NAMESPACE_ID, OWNER))
+                .thenReturn(List.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        int invalidated = service.invalidateForMembershipLoss(NAMESPACE_ID, OWNER, "MEMBER_REMOVED");
+
+        assertEquals(1, invalidated);
+        assertEquals(SkillHandoverStatus.INVALIDATED, request.getStatus());
+        verify(auditLogService).record(isNull(), eq("SKILL_HANDOVER_INVALIDATED"),
+                eq("SKILL_HANDOVER_REQUEST"), eq(1L), isNull(), isNull(), isNull(), anyString());
         verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent.class));
     }
 

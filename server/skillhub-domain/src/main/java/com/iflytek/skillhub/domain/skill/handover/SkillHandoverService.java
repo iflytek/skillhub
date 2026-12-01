@@ -366,6 +366,55 @@ public class SkillHandoverService {
         }
     }
 
+    /** Marks overdue pending requests EXPIRED; returns how many moved (REQ-HO-10). */
+    @Transactional
+    public int expireDue(int limit) {
+        Instant now = Instant.now(clock);
+        int expired = 0;
+        for (SkillHandoverRequest preview : requestRepository.findDue(now, limit)) {
+            SkillHandoverRequest request = requestRepository.findLockedById(preview.getId()).orElse(null);
+            if (request == null || !request.isPending()) {
+                continue;
+            }
+            request.expire(now);
+            if (request.getStatus() != SkillHandoverStatus.EXPIRED) {
+                continue;
+            }
+            requestRepository.save(request);
+            audit(null, "SKILL_HANDOVER_EXPIRED", request, null, null);
+            publishDecided(request, null, now);
+            expired++;
+        }
+        return expired;
+    }
+
+    /** A removed member can no longer start or accept a request in that namespace. */
+    @Transactional
+    public int invalidateForMembershipLoss(Long namespaceId, String userId, String note) {
+        return invalidatePending(
+                requestRepository.findPendingByNamespaceAndUserInvolved(namespaceId, userId), note);
+    }
+
+    /** A disabled account can no longer take part in any pending handover. */
+    @Transactional
+    public int invalidateForAccountStatus(String userId, String note) {
+        return invalidatePending(requestRepository.findPendingByUserInvolved(userId), note);
+    }
+
+    private int invalidatePending(List<SkillHandoverRequest> previews, String note) {
+        Instant now = Instant.now(clock);
+        int invalidated = 0;
+        for (SkillHandoverRequest preview : previews) {
+            SkillHandoverRequest request = requestRepository.findLockedById(preview.getId()).orElse(null);
+            if (request == null || !request.isPending()) {
+                continue;
+            }
+            invalidate(request, note, now);
+            invalidated++;
+        }
+        return invalidated;
+    }
+
     private void auditExpiryIfNeeded(SkillHandoverRequest request, Instant now) {
         if (request.getStatus() == SkillHandoverStatus.EXPIRED) {
             audit(null, "SKILL_HANDOVER_EXPIRED", request, null, null);
