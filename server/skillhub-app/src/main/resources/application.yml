@@ -137,6 +137,8 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  handover:
+    enabled: ${SKILLHUB_HANDOVER_ENABLED:false}
   identity:
     directory:
       enabled: ${SKILLHUB_IDENTITY_DIRECTORY_ENABLED:false}
