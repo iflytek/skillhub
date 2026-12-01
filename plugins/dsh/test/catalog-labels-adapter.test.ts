@@ -20,6 +20,16 @@ describe('anonymous catalog labels', () => {
     ] });
   });
 
+  test('sends a connected account token for public labels', async () => {
+    const registry = new RegistryAdapter('https://registry.example', transport((url, init) => {
+      expect(url.pathname).toBe('/api/web/labels');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-token');
+      return Response.json({ data: [] });
+    }), 30_000, 'test-token');
+
+    await expect(registry.labels()).resolves.toEqual({ available: true, items: [] });
+  });
+
   test.each([404, 405])('absent label route %s disables labels only', async status => {
     const registry = new RegistryAdapter('https://registry.example', transport(url => url.pathname.endsWith('/labels')
       ? new Response('', { status }) : Response.json({ data: { items: [], total: 0, page: 0, size: 12 } })));

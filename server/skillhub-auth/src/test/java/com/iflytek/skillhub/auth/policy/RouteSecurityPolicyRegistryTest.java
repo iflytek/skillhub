@@ -207,6 +207,12 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void publicLabelCatalogApiTokenPolicies_requireNoScope() {
+        assertTrue(registry.authorizeApiToken("GET", "/api/v1/labels", Set.of()).allowed());
+        assertTrue(registry.authorizeApiToken("GET", "/api/web/labels", Set.of()).allowed());
+    }
+
+    @Test
     void suiteApiTokenPolicies_requirePublishScopeAndKeepReviewSessionOnly() {
         assertTrue(registry.authorizeApiToken(
                 "GET", "/api/v1/suites/global/starter", Set.of()).allowed());
