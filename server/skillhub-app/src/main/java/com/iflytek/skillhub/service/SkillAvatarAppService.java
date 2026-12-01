@@ -347,7 +347,9 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             throw notFound();
         }
         if (!visibility.canAccess(skill, actor, namespaceRoles, platformRoles)
-                || skill.getVisibility() == SkillVisibility.PRIVATE && !skill.getOwnerId().equals(actor)
+                || skill.getVisibility() == SkillVisibility.PRIVATE
+                && !(actor != null && actor.equals(skill.getOwnerId()))
+                && !ownerAccess.isResponsible(skill, actor)
                 || SkillAvatarUrls.current(skill, namespaceSlug) == null) {
             throw notFound();
         }
@@ -671,7 +673,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
     }
 
     private void requireOwner(Skill skill, String actor) {
-        if (actor == null || !skill.getOwnerId().equals(actor)) {
+        if (actor == null || !actor.equals(skill.getOwnerId()) && !ownerAccess.isResponsible(skill, actor)) {
             throw new DomainForbiddenException("error.skill.avatar.ownerOnly");
         }
     }

@@ -287,7 +287,7 @@ public class SkillPublishService {
         if (resolvedSlug != null && errors.isEmpty()) {
             List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), resolvedSlug);
             for (Skill existing : existingSkills) {
-                if (existing.getOwnerId().equals(publisherId)) {
+                if (publisherId.equals(existing.getOwnerId())) {
                     if (existing.getStatus() == SkillStatus.ARCHIVED) {
                         errors.add("Cannot publish to archived skill: " + resolvedSlug);
                     }
@@ -739,8 +739,8 @@ public class SkillPublishService {
             if (syncTarget != null && exactBoundSkill && !isBoundTarget) {
                 continue;
             }
-            if (!existing.getOwnerId().equals(publisherId) && !isBoundTarget) {
-                if (existing.getOwnerId().equals("github-sync-publisher")) {
+            if (!publisherId.equals(existing.getOwnerId()) && !isBoundTarget) {
+                if ("github-sync-publisher".equals(existing.getOwnerId())) {
                     throw new DomainBadRequestException(
                             "error.skill.publish.githubSync.slugConflict", skillSlug);
                 }
@@ -772,7 +772,7 @@ public class SkillPublishService {
                         .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
                         .findFirst()
                         .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
-                if (!selected.getOwnerId().equals(publisherId)) {
+                if (!publisherId.equals(selected.getOwnerId())) {
                     throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
                 }
                 skill = selected;
@@ -1256,7 +1256,8 @@ public class SkillPublishService {
                                           Set<String> platformRoles) {
         ownerAccess.assertCanWrite(skill, actorUserId, platformRoles);
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        boolean canManage = skill.getOwnerId().equals(actorUserId)
+        boolean canManage = (actorUserId != null && actorUserId.equals(skill.getOwnerId()))
+                || ownerAccess.isResponsible(skill, actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER
                 || platformRoles.contains("SUPER_ADMIN");

@@ -41,7 +41,7 @@ public class LabelPermissionChecker {
             return false;
         }
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        return userId.equals(skill.getOwnerId())
+        return userId.equals(skill.getOwnerId()) || ownerAccess.isResponsible(skill, userId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER;
     }

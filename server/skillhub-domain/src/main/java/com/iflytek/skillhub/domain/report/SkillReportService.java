@@ -64,7 +64,7 @@ public class SkillReportService {
         if (skill.getStatus() != SkillStatus.ACTIVE || skill.isHidden()) {
             throw new DomainBadRequestException("error.skill.report.unavailable", skill.getSlug());
         }
-        if (skill.getOwnerId().equals(reporterId)) {
+        if (reporterId != null && reporterId.equals(skill.getOwnerId())) {
             throw new DomainBadRequestException("error.skill.report.self");
         }
         if (skillReportRepository.existsBySkillIdAndReporterIdAndStatus(skillId, reporterId, SkillReportStatus.PENDING)) {

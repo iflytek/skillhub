@@ -288,7 +288,8 @@ public class SkillLifecycleAppService {
 
     private java.util.Set<String> ownerPlatformRoles(Skill skill, String userId) {
         // These legacy owner endpoints did not grant a new write path to non-owner platform admins.
-        return skill.getOwnerId().equals(userId) ? rbacService.getUserRoleCodes(userId) : java.util.Set.of();
+        return userId != null && userId.equals(skill.getOwnerId())
+                ? rbacService.getUserRoleCodes(userId) : java.util.Set.of();
     }
 
     private Skill findSkill(String namespaceSlug, String skillSlug, String currentUserId) {

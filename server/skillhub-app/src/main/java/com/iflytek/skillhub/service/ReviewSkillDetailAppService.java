@@ -215,7 +215,7 @@ public class ReviewSkillDetailAppService {
         if (context.task().getSubjectType() != null
                 && context.task().getSubjectType() != ReviewSubjectType.SKILL_VERSION) return null;
         // Being the submitter permits reading the bound task, not unrelated private history.
-        if (!context.reviewer() && !snapshot.skill().getOwnerId().equals(context.userId())) return null;
+        if (!context.reviewer() && !context.userId().equals(snapshot.skill().getOwnerId())) return null;
         // A later publication must never become the alleged baseline of an older review task.
         SkillVersion baseline = snapshot.versions().stream()
                 .filter(version -> version.getStatus() == com.iflytek.skillhub.domain.skill.SkillVersionStatus.PUBLISHED)
