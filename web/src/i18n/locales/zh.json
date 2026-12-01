@@ -2580,7 +2580,10 @@
     "batchResultUnknownError": "未知错误",
     "batchDone": "完成",
     "batchBack": "返回",
-    "cancelRole": "取消角色修改"
+    "cancelRole": "取消角色修改",
+    "removeImpactOwned": "{{count}} 个该用户拥有的技能将转为命名空间所有且暂无维护者。",
+    "removeImpactMaintained": "{{count}} 个该用户维护的技能将失去维护者。",
+    "removeImpactAccess": "移除立即生效，该用户随即失去内部内容访问权；公开内容仍公开。"
   },
   "namespaceEdit": {
     "editButton": "编辑",

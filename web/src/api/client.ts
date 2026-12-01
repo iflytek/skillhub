@@ -1285,6 +1285,17 @@ export type OrganizationDetail = components['schemas']['OrganizationDetailRespon
   permissions?: components['schemas']['OrganizationPermissionsResponse'] & DirectoryOrganizationPermissions
 }
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
+
+/**
+ * What removing one member takes away (REQ-DEP-06). Counts are Skills in the namespace only;
+ * public content stays public after removal.
+ */
+export interface MemberRemovalImpact {
+  userId: string
+  ownedSkills: number
+  maintainedSkills: number
+  losesInternalAccessImmediately: boolean
+}
 export type OrganizationRole = components['schemas']['OrganizationRoleGrantRequest']['role']
 export type OrganizationRoleBinding = components['schemas']['OrganizationRoleBindingResponse']
 type ConnectionSummary = components['schemas']['LoginConnectionSummaryResponse']
@@ -1622,6 +1633,13 @@ export const namespaceApi = {
         }),
         body: JSON.stringify({ granted }),
       },
+    )
+  },
+
+  /** What removing one member takes away, shown before the operator confirms (REQ-DEP-06). */
+  async memberRemovalImpact(slug: string, userId: string): Promise<MemberRemovalImpact> {
+    return fetchJson<MemberRemovalImpact>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/members/${encodeURIComponent(userId)}/removal-impact`,
     )
   },
 

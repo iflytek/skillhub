@@ -11,11 +11,16 @@ import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.user.UserAccount;
+import com.iflytek.skillhub.domain.skill.conversion.SkillConversionItemStatus;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.dto.MemberResponse;
 import com.iflytek.skillhub.dto.MyNamespaceResponse;
 import com.iflytek.skillhub.dto.NamespaceResponse;
 import com.iflytek.skillhub.dto.PageResponse;
+import com.iflytek.skillhub.dto.ownership.DepartedSkillResponse;
+import com.iflytek.skillhub.dto.ownership.MemberRemovalImpactResponse;
+import com.iflytek.skillhub.dto.ownership.SkillConversionProgressResponse;
+import com.iflytek.skillhub.repository.SkillOwnershipQueryRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -41,17 +46,20 @@ public class NamespacePortalQueryAppService {
     private final NamespaceMemberService namespaceMemberService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final UserAccountRepository userAccountRepository;
+    private final SkillOwnershipQueryRepository ownershipQueryRepository;
 
     public NamespacePortalQueryAppService(NamespaceRepository namespaceRepository,
                                           NamespaceService namespaceService,
                                           NamespaceMemberService namespaceMemberService,
                                           NamespaceAccessPolicy namespaceAccessPolicy,
-                                          UserAccountRepository userAccountRepository) {
+                                          UserAccountRepository userAccountRepository,
+                                          SkillOwnershipQueryRepository ownershipQueryRepository) {
         this.namespaceRepository = namespaceRepository;
         this.namespaceService = namespaceService;
         this.namespaceMemberService = namespaceMemberService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.userAccountRepository = userAccountRepository;
+        this.ownershipQueryRepository = ownershipQueryRepository;
     }
 
     @Transactional(readOnly = true)
@@ -168,6 +176,83 @@ public class NamespacePortalQueryAppService {
         return PageResponse.from(members.map(member ->
                 MemberResponse.from(member, userMap.get(member.getUserId()))
         ));
+    }
+
+    /**
+     * Historical Skills whose owner left the namespace (REQ-DEP-05). Nothing is converted here:
+     * the list exists so an operator can decide explicitly.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<DepartedSkillResponse> listDepartedOwnedSkills(String slug,
+                                                                      String keyword,
+                                                                      Pageable pageable,
+                                                                      String userId,
+                                                                      Set<String> platformRoles) {
+        Namespace namespace = requireManageableNamespace(slug, userId, platformRoles);
+        return PageResponse.from(ownershipQueryRepository
+                .findDepartedOwnedSkills(namespace.getId(), keyword, pageable)
+                .map(skill -> DepartedSkillResponse.from(skill, namespace.getSlug())));
+    }
+
+    /** Namespace-owned Skills nobody maintains (REQ-DEP-06). */
+    @Transactional(readOnly = true)
+    public PageResponse<DepartedSkillResponse> listSkillsWithoutMaintainer(String slug,
+                                                                          String keyword,
+                                                                          Pageable pageable,
+                                                                          String userId,
+                                                                          Set<String> platformRoles) {
+        Namespace namespace = requireManageableNamespace(slug, userId, platformRoles);
+        return PageResponse.from(ownershipQueryRepository
+                .findSkillsWithoutMaintainer(namespace.getId(), keyword, pageable)
+                .map(skill -> DepartedSkillResponse.from(skill, namespace.getSlug())));
+    }
+
+    /** Unfinished removal conversions in one namespace, with their item progress (REQ-DEP-09). */
+    @Transactional(readOnly = true)
+    public List<SkillConversionProgressResponse> listConversionProgress(String slug,
+                                                                       int limit,
+                                                                       String userId,
+                                                                       Set<String> platformRoles) {
+        Namespace namespace = requireManageableNamespace(slug, userId, platformRoles);
+        return ownershipQueryRepository.findUnfinishedConversions(namespace.getId(), limit).stream()
+                .map(conversion -> {
+                    var items = ownershipQueryRepository.findConversionItems(conversion.getId());
+                    long pending = items.stream()
+                            .filter(item -> item.getStatus() == SkillConversionItemStatus.PENDING)
+                            .count();
+                    return SkillConversionProgressResponse.from(conversion, items, pending);
+                })
+                .toList();
+    }
+
+    /**
+     * What removing one member would take away (REQ-DEP-06). The dialog shows the counts and the
+     * immediate loss of internal access before the operator confirms.
+     */
+    @Transactional(readOnly = true)
+    public MemberRemovalImpactResponse memberRemovalImpact(String slug,
+                                                          String memberUserId,
+                                                          String userId,
+                                                          Set<String> platformRoles) {
+        Namespace namespace = requireManageableNamespace(slug, userId, platformRoles);
+        return new MemberRemovalImpactResponse(
+                memberUserId,
+                ownershipQueryRepository.countOwnedSkills(namespace.getId(), memberUserId),
+                ownershipQueryRepository.countMaintainedSkills(namespace.getId(), memberUserId),
+                true);
+    }
+
+    /** The namespace, after checking the caller may manage its members. */
+    private Namespace requireManageableNamespace(String slug, String userId, Set<String> platformRoles) {
+        Namespace namespace = namespaceService.getNamespaceBySlug(slug);
+        if (isSuperAdmin(platformRoles)) {
+            return namespace;
+        }
+        if (namespace.getType() != NamespaceType.TEAM) {
+            throw new DomainForbiddenException("error.namespace.global.members.platformAdmin.required");
+        }
+        namespaceService.assertAdminOrOwner(namespace.getId(), userId);
+        return namespace;
     }
 
     private MyNamespaceResponse toMyNamespaceResponse(Namespace namespace, NamespaceRole role) {

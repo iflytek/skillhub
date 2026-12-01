@@ -2570,7 +2570,10 @@
     "batchResultUnknownError": "알 수 없는 오류",
     "batchDone": "완료",
     "batchBack": "뒤로",
-    "cancelRole": "역할 변경 취소"
+    "cancelRole": "역할 변경 취소",
+    "removeImpactOwned": "해당 사용자가 소유한 Skill {{count}}개가 유지 관리자 없이 네임스페이스 소유로 전환됩니다.",
+    "removeImpactMaintained": "해당 사용자가 관리하는 Skill {{count}}개에서 유지 관리자가 해제됩니다.",
+    "removeImpactAccess": "제거가 커밋되는 즉시 접근이 종료되며, 공개 콘텐츠는 계속 공개됩니다."
   },
   "namespaceEdit": {
     "editButton": "편집",

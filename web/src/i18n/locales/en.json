@@ -2583,7 +2583,10 @@
     "batchResultUnknownError": "Unknown error",
     "batchDone": "Done",
     "batchBack": "Back",
-    "cancelRole": "Cancel role change"
+    "cancelRole": "Cancel role change",
+    "removeImpactOwned": "{{count}} Skill(s) they own become namespace-owned with no maintainer.",
+    "removeImpactMaintained": "{{count}} Skill(s) they maintain lose their maintainer.",
+    "removeImpactAccess": "Access ends as soon as the removal commits; public content stays public."
   },
   "namespaceEdit": {
     "editButton": "Edit",

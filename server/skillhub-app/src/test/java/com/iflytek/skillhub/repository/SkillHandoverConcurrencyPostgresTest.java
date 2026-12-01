@@ -70,7 +70,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @Import({SkillHandoverService.class, SkillResponsibilityResolver.class, SkillOwnerAccessPolicy.class,
         JpaSkillHandoverRequestRepositoryAdapter.class, JpaSkillRepositoryAdapter.class,
-        AuditLogService.class, SkillHandoverConcurrencyPostgresTest.Configuration.class})
+        AuditLogService.class, com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
+        com.iflytek.skillhub.infra.jpa.JpaSkillOwnershipConversionRepositoryAdapter.class,
+        SkillHandoverConcurrencyPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SkillHandoverConcurrencyPostgresTest {
 

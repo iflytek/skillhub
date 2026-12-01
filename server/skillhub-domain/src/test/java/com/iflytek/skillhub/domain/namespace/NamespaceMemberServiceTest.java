@@ -41,6 +41,8 @@ class NamespaceMemberServiceTest {
     private ReviewAutoPublicationHandoff autoPublicationHandoff;
     @Mock
     private SkillHandoverService handoverService;
+    @Mock
+    private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
 
     @InjectMocks
     private NamespaceMemberService namespaceMemberService;

@@ -6,6 +6,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -33,13 +34,16 @@ public class SkillResponsibilityResolver {
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberRepository namespaceMemberRepository;
+    private final SkillOwnershipConversionService conversionService;
 
     public SkillResponsibilityResolver(SkillRepository skillRepository,
                                        NamespaceRepository namespaceRepository,
-                                       NamespaceMemberRepository namespaceMemberRepository) {
+                                       NamespaceMemberRepository namespaceMemberRepository,
+                                       SkillOwnershipConversionService conversionService) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
+        this.conversionService = conversionService;
     }
 
     /** Whether {@code userId} is the responsible user and still allowed to act (REQ-OM-04). */
@@ -58,8 +62,11 @@ public class SkillResponsibilityResolver {
             return recorded;
         }
         return recorded.filter(userId -> namespaceMemberRepository
-                .findByNamespaceIdAndUserId(effective.getNamespaceId(), userId)
-                .isPresent());
+                        .findByNamespaceIdAndUserId(effective.getNamespaceId(), userId)
+                        .isPresent())
+                // REQ-DEP-09: a recorded removal restricts the responsibility it took away until
+                // that responsibility changes, so a rejoin alone does not restore it.
+                .filter(userId -> !conversionService.isRestricted(effective, userId));
     }
 
     /**

@@ -193,6 +193,18 @@ export function useSetNamespaceMemberTeamAutoPublication() {
   })
 }
 
+/**
+ * Loads what removing this member would take away, so the dialog can state it before confirming
+ * (REQ-DEP-06). Enabled only while the dialog is open.
+ */
+export function useMemberRemovalImpact(slug: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['namespace-member-removal-impact', slug, userId],
+    queryFn: () => namespaceApi.memberRemovalImpact(slug, userId as string),
+    enabled: !!slug && !!userId,
+  })
+}
+
 export function useRemoveNamespaceMember() {
   const queryClient = useQueryClient()
 

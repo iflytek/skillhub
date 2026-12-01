@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Trash2, X } from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import type { MemberRemovalImpact } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-member-dialog'
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
@@ -26,6 +27,7 @@ import {
   useMyNamespaces,
   useNamespaceDetail,
   useNamespaceMembers,
+  useMemberRemovalImpact,
   useRemoveNamespaceMember,
   useSetNamespaceMemberTeamAutoPublication,
   useUpdateNamespaceMemberRole,
@@ -74,6 +76,7 @@ export function NamespaceMembersPage() {
   const { data: myNamespaces } = useMyNamespaces()
   const updateRoleMutation = useUpdateNamespaceMemberRole()
   const removeMemberMutation = useRemoveNamespaceMember()
+  const { data: removalImpact } = useMemberRemovalImpact(slug, pendingRemoval?.userId ?? null)
   const autoPublicationMutation = useSetNamespaceMemberTeamAutoPublication()
 
   const members = membersPage?.items ?? []
@@ -132,6 +135,27 @@ export function NamespaceMembersPage() {
     } finally {
       setSavingRoleUserId(null)
     }
+  }
+
+  /**
+   * REQ-DEP-06: the dialog states what changes before the operator confirms. Counts come from the
+   * server; the wording only reports them and the immediate loss of internal access.
+   */
+  const removalDescription = (userId: string, impact: MemberRemovalImpact | undefined) => {
+    if (!impact) {
+      return t('members.removeConfirmDescription', { userId })
+    }
+    const parts = [t('members.removeConfirmDescription', { userId })]
+    if (impact.ownedSkills > 0) {
+      parts.push(t('members.removeImpactOwned', { count: impact.ownedSkills }))
+    }
+    if (impact.maintainedSkills > 0) {
+      parts.push(t('members.removeImpactMaintained', { count: impact.maintainedSkills }))
+    }
+    if (impact.losesInternalAccessImmediately) {
+      parts.push(t('members.removeImpactAccess'))
+    }
+    return parts.join(' ')
   }
 
   const handleRemoveMember = async () => {
@@ -419,7 +443,7 @@ export function NamespaceMembersPage() {
           }
         }}
         title={t('members.removeConfirmTitle')}
-        description={pendingRemoval ? t('members.removeConfirmDescription', { userId: pendingRemoval.userId }) : ''}
+        description={pendingRemoval ? removalDescription(pendingRemoval.userId, removalImpact) : ''}
         confirmText={t('members.remove')}
         variant="destructive"
         onConfirm={handleRemoveMember}

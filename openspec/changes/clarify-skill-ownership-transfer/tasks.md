@@ -37,13 +37,13 @@
 
 ## 3. Delivery 3: removal conversion and historical remediation
 
-- [ ] Record the removal event and register affected items with a set-based insert in the removal transaction; end access at commit (REQ-DEP-01, REQ-DEP-02, REQ-DEP-08).
-- [ ] Batched, idempotent, retryable conversion worker with progress shown in namespace management (REQ-DEP-09).
-- [ ] Restriction bound to the removal event: a pending item restricts only its recorded responsibility while the recorded `ownership_revision` is current (REQ-DEP-09).
+- [x] Record the removal event and register affected items with a set-based insert in the removal transaction; end access at commit (REQ-DEP-01, REQ-DEP-02, REQ-DEP-08). `V134__skill_ownership_conversion.sql`, `SkillOwnershipConversionService.registerRemoval`; both the namespace page and the admin console call it.
+- [x] Batched, idempotent, retryable conversion worker with progress shown in namespace management (REQ-DEP-09). `SkillOwnershipConversionTask` plus `GET /namespaces/{slug}/ownership/conversions`.
+- [x] Restriction bound to the removal event: a pending item restricts only its recorded responsibility while the recorded `ownership_revision` is current (REQ-DEP-09). `SkillResponsibilityResolver.responsibleUser` filters through `SkillOwnershipConversionService.isRestricted`.
 - [ ] Large-data validation: removal-transaction duration, lock waits and rollback on failure. Add a snapshot mechanism only if the results require it.
-- [ ] Remediation list and explicit audited actions for historical records (REQ-DEP-05).
-- [ ] Remove-member dialog, "no maintainer" list and messages for old links (REQ-DEP-06).
-- [ ] Tests: removal not blocked by pending work, retry after partial failure, rejoin while incomplete, rejoin then valid reassignment then retry of the old item, source/copy consistency, audit operator, historical access denial.
+- [ ] Remediation list and explicit audited actions for historical records (REQ-DEP-05). Read side delivered (`GET /namespaces/{slug}/ownership/departed`); the audited convert/assign actions are still open.
+- [ ] Remove-member dialog, "no maintainer" list and messages for old links (REQ-DEP-06). Backend reads delivered (`removal-impact`, `ownership/without-maintainer`); the web UI is still open.
+- [ ] Tests: removal not blocked by pending work, retry after partial failure, rejoin while incomplete, rejoin then valid reassignment then retry of the old item, source/copy consistency, audit operator, historical access denial. Unit 6 and real-database 5 delivered covering conversion, retry-after-reassignment, rejoin restriction, idempotency and copy exclusion; the remaining concurrency pairs are still open.
 
 ---
 

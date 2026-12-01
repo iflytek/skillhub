@@ -99,6 +99,7 @@ class NamespaceInvitationPostgresTest {
     @MockBean private ReviewTaskRepository reviewTasks;
     @MockBean private PromotionRequestRepository promotions;
     @MockBean private SkillHandoverService handover;
+    @MockBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversion;
 
     @Test
     void twoConcurrentAcceptsCreateOnlyOneMemberAndOneConsumption() throws Exception {

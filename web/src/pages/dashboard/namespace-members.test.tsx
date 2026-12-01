@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   autoPublication: vi.fn(),
+  removalImpact: undefined as undefined | { userId: string; ownedSkills: number; maintainedSkills: number; losesInternalAccessImmediately: boolean },
 }))
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({ slug: 'team' }) }))
 vi.mock('react-i18next', () => ({
@@ -68,6 +69,7 @@ vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useUpdateNamespaceMemberRole: () => ({ mutateAsync: state.update }),
   useRemoveNamespaceMember: () => ({ mutateAsync: state.remove }),
   useSetNamespaceMemberTeamAutoPublication: () => ({ mutateAsync: state.autoPublication }),
+  useMemberRemovalImpact: () => ({ data: state.removalImpact }),
 }))
 import { NamespaceMembersPage } from './namespace-members'
 
@@ -77,6 +79,7 @@ beforeEach(() => {
   state.status = 'ACTIVE'
   state.type = 'TEAM'
   state.granted = false
+  state.removalImpact = undefined
   state.update.mockReset().mockResolvedValue({})
   state.remove.mockReset()
   state.autoPublication.mockReset().mockResolvedValue({})
