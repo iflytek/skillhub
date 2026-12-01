@@ -73,3 +73,15 @@ describe('anonymous catalog labels', () => {
     expect(paths).toEqual(['/api/web/skills']);
   });
 });
+
+describe('connected account catalog labels', () => {
+  test('sends a connected account token for public labels', async () => {
+    const registry = new RegistryAdapter('https://registry.example', transport((url, init) => {
+      expect(url.pathname).toBe('/api/web/labels');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-token');
+      return Response.json({ data: [] });
+    }), 30_000, 'test-token');
+
+    await expect(registry.labels()).resolves.toEqual({ available: true, items: [] });
+  });
+});
