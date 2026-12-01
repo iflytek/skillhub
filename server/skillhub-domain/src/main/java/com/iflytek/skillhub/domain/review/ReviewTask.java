@@ -83,6 +83,10 @@ public class ReviewTask {
     @Column(name = "auto_publication_grant_id")
     private UUID autoPublicationGrantId;
 
+    /** Ownership revision seen when the application was submitted; null for legacy rows. */
+    @Column(name = "ownership_revision")
+    private Integer ownershipRevision;
+
     @Column(name = "submission_may_submit", nullable = false)
     private boolean submissionMaySubmit;
 
@@ -241,6 +245,11 @@ public class ReviewTask {
     }
 
     public UUID getAutoPublicationGrantId() { return autoPublicationGrantId; }
+
+    public Integer getOwnershipRevision() { return ownershipRevision; }
+
+    /** Records the ownership revision this application was submitted against. */
+    public void captureOwnershipRevision(int ownershipRevision) { this.ownershipRevision = ownershipRevision; }
 
     public boolean isSubmissionMaySubmit() { return submissionMaySubmit; }
 

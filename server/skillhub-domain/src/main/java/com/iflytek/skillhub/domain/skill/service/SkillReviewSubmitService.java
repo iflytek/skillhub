@@ -124,6 +124,7 @@ public class SkillReviewSubmitService {
         // Create review task
         ReviewTask reviewTask = new ReviewTask(
                 versionId, skill.getId(), skill.getNamespaceId(), version.getVersion(), actorUserId);
+        reviewTask.captureOwnershipRevision(skill.getOwnershipRevision());
         reviewTaskRepository.save(reviewTask);
     }
 

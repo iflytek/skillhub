@@ -1086,6 +1086,7 @@ public class SkillPublishService {
                     : ReviewTask.forGithubSyncSkillVersion(version.getId(), skill.getId(),
                             namespace.getId(), version.getVersion(), publisherId,
                             syncTarget.ingestionId());
+            reviewTask.captureOwnershipRevision(skill.getOwnershipRevision());
             // Only ordinary single-Skill submissions may capture team-only automatic eligibility.
             // Privileged direct publish, GitHub sync and Bundle orchestration keep their own rules.
             boolean maySubmit = tokenCapabilities == null

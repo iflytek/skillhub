@@ -151,6 +151,7 @@ public class PromotionService {
                     throw new DomainBadRequestException("promotion.duplicate_pending", sourceVersionId);
                 });
         PromotionRequest request = new PromotionRequest(sourceSkillId, sourceVersionId, targetNamespaceId, userId);
+        request.setOwnershipRevision(sourceSkill.getOwnershipRevision());
         promotionRequestRepository.findActiveInitialBySourceSkillId(sourceSkillId)
                 .ifPresent(initial -> {
                     Skill target = requireActiveTarget(initial, sourceSkill, targetNamespaceId);
@@ -192,7 +193,7 @@ public class PromotionService {
             throw new DomainForbiddenException("promotion.no_permission");
         }
 
-        Skill sourceSkill = skillRepository.findById(request.getSourceSkillId())
+        Skill sourceSkill = skillRepository.findLockedById(request.getSourceSkillId())
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", request.getSourceSkillId()));
         Map<Long, NamespaceRole> submitterNamespaceRoles = namespaceMemberRepository
                 .findByNamespaceIdAndUserId(sourceSkill.getNamespaceId(), request.getSubmittedBy())

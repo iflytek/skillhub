@@ -41,6 +41,10 @@ public class PromotionRequest {
     @Column(name = "submitted_by", nullable = false)
     private String submittedBy;
 
+    /** Ownership revision seen at submission; null for rows created before 2b. */
+    @Column(name = "ownership_revision")
+    private Integer ownershipRevision;
+
     @Column(name = "reviewed_by")
     private String reviewedBy;
 
@@ -92,6 +96,10 @@ public class PromotionRequest {
     public Integer getVersion() { return version; }
 
     public String getSubmittedBy() { return submittedBy; }
+
+    public Integer getOwnershipRevision() { return ownershipRevision; }
+
+    public void setOwnershipRevision(Integer ownershipRevision) { this.ownershipRevision = ownershipRevision; }
 
     public String getReviewedBy() { return reviewedBy; }
 

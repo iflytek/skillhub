@@ -166,7 +166,9 @@ class PromotionServiceTest {
             SkillVersion sourceVersion = createPublishedVersion();
             Namespace globalNs = createGlobalNamespace();
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(sourceSkill, USER_ID, Map.of())).thenReturn(true);
@@ -193,7 +195,8 @@ class PromotionServiceTest {
 
         @Test
         void shouldThrowWhenSourceSkillNotFound() {
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.empty());
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.empty());
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.empty());
 
             assertThrows(DomainNotFoundException.class,
                     () -> promotionService.submitPromotion(SOURCE_SKILL_ID, SOURCE_VERSION_ID, TARGET_NAMESPACE_ID, USER_ID, Map.of()));
@@ -201,7 +204,8 @@ class PromotionServiceTest {
 
         @Test
         void shouldThrowWhenSourceVersionNotFound() {
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.empty());
 
             assertThrows(DomainNotFoundException.class,
@@ -214,7 +218,9 @@ class PromotionServiceTest {
             SkillVersion sv = createPublishedVersion();
             setField(sv, "skillId", 999L); // different skill
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sv));
 
             assertThrows(DomainBadRequestException.class,
@@ -226,7 +232,9 @@ class PromotionServiceTest {
             Skill sourceSkill = createSourceSkill();
             SkillVersion sv = createPublishedVersion();
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sv));
 
             for (SkillVersionStatus status : List.of(SkillVersionStatus.DRAFT,
@@ -241,7 +249,8 @@ class PromotionServiceTest {
         @Test
         void shouldThrowWhenTargetNamespaceNotFound() {
             Skill sourceSkill = createSourceSkill();
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(createPublishedVersion()));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(sourceSkill, USER_ID, Map.of())).thenReturn(true);
@@ -254,7 +263,8 @@ class PromotionServiceTest {
         @Test
         void shouldThrowWhenTargetNamespaceNotGlobal() {
             Skill sourceSkill = createSourceSkill();
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(createPublishedVersion()));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(sourceSkill, USER_ID, Map.of())).thenReturn(true);
@@ -267,7 +277,8 @@ class PromotionServiceTest {
         @Test
         void shouldThrowWhenDuplicatePendingExists() {
             Skill sourceSkill = createSourceSkill();
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(createPublishedVersion()));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(sourceSkill, USER_ID, Map.of())).thenReturn(true);
@@ -285,7 +296,9 @@ class PromotionServiceTest {
             PromotionRequest approvedPromotion = createPendingPromotion();
             setField(approvedPromotion, "status", ReviewTaskStatus.APPROVED);
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(createPublishedVersion()));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(sourceSkill, USER_ID, Map.of())).thenReturn(true);
@@ -311,7 +324,9 @@ class PromotionServiceTest {
             Skill sourceSkill = createSourceSkill();
             SkillVersion sourceVersion = createPublishedVersion();
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(
@@ -337,7 +352,9 @@ class PromotionServiceTest {
             SkillVersion sourceVersion = createPublishedVersion();
             Namespace globalNs = createGlobalNamespace();
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(createSourceNamespace()));
             when(permissionChecker.canSubmitPromotion(
@@ -370,7 +387,9 @@ class PromotionServiceTest {
             setField(sourceNamespace, "id", sourceSkill.getNamespaceId());
             sourceNamespace.setStatus(NamespaceStatus.FROZEN);
 
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(namespaceRepository.findById(sourceSkill.getNamespaceId())).thenReturn(Optional.of(sourceNamespace));
 
@@ -404,7 +423,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "ok", null, request.getVersion()))
                     .thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(skillRepository.save(any(Skill.class))).thenReturn(newSkill);
             when(skillVersionRepository.save(any(SkillVersion.class))).thenReturn(newVersion);
@@ -450,7 +470,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.APPROVED, USER_ID, "self approve", null, request.getVersion()))
                     .thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(skillRepository.save(any(Skill.class))).thenReturn(newSkill);
             when(skillVersionRepository.save(any(SkillVersion.class))).thenReturn(newVersion);
@@ -494,7 +515,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.findById(PROMOTION_ID)).thenReturn(Optional.of(pending));
             when(permissionChecker.canReviewPromotion(pending, REVIEWER_ID, Set.of("SKILL_ADMIN")))
                     .thenReturn(true);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
             when(permissionChecker.canSubmitPromotion(eq(source), eq(USER_ID), eq(Map.of()), eq(Set.of())))
                     .thenReturn(false);
 
@@ -528,7 +550,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "LGTM", null, pr.getVersion()))
                     .thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(skillRepository.save(any(Skill.class))).thenAnswer(inv -> {
                 Skill s = inv.getArgument(0);
@@ -640,7 +663,8 @@ class PromotionServiceTest {
             PromotionRequest pr = createPendingPromotion();
             when(promotionRequestRepository.findById(PROMOTION_ID)).thenReturn(Optional.of(pr));
             when(permissionChecker.canReviewPromotion(pr, REVIEWER_ID, Set.of("SKILL_ADMIN"))).thenReturn(true);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
             when(promotionRequestRepository.updateStatusWithVersion(
                     any(), any(), any(), any(), any(), any())).thenReturn(0);
 
@@ -661,7 +685,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "ok", null, pr.getVersion()))
                     .thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(skillRepository.save(any(Skill.class)))
                     .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
@@ -688,7 +713,8 @@ class PromotionServiceTest {
                     .thenReturn(Optional.of(pr), Optional.of(approvedRequest));
             when(permissionChecker.canReviewPromotion(pr, REVIEWER_ID, Set.of("SKILL_ADMIN"))).thenReturn(true);
             when(promotionRequestRepository.updateStatusWithVersion(any(), any(), any(), any(), any(), any())).thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(skillRepository.save(any(Skill.class))).thenAnswer(inv -> {
                 Skill s = inv.getArgument(0);
@@ -742,7 +768,8 @@ class PromotionServiceTest {
         void submitsUpdateToExistingGlobalSkill() {
             Skill source = createSourceSkill();
             SkillVersion version = createPublishedVersion();
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(version));
             when(permissionChecker.canSubmitPromotion(source, USER_ID, Map.of())).thenReturn(true);
             when(namespaceRepository.findById(TARGET_NAMESPACE_ID))
@@ -764,7 +791,8 @@ class PromotionServiceTest {
         void rejectsUpdateWhenGlobalAlreadyHasTheSourceVersionNumber() {
             Skill source = createSourceSkill();
             SkillVersion version = createPublishedVersion();
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(version));
             when(permissionChecker.canSubmitPromotion(source, USER_ID, Map.of())).thenReturn(true);
             when(namespaceRepository.findById(TARGET_NAMESPACE_ID))
@@ -794,7 +822,8 @@ class PromotionServiceTest {
             target.setLatestVersionId(NEW_VERSION_ID);
             SkillVersion latest = new SkillVersion(NEW_SKILL_ID, "2.0.0", USER_ID);
             setField(latest, "id", NEW_VERSION_ID);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
             when(permissionChecker.canSubmitPromotion(source, USER_ID, Map.of(), Set.of()))
                     .thenReturn(true);
             when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
@@ -839,7 +868,8 @@ class PromotionServiceTest {
             source.setLatestVersionId(998L);
             SkillVersion sourceVersion = createPublishedVersion();
             sourceVersion.setParsedMetadataJson(selectedVersionMetadata(hasDisplayName));
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
                     .thenReturn(Optional.of(initialLink()));
@@ -880,7 +910,8 @@ class PromotionServiceTest {
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "approved",
                     NEW_SKILL_ID, pending.getVersion())).thenReturn(1);
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
             when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
             when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
                     .thenReturn(Optional.of(initialLink()));
@@ -913,7 +944,8 @@ class PromotionServiceTest {
         when(promotionRequestRepository.updateStatusWithVersion(
                 PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "approved", null, pending.getVersion()))
                 .thenReturn(1);
-        when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+        org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+        org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
         when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(createPublishedVersion()));
         when(skillRepository.findByNamespaceIdAndSlug(TARGET_NAMESPACE_ID, "my-skill"))
                 .thenReturn(List.of(occupied));
@@ -934,7 +966,8 @@ class PromotionServiceTest {
         void shouldRejectPromotionSuccessfully() {
             PromotionRequest pr = createPendingPromotion();
             when(promotionRequestRepository.findById(PROMOTION_ID)).thenReturn(Optional.of(pr));
-            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(createSourceSkill()));
             when(permissionChecker.canReviewPromotion(pr, REVIEWER_ID, Set.of("SKILL_ADMIN"))).thenReturn(true);
             when(promotionRequestRepository.updateStatusWithVersion(
                     PROMOTION_ID, ReviewTaskStatus.REJECTED, REVIEWER_ID, "Not ready", null, pr.getVersion()))
