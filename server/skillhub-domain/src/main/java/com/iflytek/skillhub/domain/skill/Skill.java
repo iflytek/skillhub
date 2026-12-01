@@ -333,6 +333,20 @@ public class Skill {
         this.ownershipRevision++;
     }
 
+    /**
+     * Converts a user-owned Skill to namespace ownership at handover completion (REQ-HO-06).
+     * The recipient becomes the maintainer and the revision advances; everything else is untouched.
+     */
+    public void convertToNamespaceOwned(String maintainerId) {
+        if (maintainerId == null || maintainerId.isBlank()) {
+            throw new IllegalArgumentException("A namespace-owned Skill needs a maintainer");
+        }
+        this.ownershipType = SkillOwnershipType.NAMESPACE;
+        this.ownerId = null;
+        this.maintainerId = maintainerId;
+        this.ownershipRevision++;
+    }
+
     public void clearMaintainer() {
         if (maintainerId != null) {
             this.maintainerId = null;

@@ -1,0 +1,219 @@
+package com.iflytek.skillhub.domain.skill.handover;
+
+import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceMember;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillOwnershipType;
+import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.domain.skill.SkillVisibility;
+import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
+import com.iflytek.skillhub.domain.user.UserAccount;
+import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+class SkillHandoverServiceTest {
+
+    private static final long NAMESPACE_ID = 7L;
+    private static final long SKILL_ID = 10L;
+    private static final String OWNER = "owner-1";
+    private static final String RECIPIENT = "recipient-1";
+
+    private SkillRepository skillRepository;
+    private SkillHandoverRequestRepository requestRepository;
+    private NamespaceRepository namespaceRepository;
+    private NamespaceMemberRepository memberRepository;
+    private UserAccountRepository userAccountRepository;
+    private SkillResponsibilityResolver responsibilityResolver;
+    private SkillHandoverService service;
+
+    private Skill skill;
+    private Namespace namespace;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        skillRepository = mock(SkillRepository.class);
+        requestRepository = mock(SkillHandoverRequestRepository.class);
+        namespaceRepository = mock(NamespaceRepository.class);
+        memberRepository = mock(NamespaceMemberRepository.class);
+        userAccountRepository = mock(UserAccountRepository.class);
+        responsibilityResolver = mock(SkillResponsibilityResolver.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
+        service = new SkillHandoverService(skillRepository, requestRepository, namespaceRepository,
+                memberRepository, userAccountRepository, responsibilityResolver, clock);
+
+        skill = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PUBLIC);
+        setId(skill, SKILL_ID);
+        setField(skill, "ownershipRevision", 3);
+        namespace = new Namespace("team", "Team", OWNER);
+        setId(namespace, NAMESPACE_ID);
+
+        when(skillRepository.findById(SKILL_ID)).thenReturn(Optional.of(skill));
+        when(skillRepository.findLockedById(SKILL_ID)).thenReturn(Optional.of(skill));
+        when(namespaceRepository.findLockedById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(userAccountRepository.findById(OWNER)).thenReturn(Optional.of(user(OWNER)));
+        when(userAccountRepository.findById(RECIPIENT)).thenReturn(Optional.of(user(RECIPIENT)));
+        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, OWNER))
+                .thenReturn(Optional.of(member(OWNER, NamespaceRole.OWNER)));
+        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, RECIPIENT))
+                .thenReturn(Optional.of(member(RECIPIENT, NamespaceRole.MEMBER)));
+        when(responsibilityResolver.responsibleUser(skill)).thenReturn(Optional.of(OWNER));
+        when(responsibilityResolver.isResponsible(skill, OWNER)).thenReturn(true);
+        when(requestRepository.findPendingBySkillId(SKILL_ID)).thenReturn(Optional.empty());
+        when(requestRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(skillRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void voluntaryStartCreatesAPendingRequestWithTheOwnershipSnapshot() {
+        SkillHandoverRequest request = service.start(SKILL_ID, SkillHandoverKind.VOLUNTARY,
+                RECIPIENT, OWNER, "please maintain");
+
+        assertEquals(SkillHandoverStatus.PENDING, request.getStatus());
+        assertEquals(SkillOwnershipType.USER, request.getFromOwnershipType());
+        assertEquals(OWNER, request.getFromOwnerId());
+        assertEquals(3, request.getFromOwnershipRevision());
+        assertEquals(RECIPIENT, request.getToUserId());
+    }
+
+    @Test
+    void aNonResponsibleUserCannotStartAVoluntaryRequest() {
+        when(responsibilityResolver.isResponsible(skill, RECIPIENT)).thenReturn(false);
+
+        assertThrows(DomainForbiddenException.class, () -> service.start(SKILL_ID,
+                SkillHandoverKind.VOLUNTARY, RECIPIENT, RECIPIENT, "mine now"));
+    }
+
+    @Test
+    void governanceStartLetsAnOwnerAssignASelfMaintainedSkillToThemselves() {
+        Skill ownedByNamespace = Skill.namespaceOwned(NAMESPACE_ID, "demo", SkillVisibility.PUBLIC);
+        setId(ownedByNamespace, SKILL_ID);
+        ownedByNamespace.assignMaintainer("maintainer-1");
+        when(skillRepository.findById(SKILL_ID)).thenReturn(Optional.of(ownedByNamespace));
+        when(skillRepository.findLockedById(SKILL_ID)).thenReturn(Optional.of(ownedByNamespace));
+        when(responsibilityResolver.responsibleUser(ownedByNamespace)).thenReturn(Optional.of("maintainer-1"));
+        when(userAccountRepository.findById("maintainer-1")).thenReturn(Optional.of(user("maintainer-1")));
+        when(responsibilityResolver.responsibleUser(ownedByNamespace)).thenReturn(Optional.of("maintainer-1"));
+        // The initiator is an eligible recipient: not the current maintainer, active member of the namespace.
+        when(responsibilityResolver.isResponsible(ownedByNamespace, OWNER)).thenReturn(false);
+
+        SkillHandoverRequest request = service.start(SKILL_ID, SkillHandoverKind.GOVERNANCE,
+                OWNER, OWNER, "take it back");
+
+        assertEquals(SkillHandoverStatus.ACCEPTED, request.getStatus());
+        assertTrue(ownedByNamespace.isNamespaceOwned());
+        assertEquals(OWNER, ownedByNamespace.getMaintainerId());
+        assertEquals(2, ownedByNamespace.getOwnershipRevision());
+    }
+
+    @Test
+    void recoveryRequiresTheOwnerToBeGone() {
+        // The owner account is active and still a member: recovery is not available.
+        assertThrows(DomainConflictException.class, () -> service.start(SKILL_ID,
+                SkillHandoverKind.RECOVERY, RECIPIENT, OWNER, "owner left"));
+    }
+
+    @Test
+    void acceptConvertsTheSkillAndRecordsTheDecision() {
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        service.accept(1L, RECIPIENT);
+
+        assertEquals(SkillHandoverStatus.ACCEPTED, request.getStatus());
+        assertTrue(skill.isNamespaceOwned());
+        assertNull(skill.getOwnerId());
+        assertEquals(RECIPIENT, skill.getMaintainerId());
+        assertEquals(4, skill.getOwnershipRevision());
+    }
+
+    @Test
+    void acceptInvalidatesARequestWhoseOwnershipSnapshotIsStale() {
+        SkillHandoverRequest request = pendingRequest();
+        setField(skill, "ownershipRevision", 4);
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        assertThrows(DomainConflictException.class, () -> service.accept(1L, RECIPIENT));
+
+        assertEquals(SkillHandoverStatus.INVALIDATED, request.getStatus());
+        assertEquals(SkillOwnershipType.USER, skill.getOwnershipType());
+        assertEquals(OWNER, skill.getOwnerId());
+    }
+
+    @Test
+    void aDecidedRequestCannotBeAcceptedAgain() {
+        SkillHandoverRequest request = pendingRequest();
+        request.accept(RECIPIENT, Instant.parse("2026-12-01T00:01:00Z"));
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        assertThrows(DomainConflictException.class, () -> service.accept(1L, RECIPIENT));
+        assertEquals(SkillOwnershipType.USER, skill.getOwnershipType());
+        assertEquals(OWNER, skill.getOwnerId());
+        assertEquals(3, skill.getOwnershipRevision());
+    }
+
+    @Test
+    void aGovernanceRequestCanBeCancelledByANamespaceOwner() {
+        SkillHandoverRequest request = SkillHandoverRequest.start(
+                SKILL_ID, NAMESPACE_ID, SkillHandoverKind.GOVERNANCE, SkillOwnershipType.NAMESPACE,
+                null, "maintainer-1", 1, RECIPIENT, "owner-2", "reassign",
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-15T00:00:00Z"));
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, OWNER))
+                .thenReturn(Optional.of(member(OWNER, NamespaceRole.OWNER)));
+
+        service.cancel(1L, OWNER);
+
+        assertEquals(SkillHandoverStatus.CANCELLED, request.getStatus());
+        assertEquals(OWNER, request.getDecidedBy());
+    }
+
+    private SkillHandoverRequest pendingRequest() {
+        return SkillHandoverRequest.start(
+                SKILL_ID, NAMESPACE_ID, SkillHandoverKind.VOLUNTARY, SkillOwnershipType.USER,
+                OWNER, null, 3, RECIPIENT, OWNER, "please maintain",
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-15T00:00:00Z"));
+    }
+
+    private static UserAccount user(String id) {
+        return new UserAccount(id, id, id + "@example.test", null);
+    }
+
+    private static NamespaceMember member(String userId, NamespaceRole role) {
+        return new NamespaceMember(NAMESPACE_ID, userId, role);
+    }
+
+    private static void setId(Object target, Long id) {
+        setField(target, "id", id);
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}
