@@ -181,6 +181,7 @@ class TeamAutoPublicationPostgresTest {
     @MockBean private com.iflytek.skillhub.domain.skill.service.SkillDownloadService downloads;
     @MockBean private com.iflytek.skillhub.domain.authoring.SkillDraftRepository drafts;
     @MockBean private com.iflytek.skillhub.domain.review.PromotionRequestRepository promotions;
+    @MockBean private com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handover;
 
     @Autowired private SkillPublishService publishing;
     @Autowired private SecurityScanService scanning;
