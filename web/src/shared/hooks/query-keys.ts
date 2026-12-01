@@ -4,8 +4,9 @@ export function getI18nCacheKey() {
   return i18n.resolvedLanguage || i18n.language || 'en'
 }
 
-export function getSkillDetailQueryKey(namespace: string, slug: string) {
-  return ['skills', namespace, slug, getI18nCacheKey()] as const
+export function getSkillDetailQueryKey(namespace: string, slug: string, skillId?: number) {
+  const key = ['skills', namespace, slug, getI18nCacheKey()] as const
+  return skillId == null ? key : [...key, skillId] as const
 }
 
 export function getVisibleLabelsQueryKey() {

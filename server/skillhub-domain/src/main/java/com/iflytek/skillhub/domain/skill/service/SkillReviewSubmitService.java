@@ -210,7 +210,8 @@ private void assertCanManageLifecycle(Skill skill, String actorUserId,
                                           Set<String> platformRoles) {
         ownerAccess.assertCanWrite(skill, actorUserId, platformRoles);
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        boolean canManage = skill.getOwnerId().equals(actorUserId)
+        boolean canManage = (actorUserId != null && actorUserId.equals(skill.getOwnerId()))
+                || ownerAccess.isResponsible(skill, actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER
                 || platformRoles.contains("SUPER_ADMIN");

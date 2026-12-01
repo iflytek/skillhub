@@ -14,6 +14,8 @@ export { computeStrictIsTTY } from '../shared/tty'
 export interface InstallCommandOptions {
   namespace?: string | undefined
   version?: string | undefined
+  /** Exact Skill record to install when the slug is ambiguous (REQ-ADDR-02). */
+  skillId?: string | undefined
   agent?: string[] | undefined
   dir?: string | undefined
   scope?: string | undefined
@@ -106,6 +108,7 @@ export async function installCommand(
   const result = await installFn({
     registry, token, namespace, slug,
     version: options.version,
+    skillId: options.skillId,
     targets,
     force: Boolean(options.force)
   })

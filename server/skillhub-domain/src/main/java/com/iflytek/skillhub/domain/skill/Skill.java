@@ -25,8 +25,18 @@ public class Skill {
     @Column(columnDefinition = "TEXT")
     private String summary;
 
-    @Column(name = "owner_id", nullable = false)
+    @Column(name = "owner_id")
     private String ownerId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ownership_type", nullable = false, length = 20)
+    private SkillOwnershipType ownershipType = SkillOwnershipType.USER;
+
+    @Column(name = "maintainer_id", length = 128)
+    private String maintainerId;
+
+    @Column(name = "ownership_revision", nullable = false)
+    private int ownershipRevision;
 
     @Column(name = "source_skill_id")
     private Long sourceSkillId;
@@ -280,5 +290,53 @@ public class Skill {
 
     public void setHiddenBy(String hiddenBy) {
         this.hiddenBy = hiddenBy;
+    }
+
+    /**
+     * Creates a namespace-owned Skill: no owner user, at most one maintainer assigned later.
+     */
+    public static Skill namespaceOwned(Long namespaceId, String slug, SkillVisibility visibility) {
+        Skill skill = new Skill();
+        skill.namespaceId = namespaceId;
+        skill.slug = slug;
+        skill.visibility = visibility;
+        skill.status = SkillStatus.ACTIVE;
+        skill.ownershipType = SkillOwnershipType.NAMESPACE;
+        return skill;
+    }
+
+    public SkillOwnershipType getOwnershipType() {
+        return ownershipType;
+    }
+
+    public boolean isNamespaceOwned() {
+        return ownershipType == SkillOwnershipType.NAMESPACE;
+    }
+
+    public String getMaintainerId() {
+        return maintainerId;
+    }
+
+    public int getOwnershipRevision() {
+        return ownershipRevision;
+    }
+
+    /**
+     * Assigns the single maintainer of a namespace-owned Skill and advances the ownership revision
+     * so stale handover requests, conversion items and applications can be detected (REQ-OM-02).
+     */
+    public void assignMaintainer(String userId) {
+        if (ownershipType != SkillOwnershipType.NAMESPACE) {
+            throw new IllegalStateException("Only namespace-owned Skills have a maintainer");
+        }
+        this.maintainerId = userId;
+        this.ownershipRevision++;
+    }
+
+    public void clearMaintainer() {
+        if (maintainerId != null) {
+            this.maintainerId = null;
+            this.ownershipRevision++;
+        }
     }
 }

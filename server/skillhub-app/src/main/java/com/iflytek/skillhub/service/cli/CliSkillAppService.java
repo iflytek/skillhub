@@ -2,6 +2,7 @@ package com.iflytek.skillhub.service.cli;
 
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
@@ -95,8 +96,13 @@ public class CliSkillAppService {
     }
 
     public CliResolveResponse resolve(String namespace, String slug, String version, String userId, Map<Long, NamespaceRole> userNsRoles) {
+        return resolve(namespace, slug, version, null, userId, userNsRoles);
+    }
+
+    public CliResolveResponse resolve(String namespace, String slug, String version, Long skillId,
+                                      String userId, Map<Long, NamespaceRole> userNsRoles) {
         SkillQueryService.ResolvedVersionDTO resolved = skillQueryService.resolveVersion(
-                namespace, slug, version, null, null, userId, userNsRoles
+                namespace, slug, version, null, null, skillId, userId, userNsRoles
         );
 
         return new CliResolveResponse(
@@ -152,24 +158,32 @@ public class CliSkillAppService {
     }
 
     public ResponseEntity<InputStreamResource> downloadLatest(String namespace, String slug, HttpServletRequest request) {
+        return downloadLatest(namespace, slug, null, request);
+    }
+
+    public ResponseEntity<InputStreamResource> downloadLatest(String namespace, String slug, Long skillId, HttpServletRequest request) {
         String userId = (String) request.getAttribute("userId");
         @SuppressWarnings("unchecked")
         Map<Long, NamespaceRole> userNsRoles = (Map<Long, NamespaceRole>) request.getAttribute("userNsRoles");
 
         SkillDownloadService.DownloadResult result = skillDownloadService.downloadLatest(
-                namespace, slug, userId, userNsRoles != null ? userNsRoles : Map.of()
+                namespace, slug, skillId, userId, userNsRoles != null ? userNsRoles : Map.of()
         );
 
         return buildDownloadResponse(result);
     }
 
     public ResponseEntity<InputStreamResource> downloadVersion(String namespace, String slug, String version, HttpServletRequest request) {
+        return downloadVersion(namespace, slug, version, null, request);
+    }
+
+    public ResponseEntity<InputStreamResource> downloadVersion(String namespace, String slug, String version, Long skillId, HttpServletRequest request) {
         String userId = (String) request.getAttribute("userId");
         @SuppressWarnings("unchecked")
         Map<Long, NamespaceRole> userNsRoles = (Map<Long, NamespaceRole>) request.getAttribute("userNsRoles");
 
         SkillDownloadService.DownloadResult result = skillDownloadService.downloadVersion(
-                namespace, slug, version, userId, userNsRoles != null ? userNsRoles : Map.of()
+                namespace, slug, version, skillId, userId, userNsRoles != null ? userNsRoles : Map.of()
         );
 
         return buildDownloadResponse(result);
@@ -215,8 +229,21 @@ public class CliSkillAppService {
     public CliPublishResponse publish(String namespace, List<PackageEntry> entries, String publisherId,
                                       SkillVisibility visibility, Set<String> platformRoles,
                                       Set<String> tokenCapabilities, String changelog) {
+        return publish(namespace, entries, publisherId, visibility, platformRoles, tokenCapabilities, changelog, null);
+    }
+
+    @Transactional
+    public CliPublishResponse publish(String namespace, List<PackageEntry> entries, String publisherId,
+                                      SkillVisibility visibility, Set<String> platformRoles,
+                                      Set<String> tokenCapabilities, String changelog, Long skillId) {
+        if (skillId != null && tokenCapabilities != null) {
+            throw new DomainBadRequestException("error.skill.access.denied", "skillId");
+        }
         SkillPublishService.PublishResult result = tokenCapabilities == null
-                ? skillPublishService.publishFromEntries(namespace, entries, publisherId, visibility, platformRoles, false)
+                ? skillId != null
+                ? skillPublishService.publishFromEntries(namespace, entries, publisherId, visibility,
+                        platformRoles, false, null, null, null, false, skillId)
+                : skillPublishService.publishFromEntries(namespace, entries, publisherId, visibility, platformRoles, false)
                 : skillPublishService.publishCandidateFromEntries(namespace, entries, publisherId, visibility,
                         platformRoles, false, null, null, null, false, tokenCapabilities);
         if (changelog != null && !changelog.isBlank()) {

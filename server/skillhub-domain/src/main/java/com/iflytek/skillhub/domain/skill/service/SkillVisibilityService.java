@@ -84,8 +84,13 @@ public class SkillVisibilityService {
     }
 
     private void assertCanManage(Skill skill, String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
+        // The policy enforces the TEAM departure rule; the explicit owner check keeps the
+        // established owner path that the service always had.
+        ownerAccess.assertCanWrite(skill, actor, platformRoles);
         NamespaceRole role = roles.get(skill.getNamespaceId());
-        if (!Objects.equals(actor, skill.getOwnerId()) && role != NamespaceRole.OWNER
+        if (!(actor != null && actor.equals(skill.getOwnerId()))
+                && !ownerAccess.isResponsible(skill, actor)
+                && role != NamespaceRole.OWNER
                 && role != NamespaceRole.ADMIN && !platformRoles.contains("SUPER_ADMIN")) {
             throw new DomainForbiddenException("error.skill.lifecycle.noPermission");
         }

@@ -9,6 +9,7 @@ interface SkillInstructionsProps {
   namespace: string
   slug: string
   version?: string
+  skillId?: number
   available: boolean
   loading: boolean
   error: unknown
@@ -16,10 +17,10 @@ interface SkillInstructionsProps {
   onLinkClick: (href: string, event: MouseEvent<HTMLAnchorElement>) => void
 }
 
-export function SkillInstructions({ namespace, slug, version, available, loading, error, retryFiles, onLinkClick }: SkillInstructionsProps) {
+export function SkillInstructions({ namespace, slug, version, skillId, available, loading, error, retryFiles, onLinkClick }: SkillInstructionsProps) {
   const { t } = useTranslation()
   const [source, setSource] = useState(false)
-  const query = useSkillFile(namespace, slug, version, 'SKILL.md', available && !error && !loading)
+  const query = useSkillFile(namespace, slug, version, 'SKILL.md', available && !error && !loading, skillId)
   if (error || query.error) {
     return (
       <Card className="p-6 space-y-3" role="alert">

@@ -331,9 +331,12 @@ export class SkillHubClient {
     return this.getJson(`/skills/search?${params}`)
   }
 
-  async resolve(namespace: string, slug: string, version?: string): Promise<ResolveResponse> {
-    const params = version ? `?version=${encodeURIComponent(version)}` : ''
-    return this.getJson(`/skills/${namespace}/${slug}/resolve${params}`)
+  async resolve(namespace: string, slug: string, version?: string, skillId?: string): Promise<ResolveResponse> {
+    const params = new URLSearchParams()
+    if (version) params.set('version', version)
+    if (skillId) params.set('skillId', skillId)
+    const query = params.toString()
+    return this.getJson(`/skills/${namespace}/${slug}/resolve${query ? `?${query}` : ''}`)
   }
 
   async listNamespaceSkills(namespace: string, cursor?: string, limit = 100): Promise<NamespaceSyncResponse> {
@@ -342,15 +345,16 @@ export class SkillHubClient {
     return this.getJson(`/namespaces/${encodeURIComponent(namespace)}/skills?${params}`)
   }
 
-  async downloadUrl(namespace: string, slug: string, version?: string): Promise<string> {
+  async downloadUrl(namespace: string, slug: string, version?: string, skillId?: string): Promise<string> {
+    const query = skillId ? `?skillId=${encodeURIComponent(skillId)}` : ''
     if (version) {
-      return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/versions/${version}/download`
+      return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/versions/${version}/download${query}`
     }
-    return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/download`
+    return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/download${query}`
   }
 
-  async download(namespace: string, slug: string, version?: string): Promise<Response> {
-    const url = await this.downloadUrl(namespace, slug, version)
+  async download(namespace: string, slug: string, version?: string, skillId?: string): Promise<Response> {
+    const url = await this.downloadUrl(namespace, slug, version, skillId)
     let response: Response
     try {
       response = await this.fetchImpl(url, { headers: this.headers() })
@@ -373,13 +377,15 @@ export class SkillHubClient {
     visibility: string,
     fileName = 'skill.zip',
     rejectExistingVersion = false,
-    changelog?: string
+    changelog?: string,
+    skillId?: string
   ): Promise<PublishResponse> {
     const formData = new FormData()
     formData.append('file', file, fileName)
     formData.append('visibility', visibility)
     if (rejectExistingVersion) formData.append('rejectExistingVersion', 'true')
     if (changelog) formData.append('changelog', changelog)
+    if (skillId) formData.append('skillId', skillId)
     let response: Response
     try {
       response = await this.fetchImpl(`${this.registry}/api/cli/v1/skills/${namespace}/publish`, {

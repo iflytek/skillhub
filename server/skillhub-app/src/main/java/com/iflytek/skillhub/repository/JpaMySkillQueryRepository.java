@@ -55,7 +55,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     private static final String OWNER_RETAINS_ACCESS = """
             (n.type <> 'TEAM'
              OR EXISTS (SELECT 1 FROM namespace_member m
-                        WHERE m.namespace_id = s.namespace_id AND m.user_id = s.owner_id))
+                        WHERE m.namespace_id = s.namespace_id AND m.user_id = COALESCE(s.owner_id, s.maintainer_id)))
             """;
 
     /**
@@ -70,7 +70,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     public org.springframework.data.domain.Page<Skill> findOwnedReadableSkills(String ownerId,
             org.springframework.data.domain.Pageable pageable) {
         String from = " FROM skill s JOIN namespace n ON n.id = s.namespace_id"
-                + " WHERE s.owner_id = :ownerId AND s.hidden = FALSE AND " + OWNED_READABLE;
+                + " WHERE (s.owner_id = :ownerId OR s.maintainer_id = :ownerId) AND s.hidden = FALSE AND " + OWNED_READABLE;
         var rows = entityManager.createNativeQuery("SELECT s.*" + from + " ORDER BY s.updated_at DESC, s.id DESC",
                 Skill.class);
         var count = entityManager.createNativeQuery("SELECT COUNT(*)" + from);
@@ -143,7 +143,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                   AND (published.id IS NULL OR (work.created_at, work.id) > (published.created_at, published.id))
                 ORDER BY work.created_at DESC, work.id DESC LIMIT 1
             ) preview ON TRUE
-            WHERE s.owner_id = :ownerId AND s.hidden = FALSE AND s.status <> 'ARCHIVED'
+            WHERE (s.owner_id = :ownerId OR s.maintainer_id = :ownerId) AND s.hidden = FALSE AND s.status <> 'ARCHIVED'
               AND """ + OWNER_RETAINS_ACCESS + """
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR s.namespace_id = :namespaceId)
               AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(s.display_name, ''))) > 0
@@ -180,7 +180,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     @Override
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Map<Long, SkillSummaryResponse.ManagementState> getManagementStates(List<Skill> skills, String ownerId) {
-        List<Long> ids = skills.stream().filter(skill -> ownerId.equals(skill.getOwnerId()))
+        List<Long> ids = skills.stream().filter(skill -> ownerAccess.isResponsible(skill, ownerId))
                 .map(Skill::getId).toList();
         if (ids.isEmpty()) {
             return Map.of();
@@ -257,9 +257,9 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                                                    Map<Long, Namespace> namespacesById,
                                                    Map<String, UserAccount> ownersById) {
         Namespace namespace = namespacesById.get(skill.getNamespaceId());
-        // Summaries carry no namespace roles, so only the owner, while still allowed, sees unpublished work.
+        // Summaries carry no namespace roles, so only the responsible user, while still a member, sees unpublished work.
         SkillLifecycleProjectionService.Projection projection = skillLifecycleProjectionService.projectForViewer(
-                skill, skill.getOwnerId().equals(currentUserId) && ownerAccess.ownerRetainsAccess(skill));
+                skill, ownerAccess.isResponsible(skill, currentUserId));
         return toSummaryResponse(
                 skill,
                 namespacesById,

@@ -35,15 +35,32 @@ public class NotificationEventListener {
     private final SkillSubscriptionService skillSubscriptionService;
     private final ObjectMapper objectMapper;
     private final SubscriptionRecipientEligibility subscriptionEligibility;
+    private final com.iflytek.skillhub.domain.skill.SkillOwnerAccess ownerAccess;
 
+    /** Test-friendly constructor: ownership resolves as a plain owner check. */
     public NotificationEventListener(SkillRepository skillRepository,
-                                      SkillVersionRepository skillVersionRepository,
-                                      NamespaceRepository namespaceRepository,
-                                      RecipientResolver recipientResolver,
-                                      NotificationService notificationService,
-                                      SkillSubscriptionService skillSubscriptionService,
-                                      ObjectMapper objectMapper,
-                                      SubscriptionRecipientEligibility subscriptionEligibility) {
+                                     SkillVersionRepository skillVersionRepository,
+                                     NamespaceRepository namespaceRepository,
+                                     RecipientResolver recipientResolver,
+                                     NotificationService notificationService,
+                                     SkillSubscriptionService skillSubscriptionService,
+                                     ObjectMapper objectMapper,
+                                     SubscriptionRecipientEligibility subscriptionEligibility) {
+        this(skillRepository, skillVersionRepository, namespaceRepository, recipientResolver,
+                notificationService, skillSubscriptionService, objectMapper, subscriptionEligibility,
+                skill -> true);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NotificationEventListener(SkillRepository skillRepository,
+                                     SkillVersionRepository skillVersionRepository,
+                                     NamespaceRepository namespaceRepository,
+                                     RecipientResolver recipientResolver,
+                                     NotificationService notificationService,
+                                     SkillSubscriptionService skillSubscriptionService,
+                                     ObjectMapper objectMapper,
+                                     SubscriptionRecipientEligibility subscriptionEligibility,
+                                     com.iflytek.skillhub.domain.skill.SkillOwnerAccess ownerAccess) {
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.namespaceRepository = namespaceRepository;
@@ -52,13 +69,14 @@ public class NotificationEventListener {
         this.skillSubscriptionService = skillSubscriptionService;
         this.objectMapper = objectMapper;
         this.subscriptionEligibility = subscriptionEligibility;
+        this.ownerAccess = ownerAccess;
     }
 
     @Async("skillhubEventExecutor")
     @TransactionalEventListener
     public void onSkillPublished(SkillPublishedEvent event) {
         skillRepository.findById(event.skillId()).ifPresent(skill -> {
-            if (!Objects.equals(event.publisherId(), skill.getOwnerId())) {
+            if (!ownerAccess.isResponsible(skill, event.publisherId())) {
                 return;
             }
             String title = "Skill published: " + skillDisplayName(skill);

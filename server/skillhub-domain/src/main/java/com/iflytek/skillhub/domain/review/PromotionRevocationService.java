@@ -14,6 +14,7 @@ import com.iflytek.skillhub.domain.skill.service.SkillHardDeleteService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -166,7 +167,7 @@ public class PromotionRevocationService {
                 .orElseThrow(() -> new DomainBadRequestException("promotion.revocation.not_active"));
         if (!source.getId().equals(target.getSourceSkillId())
                 || !initial.getTargetNamespaceId().equals(target.getNamespaceId())
-                || !source.getOwnerId().equals(target.getOwnerId())
+                || !Objects.equals(source.getOwnerId(), target.getOwnerId())
                 || !source.getSlug().equals(target.getSlug())) {
             throw new DomainBadRequestException("promotion.revocation.target_changed");
         }
@@ -185,7 +186,8 @@ public class PromotionRevocationService {
     private boolean canSubmit(Skill source, String actorId, Map<Long, NamespaceRole> namespaceRoles,
                               Set<String> platformRoles) {
         NamespaceRole role = namespaceRoles.get(source.getNamespaceId());
-        return actorId.equals(source.getOwnerId()) || role == NamespaceRole.OWNER
+        return (actorId != null && actorId.equals(source.getOwnerId())) || ownerAccess.isResponsible(source, actorId)
+                || role == NamespaceRole.OWNER
                 || role == NamespaceRole.ADMIN || isPlatformAdmin(platformRoles);
     }
 

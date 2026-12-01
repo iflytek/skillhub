@@ -33,6 +33,8 @@ export interface InstallOptions {
   namespace: string
   slug: string
   version?: string | undefined
+  /** Optional exact Skill record selected by the caller (REQ-ADDR-02). */
+  skillId?: string | undefined
   targets: AgentCandidate[]
   force: boolean
   home?: string | undefined
@@ -164,10 +166,10 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
   }
   await options.transactionObserver?.beforeTargetMutation?.([...canonicalDirs])
   const client = options.client ?? new SkillHubClient(options.registry, options.token)
-  const resolved = options.resolved ?? await client.resolve(options.namespace, options.slug, options.version)
+  const resolved = options.resolved ?? await client.resolve(options.namespace, options.slug, options.version, options.skillId)
   const response = options.packageBytes ? new Response(options.packageBytes.slice().buffer) : resolved.downloadUrl
     ? await client.downloadFromUrl(resolved.downloadUrl)
-    : await client.download(options.namespace, options.slug, resolved.version)
+    : await client.download(options.namespace, options.slug, resolved.version, options.skillId)
   const buffer = await readBoundedResponseBody(response)
 
   const staged: StagedInstall[] = []

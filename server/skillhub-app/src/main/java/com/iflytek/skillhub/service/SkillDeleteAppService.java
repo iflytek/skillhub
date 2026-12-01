@@ -189,6 +189,7 @@ public class SkillDeleteAppService {
             return false;
         }
         return principal.platformRoles().contains("SUPER_ADMIN")
-                || principal.userId().equals(skill.getOwnerId());
+                || principal.userId().equals(skill.getOwnerId())
+                || ownerAccess.isResponsible(skill, principal.userId());
     }
 }

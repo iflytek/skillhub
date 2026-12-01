@@ -39,7 +39,9 @@ public class SkillLifecycleAppService {
     private final SkillReviewSubmitService skillReviewSubmitService;
     private final AuditLogService auditLogService;
     private final SkillSlugResolutionService skillSlugResolutionService;
+    private final com.iflytek.skillhub.domain.skill.SkillOwnerAccess ownerAccess;
 
+    /** Test-friendly constructor: ownership resolves as a plain owner check. */
     public SkillLifecycleAppService(RbacService rbacService, NamespaceRepository namespaceRepository,
                                     SkillVersionRepository skillVersionRepository,
                                     SkillGovernanceService skillGovernanceService,
@@ -48,6 +50,21 @@ public class SkillLifecycleAppService {
                                     SkillReviewSubmitService skillReviewSubmitService,
                                     AuditLogService auditLogService,
                                     SkillSlugResolutionService skillSlugResolutionService) {
+        this(rbacService, namespaceRepository, skillVersionRepository, skillGovernanceService,
+                reviewService, skillPublishService, skillReviewSubmitService, auditLogService,
+                skillSlugResolutionService, skill -> true);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SkillLifecycleAppService(RbacService rbacService, NamespaceRepository namespaceRepository,
+                                    SkillVersionRepository skillVersionRepository,
+                                    SkillGovernanceService skillGovernanceService,
+                                    ReviewService reviewService,
+                                    SkillPublishService skillPublishService,
+                                    SkillReviewSubmitService skillReviewSubmitService,
+                                    AuditLogService auditLogService,
+                                    SkillSlugResolutionService skillSlugResolutionService,
+                                    com.iflytek.skillhub.domain.skill.SkillOwnerAccess ownerAccess) {
         this.rbacService = rbacService;
         this.namespaceRepository = namespaceRepository;
         this.skillVersionRepository = skillVersionRepository;
@@ -57,6 +74,7 @@ public class SkillLifecycleAppService {
         this.skillReviewSubmitService = skillReviewSubmitService;
         this.auditLogService = auditLogService;
         this.skillSlugResolutionService = skillSlugResolutionService;
+        this.ownerAccess = ownerAccess;
     }
 
     @Transactional
@@ -288,7 +306,8 @@ public class SkillLifecycleAppService {
 
     private java.util.Set<String> ownerPlatformRoles(Skill skill, String userId) {
         // These legacy owner endpoints did not grant a new write path to non-owner platform admins.
-        return skill.getOwnerId().equals(userId) ? rbacService.getUserRoleCodes(userId) : java.util.Set.of();
+        return userId != null && ownerAccess.isResponsible(skill, userId)
+                ? rbacService.getUserRoleCodes(userId) : java.util.Set.of();
     }
 
     private Skill findSkill(String namespaceSlug, String skillSlug, String currentUserId) {

@@ -177,7 +177,7 @@ public class SkillSuiteBundleMemberProgressService {
             Set<String> platformRoles
     ) {
         NamespaceRole role = namespaceRoles.get(skill.getNamespaceId());
-        return skill.getOwnerId().equals(actorId)
+        return actorId != null && actorId.equals(skill.getOwnerId())
                 || role == NamespaceRole.OWNER
                 || role == NamespaceRole.ADMIN
                 || platformRoles.contains("SUPER_ADMIN");
