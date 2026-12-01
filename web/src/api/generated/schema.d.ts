@@ -3331,6 +3331,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/oidc-link/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startOrganizationOidcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/members": {
         parameters: {
             query?: never;
@@ -7283,6 +7299,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/oidc-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrganizationOidcLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}": {
         parameters: {
             query?: never;
@@ -10177,6 +10209,25 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
+        OrganizationOidcLinkStartRequest: {
+            publicHandle: string;
+            /** Format: password */
+            password: string;
+        };
+        ApiResponseOrganizationOidcLinkStartResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationOidcLinkStartResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationOidcLinkStartResponse: {
+            authorizationUrl: string;
+        };
         OrganizationMemberRequest: {
             userId: string;
         };
@@ -12879,6 +12930,7 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
+            canSelfLinkOidc?: boolean;
         };
         PageResponseOrganizationSummaryResponse: {
             items?: components["schemas"]["OrganizationSummaryResponse"][];
@@ -12918,6 +12970,24 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
+        };
+        ApiResponseOrganizationOidcLinkOptionsResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationOidcLinkOptionsResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        Connection: {
+            publicHandle: string;
+            displayName: string;
+        };
+        OrganizationOidcLinkOptionsResponse: {
+            connections: components["schemas"]["Connection"][];
         };
         ApiResponsePageResponseOrganizationMemberResponse: {
             /** Format: int32 */
@@ -13066,6 +13136,7 @@ export interface components {
         EnterpriseLoginConfirmationResponse: {
             organizationName: string;
             accountName?: string | null;
+            linking: boolean;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -20796,6 +20867,32 @@ export interface operations {
             };
         };
     };
+    startOrganizationOidcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationOidcLinkStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
     listOrganizationMembers: {
         parameters: {
             query?: {
@@ -27026,6 +27123,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationDetailResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationOidcLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkOptionsResponse"];
                 };
             };
         };

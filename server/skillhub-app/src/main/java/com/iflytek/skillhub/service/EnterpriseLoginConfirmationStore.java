@@ -1,9 +1,11 @@
 package com.iflytek.skillhub.service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Component;
 public class EnterpriseLoginConfirmationStore {
     public static final Duration LIFETIME = Duration.ofMinutes(5);
     private static final String KEY_PREFIX = "skillhub:enterprise:oidc:confirmation:";
+    private static final String SELF_LINK_KEY_PREFIX = "skillhub:enterprise:oidc:self-link:confirmation:";
     private static final int TOKEN_LENGTH = 43;
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>("""
             local value = redis.call('get', KEYS[1])
@@ -38,10 +41,11 @@ public class EnterpriseLoginConfirmationStore {
     }
 
     public Ticket save(PendingLogin pending) {
-        String attempt = "a" + token();
+        // A distinct handle and namespace prevent older nodes from consuming self-link confirmations.
+        String attempt = (pending.selfLink() == null ? "a" : "b") + token();
         String binding = token();
         try {
-            redis.opsForValue().set(KEY_PREFIX + attempt, proofPrefix(binding) + mapper.writeValueAsString(pending),
+            redis.opsForValue().set(attemptKey(attempt), proofPrefix(binding) + mapper.writeValueAsString(pending),
                     LIFETIME);
             return new Ticket(attempt, binding);
         } catch (JsonProcessingException invalid) {
@@ -52,26 +56,30 @@ public class EnterpriseLoginConfirmationStore {
     public PendingLogin read(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
         String proof = proofPrefix(binding);
-        String value = redis.opsForValue().get(KEY_PREFIX + attempt);
+        String value = redis.opsForValue().get(attemptKey(attempt));
         if (value == null || value.length() <= proof.length() || !MessageDigest.isEqual(
                 proof.getBytes(StandardCharsets.US_ASCII),
                 value.substring(0, proof.length()).getBytes(StandardCharsets.US_ASCII))) {
             throw unavailable();
         }
-        return decode(value.substring(proof.length()));
+        return decode(attempt, value.substring(proof.length()));
     }
 
     public PendingLogin consume(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
-        return decode(redis.execute(CONSUME_SCRIPT, List.of(KEY_PREFIX + attempt), proofPrefix(binding)));
+        return decode(attempt, redis.execute(CONSUME_SCRIPT, List.of(attemptKey(attempt)), proofPrefix(binding)));
     }
 
-    private PendingLogin decode(String value) {
+    private PendingLogin decode(String attempt, String value) {
         if (value == null) {
             throw unavailable();
         }
         try {
-            return mapper.readValue(value, PendingLogin.class);
+            var pending = mapper.readValue(value, PendingLogin.class);
+            if (isSelfLinkAttempt(attempt) != (pending.selfLink() != null)) {
+                throw unavailable();
+            }
+            return pending;
         } catch (JsonProcessingException invalid) {
             throw unavailable();
         }
@@ -84,10 +92,19 @@ public class EnterpriseLoginConfirmationStore {
     }
 
     private static void requireBoundAttempt(String attempt, String binding) {
-        if (attempt == null || !attempt.startsWith("a") || !opaqueToken(attempt.substring(1))
+        if (attempt == null || !(attempt.startsWith("a") || isSelfLinkAttempt(attempt))
+                || !opaqueToken(attempt.substring(1))
                 || !opaqueToken(binding)) {
             throw unavailable();
         }
+    }
+
+    private static String attemptKey(String attempt) {
+        return (isSelfLinkAttempt(attempt) ? SELF_LINK_KEY_PREFIX : KEY_PREFIX) + attempt;
+    }
+
+    private static boolean isSelfLinkAttempt(String attempt) {
+        return attempt.startsWith("b");
     }
 
     private static boolean opaqueToken(String value) {
@@ -110,5 +127,6 @@ public class EnterpriseLoginConfirmationStore {
     public record Ticket(String attempt, String binding) {}
 
     public record PendingLogin(String publicHandle, String revisionId, String returnTo,
-                               IdentityAssertion assertion, String accountName) {}
+                               IdentityAssertion assertion, String accountName,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink) {}
 }

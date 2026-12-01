@@ -18,6 +18,9 @@ public interface OrganizationMembershipRepository {
             String userId
     );
 
+    /** Holds a shared row lock for the transaction when the current authority matches this proof. */
+    boolean lockActiveAuthorityForRead(String organizationId, String membershipId, String userId, long authorityVersion);
+
     Optional<OrganizationMembership> findCurrentByOrganizationIdAndSource(
             String organizationId,
             MembershipSourceType sourceType,

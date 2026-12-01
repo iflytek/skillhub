@@ -43,6 +43,7 @@ import {
   getDirectAuthRuntimeConfig,
   getSessionBootstrapRuntimeConfig,
   namespaceApi,
+  organizationOidcLinkApi,
 } from './client'
 
 beforeEach(() => {
@@ -155,6 +156,30 @@ describe('organization login confirmation API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, url, expect.objectContaining({ cache: 'no-store' }))
     expect(fetchMock).toHaveBeenNthCalledWith(2, `${url}/cancel`, expect.objectContaining({ method: 'POST', cache: 'no-store' }))
     expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+  })
+})
+
+describe('organization OIDC link API', () => {
+  it('scopes the options and protected password request to the selected organization', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fake-xsrf' })
+    const options = { connections: [{ publicHandle: 'corp-oidc', displayName: 'Company SSO' }] }
+    const start = { authorizationUrl: 'https://idp.example.com/authorize' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, msg: 'ok', data: options }))
+      .mockResolvedValueOnce(Response.json({ code: 0, msg: 'ok', data: start }))
+    vi.stubGlobal('fetch', fetchMock)
+    const signal = new AbortController().signal
+    const base = '/skillhub/api/v1/organizations/org%2Ftest/oidc-link'
+
+    await expect(organizationOidcLinkApi.options('org/test', signal)).resolves.toEqual(options)
+    await expect(organizationOidcLinkApi.start('org/test', 'corp-oidc', 'fake-test-password', signal)).resolves.toEqual(start)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}/options`, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${base}/start`, expect.objectContaining({ method: 'POST', cache: 'no-store' }))
+    const request = fetchMock.mock.calls[1][1]
+    expect(request.headers.get('X-XSRF-TOKEN')).toBe('fake-xsrf')
+    expect(JSON.parse(request.body)).toEqual({ publicHandle: 'corp-oidc', password: 'fake-test-password' })
   })
 })
 

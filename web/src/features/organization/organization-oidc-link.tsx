@@ -1,0 +1,160 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { organizationOidcLinkApi } from '@/api/client'
+import { Button } from '@/shared/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
+import { Input } from '@/shared/ui/input'
+import { Label } from '@/shared/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+
+interface OrganizationOidcLinkProps {
+  viewerId: string
+  organizationId: string
+  organizationName: string
+}
+
+function readAuthorizationUrl(value: unknown): URL {
+  if (typeof value !== 'string' || !/^https:\/\/[^/?#]/i.test(value) || /[\s\\]/.test(value)) {
+    throw new Error('Invalid organization authorization URL')
+  }
+  const url = new URL(value)
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password || url.hash) {
+    throw new Error('Invalid organization authorization URL')
+  }
+  return url
+}
+
+export function OrganizationOidcLink({ viewerId, organizationId, organizationName }: OrganizationOidcLinkProps) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" aria-label={t('organizationOidcLink.openFor', { organizationName })}>
+          {t('organizationOidcLink.open')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent hideClose>
+        <DialogHeader>
+          <DialogTitle>{t('organizationOidcLink.open')}</DialogTitle>
+          <DialogDescription className="break-words">
+            {t('organizationOidcLink.description', { organizationName })}
+          </DialogDescription>
+        </DialogHeader>
+        {open ? <OrganizationOidcLinkForm viewerId={viewerId} organizationId={organizationId} /> : null}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<OrganizationOidcLinkProps, 'viewerId' | 'organizationId'>) {
+  const { t } = useTranslation()
+  const passwordId = useId()
+  const connectionId = useId()
+  const errorId = useId()
+  const inFlight = useRef<AbortController | null>(null)
+  const [selectedHandle, setSelectedHandle] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(false)
+  const options = useQuery({
+    queryKey: ['organizations', viewerId, 'oidcLinkOptions', organizationId],
+    queryFn: ({ signal }) => organizationOidcLinkApi.options(organizationId, signal),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+
+  useEffect(() => () => inFlight.current?.abort(), [])
+
+  const connections = options.data?.connections?.flatMap(option =>
+    option.publicHandle && option.displayName
+      ? [{ publicHandle: option.publicHandle, displayName: option.displayName }]
+      : [],
+  ) ?? []
+  const selected = connections.length === 1
+    ? connections[0]
+    : connections.find(connection => connection.publicHandle === selectedHandle)
+
+  async function start(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected || inFlight.current) return
+
+    const passwordInput = event.currentTarget.elements.namedItem('password')
+    if (!(passwordInput instanceof HTMLInputElement) || !passwordInput.value) return
+    const password = passwordInput.value
+    passwordInput.value = ''
+    const controller = new AbortController()
+    inFlight.current = controller
+    setError(false)
+    setSubmitting(true)
+    try {
+      const result = await organizationOidcLinkApi.start(organizationId, selected.publicHandle, password, controller.signal)
+      if (!controller.signal.aborted) window.location.assign(readAuthorizationUrl(result?.authorizationUrl).href)
+    } catch {
+      if (!controller.signal.aborted) {
+        inFlight.current = null
+        setSubmitting(false)
+        setError(true)
+      }
+    }
+  }
+
+  if (options.isPending || options.isError || connections.length === 0) {
+    return (
+      <>
+        {options.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p> : null}
+        {options.isError ? <p role="alert" className="text-sm text-destructive">{t('organizationOidcLink.optionsError')}</p> : null}
+        {options.isSuccess && connections.length === 0 ? (
+          <p role="status" className="text-sm text-muted-foreground">{t('organizationOidcLink.unavailable')}</p>
+        ) : null}
+        <DialogFooter>
+          <DialogClose asChild><Button variant="outline">{t('dialog.cancel')}</Button></DialogClose>
+          {options.isError ? <Button onClick={() => void options.refetch()}>{t('organizations.retry')}</Button> : null}
+        </DialogFooter>
+      </>
+    )
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={start} aria-busy={submitting}>
+      <div className="space-y-2">
+        {connections.length === 1 ? (
+          <>
+            <p className="text-sm font-medium">{t('organizationOidcLink.connection')}</p>
+            <p className="break-words text-sm text-muted-foreground">{selected?.displayName}</p>
+          </>
+        ) : (
+          <>
+            <Label htmlFor={connectionId}>{t('organizationOidcLink.connection')}</Label>
+            <Select value={selectedHandle} onValueChange={setSelectedHandle} disabled={submitting}>
+              <SelectTrigger id={connectionId}>
+                <SelectValue placeholder={t('organizationOidcLink.selectConnection')} />
+              </SelectTrigger>
+              <SelectContent>
+                {connections.map(connection => (
+                  <SelectItem key={connection.publicHandle} value={connection.publicHandle}>{connection.displayName}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={passwordId}>{t('organizationOidcLink.password')}</Label>
+        <Input id={passwordId} name="password" type="password" autoComplete="current-password" maxLength={1024} required
+          disabled={!selected || submitting} aria-invalid={error || undefined} aria-describedby={error ? errorId : undefined}
+        />
+        {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{t('organizationOidcLink.startError')}</p> : null}
+      </div>
+      <DialogFooter>
+        <DialogClose asChild><Button type="button" variant="outline">{t('dialog.cancel')}</Button></DialogClose>
+        <Button type="submit" disabled={!selected || submitting}>
+          {t(submitting ? 'organizationOidcLink.starting' : 'organizationOidcLink.start')}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}

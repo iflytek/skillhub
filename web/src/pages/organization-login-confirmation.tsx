@@ -54,28 +54,36 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
 
   const unavailable = !attempt || confirmation.isError || action.isError
     || (confirmation.isSuccess && !confirmation.data?.organizationName)
+  const linking = confirmation.data?.linking === true
+  const linkUnavailable = unavailable && (linking || attempt?.startsWith('b') === true)
   const busy = action.isPending || action.isSuccess
 
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        {t('login.organizationConfirmation.title')}
+        {t(linking || linkUnavailable ? 'organizationOidcLink.confirmTitle' : 'login.organizationConfirmation.title')}
       </h1>
 
       {unavailable ? (
         <>
           <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
-            {t('login.organizationConfirmation.unavailable')}
+            {t(linkUnavailable ? 'organizationOidcLink.confirmUnavailable' : 'login.organizationConfirmation.unavailable')}
           </p>
-          <Link to="/login" search={{ enterpriseError: 'unavailable' }} replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-            {t('login.organizationConfirmation.backToLogin')}
-          </Link>
+          {linkUnavailable ? (
+            <Link to="/dashboard/organizations" replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              {t('organizationOidcLink.backToOrganizations')}
+            </Link>
+          ) : (
+            <Link to="/login" search={{ enterpriseError: 'unavailable' }} replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              {t('login.organizationConfirmation.backToLogin')}
+            </Link>
+          )}
         </>
       ) : confirmation.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t('login.organizationConfirmation.description')}</p>
+          <p className="text-sm text-muted-foreground">{t(linking ? 'organizationOidcLink.confirmDescription' : 'login.organizationConfirmation.description')}</p>
           <dl className="divide-y divide-border rounded-lg border border-border bg-muted/30 px-4">
             <div className="space-y-1 py-3">
               <dt className="text-xs text-muted-foreground">{t('login.organizationConfirmation.organization')}</dt>
@@ -91,7 +99,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
           <div aria-busy={busy} className="space-y-2">
             <Button size="lg" className="h-11 w-full xl:h-10" type="button" disabled={busy} onClick={() => submit('continue')}>
               {busy && action.variables === 'continue' ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : null}
-              {t('login.organizationConfirmation.continue')}
+              {t(linking ? 'organizationOidcLink.confirmAction' : 'login.organizationConfirmation.continue')}
               {!(busy && action.variables === 'continue') ? <ArrowRight aria-hidden="true" className="h-4 w-4" /> : null}
             </Button>
             <div className="grid gap-2 sm:grid-cols-2">

@@ -26,6 +26,7 @@ import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
+import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
@@ -104,6 +105,7 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
     @Autowired OrganizationRepository organizations;
+    @Autowired OrganizationMembershipRepository memberships;
     @Autowired LoginConnectionRepository connections;
     @Autowired EnterpriseOidcProperties settings;
     @MockBean ObjectStorageService storage;
@@ -339,6 +341,66 @@ class EnterpriseConnectionControllerIntegrationTest {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM login_connection WHERE id = ?", String.class, connectionId))
                 .isEqualTo("DISABLED");
+    }
+
+    @Test
+    void selfLinkAuthorityReadLockBlocksConcurrentDeprovisionUntilCommit() {
+        Tenant tenant = tenant();
+        var membership = memberships.findCurrentByOrganizationIdAndUserId(tenant.id(), tenant.owner())
+                .orElseThrow();
+        try (var writer = Executors.newSingleThreadExecutor()) {
+            transaction.executeWithoutResult(ignored -> {
+                assertThat(memberships.lockActiveAuthorityForRead(
+                        tenant.id(), membership.getId(), tenant.owner(), membership.getAuthorityVersion()))
+                        .isTrue();
+                assertThat(memberships.lockActiveAuthorityForRead(
+                        tenant.id(), membership.getId(), tenant.secrets(), membership.getAuthorityVersion()))
+                        .isFalse();
+
+                var blocked = writer.submit(() -> transaction.execute(status -> {
+                    jdbc.execute("SET LOCAL lock_timeout = '500ms'");
+                    return deprovisionMembership(membership.getId());
+                }));
+                assertThatThrownBy(() -> blocked.get(5, TimeUnit.SECONDS))
+                        .rootCause().isInstanceOfSatisfying(SQLException.class,
+                                failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
+            });
+        }
+
+        assertThat(deprovisionMembership(membership.getId())).isEqualTo(1);
+        boolean deprovisionedAuthority = transaction.execute(ignored -> memberships.lockActiveAuthorityForRead(
+                tenant.id(), membership.getId(), tenant.owner(), membership.getAuthorityVersion() + 1));
+        assertThat(deprovisionedAuthority).isFalse();
+    }
+
+    @Test
+    void selfLinkAuthorityChecksDatabaseVersionEvenAfterMembershipWasLoaded() {
+        Tenant tenant = tenant();
+        try (var writer = Executors.newSingleThreadExecutor()) {
+            transaction.executeWithoutResult(ignored -> {
+                var membership = memberships.findCurrentByOrganizationIdAndUserId(tenant.id(), tenant.owner())
+                        .orElseThrow();
+                var version = membership.getAuthorityVersion();
+                var changed = writer.submit(() -> jdbc.update("""
+                        UPDATE organization_membership SET authority_version = authority_version + 1, version = version + 1
+                        WHERE id = ?
+                        """, membership.getId()));
+                assertThat(changed).succeedsWithin(java.time.Duration.ofSeconds(5)).isEqualTo(1);
+
+                // The entity in the transaction still carries the version of the initial proof.
+                assertThat(membership.getAuthorityVersion()).isEqualTo(version);
+                assertThat(memberships.lockActiveAuthorityForRead(
+                        tenant.id(), membership.getId(), tenant.owner(), version)).isFalse();
+            });
+        }
+    }
+
+    private int deprovisionMembership(String id) {
+        return jdbc.update("""
+                UPDATE organization_membership SET status = 'DEPROVISIONED', deprovisioned_at = CURRENT_TIMESTAMP,
+                    authority_version = authority_version + 1, version = version + 1
+                WHERE id = ?
+                """, id);
     }
 
     private Tenant tenant() {

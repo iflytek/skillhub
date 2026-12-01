@@ -9,6 +9,9 @@ interface ExternalIdentitySpringDataRepository
 
     Optional<ExternalIdentity> findByOrganizationIdAndId(String organizationId, String id);
 
+    boolean existsByOrganizationIdAndUserIdAndConnectionId(
+            String organizationId, String userId, String connectionId);
+
     Optional<ExternalIdentity> findByConnectionIdAndIssuerAndSubjectTypeAndSubjectValue(
             String connectionId,
             String issuer,

@@ -73,8 +73,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             basePath = rollout.callbackBasePath();
             var result = start.start(publicHandle, returnTo, reauthenticate);
             return redirect(result.authorizationUri().toString())
-                    .header(HttpHeaders.SET_COOKIE, bindingCookie(AUTHORIZATION_BINDING, result.browserBinding(),
-                            basePath + AUTH_PATH + publicHandle, Duration.ofMinutes(5))).build();
+                    .header(HttpHeaders.SET_COOKIE, authorizationBindingCookie(basePath, publicHandle, result.browserBinding())).build();
         } catch (RuntimeException rejected) {
             return failedRedirect(basePath, publicHandle);
         }
@@ -85,18 +84,22 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @PathVariable String publicHandle,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String code,
-            @CookieValue(name = AUTHORIZATION_BINDING, required = false) String binding
+            @CookieValue(name = AUTHORIZATION_BINDING, required = false) String binding,
+            HttpServletRequest request
     ) {
         String basePath = "";
         try {
             basePath = rollout.callbackBasePath();
-            var ticket = callback.prepare(publicHandle, state, code, binding);
+            var ticket = callback.prepare(publicHandle, state, code, binding, request);
             return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
                     .header(HttpHeaders.SET_COOKIE,
                             clearAuthorizationBinding(basePath, publicHandle),
                             bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
                                     confirmationPath(basePath, ticket.attempt()), EnterpriseLoginConfirmationStore.LIFETIME))
                     .build();
+        } catch (EnterpriseLoginCallbackService.SelfLinkCallbackRejected rejected) {
+            return redirect(basePath + "/dashboard/organizations?oidcLink=unavailable")
+                    .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
         } catch (RuntimeException rejected) {
             return failedRedirect(basePath, publicHandle);
         }
@@ -105,11 +108,13 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     @GetMapping("/enterprise/confirmation/{attempt}")
     public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationResponse>> enterpriseLoginConfirmation(
             @PathVariable String attempt,
-            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
+            HttpServletRequest request
     ) {
-        var confirmation = callback.confirmation(attempt, binding);
+        var confirmation = callback.confirmation(attempt, binding, request);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok("response.success.read",
-                new EnterpriseLoginConfirmationResponse(confirmation.organizationName(), confirmation.accountName())));
+                new EnterpriseLoginConfirmationResponse(confirmation.organizationName(), confirmation.accountName(),
+                        confirmation.linking())));
     }
 
     @PostMapping("/enterprise/confirmation/{attempt}/continue")
@@ -125,19 +130,21 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     @PostMapping("/enterprise/confirmation/{attempt}/switch-account")
     public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> switchEnterpriseLoginAccount(
             @PathVariable String attempt,
-            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
+            HttpServletRequest request
     ) {
         String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
-        return actionResponse(cookiePath, callback.switchAccount(attempt, binding));
+        return actionResponse(cookiePath, callback.switchAccount(attempt, binding, request));
     }
 
     @PostMapping("/enterprise/confirmation/{attempt}/cancel")
     public ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> cancelEnterpriseLogin(
             @PathVariable String attempt,
-            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding
+            @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
+            HttpServletRequest request
     ) {
         String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
-        return actionResponse(cookiePath, callback.cancel(attempt, binding));
+        return actionResponse(cookiePath, callback.cancel(attempt, binding, request));
     }
 
     private ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> actionResponse(
@@ -160,6 +167,10 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private static ResponseEntity.BodyBuilder redirect(String target) {
         return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.LOCATION, target).header("Referrer-Policy", "no-referrer");
+    }
+
+    static String authorizationBindingCookie(String basePath, String publicHandle, String value) {
+        return bindingCookie(AUTHORIZATION_BINDING, value, basePath + AUTH_PATH + publicHandle, Duration.ofMinutes(5));
     }
 
     private static String clearAuthorizationBinding(String basePath, String publicHandle) {

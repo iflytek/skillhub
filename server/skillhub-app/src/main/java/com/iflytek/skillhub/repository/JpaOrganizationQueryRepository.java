@@ -1,5 +1,7 @@
 package com.iflytek.skillhub.repository;
 
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBindingStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -131,6 +133,22 @@ public class JpaOrganizationQueryRepository implements OrganizationQueryReposito
                 Collectors.mapping(row -> ((Enum<?>) row[1]).name(), Collectors.toUnmodifiableSet())
         ));
         return Map.copyOf(grouped);
+    }
+
+    @Override
+    public Set<String> findOrganizationsWithActiveOidcConnection(Collection<String> organizationIds) {
+        return Set.copyOf(entityManager.createQuery("""
+                        SELECT DISTINCT connection.organizationId
+                        FROM LoginConnection connection
+                        WHERE connection.organizationId IN :organizationIds
+                          AND connection.status = :status
+                          AND connection.adapterKey = :adapterKey
+                          AND connection.activeRevisionId IS NOT NULL
+                        """, String.class)
+                .setParameter("organizationIds", organizationIds)
+                .setParameter("status", LoginConnectionStatus.ACTIVE)
+                .setParameter("adapterKey", LoginConnection.OIDC_ADAPTER_KEY)
+                .getResultList());
     }
 
     @Override

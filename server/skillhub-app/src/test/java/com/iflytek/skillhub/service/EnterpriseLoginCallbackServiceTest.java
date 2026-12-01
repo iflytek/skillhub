@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -43,6 +45,7 @@ import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.PendingLogin;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
+import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -75,6 +78,7 @@ class EnterpriseLoginCallbackServiceTest {
     private final UserRoleBindingRepository roles = mock(UserRoleBindingRepository.class);
     private final PlatformSessionService sessions = mock(PlatformSessionService.class);
     private final IdentitySessionOriginService origins = mock(IdentitySessionOriginService.class);
+    private final OrganizationOidcSelfLinkService selfLinks = mock(OrganizationOidcSelfLinkService.class);
     private final EnterpriseIdentityRolloutProperties rollout = new EnterpriseIdentityRolloutProperties();
     private final LoginConnection connection = mock(LoginConnection.class);
     private final LoginConnectionRevision revision = mock(LoginConnectionRevision.class);
@@ -91,7 +95,7 @@ class EnterpriseLoginCallbackServiceTest {
         transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state-1234567890123456789012345678901234567890123", "handle-1", "connection-1",
                 "org-1", "revision-1", "nonce-1", "verifier-1", "binding-1234567890123456789012345678901234567890123",
-                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard");
+                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null);
         when(transactions.consume(anyString(), anyString())).thenReturn(transaction);
         when(connections.findByPublicHandle("handle-1")).thenReturn(Optional.of(connection));
         when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(connection));
@@ -132,7 +136,7 @@ class EnterpriseLoginCallbackServiceTest {
         when(accounts.findById("user-1")).thenReturn(Optional.of(account));
         when(confirmations.save(any())).thenReturn(TICKET);
         service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
-                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins);
+                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks);
     }
 
     @Test
@@ -155,7 +159,7 @@ class EnterpriseLoginCallbackServiceTest {
         PendingLogin pending = pendingLogin();
         when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
 
-        var result = service.confirmation(TICKET.attempt(), TICKET.binding());
+        var result = service.confirmation(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest());
 
         assertThat(result.organizationName()).isEqualTo("Example Organization");
         assertThat(result.accountName()).isEqualTo("alice");
@@ -266,7 +270,7 @@ class EnterpriseLoginCallbackServiceTest {
     void cancellingConsumesOnlyThePendingAttempt() {
         stubConsumedPendingLogin();
 
-        assertThat(service.cancel(TICKET.attempt(), TICKET.binding())).isEqualTo("/login?returnTo=%2Fdashboard");
+        assertThat(service.cancel(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest())).isEqualTo("/login?returnTo=%2Fdashboard");
         verify(confirmations).consume(TICKET.attempt(), TICKET.binding());
         verifyNoInteractions(associations, sessions, origins);
     }
@@ -275,7 +279,7 @@ class EnterpriseLoginCallbackServiceTest {
     void switchingConsumesOnlyThePendingAttemptAndStartsAFreshLoginForTheSameTarget() {
         stubConsumedPendingLogin();
 
-        assertThat(service.switchAccount(TICKET.attempt(), TICKET.binding())).isEqualTo(
+        assertThat(service.switchAccount(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest())).isEqualTo(
                 "/api/v1/auth/enterprise/handle-1/start?reauthenticate=true&returnTo=%2Fdashboard");
         verify(confirmations).consume(TICKET.attempt(), TICKET.binding());
         verifyNoInteractions(associations, sessions, origins);
@@ -309,8 +313,110 @@ class EnterpriseLoginCallbackServiceTest {
         verifyNoInteractions(confirmations, associations, sessions, origins);
     }
 
+    @Test
+    void confirmedSelfLinkUsesOnlyTheActorBindingAndPreservesTheExistingSession() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var pending = pendingLogin();
+        pending = new PendingLogin(pending.publicHandle(), pending.revisionId(), pending.returnTo(),
+                pending.assertion(), pending.accountName(), proof);
+        var request = new MockHttpServletRequest();
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(connections.lockByOrganizationIdAndId("org-1", "connection-1")).thenReturn(Optional.of(connection));
+        doAnswer(invocation -> {
+            invocation.getArgument(5, Runnable.class).run();
+            return null;
+        }).when(associations).linkVerifiedActor(any(), eq("user-1"), eq("membership-1"),
+                eq(4L), eq(proof.issuedAt().plusSeconds(300)), any());
+
+        assertThat(service.confirm(TICKET.attempt(), TICKET.binding(), request))
+                .isEqualTo("/dashboard/organizations?oidcLink=linked");
+
+        verify(associations).linkVerifiedActor(same(pending.assertion()), eq("user-1"), eq("membership-1"),
+                eq(4L), eq(proof.issuedAt().plusSeconds(300)), any());
+        verify(associations, never()).associateWithAuthorityCheck(any(), any(), any());
+        var lockOrder = inOrder(organizations, connections);
+        lockOrder.verify(organizations).findByIdForUpdate("org-1");
+        lockOrder.verify(connections).lockByOrganizationIdAndId("org-1", "connection-1");
+        verify(connections, never()).findByOrganizationIdAndIdForRead(anyString(), anyString());
+        verify(selfLinks, org.mockito.Mockito.times(2)).requireProof("org-1", proof, request);
+        verifyNoInteractions(accounts, sessions, origins);
+        assertThat(request.getSession(false)).isNull();
+    }
+
+    @Test
+    void selfLinkRejectedByFinalMembershipCheckDoesNotFallBackToLogin() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var login = pendingLogin();
+        var pending = new PendingLogin(login.publicHandle(), login.revisionId(), login.returnTo(),
+                login.assertion(), login.accountName(), proof);
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        doThrow(new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE))
+                .when(associations).linkVerifiedActor(same(pending.assertion()), eq("user-1"), eq("membership-1"),
+                        eq(4L), eq(proof.expiresAt()), any());
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class)
+                .hasMessage("error.auth.enterprise.linkUnavailable");
+        verify(associations, never()).associateWithAuthorityCheck(any(), any(), any());
+        verifyNoInteractions(sessions, origins);
+    }
+
+    @Test
+    void selfLinkWithMissingMatchingBrowserProofStopsBeforeExchangingTheCode() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var linkTransaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(transaction.state(),
+                transaction.publicHandle(), transaction.connectionId(), transaction.organizationId(),
+                transaction.revisionId(), transaction.nonce(), transaction.codeVerifier(), transaction.browserBinding(),
+                transaction.redirectUri(), transaction.returnTo(), proof);
+        when(transactions.consume(transaction.state(), transaction.browserBinding())).thenReturn(linkTransaction);
+        doThrow(OrganizationOidcSelfLinkService.unavailable()).when(selfLinks).requireProof(eq("org-1"), same(proof), any());
+
+        assertThatThrownBy(this::prepare).isInstanceOf(EnterpriseLoginCallbackService.SelfLinkCallbackRejected.class);
+        verify(oidc, never()).exchangeCode(any(), anyString(), anyString(), anyString(), anyString(), anyString());
+        verifyNoInteractions(confirmations, associations, sessions);
+    }
+
+    @Test
+    void wrongPlatformSessionCannotConsumeThePendingSelfLink() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var pending = pendingLogin();
+        pending = new PendingLogin(pending.publicHandle(), pending.revisionId(), pending.returnTo(),
+                pending.assertion(), pending.accountName(), proof);
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        var request = new MockHttpServletRequest();
+        doThrow(OrganizationOidcSelfLinkService.unavailable()).when(selfLinks).requireProof("org-1", proof, request);
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), request))
+                .isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> service.switchAccount(TICKET.attempt(), TICKET.binding(), request))
+                .isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> service.cancel(TICKET.attempt(), TICKET.binding(), request))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(confirmations, never()).consume(anyString(), anyString());
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
+    @Test
+    void selfLinkSwitchAndCancelDiscardTheAttemptAndReturnToTheMemberArea() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var pending = pendingLogin();
+        pending = new PendingLogin(pending.publicHandle(), pending.revisionId(), pending.returnTo(),
+                pending.assertion(), pending.accountName(), proof);
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        var request = new MockHttpServletRequest();
+
+        assertThat(service.switchAccount(TICKET.attempt(), TICKET.binding(), request))
+                .isEqualTo("/dashboard/organizations?oidcLink=restart");
+        assertThat(service.cancel(TICKET.attempt(), TICKET.binding(), request))
+                .isEqualTo("/dashboard/organizations");
+        verifyNoInteractions(associations, sessions, origins);
+    }
+
     private Ticket prepare() {
-        return service.prepare("handle-1", transaction.state(), "code-1", transaction.browserBinding());
+        return service.prepare("handle-1", transaction.state(), "code-1", transaction.browserBinding(), new MockHttpServletRequest());
     }
 
     private PendingLogin pendingLogin() {
@@ -322,6 +428,7 @@ class EnterpriseLoginCallbackServiceTest {
 
     private void stubConsumedPendingLogin() {
         PendingLogin pending = pendingLogin();
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
         when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
     }
 

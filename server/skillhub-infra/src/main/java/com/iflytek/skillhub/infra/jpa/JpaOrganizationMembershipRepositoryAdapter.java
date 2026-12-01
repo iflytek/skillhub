@@ -44,6 +44,16 @@ public class JpaOrganizationMembershipRepositoryAdapter
     }
 
     @Override
+    public boolean lockActiveAuthorityForRead(
+            String organizationId, String membershipId, String userId, long authorityVersion
+    ) {
+        // Only query presence is authoritative here. A prior eligibility read may have loaded
+        // the membership entity into this transaction before its row was locked.
+        return delegate.findMatchingAuthorityForRead(
+                organizationId, membershipId, userId, OrganizationMembershipStatus.ACTIVE, authorityVersion).isPresent();
+    }
+
+    @Override
     public Optional<OrganizationMembership> findCurrentByOrganizationIdAndSource(
             String organizationId,
             MembershipSourceType sourceType,
