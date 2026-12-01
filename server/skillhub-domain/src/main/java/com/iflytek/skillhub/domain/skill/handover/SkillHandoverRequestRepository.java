@@ -1,5 +1,8 @@
 package com.iflytek.skillhub.domain.skill.handover;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +27,12 @@ public interface SkillHandoverRequestRepository {
     List<SkillHandoverRequest> findPendingByNamespaceAndUserInvolved(Long namespaceId, String userId);
 
     List<SkillHandoverRequest> findPendingByUserInvolved(String userId);
+
+    /** Requests awaiting this user's decision, newest first. */
+    Page<SkillHandoverRequest> findPageByRecipient(String userId, Pageable pageable);
+
+    /** Requests this user started, newest first. */
+    Page<SkillHandoverRequest> findPageByInitiator(String userId, Pageable pageable);
 
     /** Pending requests whose expiry time has passed, at most {@code limit} rows. */
     List<SkillHandoverRequest> findDue(Instant now, int limit);

@@ -7,8 +7,10 @@ import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRecipient;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus;
+import com.iflytek.skillhub.dto.handover.HandoverRequestItemResponse;
 import com.iflytek.skillhub.domain.skill.SkillOwnershipType;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.repository.HandoverRequestQueryRepository;
 import com.iflytek.skillhub.exception.GlobalExceptionHandler;
 import com.iflytek.skillhub.metrics.SkillHubMetrics;
 import com.iflytek.skillhub.security.SensitiveLogSanitizer;
@@ -16,6 +18,7 @@ import com.iflytek.skillhub.observability.RequestIdAccessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -28,6 +31,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -41,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SkillHandoverControllerTest {
 
     private final SkillHandoverService service = mock(SkillHandoverService.class);
+    private final HandoverRequestQueryRepository queryRepository = mock(HandoverRequestQueryRepository.class);
     private final ApiResponseFactory responseFactory = new ApiResponseFactory(
             new StaticMessageSource(), Clock.systemUTC(), mock(RequestIdAccessor.class));
 
@@ -126,6 +131,53 @@ class SkillHandoverControllerTest {
     }
 
     @Test
+    void listsReceivedAndSentRequestsForASession() throws Exception {
+        authenticate(session("recipient-1"));
+        when(service.listReceived("recipient-1", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(request(1L, SkillHandoverStatus.PENDING))));
+        when(service.listInitiated("recipient-1", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(request(2L, SkillHandoverStatus.CANCELLED))));
+        when(queryRepository.toItems(any(), eq("recipient-1"))).thenAnswer(invocation -> {
+            Page<SkillHandoverRequest> page = invocation.getArgument(0);
+            return page.map(item -> new HandoverRequestItemResponse(item.getId(), item.getSkillId(),
+                    "Demo", "demo", "team", item.getKind(), item.getStatus(), null, item.getInitiatedBy(),
+                    "Initiator", item.getToUserId(), "Recipient", item.getExpiresAt(), item.getCreatedAt(),
+                    item.getDecidedAt(), "PRIVATE", "ACTIVE", false, null, null, false, false));
+        });
+
+        MockMvc mvc = mvc(true);
+        mvc.perform(get("/api/web/handover-requests/received"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").value(1))
+                .andExpect(jsonPath("$.data.items[0].skillName").value("Demo"));
+        mvc.perform(get("/api/web/handover-requests/sent"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].status").value("CANCELLED"));
+    }
+
+    @Test
+    void exposesWhichKindsTheViewerMayStart() throws Exception {
+        authenticate(session("owner-1"));
+        when(service.eligibleKinds(10L, "owner-1"))
+                .thenReturn(List.of(com.iflytek.skillhub.domain.skill.handover.SkillHandoverKind.VOLUNTARY));
+        when(service.pendingForSkill(10L)).thenReturn(Optional.empty());
+
+        mvc(true).perform(get("/api/web/skills/10/handover-capabilities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.kinds[0]").value("VOLUNTARY"));
+    }
+
+    @Test
+    void returnsNoPendingRequestWhenTheSkillHasNone() throws Exception {
+        authenticate(session("owner-1"));
+        when(service.pendingForSkill(10L)).thenReturn(Optional.empty());
+
+        mvc(true).perform(get("/api/web/skills/10/handover-request"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
     void recipientSearchIsHiddenWhileTheFeatureIsOff() throws Exception {
         authenticate(session("owner-1"));
 
@@ -136,7 +188,7 @@ class SkillHandoverControllerTest {
 
     private MockMvc mvc(boolean enabled) {
         RequestIdAccessor requestIdAccessor = mock(RequestIdAccessor.class);
-        return MockMvcBuilders.standaloneSetup(new SkillHandoverController(service, responseFactory, enabled))
+        return MockMvcBuilders.standaloneSetup(new SkillHandoverController(service, queryRepository, responseFactory, enabled))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                         mock(SensitiveLogSanitizer.class), mock(SkillHubMetrics.class), requestIdAccessor))

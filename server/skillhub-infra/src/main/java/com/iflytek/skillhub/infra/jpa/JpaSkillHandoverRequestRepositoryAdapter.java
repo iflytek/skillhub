@@ -4,7 +4,9 @@ import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequestRepository;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -44,6 +46,16 @@ public class JpaSkillHandoverRequestRepositoryAdapter implements SkillHandoverRe
     @Override
     public List<SkillHandoverRequest> findPendingByRecipient(String userId) {
         return delegate.findByToUserIdAndStatus(userId, SkillHandoverStatus.PENDING);
+    }
+
+    @Override
+    public Page<SkillHandoverRequest> findPageByRecipient(String userId, Pageable pageable) {
+        return delegate.findByToUserId(userId, pageable);
+    }
+
+    @Override
+    public Page<SkillHandoverRequest> findPageByInitiator(String userId, Pageable pageable) {
+        return delegate.findByInitiatedBy(userId, pageable);
     }
 
     @Override

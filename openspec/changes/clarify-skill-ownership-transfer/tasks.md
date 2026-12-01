@@ -30,7 +30,7 @@
 - [ ] No pending-work blocking; lock the source Skill and compare `ownership_revision` in review decisions, promotion approval and auto-approval (REQ-HO-05, REQ-HO-11, REQ-DEP-03, REQ-DEP-10).
 - [ ] Archived and hidden Skills keep their state; no unhide path (REQ-HO-08, REQ-HO-12, REQ-HO-13).
 - [ ] Notifications (`OWNERSHIP`) and audit actions (REQ-HO-07).
-- [ ] UI: handover dialog with recipient search, My Skills requests tab, Skill detail panel.
+- [ ] UI: handover dialog with recipient search, My Skills requests tab, Skill detail panel. Dialog and `/dashboard/handover` inbox are delivered; the Skill detail panel is still open.
 - [ ] Keep same-slug handover cases off until 2a validation passes (REQ-ADDR-04).
 - [ ] Feature switch, rollback-boundary check and its validation.
 - [ ] Tests: unit, controller, real-database concurrency, E2E and populated-database upgrade.

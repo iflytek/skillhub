@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Archive, ArrowUpRight, Copy, Download, Eye, GitCompareArrows, Globe, Info, LockKeyhole, MoreHorizontal, Package, Plus, RotateCcw, Search, Trash2, Undo2, Upload, Users } from 'lucide-react'
+import { Archive, ArrowUpRight, Copy, Download, Eye, GitCompareArrows, Globe, Info, LockKeyhole, MoreHorizontal, Package, Plus, RotateCcw, Search, Trash2, Undo2, Upload, UserRound, Users } from 'lucide-react'
 import styles from './my-skills.module.css'
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -30,6 +30,7 @@ import { SkillVisibilityDialog } from '@/features/skill/skill-visibility-dialog'
 import { isDeleteSlugConfirmationValid } from '@/features/skill/skill-delete-flow'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { SkillAvatarManager } from '@/features/skill/skill-avatar-manager'
+import { SkillHandoverDialog, type HandoverDialogTarget } from '@/features/skill/skill-handover-dialog'
 import { ApiError } from '@/api/client'
 import { getMySkillEmptyStateKey, getMySkillFilters, type MySkillFilter } from './my-skill-filters'
 
@@ -89,6 +90,7 @@ export function MySkillsPage() {
   const [withdrawTarget, setWithdrawTarget] = useState<{ namespace: string; slug: string; name: string; version: string } | null>(null)
   const [promotionTarget, setPromotionTarget] = useState<{ skillId: number; versionId: number; name: string; version: string } | null>(null)
   const [restoreHiddenTarget, setRestoreHiddenTarget] = useState<{ skillId: number; name: string } | null>(null)
+  const [handoverTarget, setHandoverTarget] = useState<HandoverDialogTarget | null>(null)
 
   const updateSearch = useCallback((next: Partial<typeof search>, options?: { replace?: boolean }) => {
     navigate({
@@ -116,6 +118,7 @@ export function MySkillsPage() {
   const totalPages = skillPage ? Math.max(Math.ceil(skillPage.total / skillPage.size), 1) : 1
   const availableFilters = getMySkillFilters(hasRole('SUPER_ADMIN'))
   const canRestoreHidden = filter === 'HIDDEN' && hasRole('SUPER_ADMIN')
+  const skillHandoverEnabled = user?.skillHandoverEnabled === true
   const hasActiveSearch = keyword.trim() !== '' || namespaceFilter !== ''
   const hasActiveFilters = hasActiveSearch || filter !== 'ALL'
   const emptyStateKey = getMySkillEmptyStateKey(filter)
@@ -551,7 +554,7 @@ export function MySkillsPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className={styles.moreMenu} onClick={event => event.stopPropagation()}
-                              onCloseAutoFocus={event => { if (compareTarget || visibilityTarget || archiveTarget || deleteTarget || unarchiveTarget || withdrawTarget || promotionTarget || restoreHiddenTarget) event.preventDefault() }}>
+                              onCloseAutoFocus={event => { if (compareTarget || visibilityTarget || archiveTarget || deleteTarget || unarchiveTarget || withdrawTarget || promotionTarget || restoreHiddenTarget || handoverTarget) event.preventDefault() }}>
                               {!hidden && <DropdownMenuItem onSelect={() => deferMenuNavigation(openDetail)}><Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.viewDetail')}</DropdownMenuItem>}
                               <DropdownMenuItem onSelect={async () => {
                                 try { await copyToClipboard(coordinate); toast.success(t('mySkills.coordinateCopied')) }
@@ -568,6 +571,10 @@ export function MySkillsPage() {
                               {skill.managementState?.promotionRole && relatedNamespace && relatedSlug && <DropdownMenuItem data-analytics-id="skill.related.open" onSelect={() => deferMenuNavigation(() => handleSkillClick(relatedNamespace, relatedSlug))}>
                                 <ArrowUpRight aria-hidden="true" className="mr-2 h-4 w-4" />{t(skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'mySkills.viewGlobalCopy' : 'mySkills.viewTeamSource')}
                               </DropdownMenuItem>}
+                              {writable && skillHandoverEnabled && !ownerReadOnly && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.handover.open"
+                                onSelect={() => setHandoverTarget({ skillId: skill.id, skillName: displayName })}>
+                                <UserRound aria-hidden="true" className="mr-2 h-4 w-4" />{t('handover.startAction')}
+                              </DropdownMenuItem></>}
                               {canChangeVisibility && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.visibility.open" disabled={hasPendingPreview}
                                 onSelect={() => setVisibilityTarget({ namespace: skill.namespace, slug: skill.slug, visibility: skill.visibility ?? 'PUBLIC' })}>
                                 <Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('skillVisibility.title')}
@@ -780,6 +787,8 @@ export function MySkillsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {handoverTarget && <SkillHandoverDialog target={handoverTarget} onClose={() => setHandoverTarget(null)} onCloseAutoFocus={restoreMoreFocus} />}
 
       <ConfirmDialog onCloseAutoFocus={restoreMoreFocus} confirmAnalyticsId="skill.review.withdraw.confirm" cancelAnalyticsId="skill.review.withdraw.cancel"
         open={!!withdrawTarget}

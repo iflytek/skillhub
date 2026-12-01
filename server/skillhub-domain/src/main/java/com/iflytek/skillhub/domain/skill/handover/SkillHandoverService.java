@@ -409,6 +409,59 @@ public class SkillHandoverService {
         });
     }
 
+    /**
+     * Which handover kinds this user may start for the Skill, in the order the UI should offer them.
+     * Returns an empty list instead of throwing, so a Skill page can hide the action entirely.
+     */
+    @Transactional(readOnly = true)
+    public List<SkillHandoverKind> eligibleKinds(Long skillId, String userId) {
+        Skill skill = skillRepository.findById(skillId).orElse(null);
+        if (skill == null || userId == null) {
+            return List.of();
+        }
+        try {
+            assertHandoverAllowed(skill);
+        } catch (DomainForbiddenException ex) {
+            return List.of();
+        }
+        Namespace namespace = namespaceRepository.findById(skill.getNamespaceId()).orElse(null);
+        if (namespace == null || namespace.getStatus() != NamespaceStatus.ACTIVE) {
+            return List.of();
+        }
+        List<SkillHandoverKind> kinds = new ArrayList<>();
+        for (SkillHandoverKind kind : SkillHandoverKind.values()) {
+            try {
+                assertInitiatorCondition(skill, namespace.getId(), kind, userId);
+                kinds.add(kind);
+            } catch (DomainBadRequestException | DomainForbiddenException | DomainConflictException ignored) {
+                // Not available to this user right now; the next kind may still be.
+            }
+        }
+        // A Skill with a pending request cannot start another one (REQ-HO-03).
+        if (requestRepository.findPendingBySkillId(skillId).isPresent()) {
+            return List.of();
+        }
+        return List.copyOf(kinds);
+    }
+
+    /** The pending request for one Skill, if any (REQ-HO-03 keeps it to one). */
+    @Transactional(readOnly = true)
+    public Optional<SkillHandoverRequest> pendingForSkill(Long skillId) {
+        return requestRepository.findPendingBySkillId(skillId);
+    }
+
+    /** Requests awaiting this user's decision, newest first. */
+    @Transactional(readOnly = true)
+    public Page<SkillHandoverRequest> listReceived(String userId, Pageable pageable) {
+        return requestRepository.findPageByRecipient(userId, pageable);
+    }
+
+    /** Requests this user started, newest first. */
+    @Transactional(readOnly = true)
+    public Page<SkillHandoverRequest> listInitiated(String userId, Pageable pageable) {
+        return requestRepository.findPageByInitiator(userId, pageable);
+    }
+
     /** Marks overdue pending requests EXPIRED; returns how many moved (REQ-HO-10). */
     @Transactional
     public int expireDue(int limit) {
