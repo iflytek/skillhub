@@ -42,6 +42,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
@@ -714,6 +719,133 @@ class NamespaceEntitlementIntegrationTest {
         mvc.perform(deniedUpdate).andExpect(status().isForbidden());
     }
 
+    @Test
+    void organizationRoleRevocationWhileWaitingForAuthorityLockIsRejected() throws Exception {
+        Fixture fixture = fixture();
+        try (ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+             HeldRowLock lock = holdRowLock(
+                     "SELECT id FROM user_account WHERE id = ? FOR UPDATE", fixture.identityAdmin())) {
+            Future<ResultActions> request = requests.submit(
+                    () -> submit(fixture.base(), fixture.identityAdmin(), createBody(fixture)));
+            awaitDatabaseLockWaiter();
+
+            jdbc.update("""
+                    UPDATE organization_role_binding
+                       SET status = 'REVOKED', revoked_by = ?, revoked_at = now(), updated_at = now()
+                     WHERE organization_id = ? AND user_id = ? AND status = 'ACTIVE'
+                    """, fixture.owner(), fixture.organization(), fixture.identityAdmin());
+            lock.release();
+
+            request.get(20, TimeUnit.SECONDS).andExpect(status().isForbidden());
+        }
+
+        assertThat(count("organization_namespace_entitlement_mapping", fixture.organization())).isZero();
+        assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_CREATED")).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isZero();
+    }
+
+    @Test
+    void namespaceAdminDowngradeWhileWaitingForNamespaceLockIsRejected() throws Exception {
+        Fixture fixture = fixture();
+        try (ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+             HeldRowLock lock = holdRowLock(
+                     "SELECT id FROM namespace WHERE id = ? FOR UPDATE", fixture.namespaceId())) {
+            Future<ResultActions> request = requests.submit(
+                    () -> submit(fixture.base(), fixture.identityAdmin(),
+                            createBody(fixture, fixture.namespaceId(), "ADMIN")));
+            awaitDatabaseLockWaiter();
+
+            jdbc.update("""
+                    UPDATE namespace_member SET role = 'MEMBER', updated_at = now()
+                     WHERE namespace_id = ? AND user_id = ?
+                    """, fixture.namespaceId(), fixture.identityAdmin());
+            lock.release();
+
+            request.get(20, TimeUnit.SECONDS).andExpect(status().isForbidden());
+        }
+
+        assertThat(count("organization_namespace_entitlement_mapping", fixture.organization())).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_CREATED")).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isZero();
+    }
+
+    @Test
+    void sourceGrantRevocationWhileWaitingForNamespaceLockIsRejected() throws Exception {
+        Fixture fixture = fixture();
+        String membershipId = jdbc.queryForObject("""
+                SELECT id FROM organization_membership
+                 WHERE organization_id = ? AND user_id = ? AND status = 'ACTIVE'
+                """, String.class, fixture.organization(), fixture.identityAdmin());
+        groups.changeMembers(
+                new Scope(fixture.organization(), fixture.connection()),
+                fixture.group(), Set.of(membershipId), Set.of());
+
+        JsonNode mapping = data(submit(
+                fixture.base(), fixture.owner(),
+                createBody(fixture, fixture.namespaceId(), "ADMIN")));
+        String mappingId = mapping.path("id").asText();
+        String mappingPath = fixture.base() + "/" + mappingId;
+        applyNextPreview(mappingPath, fixture.owner());
+        jdbc.update("DELETE FROM namespace_member WHERE namespace_id = ? AND user_id = ?",
+                fixture.namespaceId(), fixture.identityAdmin());
+        assertThat(jdbc.queryForObject("""
+                SELECT namespace_role FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND user_id = ? AND status = 'ACTIVE'
+                """, String.class, mappingId, fixture.identityAdmin())).isEqualTo("ADMIN");
+
+        try (ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+             HeldRowLock lock = holdRowLock(
+                     "SELECT id FROM namespace WHERE id = ? FOR UPDATE", fixture.namespaceId())) {
+            Future<ResultActions> request = requests.submit(
+                    () -> submit(mappingPath + "/suspend", fixture.identityAdmin(), null));
+            awaitDatabaseLockWaiter();
+
+            jdbc.update("""
+                    UPDATE organization_namespace_entitlement_grant
+                       SET status = 'REVOKED', revision = revision + 1, updated_at = now()
+                     WHERE mapping_id = ? AND user_id = ? AND status = 'ACTIVE'
+                    """, mappingId, fixture.identityAdmin());
+            lock.release();
+
+            request.get(20, TimeUnit.SECONDS).andExpect(status().isForbidden());
+        }
+
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM organization_namespace_entitlement_mapping WHERE id = ?
+                """, String.class, mappingId)).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND status = 'ACTIVE'
+                """, Long.class, mappingId)).isEqualTo(2);
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_SUSPENDED")).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isZero();
+    }
+
+    @Test
+    void expiredPreviewIsReportedAsPendingApplyAndCannotBeApplied() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingId = mapping.path("id").asText();
+        String mappingPath = fixture.base() + "/" + mappingId;
+        JsonNode preview = data(submit(mappingPath + "/preview", fixture.owner(), null));
+        jdbc.update("""
+                UPDATE organization_namespace_entitlement_run
+                   SET expires_at = now() - interval '1 second'
+                 WHERE id = ?
+                """, preview.path("id").asText());
+
+        JsonNode index = data(mvc.perform(get(fixture.base())
+                .with(authentication(auth(fixture.owner())))));
+        assertThat(index.path("mappings").get(0).path("latestRunStatus").asText())
+                .isEqualTo("PENDING_APPLY");
+
+        submit(mappingPath + "/runs/" + preview.path("id").asText() + "/apply",
+                fixture.owner(), null).andExpect(status().isConflict());
+        assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(1);
+    }
+
     private Fixture fixture() {
         return transaction.execute(ignored -> {
             String suffix = UUID.randomUUID().toString();
@@ -814,6 +946,64 @@ class NamespaceEntitlementIntegrationTest {
                     namespace.getId(), owner, NamespaceRole.OWNER));
             return namespace.getId();
         });
+    }
+
+    private HeldRowLock holdRowLock(String sql, Object... args) throws Exception {
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        Future<?> holder = executor.submit(() -> transaction.executeWithoutResult(ignored -> {
+            jdbc.queryForObject(sql, Object.class, args);
+            locked.countDown();
+            try {
+                if (!release.await(15, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to release database row lock");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(interrupted);
+            }
+        }));
+        assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+        return new HeldRowLock(release, holder, executor);
+    }
+
+    private void awaitDatabaseLockWaiter() throws InterruptedException {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            Long waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                     WHERE datname = current_database()
+                       AND pid <> pg_backend_pid()
+                       AND wait_event_type = 'Lock'
+                    """, Long.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("Timed out waiting for a database lock");
+    }
+
+    private record HeldRowLock(
+            CountDownLatch releaseLatch,
+            Future<?> holder,
+            ExecutorService executor
+    ) implements AutoCloseable {
+        private void release() {
+            releaseLatch.countDown();
+        }
+
+        @Override
+        public void close() {
+            releaseLatch.countDown();
+            try {
+                holder.get(20, TimeUnit.SECONDS);
+            } catch (Exception failure) {
+                throw new AssertionError("Failed to release database row lock", failure);
+            } finally {
+                executor.close();
+            }
+        }
     }
 
     private MockMultipartFile archive(String name, String version) throws Exception {

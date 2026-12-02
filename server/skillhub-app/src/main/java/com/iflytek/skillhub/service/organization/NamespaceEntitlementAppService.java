@@ -6,11 +6,13 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.rbac.RbacService;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -29,6 +31,7 @@ import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Grant;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Mapping;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Run;
+import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationPolicy;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
@@ -43,6 +46,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.shared.exception.LocalizedDomainException;
+import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.ChangeAction;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementChange;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementConnection;
@@ -59,6 +63,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,9 +90,11 @@ public class NamespaceEntitlementAppService {
     private static final TypeReference<List<EntitlementChange>> CHANGES =
             new TypeReference<>() {};
 
+    private final RbacService rbac;
     private final OrganizationAuthorizationService authorization;
     private final OrganizationAuthorizationPolicy policy;
     private final OrganizationRepository organizations;
+    private final UserAccountRepository users;
     private final DirectoryConnectionRepository connections;
     private final DirectoryGroupRepository groups;
     private final DirectoryReconciliationRepository reconciliationSources;
@@ -95,6 +102,7 @@ public class NamespaceEntitlementAppService {
     private final FeishuDirectoryProperties feishuSettings;
     private final OrganizationMembershipRepository memberships;
     private final NamespaceRepository namespaces;
+    private final NamespaceAccessService namespaceAccess;
     private final NamespaceEntitlementRepository entitlements;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -104,9 +112,11 @@ public class NamespaceEntitlementAppService {
     private final Clock clock;
 
     public NamespaceEntitlementAppService(
+            RbacService rbac,
             OrganizationAuthorizationService authorization,
             OrganizationAuthorizationPolicy policy,
             OrganizationRepository organizations,
+            UserAccountRepository users,
             DirectoryConnectionRepository connections,
             DirectoryGroupRepository groups,
             DirectoryReconciliationRepository reconciliationSources,
@@ -114,6 +124,7 @@ public class NamespaceEntitlementAppService {
             FeishuDirectoryProperties feishuSettings,
             OrganizationMembershipRepository memberships,
             NamespaceRepository namespaces,
+            NamespaceAccessService namespaceAccess,
             NamespaceEntitlementRepository entitlements,
             AuditLogService audit,
             RequestIdAccessor requestIds,
@@ -122,9 +133,11 @@ public class NamespaceEntitlementAppService {
             ObjectMapper mapper,
             Clock clock
     ) {
+        this.rbac = rbac;
         this.authorization = authorization;
         this.policy = policy;
         this.organizations = organizations;
+        this.users = users;
         this.connections = connections;
         this.groups = groups;
         this.reconciliationSources = reconciliationSources;
@@ -132,6 +145,7 @@ public class NamespaceEntitlementAppService {
         this.feishuSettings = feishuSettings;
         this.memberships = memberships;
         this.namespaces = namespaces;
+        this.namespaceAccess = namespaceAccess;
         this.entitlements = entitlements;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -178,17 +192,19 @@ public class NamespaceEntitlementAppService {
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         try {
             return inTransaction(() -> {
-                requireActiveOrganization(organizationId);
+                entityManager.clear();
+                FreshAuthority authority = lockFreshAuthority(organizationId, actor);
                 DirectoryConnection connection = requireActiveConnection(
                         organizationId, request.connectionId());
                 requireGroup(connection, request.externalGroupId());
-                Namespace namespace = requireTeamNamespace(request.namespaceId());
-                requireNamespaceAuthority(actor, namespace, request.namespaceRole(),
-                        actorNamespaceRoles, platformRoles);
                 var existing = entitlements.findMappingByGroup(
-                        organizationId, connection.getId(), request.externalGroupId(), namespace.getId());
+                        organizationId, connection.getId(), request.externalGroupId(), request.namespaceId());
                 if (existing.isPresent()) {
-                    Mapping previous = existing.get();
+                    Mapping previous = lockMapping(organizationId, existing.get().id());
+                    FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                            actor,
+                            List.of(new NamespaceRequirement(previous.namespaceId(), request.namespaceRole())),
+                            authority);
                     if (previous.status() != NamespaceEntitlementMappingStatus.ARCHIVED) {
                         throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
                     }
@@ -197,16 +213,20 @@ public class NamespaceEntitlementAppService {
                     record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_REACTIVATED", organizationId, restored.id(),
                             detail(restored.connectionId(), restored.externalGroupId(), restored.namespaceId(),
                                     restored.namespaceRole()));
-                    return mappingView(restored, actorNamespaceRoles, platformRoles);
+                    return mappingView(restored, freshNamespaces.roles(), authority.platformRoles());
                 }
+                FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                        actor,
+                        List.of(new NamespaceRequirement(request.namespaceId(), request.namespaceRole())),
+                        authority);
                 Mapping mapping = entitlements.insertMapping(
                         UUID.randomUUID().toString(), organizationId, connection.getId(),
-                        request.externalGroupId(), namespace.getId(), request.namespaceRole(),
+                        request.externalGroupId(), request.namespaceId(), request.namespaceRole(),
                         actor, clock.instant());
                 record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_CREATED", organizationId, mapping.id(),
-                        detail(connection.getId(), request.externalGroupId(), namespace.getId(),
+                        detail(connection.getId(), request.externalGroupId(), request.namespaceId(),
                                 request.namespaceRole()));
-                return mappingView(mapping, actorNamespaceRoles, platformRoles);
+                return mappingView(mapping, freshNamespaces.roles(), authority.platformRoles());
             });
         } catch (DataIntegrityViolationException | EmptyResultDataAccessException duplicate) {
             throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
@@ -225,25 +245,26 @@ public class NamespaceEntitlementAppService {
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         try {
             return inTransaction(() -> {
+                entityManager.clear();
+                FreshAuthority authority = lockFreshAuthority(organizationId, actor);
                 Mapping current = lockMapping(organizationId, mappingId);
                 requireActiveMapping(current);
-                Namespace currentNamespace = requireTeamNamespace(current.namespaceId());
-                requireNamespaceAuthority(actor, currentNamespace, current.namespaceRole(),
-                        actorNamespaceRoles, platformRoles);
+                FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                        actor,
+                        List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole()),
+                                new NamespaceRequirement(request.namespaceId(), request.namespaceRole())),
+                        authority);
                 if (current.namespaceId().equals(request.namespaceId())
                         && current.namespaceRole() == request.namespaceRole()) {
-                    return mappingView(current, actorNamespaceRoles, platformRoles);
+                    return mappingView(current, freshNamespaces.roles(), authority.platformRoles());
                 }
-                Namespace namespace = requireTeamNamespace(request.namespaceId());
-                requireNamespaceAuthority(actor, namespace, request.namespaceRole(),
-                        actorNamespaceRoles, platformRoles);
                 List<Grant> grants = entitlements.findActiveGrantsByMapping(mappingId);
                 List<EntitlementChange> changes = grants.stream()
                         .map(grant -> change(ChangeAction.REMOVE, grant.userId(), null, grant))
                         .sorted(Comparator.comparing(EntitlementChange::userId))
                         .toList();
                 Instant now = clock.instant();
-                if (current.namespaceId().equals(namespace.getId())) {
+                if (current.namespaceId().equals(request.namespaceId())) {
                     for (Grant grant : grants) {
                         entitlements.revokeGrant(mappingId, grant.userId(), now);
                         record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(),
@@ -261,11 +282,11 @@ public class NamespaceEntitlementAppService {
                                 summary(changes.size()), null, now);
                     }
                     record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_UPDATED", organizationId, mappingId,
-                            mappingUpdateDetail(current, namespace.getId(), request.namespaceRole()));
-                    return mappingView(updated, actorNamespaceRoles, platformRoles);
+                            mappingUpdateDetail(current, request.namespaceId(), request.namespaceRole()));
+                    return mappingView(updated, freshNamespaces.roles(), authority.platformRoles());
                 }
                 var target = entitlements.findMappingByGroup(organizationId, current.connectionId(),
-                        current.externalGroupId(), namespace.getId());
+                        current.externalGroupId(), request.namespaceId());
                 if (target.filter(existing -> existing.status()
                         != NamespaceEntitlementMappingStatus.ARCHIVED).isPresent()) {
                     throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
@@ -294,7 +315,7 @@ public class NamespaceEntitlementAppService {
                                 organizationId, existing.id(), request.namespaceRole(), actor, now))
                         .orElseGet(() -> entitlements.insertMapping(
                                 UUID.randomUUID().toString(), organizationId, current.connectionId(),
-                                current.externalGroupId(), namespace.getId(), request.namespaceRole(),
+                                current.externalGroupId(), request.namespaceId(), request.namespaceRole(),
                                 actor, now));
                 record(actor, target.isPresent()
                                 ? "NAMESPACE_ENTITLEMENT_MAPPING_REACTIVATED"
@@ -304,7 +325,7 @@ public class NamespaceEntitlementAppService {
                                 replacement.namespaceId(), replacement.namespaceRole()));
                 record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_MOVED", organizationId, mappingId,
                         mappingMoveDetail(current, replacement));
-                return mappingView(replacement, actorNamespaceRoles, platformRoles);
+                return mappingView(replacement, freshNamespaces.roles(), authority.platformRoles());
             });
         } catch (DataIntegrityViolationException | EmptyResultDataAccessException duplicate) {
             throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
@@ -326,31 +347,23 @@ public class NamespaceEntitlementAppService {
         requireOrganizationAuthority(
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         return inTransaction(() -> {
+            entityManager.clear();
+            FreshAuthority authority = lockFreshAuthority(organizationId, actor);
             Mapping current = lockMapping(organizationId, mappingId);
             if (current.status() == NamespaceEntitlementMappingStatus.ARCHIVED) {
-                return mappingView(current, actorNamespaceRoles, platformRoles);
+                FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                        actor,
+                        List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole())),
+                        authority);
+                return mappingView(current, freshNamespaces.roles(), authority.platformRoles());
             }
             List<Grant> grants = entitlements.findActiveGrantsByMapping(mappingId);
-            Map<Long, Namespace> grantNamespaces = new LinkedHashMap<>();
-            for (Grant grant : grants) {
-                grantNamespaces.computeIfAbsent(grant.namespaceId(), namespaceId ->
-                        namespaces.findById(namespaceId).orElseThrow(() ->
-                                new DomainNotFoundException(
-                                        "error.namespace.entitlement.namespace.not-found")));
-                requireNamespaceAuthority(
-                        actor,
-                        grantNamespaces.get(grant.namespaceId()),
-                        grant.namespaceRole(),
-                        actorNamespaceRoles,
-                        platformRoles);
-            }
-            if (grants.isEmpty()) {
-                Namespace namespace = namespaces.findById(current.namespaceId())
-                        .orElseThrow(() -> new DomainNotFoundException(
-                                "error.namespace.entitlement.namespace.not-found"));
-                requireNamespaceAuthority(actor, namespace, current.namespaceRole(),
-                        actorNamespaceRoles, platformRoles);
-            }
+            List<NamespaceRequirement> requirements = grants.isEmpty()
+                    ? List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole()))
+                    : grants.stream()
+                            .map(grant -> new NamespaceRequirement(grant.namespaceId(), grant.namespaceRole()))
+                            .toList();
+            FreshNamespaces freshNamespaces = lockFreshNamespaces(actor, requirements, authority);
             List<EntitlementChange> changes = grants.stream()
                     .map(grant -> change(ChangeAction.REMOVE, grant.userId(), null, grant))
                     .sorted(Comparator.comparing(EntitlementChange::userId))
@@ -379,7 +392,7 @@ public class NamespaceEntitlementAppService {
                         revocationDetail(grantsByUser.get(change.userId())));
             }
             entityManager.flush();
-            return mappingView(archived, actorNamespaceRoles, platformRoles);
+            return mappingView(archived, freshNamespaces.roles(), authority.platformRoles());
         });
     }
 
@@ -390,24 +403,31 @@ public class NamespaceEntitlementAppService {
         requireOrganizationAuthority(
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         return inTransaction(() -> {
+            entityManager.clear();
+            FreshAuthority authority = lockFreshAuthority(organizationId, actor);
             Mapping current = lockMapping(organizationId, mappingId);
             if (current.status() == NamespaceEntitlementMappingStatus.ACTIVE) {
-                return mappingView(current, actorNamespaceRoles, platformRoles);
+                FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                        actor,
+                        List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole())),
+                        authority);
+                return mappingView(current, freshNamespaces.roles(), authority.platformRoles());
             }
             if (current.status() == NamespaceEntitlementMappingStatus.ARCHIVED) {
                 throw new DomainConflictException("error.namespace.entitlement.mapping.inactive");
             }
             requireActiveConnection(organizationId, current.connectionId());
-            Namespace namespace = requireTeamNamespace(current.namespaceId());
-            requireNamespaceAuthority(actor, namespace, current.namespaceRole(),
-                    actorNamespaceRoles, platformRoles);
+            FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                    actor,
+                    List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole())),
+                    authority);
             Mapping updated = entitlements.changeMappingStatus(
                     organizationId, mappingId, NamespaceEntitlementMappingStatus.ACTIVE,
                     actor, clock.instant());
             record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_RESUMED", organizationId, mappingId,
                     detail(current.connectionId(), current.externalGroupId(), current.namespaceId(),
                             current.namespaceRole()));
-            return mappingView(updated, actorNamespaceRoles, platformRoles);
+            return mappingView(updated, freshNamespaces.roles(), authority.platformRoles());
         });
     }
 
@@ -421,11 +441,14 @@ public class NamespaceEntitlementAppService {
         requireOrganizationAuthority(
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         return inTransaction(() -> {
+            entityManager.clear();
+            FreshAuthority authority = lockFreshAuthority(organizationId, actor);
             Mapping mapping = lockMapping(organizationId, mappingId);
             requireActiveMapping(mapping);
-            Namespace namespace = requireTeamNamespace(mapping.namespaceId());
-            requireNamespaceAuthority(actor, namespace, mapping.namespaceRole(),
-                    actorNamespaceRoles, platformRoles);
+            lockFreshNamespaces(
+                    actor,
+                    List.of(new NamespaceRequirement(mapping.namespaceId(), mapping.namespaceRole())),
+                    authority);
             Snapshot snapshot = snapshot(mapping);
             List<EntitlementChange> changes = diff(mapping, snapshot);
             String status = changes.isEmpty() ? "NO_CHANGES" : "PREVIEWED";
@@ -452,8 +475,11 @@ public class NamespaceEntitlementAppService {
         requireOrganizationAuthority(
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         try {
-            return inTransaction(() -> applyLocked(
-                    organizationId, mappingId, runId, actor, actorNamespaceRoles, platformRoles));
+            return inTransaction(() -> {
+                entityManager.clear();
+                FreshAuthority authority = lockFreshAuthority(organizationId, actor);
+                return applyLocked(organizationId, mappingId, runId, actor, authority);
+            });
         } catch (ReplayRejectedException replay) {
             recordConflict(
                     organizationId, mappingId, runId, actor,
@@ -463,13 +489,13 @@ public class NamespaceEntitlementAppService {
             recordConflict(organizationId, mappingId, runId, actor, stale.getMessageKey());
             throw new DomainConflictException(stale.getMessageKey());
         } catch (DomainConflictException conflict) {
-            recordConflict(organizationId, mappingId, runId, actor, conflict.messageCode());
+            recordConflict(organizationId, mappingId, runId, actor, conflict.messageCode(), true);
             throw conflict;
         } catch (DomainBadRequestException invalidState) {
-            recordConflict(organizationId, mappingId, runId, actor, invalidState.messageCode());
+            recordConflict(organizationId, mappingId, runId, actor, invalidState.messageCode(), true);
             throw invalidState;
         } catch (DomainNotFoundException missingState) {
-            recordConflict(organizationId, mappingId, runId, actor, missingState.messageCode());
+            recordConflict(organizationId, mappingId, runId, actor, missingState.messageCode(), true);
             throw missingState;
         }
     }
@@ -493,20 +519,34 @@ public class NamespaceEntitlementAppService {
             String mappingId,
             String runId,
             String actor,
-            Map<Long, NamespaceRole> actorNamespaceRoles,
-            Set<String> platformRoles
+            FreshAuthority authority
     ) {
         Mapping mapping = lockMapping(organizationId, mappingId);
-        Namespace namespace = namespaces.findLockedById(mapping.namespaceId())
-                .orElseThrow(() -> new DomainBadRequestException("error.namespace.entitlement.namespace.unsupported"));
         Run run = entitlements.findRun(organizationId, mappingId, runId)
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.entitlement.run.not-found"));
-        if ("APPLIED".equals(run.status()) || "NO_CHANGES".equals(run.status())) {
+        boolean completedReplay = "APPLIED".equals(run.status()) || "NO_CHANGES".equals(run.status());
+        FreshNamespaces freshNamespaces;
+        try {
+            freshNamespaces = lockFreshNamespaces(
+                    actor,
+                    List.of(new NamespaceRequirement(mapping.namespaceId(), mapping.namespaceRole())),
+                    authority);
+        } catch (DomainForbiddenException
+                | DomainConflictException
+                | DomainBadRequestException
+                | DomainNotFoundException rejected) {
+            if (completedReplay) {
+                throw new ReplayRejectedException(rejected);
+            }
+            throw rejected;
+        }
+        Namespace namespace = freshNamespaces.namespace(mapping.namespaceId());
+        if (completedReplay) {
             try {
                 requireActiveMapping(mapping);
                 requireActiveNamespace(namespace);
                 requireNamespaceAuthority(actor, namespace, mapping.namespaceRole(),
-                        actorNamespaceRoles, platformRoles);
+                        freshNamespaces.roles(), authority.platformRoles());
                 requireActiveConnection(organizationId, mapping.connectionId());
                 return runView(run);
             } catch (DomainConflictException
@@ -519,7 +559,7 @@ public class NamespaceEntitlementAppService {
         requireActiveMapping(mapping);
         requireActiveNamespace(namespace);
         requireNamespaceAuthority(actor, namespace, mapping.namespaceRole(),
-                actorNamespaceRoles, platformRoles);
+                freshNamespaces.roles(), authority.platformRoles());
         requireActiveConnection(organizationId, mapping.connectionId());
         if (!"PREVIEWED".equals(run.status())) {
             throw new DomainConflictException("error.namespace.entitlement.run.not-applicable");
@@ -679,18 +719,21 @@ public class NamespaceEntitlementAppService {
         requireOrganizationAuthority(
                 organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, platformRoles);
         return inTransaction(() -> {
+            entityManager.clear();
+            FreshAuthority authority = lockFreshAuthority(organizationId, actor);
             Mapping current = lockMapping(organizationId, mappingId);
             requireActiveMapping(current);
-            Namespace namespace = requireTeamNamespace(current.namespaceId());
-            requireNamespaceAuthority(actor, namespace, current.namespaceRole(),
-                    actorNamespaceRoles, platformRoles);
+            FreshNamespaces freshNamespaces = lockFreshNamespaces(
+                    actor,
+                    List.of(new NamespaceRequirement(current.namespaceId(), current.namespaceRole())),
+                    authority);
             Mapping updated = entitlements.changeMappingStatus(
                     organizationId, mappingId, status, actor, clock.instant());
             record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_" + status.name(),
                     organizationId, mappingId,
                     detail(current.connectionId(), current.externalGroupId(), current.namespaceId(),
                             current.namespaceRole()));
-            return mappingView(updated, actorNamespaceRoles, platformRoles);
+            return mappingView(updated, freshNamespaces.roles(), authority.platformRoles());
         });
     }
 
@@ -850,6 +893,65 @@ public class NamespaceEntitlementAppService {
                 .toList();
     }
 
+    private FreshAuthority lockFreshAuthority(String organizationId, String actor) {
+        users.findLockedFreshById(actor)
+                .orElseThrow(() -> new DomainForbiddenException(
+                        "error.organization.permission.denied"));
+        Organization organization = organizations.findByIdForWrite(organizationId)
+                .orElseThrow(() -> new DomainNotFoundException("error.organization.not-found"));
+        entityManager.refresh(organization);
+        if (organization.getStatus() != OrganizationStatus.ACTIVE) {
+            throw new DomainConflictException("error.organization.inactive");
+        }
+        Set<String> freshPlatformRoles = Set.copyOf(rbac.getUserRoleCodes(actor));
+        requireOrganizationAuthority(
+                organizationId, actor, MANAGE_NAMESPACE_ENTITLEMENTS, freshPlatformRoles);
+        return new FreshAuthority(freshPlatformRoles);
+    }
+
+    private FreshNamespaces lockFreshNamespaces(
+            String actor,
+            Collection<NamespaceRequirement> requestedAuthorities,
+            FreshAuthority authority
+    ) {
+        Map<Long, NamespaceRole> requested = new LinkedHashMap<>();
+        for (NamespaceRequirement requirement : requestedAuthorities) {
+            if (requirement.namespaceId() == null || requirement.requiredRole() == null) {
+                throw new DomainBadRequestException(
+                        "error.namespace.entitlement.namespace.unsupported");
+            }
+            requested.merge(
+                    requirement.namespaceId(),
+                    requirement.requiredRole(),
+                    (left, right) -> left.ordinal() <= right.ordinal() ? left : right);
+        }
+
+        Map<Long, Namespace> locked = new LinkedHashMap<>();
+        Map<Long, NamespaceRole> effective = new LinkedHashMap<>();
+        for (Long namespaceId : requested.keySet().stream().sorted().toList()) {
+            Namespace namespace = namespaces.findLockedById(namespaceId)
+                    .orElseThrow(() -> new DomainNotFoundException(
+                            "error.namespace.entitlement.namespace.not-found"));
+            entityManager.refresh(namespace);
+            requireActiveNamespace(namespace);
+            locked.put(namespaceId, namespace);
+            namespaceAccess.findRole(namespaceId, actor).ifPresent(role -> effective.put(namespaceId, role));
+        }
+        for (Map.Entry<Long, NamespaceRole> requirement : requested.entrySet()) {
+            NamespaceRole actorRole = effective.get(requirement.getKey());
+            Map<Long, NamespaceRole> currentRole = actorRole == null
+                    ? Map.of()
+                    : Map.of(requirement.getKey(), actorRole);
+            requireNamespaceAuthority(
+                    actor,
+                    locked.get(requirement.getKey()),
+                    requirement.getValue(),
+                    currentRole,
+                    authority.platformRoles());
+        }
+        return new FreshNamespaces(Map.copyOf(locked), Map.copyOf(effective));
+    }
+
     private void requireNamespaceAuthority(
             String actor,
             Namespace namespace,
@@ -866,6 +968,24 @@ public class NamespaceEntitlementAppService {
             throw new DomainForbiddenException("error.namespace.entitlement.namespace.permission");
         }
     }
+
+    private record FreshAuthority(Set<String> platformRoles) {}
+
+    private record FreshNamespaces(
+            Map<Long, Namespace> namespaces,
+            Map<Long, NamespaceRole> roles
+    ) {
+        private Namespace namespace(Long namespaceId) {
+            Namespace namespace = namespaces.get(namespaceId);
+            if (namespace == null) {
+                throw new DomainNotFoundException(
+                        "error.namespace.entitlement.namespace.not-found");
+            }
+            return namespace;
+        }
+    }
+
+    private record NamespaceRequirement(Long namespaceId, NamespaceRole requiredRole) {}
 
     private boolean isNamespaceAdmin(NamespaceRole role) {
         return role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
@@ -906,14 +1026,6 @@ public class NamespaceEntitlementAppService {
         }
     }
 
-    private void requireActiveOrganization(String organizationId) {
-        var organization = organizations.findById(organizationId)
-                .orElseThrow(() -> new DomainNotFoundException("error.organization.not-found"));
-        if (organization.getStatus() != OrganizationStatus.ACTIVE) {
-            throw new DomainConflictException("error.organization.inactive");
-        }
-    }
-
     private DirectoryConnection requireActiveConnection(String organizationId, String connectionId) {
         DirectoryConnection connection = connections.findByOrganizationIdAndId(organizationId, connectionId)
                 .orElseThrow(() -> new DomainNotFoundException("error.directory.connection.not-found"));
@@ -942,16 +1054,6 @@ public class NamespaceEntitlementAppService {
         return groups.findByExternalId(new Scope(connection.getOrganizationId(), connection.getId()), externalGroupId)
                 .filter(group -> !group.deleted())
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.entitlement.group.not-found"));
-    }
-
-    private Namespace requireTeamNamespace(Long namespaceId) {
-        Namespace namespace = namespaces.findById(namespaceId)
-                .orElseThrow(() -> new DomainBadRequestException("error.namespace.entitlement.namespace.unsupported"));
-        if (namespace.getType() != NamespaceType.TEAM) {
-            throw new DomainBadRequestException("error.namespace.entitlement.namespace.unsupported");
-        }
-        requireActiveNamespace(namespace);
-        return namespace;
     }
 
     private void requireActiveNamespace(Namespace namespace) {

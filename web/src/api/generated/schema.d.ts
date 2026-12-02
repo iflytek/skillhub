@@ -9401,6 +9401,8 @@ export interface components {
             settings: components["schemas"]["SitePresentationSettings"];
             /** Format: int64 */
             version: number;
+            /** Format: int32 */
+            overviewMaxLength?: number | null;
         };
         NotificationEmailSettingsUpdateRequest: {
             enabled?: boolean;

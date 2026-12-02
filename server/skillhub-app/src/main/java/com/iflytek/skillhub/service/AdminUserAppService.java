@@ -99,7 +99,8 @@ public class AdminUserAppService {
 
     @Transactional
     public AdminUserMutationResponse updateUserRole(String userId, String roleCode, Set<String> actorPlatformRoles) {
-        UserAccount user = loadUser(userId);
+        UserAccount user = userAccountRepository.findLockedFreshById(userId)
+                .orElseThrow(() -> new DomainNotFoundException("error.admin.user.notFound", userId));
         rejectSystemAccountMutation(user);
         String normalizedRoleCode = normalizeRoleCode(roleCode);
         boolean targetHasSuperAdminRole = userRoleBindingRepository.findByUserId(user.getId()).stream()

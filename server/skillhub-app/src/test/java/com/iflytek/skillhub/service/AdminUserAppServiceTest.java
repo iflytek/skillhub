@@ -87,7 +87,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_nonSuperAdminCannotAssignSuperAdmin() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
 
         assertThrows(DomainForbiddenException.class,
@@ -96,7 +96,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_nonSuperAdminCannotReplaceExistingSuperAdminRole() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
         when(userRoleBindingRepository.findByUserId("user-1"))
                 .thenReturn(List.of(new UserRoleBinding("user-1", role("SUPER_ADMIN"))));
@@ -110,7 +110,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_rejectsSystemAccount() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findLockedFreshById("builtin-skill-publisher"))
                 .thenReturn(Optional.of(systemUser()));
 
         assertThrows(DomainForbiddenException.class,
@@ -122,7 +122,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_replacesExistingBindings() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
         when(roleRepository.findByCode("AUDITOR")).thenReturn(Optional.of(role("AUDITOR")));
 
@@ -137,7 +137,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_userPseudoRoleClearsBindingsWithoutSavingNewRole() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
 
         var response = service.updateUserRole("user-1", "USER", Set.of("SUPER_ADMIN"));

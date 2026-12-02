@@ -463,7 +463,8 @@ public class JdbcNamespaceEntitlementRepository
     ) {
         return jdbc.query("""
                 SELECT CASE
-                           WHEN mapping_revision = :mappingRevision THEN status
+                           WHEN mapping_revision = :mappingRevision
+                                AND (status <> 'PREVIEWED' OR expires_at > now()) THEN status
                            ELSE 'PENDING_APPLY'
                        END AS effective_status
                   FROM organization_namespace_entitlement_run

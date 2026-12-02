@@ -2,6 +2,7 @@ package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.rbac.RbacService;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
+import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -123,14 +124,18 @@ public class BatchReviewAppService {
             entityManager.refresh(version);
             entityManager.refresh(task);
         }
-        // Refresh memberships for EVERY item, after waiting for resource locks; request attributes
-        // can be stale during a long batch. The existing portal also reloads platform roles.
-        var roles = authorizedRoles(task, actor);
-        if (task.getStatus() != ReviewTaskStatus.PENDING) {
+        // Reload every authorization input after resource locks. Clearing first prevents a manual
+        // Namespace membership loaded by the fast pre-check from surviving in Hibernate's L1 cache.
+        entityManager.clear();
+        ReviewTask freshTask = reviews.findById(id)
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", id));
+        var roles = authorizedRolesAfterLocks(freshTask, actor);
+        if (freshTask.getStatus() != ReviewTaskStatus.PENDING) {
             throw new DomainBadRequestException("review.not_pending", id);
         }
-        var version = versions.findById(task.getSkillVersionId())
-                .orElseThrow(() -> new DomainNotFoundException("skill_version.not_found", task.getSkillVersionId()));
+        var version = versions.findById(freshTask.getSkillVersionId())
+                .orElseThrow(() -> new DomainNotFoundException(
+                        "skill_version.not_found", freshTask.getSkillVersionId()));
         if (request.action() == BatchReviewRequest.Action.APPROVE) {
             boolean newerPublished = skills.findById(version.getSkillId())
                     .map(skill -> skill.getLatestVersionId() != null && skill.getLatestVersionId() > version.getId()
@@ -162,6 +167,22 @@ public class BatchReviewAppService {
         var namespace = namespaces.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         entityManager.refresh(namespace);
+        if (!permissions.canReview(task, actor, namespace.getType(), roles, rbac.getUserRoleCodes(actor))) {
+            throw new DomainForbiddenException("review.no_permission");
+        }
+        if (namespace.getStatus() != NamespaceStatus.ACTIVE) {
+            throw new DomainBadRequestException("review.batch.namespaceInactive");
+        }
+        return roles;
+    }
+
+    private Map<Long, NamespaceRole> authorizedRolesAfterLocks(ReviewTask task, String actor) {
+        Namespace namespace = namespaces.findLockedById(task.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
+        entityManager.refresh(namespace);
+        var roles = namespaceAccess.findRole(task.getNamespaceId(), actor)
+                .map(role -> Map.of(task.getNamespaceId(), role))
+                .orElseGet(Map::of);
         if (!permissions.canReview(task, actor, namespace.getType(), roles, rbac.getUserRoleCodes(actor))) {
             throw new DomainForbiddenException("review.no_permission");
         }
