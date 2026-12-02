@@ -96,7 +96,7 @@
 ### CLI publish 请求规范
 
 ```
-POST /api/v1/publish
+POST /api/cli/v1/skills/{namespace}/publish
 Content-Type: multipart/form-data
 Parts:
   - file: zip 包（必需）
@@ -109,7 +109,7 @@ Parts:
 如果调用方持有 `SUPER_ADMIN`，则直接创建 `PUBLISHED` 版本，分发仍受就绪检查约束。
 Web 端与 CLI 保持同一发布语义，只是在交互上可提供更明确的审核提示。
 
-`/api/v1/publish` 直发响应示例（普通上传的 status 按上述扫描与可见性分支返回）：
+`/api/cli/v1/skills/{namespace}/publish` 直发响应示例（普通上传的 status 按上述扫描与可见性分支返回）：
 
 ```json
 {
