@@ -79,6 +79,38 @@ class MySkillManagementPostgresTest {
                 .isInstanceOf(com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException.class);
     }
 
+    /**
+     * A member who rejoins keeps no rights over the Skills a removal recorded, while the restriction
+     * is pending (REQ-DEP-09). The list must agree with the resolver, which it now does in SQL.
+     */
+    @Test void rejoinedOwnerDoesNotListARecordedSkillWhileTheConversionIsPending() {
+        entities.persist(new com.iflytek.skillhub.domain.namespace.NamespaceMember(team.getId(), "owner", NamespaceRole.MEMBER));
+        Skill restricted = skill(team, "restricted");
+        Skill plain = skill(team, "plain");
+        entities.flush();
+
+        var event = new com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversion(
+                team.getId(), "owner", "owner", "MEMBER_REMOVED");
+        entities.persist(event);
+        entities.flush();
+        var item = new com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionItem(
+                event.getId(), restricted.getId(), team.getId(),
+                com.iflytek.skillhub.domain.skill.conversion.SkillConversionResponsibility.OWNER,
+                restricted.getOwnershipRevision());
+        entities.persist(item);
+        entities.flush();
+
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        var listed = query.findOwnedReadableSkills("owner", pageable);
+        assertThat(listed.getContent()).containsExactly(plain);
+
+        // Once the item is no longer pending, the restriction ends and the Skill lists again.
+        item.markSkippedChanged(java.time.Instant.now());
+        entities.flush();
+        assertThat(query.findOwnedReadableSkills("owner", pageable).getContent())
+                .containsExactlyInAnyOrder(restricted, plain);
+    }
+
     @Test void pendingProjectionIsPageBoundedSingleQueryAndClearsForAllFinishedStatuses() {
         Skill first = skill(team, "first");
         Skill second = skill(team, "second");

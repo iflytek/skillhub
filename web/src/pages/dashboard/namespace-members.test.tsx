@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   autoPublication: vi.fn(),
+  removalImpact: undefined as undefined | { userId: string; ownedSkills: number; maintainedSkills: number; losesInternalAccessImmediately: boolean },
 }))
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({ slug: 'team' }) }))
 vi.mock('react-i18next', () => ({
@@ -23,6 +24,8 @@ vi.mock('@/features/namespace/namespace-header', () => ({ NamespaceHeader: () =>
 vi.mock('@/features/namespace/namespace-management-nav', () => ({ NamespaceManagementBack: () => <a href="/dashboard/namespaces">Back</a>, NamespaceManagementNav: () => <nav>Navigation</nav> }))
 vi.mock('@/features/namespace/invitation-controls', () => ({ InvitationControls: () => <span>Active invitation controls</span> }))
 vi.mock('@/features/namespace/invitation-history', () => ({ InvitationHistory: () => <span>Read-only invitation history</span> }))
+vi.mock('@/features/namespace/departed-skill-remediation', () => ({ DepartedSkillRemediation: () => <span>Departed remediation</span> }))
+vi.mock('@/features/namespace/skills-without-maintainer', () => ({ SkillsWithoutMaintainer: () => <span>Skills without maintainer</span> }))
 vi.mock('@/features/namespace/add-namespace-member-dialog', () => ({ AddNamespaceMemberDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/batch-import-members-dialog', () => ({ BatchImportMembersDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/transfer-ownership-dialog', () => ({ TransferOwnershipDialog: ({ children }: { children: ReactNode }) => children }))
@@ -68,6 +71,7 @@ vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useUpdateNamespaceMemberRole: () => ({ mutateAsync: state.update }),
   useRemoveNamespaceMember: () => ({ mutateAsync: state.remove }),
   useSetNamespaceMemberTeamAutoPublication: () => ({ mutateAsync: state.autoPublication }),
+  useMemberRemovalImpact: () => ({ data: state.removalImpact }),
 }))
 import { NamespaceMembersPage } from './namespace-members'
 
@@ -77,6 +81,7 @@ beforeEach(() => {
   state.status = 'ACTIVE'
   state.type = 'TEAM'
   state.granted = false
+  state.removalImpact = undefined
   state.update.mockReset().mockResolvedValue({})
   state.remove.mockReset()
   state.autoPublication.mockReset().mockResolvedValue({})

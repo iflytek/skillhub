@@ -1,6 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
 import type { components } from '../../src/api/generated/schema'
@@ -101,6 +100,97 @@ async function runCleanupTaskWithTimeout(task: CleanupTask): Promise<void> {
   })
 }
 
+/**
+ * Writes a ZIP of one directory without shelling out to `zip`, which the Playwright container and
+ * other minimal images do not ship. Stored entries are enough for a Skill package fixture.
+ */
+function writeZipArchive(zipPath: string, rootDir: string): void {
+  const files: Array<{ name: string; content: Buffer }> = []
+  const walk = (dir: string, prefix: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name)
+      const name = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) walk(fullPath, name)
+      else files.push({ name, content: readFileSync(fullPath) })
+    }
+  }
+  walk(rootDir, '')
+
+  const locals: Buffer[] = []
+  const centrals: Buffer[] = []
+  let offset = 0
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8')
+    const crc = crc32(file.content)
+    const local = Buffer.alloc(30 + name.length)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(0, 8)
+    local.writeUInt16LE(0, 10)
+    local.writeUInt16LE(0, 12)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(file.content.length, 18)
+    local.writeUInt32LE(file.content.length, 22)
+    local.writeUInt16LE(name.length, 26)
+    local.writeUInt16LE(0, 28)
+    name.copy(local, 30)
+
+    const central = Buffer.alloc(46 + name.length)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(0, 10)
+    central.writeUInt16LE(0, 12)
+    central.writeUInt16LE(0, 14)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(file.content.length, 20)
+    central.writeUInt32LE(file.content.length, 24)
+    central.writeUInt16LE(name.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(offset, 42)
+    name.copy(central, 46)
+
+    locals.push(local, file.content)
+    centrals.push(central)
+    offset += local.length + file.content.length
+  }
+
+  const centralSize = centrals.reduce((total, item) => total + item.length, 0)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(0, 4)
+  end.writeUInt16LE(0, 6)
+  end.writeUInt16LE(files.length, 8)
+  end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(centralSize, 12)
+  end.writeUInt32LE(offset, 16)
+  end.writeUInt16LE(0, 20)
+
+  writeFileSync(zipPath, Buffer.concat([...locals, ...centrals, end]))
+}
+
+const crcTable = (() => {
+  const table = new Uint32Array(256)
+  for (let index = 0; index < 256; index += 1) {
+    let value = index
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
+    table[index] = value >>> 0
+  }
+  return table
+})()
+
+function crc32(buffer: Buffer): number {
+  let crc = 0xffffffff
+  for (const byte of buffer) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)
+  return (crc ^ 0xffffffff) >>> 0
+}
+
 function buildSkillPackageContent(suffix: string, options?: SeedSkillOptions) {
   const skillName = (options?.name || `e2e-skill-${suffix}`).slice(0, 48)
   const description = options?.description || 'E2E generated skill for real-request tests'
@@ -131,7 +221,7 @@ function buildSkillPackageZipBuffer(suffix: string, options?: SeedSkillOptions):
     const zipPath = path.join(tempRoot, `pkg-${suffix}.zip`)
     const { readmeHeading, skillMd } = buildSkillPackageContent(suffix, options)
 
-    execFileSync('mkdir', ['-p', packageDir])
+    mkdirSync(packageDir, { recursive: true })
     writeFileSync(path.join(packageDir, 'SKILL.md'), skillMd, 'utf8')
     writeFileSync(path.join(packageDir, 'README.md'), options?.readmeBody ?? `# ${readmeHeading}\n`, 'utf8')
     for (const extraFile of options?.extraFiles ?? []) {
@@ -139,7 +229,7 @@ function buildSkillPackageZipBuffer(suffix: string, options?: SeedSkillOptions):
       mkdirSync(path.dirname(targetPath), { recursive: true })
       writeFileSync(targetPath, extraFile.content, 'utf8')
     }
-    execFileSync('zip', ['-q', '-r', zipPath, '.'], { cwd: packageDir })
+    writeZipArchive(zipPath, packageDir)
     return readFileSync(zipPath)
   } finally {
     rmSync(tempRoot, { recursive: true, force: true })
@@ -152,7 +242,7 @@ function createSkillPackageZipFile(suffix: string, options?: SeedSkillOptions): 
   const zipPath = path.join(tempRoot, `pkg-${suffix}.zip`)
   const { readmeHeading, skillMd } = buildSkillPackageContent(suffix, options)
 
-  execFileSync('mkdir', ['-p', packageDir])
+  mkdirSync(packageDir, { recursive: true })
   writeFileSync(path.join(packageDir, 'SKILL.md'), skillMd, 'utf8')
   writeFileSync(path.join(packageDir, 'README.md'), options?.readmeBody ?? `# ${readmeHeading}\n`, 'utf8')
   for (const extraFile of options?.extraFiles ?? []) {
@@ -160,7 +250,7 @@ function createSkillPackageZipFile(suffix: string, options?: SeedSkillOptions): 
     mkdirSync(path.dirname(targetPath), { recursive: true })
     writeFileSync(targetPath, extraFile.content, 'utf8')
   }
-  execFileSync('zip', ['-q', '-r', zipPath, '.'], { cwd: packageDir })
+  writeZipArchive(zipPath, packageDir)
 
   return {
     filePath: zipPath,
@@ -332,6 +422,31 @@ export class E2eTestDataBuilder {
       .map((item) => `${item.slug}:${item.status ?? 'UNKNOWN'}`)
       .join(', ')
     throw new Error(`No active writable namespace available for e2e data seeding [${summary}]`)
+  }
+
+  /**
+   * An active TEAM namespace the current user owns, so member administration is allowed.
+   *
+   * The generic fallback in {@link ensureWritableNamespace} also accepts namespaces the user only
+   * joined, which is enough to publish but not to add the recipient a handover scenario needs.
+   */
+  async ensureOwnedNamespace(): Promise<SeededNamespace> {
+    try {
+      return await this.createNamespace('e2e-team')
+    } catch (error) {
+      const failure = error as ApiFailure
+      if (failure.status !== 403) {
+        throw error
+      }
+    }
+
+    const namespaces = await this.listMyNamespaces()
+    const owned = namespaces.find((item) =>
+      this.isTeamNamespace(item) && this.isActiveNamespace(item) && item.currentUserRole === 'OWNER')
+    if (!owned) {
+      throw new Error('No active TEAM namespace owned by the current E2E user')
+    }
+    return owned
   }
 
   async ensureReviewableNamespace(): Promise<SeededNamespace> {

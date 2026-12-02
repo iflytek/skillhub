@@ -40,14 +40,22 @@ public class VisibilityChecker {
         };
     }
 
-    /** True when the user owns the skill and may still read its internal content as the owner. */
+    /**
+     * True when the user is the responsible user and may still read the skill's internal content:
+     * the owner of a user-owned Skill, or the maintainer of a namespace-owned one (REQ-OM-04).
+     */
     public boolean canReadAsOwner(Skill skill, String currentUserId) {
-        return isOwner(skill, currentUserId) && ownerAccess.ownerRetainsAccess(skill);
+        return currentUserId != null && ownerAccess.isResponsible(skill, currentUserId);
     }
 
-    /** True when the user owns the skill but ownership no longer grants reads, because they left its TEAM namespace. */
+    /**
+     * True when the user is recorded as responsible but responsibility no longer grants reads,
+     * because they left the Skill's TEAM namespace.
+     */
     public boolean isDepartedOwner(Skill skill, String currentUserId) {
-        return isOwner(skill, currentUserId) && !ownerAccess.ownerRetainsAccess(skill);
+        return currentUserId != null
+                && currentUserId.equals(recordedResponsibleUser(skill))
+                && !ownerAccess.isResponsible(skill, currentUserId);
     }
 
     /** The denial for a read: an owner who has left the TEAM namespace is told that their access ended. */
@@ -56,8 +64,9 @@ public class VisibilityChecker {
                 departedOwner ? "error.skill.owner.membershipEnded" : "error.skill.access.denied", skill.getSlug());
     }
 
-    private boolean isOwner(Skill skill, String currentUserId) {
-        return currentUserId != null && currentUserId.equals(skill.getOwnerId());
+    /** Stored responsibility: the owner of a user-owned Skill, the maintainer of a namespace-owned one. */
+    private static String recordedResponsibleUser(Skill skill) {
+        return skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId();
     }
 
     private boolean isAdminOrAbove(NamespaceRole role) {

@@ -181,6 +181,8 @@ class TeamAutoPublicationPostgresTest {
     @MockBean private com.iflytek.skillhub.domain.skill.service.SkillDownloadService downloads;
     @MockBean private com.iflytek.skillhub.domain.authoring.SkillDraftRepository drafts;
     @MockBean private com.iflytek.skillhub.domain.review.PromotionRequestRepository promotions;
+    @MockBean private com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handover;
+    @MockBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
 
     @Autowired private SkillPublishService publishing;
     @Autowired private SecurityScanService scanning;
@@ -623,7 +625,8 @@ class TeamAutoPublicationPostgresTest {
 
     private com.iflytek.skillhub.service.AdminNamespaceAppService adminConsole() {
         return new com.iflytek.skillhub.service.AdminNamespaceAppService(
-                null, null, null, memberService, members, namespaces, null, new NamespaceAccessPolicy(), users);
+                null, null, null, memberService, members, namespaces, null, new NamespaceAccessPolicy(), users,
+                handover, conversionService);
     }
 
     private void assertHandedOffWithoutPublication(Submitted submitted) {

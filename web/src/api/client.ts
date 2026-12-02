@@ -1285,6 +1285,42 @@ export type OrganizationDetail = components['schemas']['OrganizationDetailRespon
   permissions?: components['schemas']['OrganizationPermissionsResponse'] & DirectoryOrganizationPermissions
 }
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
+
+/**
+ * What removing one member takes away (REQ-DEP-06). Counts are Skills in the namespace only;
+ * public content stays public after removal.
+ */
+export interface DepartedSkill {
+  skillId: number
+  slug: string
+  displayName: string | null
+  namespaceSlug: string
+  namespaceId: number
+  ownershipType: string
+  ownerId: string | null
+  maintainerId: string | null
+  visibility: string
+  status: string
+  hidden: boolean
+}
+
+/**
+ * The ownership remediation list. Defined here rather than in the generated schema because the
+ * OpenAPI types are regenerated from a running backend and must not be hand-edited.
+ */
+export interface DepartedSkillPage {
+  items: DepartedSkill[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface MemberRemovalImpact {
+  userId: string
+  ownedSkills: number
+  maintainedSkills: number
+  losesInternalAccessImmediately: boolean
+}
 export type OrganizationRole = components['schemas']['OrganizationRoleGrantRequest']['role']
 export type OrganizationRoleBinding = components['schemas']['OrganizationRoleBindingResponse']
 type ConnectionSummary = components['schemas']['LoginConnectionSummaryResponse']
@@ -1622,6 +1658,41 @@ export const namespaceApi = {
         }),
         body: JSON.stringify({ granted }),
       },
+    )
+  },
+
+  /** Historical Skills whose owner left the namespace; nothing converts until asked (REQ-DEP-05). */
+  async departedSkills(slug: string, page: number, size: number): Promise<DepartedSkillPage> {
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    return fetchJson<DepartedSkillPage>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/departed?${params}`,
+    )
+  },
+
+  /** Namespace-owned Skills nobody maintains; they need a handover to get a maintainer (REQ-DEP-06). */
+  async skillsWithoutMaintainer(slug: string, page: number, size: number): Promise<DepartedSkillPage> {
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    return fetchJson<DepartedSkillPage>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/without-maintainer?${params}`,
+    )
+  },
+
+  /** Explicitly converts one historical Skill; the server audits operator and reason. */
+  async convertDepartedSkill(slug: string, skillId: number, reason: string): Promise<void> {
+    await fetchJson<void>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/departed/${skillId}/convert`,
+      {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ reason }),
+      },
+    )
+  },
+
+  /** What removing one member takes away, shown before the operator confirms (REQ-DEP-06). */
+  async memberRemovalImpact(slug: string, userId: string): Promise<MemberRemovalImpact> {
+    return fetchJson<MemberRemovalImpact>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/members/${encodeURIComponent(userId)}/removal-impact`,
     )
   },
 

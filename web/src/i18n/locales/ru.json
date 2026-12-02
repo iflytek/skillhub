@@ -2644,7 +2644,23 @@
     "batchResultUnknownError": "Неизвестная ошибка",
     "batchDone": "Готово",
     "batchBack": "Назад",
-    "cancelRole": "Отменить изменение роли"
+    "cancelRole": "Отменить изменение роли",
+    "removeImpactOwned": "{{count}} Skill(ов), принадлежащих этому пользователю, станут принадлежащими пространству имён без сопровождающего.",
+    "removeImpactMaintained": "{{count}} Skill(ов), которые он сопровождает, потеряют сопровождающего.",
+    "removeImpactAccess": "Доступ прекращается сразу после удаления; публичное содержимое остаётся публичным.",
+    "remediationTitle": "Требуется внимание к владению",
+    "remediationHint": "Владелец этих Skill больше не участник пространства имён. После преобразования они станут принадлежащими пространству имён без сопровождающего; оператор и причина будут записаны.",
+    "remediationEmpty": "Нечего обрабатывать.",
+    "remediationLoading": "Загрузка…",
+    "remediationConvert": "Преобразовать во владение пространства имён",
+    "remediationNoOwner": "нет владельца",
+    "remediationSuccessTitle": "Преобразовано",
+    "remediationSuccessDescription": "Skill теперь принадлежит пространству имён без сопровождающего.",
+    "remediationErrorTitle": "Не удалось преобразовать",
+    "noMaintainerTitle": "Skill без сопровождающего",
+    "noMaintainerHint": "Эти Skill принадлежат пространству имён, но никто их не сопровождает. Назначьте сопровождающего через передачу.",
+    "noMaintainerEmpty": "Нет Skill без сопровождающего.",
+    "noMaintainerLoading": "Загрузка…"
   },
   "namespaceEdit": {
     "editButton": "Редактировать",
@@ -2863,7 +2879,9 @@
       "promotion": "Уведомления о продвижении",
       "promotionDesc": "Уведомлять о заявке, одобрении или отклонении продвижения",
       "report": "Уведомления о жалобах",
-      "reportDesc": "Уведомлять о подаче или разрешении жалобы"
+      "reportDesc": "Уведомлять о подаче или разрешении жалобы",
+      "ownership": "Уведомления о передаче",
+      "ownershipDesc": "Уведомлять о запросах и решениях по передаче навыка"
     }
   },
   "nsReviews": {
@@ -4238,6 +4256,30 @@
       "title": "Навык опубликован",
       "description": "{{skillName}}{{versionSuffix}} опубликован."
     },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "Запрос на передачу навыка",
+      "description": "Для {{skillName}} есть ожидающий запрос на передачу."
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "Передача навыка принята",
+      "description": "Передача {{skillName}} принята."
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "Передача навыка отклонена",
+      "description": "Передача {{skillName}} отклонена."
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "Передача навыка отменена",
+      "description": "Передача {{skillName}} отменена."
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "Срок передачи навыка истёк",
+      "description": "Срок передачи {{skillName}} истёк."
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "Передача навыка недействительна",
+      "description": "Передача {{skillName}} больше недействительна."
+    },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "Обновление подписанного навыка",
       "description": "Опубликована новая версия {{skillName}}{{versionSuffix}}."
@@ -4846,5 +4888,70 @@
     "selectPassed": "Select scan-passed members on this page",
     "restoreFailed": "Previous selections could not be restored. Retry or select again.",
     "reselect": "Select again"
+  },
+  "handover": {
+    "kind": {
+      "VOLUNTARY": "Передать другому участнику",
+      "RECOVERY": "Принять навык ушедшего владельца",
+      "GOVERNANCE": "Переназначить навык пространства"
+    },
+    "status": {
+      "PENDING": "Ожидает",
+      "ACCEPTED": "Принято",
+      "REJECTED": "Отклонено",
+      "CANCELLED": "Отменено",
+      "EXPIRED": "Истекло",
+      "INVALIDATED": "Аннулировано"
+    },
+    "title": "Передача навыка",
+    "dialogDescription": "Выберите, кто будет отвечать за {{skill}}. Изменение вступит в силу после согласия получателя.",
+    "recipientLabel": "Новый ответственный",
+    "recipientPlaceholder": "Поиск активных участников",
+    "recipientsLoading": "Загрузка участников…",
+    "recipientsFailed": "Не удалось загрузить участников. Попробуйте снова.",
+    "recipientsEmpty": "Подходящих участников не найдено.",
+    "reasonLabel": "Причина",
+    "reasonPlaceholder": "Почему нужна передача?",
+    "optional": "необязательно",
+    "acceptanceNote": "Навык сохраняет идентичность, версии и статистику. Меняется только ответственный, и только после согласия получателя.",
+    "send": "Отправить запрос",
+    "sending": "Отправка…",
+    "requestSentTitle": "Запрос на передачу создан",
+    "requestSentDescription": "Ответственный за {{skill}} изменится после согласия получателя.",
+    "requestFailed": "Не удалось начать передачу.",
+    "accept": "Принять",
+    "reject": "Отклонить",
+    "cancel": "Отменить запрос",
+    "acceptSuccessTitle": "Передача принята",
+    "acceptSuccessDescription": "Теперь вы отвечаете за {{skill}}.",
+    "rejectSuccessTitle": "Передача отклонена",
+    "rejectSuccessDescription": "Запрос по {{skill}} отклонён.",
+    "cancelSuccessTitle": "Передача отменена",
+    "cancelSuccessDescription": "Запрос по {{skill}} отменён.",
+    "acceptFailedTitle": "Не удалось принять передачу",
+    "rejectFailedTitle": "Не удалось отклонить передачу",
+    "cancelFailedTitle": "Не удалось отменить передачу",
+    "metaLine": "{{kind}} · {{status}} · {{from}}",
+    "globalCopyNote": "Связанная глобальная копия: {{coordinate}}",
+    "archivedNote": "Навык в архиве и останется в архиве.",
+    "hiddenNote": "Навык скрыт и останется скрытым.",
+    "expiresAt": "Истекает {{date}}",
+    "empty": {
+      "receivedTitle": "Нет запросов на передачу",
+      "receivedDescription": "Запросы по вашим навыкам появятся здесь.",
+      "sentTitle": "Нет созданных запросов",
+      "sentDescription": "Начатые передачи будут видны здесь до решения."
+    },
+    "receivedTab": "Полученные",
+    "sentTab": "Отправленные",
+    "requestsTitle": "Запросы на передачу",
+    "startAction": "Передать",
+    "capabilitiesLoading": "Проверяем доступные действия…",
+    "capabilitiesFailed": "Не удалось загрузить варианты передачи.",
+    "kindLabel": "Тип передачи",
+    "unavailable": "Передача уже ожидает решения, или сейчас вы не можете её начать.",
+    "requestsSubtitle": "Навыки, ожидающие вашего решения, и начатые вами передачи.",
+    "disabledSubtitle": "Передача навыков отключена в этом развёртывании.",
+    "detailHint": "Передайте ответственность за этот навык другому участнику его пространства имён."
   }
 }

@@ -8,6 +8,7 @@ import { useCrossSourceTwin } from '@/features/skill/cross-source-twin'
 import { CrossSourceTwinNotice } from '@/features/skill/cross-source-twin-notice'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { SkillVisibilityDialog } from '@/features/skill/skill-visibility-dialog'
+import { SkillHandoverPanel } from '@/features/skill/skill-handover-panel'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { SkillAvatarTakedown } from '@/features/skill/skill-avatar-takedown'
 import { resolvePackageRelativeLink } from '@/features/skill/package-relative-link'
@@ -1538,6 +1539,12 @@ export function SkillDetailPage() {
           <GithubSkillSourceCard source={skill.githubSource} version={publishedVersion.version} />
         )}
 
+
+        <SkillHandoverPanel
+          skillId={skill.id}
+          skillName={skill.displayName}
+          enabled={Boolean(user) && namespace !== 'global' && user?.skillHandoverEnabled === true}
+        />
 
         {skill.canManageLifecycle && (
           <Card className="p-5 space-y-3">

@@ -18,6 +18,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.review.PromotionRequestRepository;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserStatus;
@@ -97,6 +98,8 @@ class NamespaceInvitationPostgresTest {
     @MockBean private SkillRepository skills;
     @MockBean private ReviewTaskRepository reviewTasks;
     @MockBean private PromotionRequestRepository promotions;
+    @MockBean private SkillHandoverService handover;
+    @MockBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversion;
 
     @Test
     void twoConcurrentAcceptsCreateOnlyOneMemberAndOneConsumption() throws Exception {

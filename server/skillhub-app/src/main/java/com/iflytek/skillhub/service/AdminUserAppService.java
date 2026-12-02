@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
 import com.iflytek.skillhub.dto.AdminUserSummaryResponse;
@@ -53,6 +54,7 @@ public class AdminUserAppService {
     private final NotificationEmailPolicyProvider emailPolicy;
     private final NotificationEmailCancellation emailCancellation;
     private final com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle;
+    private final SkillHandoverService handoverService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
@@ -62,7 +64,8 @@ public class AdminUserAppService {
             ApplicationEventPublisher eventPublisher,
             NotificationEmailPolicyProvider emailPolicy,
             NotificationEmailCancellation emailCancellation,
-            com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle) {
+            com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle,
+            SkillHandoverService handoverService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
@@ -71,6 +74,7 @@ public class AdminUserAppService {
         this.emailPolicy = emailPolicy;
         this.emailCancellation = emailCancellation;
         this.emailLifecycle = emailLifecycle;
+        this.handoverService = handoverService;
     }
 
     @Transactional(readOnly = true)
@@ -132,6 +136,9 @@ public class AdminUserAppService {
         UserStatus previousStatus = user.getStatus();
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
+        if (nextStatus != UserStatus.ACTIVE) {
+            handoverService.invalidateForAccountStatus(userId, "ACCOUNT_INACTIVE");
+        }
         if (nextStatus != UserStatus.ACTIVE) {
             emailCancellation.cancelCategories(userId, Set.of(NotificationCategory.values()));
         }

@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import com.iflytek.skillhub.support.PostgresTestImage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +39,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +63,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestRedisConfig.class)
+@Testcontainers
 class PromotionApprovalFlowIntegrationTest {
+
+    // Promotion approval locks the source Skill row; H2 PostgreSQL mode cannot execute the
+    // generated FOR NO KEY UPDATE statement.
+    @Container
+    private static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>(PostgresTestImage.name());
+
+    @DynamicPropertySource
+    static void configurePostgres(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
+        registry.add("spring.flyway.enabled", () -> true);
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+    }
 
     private static final String SUBMITTER_ID = "promotion-owner";
     private static final String REVIEWER_ID = "docker-admin";
@@ -333,9 +357,8 @@ class PromotionApprovalFlowIntegrationTest {
         sourceVersion.setParsedMetadataJson(metadataJson);
         sourceVersion.setManifestJson("{\"version\":\"1.0.0\"}");
         sourceVersion = skillVersionRepository.saveAndFlush(sourceVersion);
-        // H2's JSON mapping can quote a Java String as a JSON scalar. Seed an actual
-        // JSON object, matching the PostgreSQL snapshots produced by publishing.
-        jdbcTemplate.update("UPDATE skill_version SET parsed_metadata_json = ? FORMAT JSON WHERE id = ?",
+        // Seed an actual JSON object, matching the PostgreSQL snapshots produced by publishing.
+        jdbcTemplate.update("UPDATE skill_version SET parsed_metadata_json = CAST(? AS jsonb) WHERE id = ?",
                 metadataJson, sourceVersion.getId());
 
         sourceSkill.setLatestVersionId(sourceVersion.getId());

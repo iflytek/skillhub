@@ -12,6 +12,7 @@ import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.dto.PromotionRevocationResponse;
 import com.iflytek.skillhub.dto.PageResponse;
@@ -37,6 +38,7 @@ public class PromotionRevocationPortalAppService {
     private final SearchIndexService searchIndexService;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
+    private final SkillOwnerAccessPolicy ownerAccess;
 
     public PromotionRevocationPortalAppService(PromotionRevocationService revocationService,
                                                PromotionRevocationRequestRepository revocationRepository,
@@ -44,7 +46,8 @@ public class PromotionRevocationPortalAppService {
                                                SkillRepository skillRepository, RbacService rbacService,
                                                SearchIndexService searchIndexService,
                                                AuditLogService auditLogService,
-                                               RequestIdAccessor requestIdAccessor) {
+                                               RequestIdAccessor requestIdAccessor,
+                                               SkillOwnerAccessPolicy ownerAccess) {
         this.revocationService = revocationService;
         this.revocationRepository = revocationRepository;
         this.promotionRepository = promotionRepository;
@@ -53,6 +56,7 @@ public class PromotionRevocationPortalAppService {
         this.searchIndexService = searchIndexService;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
+        this.ownerAccess = ownerAccess;
     }
 
     @Transactional
@@ -147,7 +151,10 @@ public class PromotionRevocationPortalAppService {
         Skill skill = skillRepository.findById(sourceSkillId)
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", sourceSkillId));
         NamespaceRole role = roles(namespaceRoles).get(skill.getNamespaceId());
-        if (!userId.equals(skill.getOwnerId()) && role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) {
+        // Responsibility, not the historical owner id: a completed handover records the new
+        // responsible user as maintainer and leaves ownerId null.
+        if (!ownerAccess.isResponsible(skill, userId)
+                && role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) {
             throw new DomainForbiddenException("promotion.revocation.read_no_permission");
         }
     }

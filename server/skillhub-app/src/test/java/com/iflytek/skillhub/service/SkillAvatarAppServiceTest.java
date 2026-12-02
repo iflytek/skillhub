@@ -61,13 +61,14 @@ class SkillAvatarAppServiceTest {
     @Mock private PlatformTransactionManager transactionManager;
     @Mock private com.iflytek.skillhub.domain.review.ReviewTaskRepository reviews;
     @Mock private org.springframework.context.ApplicationEventPublisher events;
+    @Mock private com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess;
     private SkillAvatarAppService service;
     private Namespace namespace;
     private Skill skill;
 
     @BeforeEach
     void setup() {
-        service = new SkillAvatarAppService(org.mockito.Mockito.mock(com.iflytek.skillhub.auth.rbac.RbacService.class), org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), skills, namespaces, candidates, storage, imageProcessor,
+        service = new SkillAvatarAppService(org.mockito.Mockito.mock(com.iflytek.skillhub.auth.rbac.RbacService.class), ownerAccess, skills, namespaces, candidates, storage, imageProcessor,
                 settings, moderation, visibility, skillQueries, audit, requestIds, entityManager, transactionManager);
         service.configureUnifiedReviews(reviews, new com.iflytek.skillhub.domain.review.ReviewPermissionChecker());
         service.setEvents(events);
@@ -80,8 +81,10 @@ class SkillAvatarAppServiceTest {
         ReflectionTestUtils.setField(namespace, "type", NamespaceType.TEAM);
         skill = new Skill(10L, "foo", "owner", SkillVisibility.PUBLIC);
         ReflectionTestUtils.setField(skill, "id", 11L);
-        org.mockito.Mockito.lenient().when(skills.findByNamespaceIdAndSlugAndOwnerId(10L, "foo", "owner"))
-                .thenReturn(Optional.of(skill));
+        org.mockito.Mockito.lenient().when(skills.findByNamespaceIdAndSlug(10L, "foo"))
+                .thenReturn(java.util.List.of(skill));
+        // The fixture Skill is user-owned by "owner", so the responsibility policy accepts it.
+        org.mockito.Mockito.lenient().when(ownerAccess.isResponsible(skill, "owner")).thenReturn(true);
     }
 
     @AfterEach
@@ -157,6 +160,31 @@ class SkillAvatarAppServiceTest {
         assertThatThrownBy(() -> service.readCandidate("team", "foo", 21L, "owner", Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void namespaceOwnedSkillMaintainerReachesTheAvatarSurfaceAfterHandover() {
+        // Handover converts the Skill to namespace ownership and clears owner_id, so an
+        // owner_id lookup would reject the very user who now holds responsibility (REQ-HO-12).
+        when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
+        Skill handedOver = Skill.namespaceOwned(10L, "foo", SkillVisibility.NAMESPACE_ONLY);
+        handedOver.assignMaintainer("new-maintainer");
+        ReflectionTestUtils.setField(handedOver, "id", 11L);
+        when(skills.findByNamespaceIdAndSlug(10L, "foo")).thenReturn(java.util.List.of(handedOver));
+        when(ownerAccess.isResponsible(handedOver, "new-maintainer")).thenReturn(true);
+
+        SkillAvatarCandidate candidate = new SkillAvatarCandidate(11L, "new-maintainer", "avatar/team.png",
+                "abc", SkillVisibility.NAMESPACE_ONLY, false, false, null);
+        ReflectionTestUtils.setField(candidate, "id", 22L);
+        when(candidates.findById(22L)).thenReturn(Optional.of(candidate));
+
+        org.assertj.core.api.Assertions.assertThatCode(
+                        () -> service.submittedStatus("team", "foo", "new-maintainer", 22L))
+                .doesNotThrowAnyException();
+
+        // Someone who is not responsible is still refused.
+        assertThatThrownBy(() -> service.submittedStatus("team", "foo", "stranger", 22L))
+                .isInstanceOf(DomainForbiddenException.class);
     }
 
     @Test

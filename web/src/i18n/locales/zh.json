@@ -2580,7 +2580,23 @@
     "batchResultUnknownError": "未知错误",
     "batchDone": "完成",
     "batchBack": "返回",
-    "cancelRole": "取消角色修改"
+    "cancelRole": "取消角色修改",
+    "removeImpactOwned": "{{count}} 个该用户拥有的技能将转为命名空间所有且暂无维护者。",
+    "removeImpactMaintained": "{{count}} 个该用户维护的技能将失去维护者。",
+    "removeImpactAccess": "移除立即生效，该用户随即失去内部内容访问权；公开内容仍公开。",
+    "remediationTitle": "责任待处理",
+    "remediationHint": "这些技能的拥有者已不是本命名空间成员。转换会使其归命名空间所有且暂无维护者，并记录操作人与原因。",
+    "remediationEmpty": "没有待处理的技能。",
+    "remediationLoading": "正在加载…",
+    "remediationConvert": "转换为命名空间所有",
+    "remediationNoOwner": "无拥有者",
+    "remediationSuccessTitle": "已转换",
+    "remediationSuccessDescription": "该技能现归命名空间所有，暂无维护者。",
+    "remediationErrorTitle": "转换失败",
+    "noMaintainerTitle": "无维护者的技能",
+    "noMaintainerHint": "这些技能归命名空间所有但暂无维护者。通过交接指派维护者后才能继续维护。",
+    "noMaintainerEmpty": "没有缺少维护者的技能。",
+    "noMaintainerLoading": "正在加载…"
   },
   "namespaceEdit": {
     "editButton": "编辑",
@@ -3473,7 +3489,9 @@
       "promotion": "提升通知",
       "promotionDesc": "提升申请提交、通过或拒绝时通知",
       "report": "举报通知",
-      "reportDesc": "举报提交或处理完成时通知"
+      "reportDesc": "举报提交或处理完成时通知",
+      "ownership": "交接通知",
+      "ownershipDesc": "技能交接请求或处理结果通知"
     }
   },
   "adminNamespaces": {
@@ -4236,6 +4254,30 @@
       "title": "技能发布成功",
       "description": "{{skillName}}{{versionSuffix}} 已发布。"
     },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "技能交接请求",
+      "description": "{{skillName}} 有一条待处理的交接请求。"
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "技能交接已接受",
+      "description": "{{skillName}} 的交接已被接受。"
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "技能交接已拒绝",
+      "description": "{{skillName}} 的交接已被拒绝。"
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "技能交接已取消",
+      "description": "{{skillName}} 的交接已取消。"
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "技能交接已过期",
+      "description": "{{skillName}} 的交接已过期。"
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "技能交接已失效",
+      "description": "{{skillName}} 的交接已失效。"
+    },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "订阅技能更新",
       "description": "{{skillName}}{{versionSuffix}} 发布了新版本。"
@@ -4834,5 +4876,70 @@
     "selectPassed": "选择本页扫描通过项",
     "restoreFailed": "暂时无法恢复之前的选择，请重试或重新选择。",
     "reselect": "重新选择"
+  },
+  "handover": {
+    "kind": {
+      "VOLUNTARY": "交接给其他成员",
+      "RECOVERY": "接管已离开所有者的技能",
+      "GOVERNANCE": "重新分配命名空间技能"
+    },
+    "status": {
+      "PENDING": "待处理",
+      "ACCEPTED": "已接受",
+      "REJECTED": "已拒绝",
+      "CANCELLED": "已取消",
+      "EXPIRED": "已过期",
+      "INVALIDATED": "已失效"
+    },
+    "title": "技能交接",
+    "dialogDescription": "选择由谁负责 {{skill}}。对方接受后才会生效。",
+    "recipientLabel": "新责任人",
+    "recipientPlaceholder": "搜索活跃成员",
+    "recipientsLoading": "正在加载成员…",
+    "recipientsFailed": "成员加载失败，请重试。",
+    "recipientsEmpty": "没有符合条件的成员。",
+    "reasonLabel": "原因",
+    "reasonPlaceholder": "为什么需要这次交接？",
+    "optional": "可选",
+    "acceptanceNote": "技能的身份、版本和统计保持不变，只有责任人变更，且需对方接受。",
+    "send": "发送请求",
+    "sending": "发送中…",
+    "requestSentTitle": "已发起交接",
+    "requestSentDescription": "对方接受后，{{skill}} 的责任人将变更。",
+    "requestFailed": "无法发起交接。",
+    "accept": "接受",
+    "reject": "拒绝",
+    "cancel": "取消请求",
+    "acceptSuccessTitle": "已接受交接",
+    "acceptSuccessDescription": "你已成为 {{skill}} 的责任人。",
+    "rejectSuccessTitle": "已拒绝交接",
+    "rejectSuccessDescription": "已拒绝 {{skill}} 的交接请求。",
+    "cancelSuccessTitle": "已取消交接",
+    "cancelSuccessDescription": "已取消 {{skill}} 的交接请求。",
+    "acceptFailedTitle": "接受交接失败",
+    "rejectFailedTitle": "拒绝交接失败",
+    "cancelFailedTitle": "取消交接失败",
+    "metaLine": "{{kind}} · {{status}} · {{from}}",
+    "globalCopyNote": "关联的全局副本：{{coordinate}}",
+    "archivedNote": "该技能已归档，交接后仍保持归档。",
+    "hiddenNote": "该技能已隐藏，交接后仍保持隐藏。",
+    "expiresAt": "{{date}} 过期",
+    "empty": {
+      "receivedTitle": "暂无交接请求",
+      "receivedDescription": "发给你负责的技能的请求会显示在这里。",
+      "sentTitle": "暂无已发起的请求",
+      "sentDescription": "你发起的交接在决定前会显示在这里。"
+    },
+    "receivedTab": "收到的",
+    "sentTab": "发起的",
+    "requestsTitle": "交接请求",
+    "startAction": "交接",
+    "capabilitiesLoading": "正在检查可执行的操作…",
+    "capabilitiesFailed": "无法加载交接选项。",
+    "kindLabel": "交接类型",
+    "unavailable": "该技能已有待处理的交接，或你当前无法发起交接。",
+    "requestsSubtitle": "等待你决定的技能，以及你发起的交接。",
+    "disabledSubtitle": "当前部署未启用技能交接。",
+    "detailHint": "将该技能的责任人转交给其命名空间内的其他成员。"
   }
 }

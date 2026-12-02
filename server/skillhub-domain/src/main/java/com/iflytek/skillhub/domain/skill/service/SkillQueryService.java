@@ -271,10 +271,7 @@ public class SkillQueryService {
         SkillLifecycleProjectionService.VersionProjection publishedVersion = projection.publishedVersion();
         SkillLifecycleProjectionService.VersionProjection ownerPreviewVersion = projection.ownerPreviewVersion();
         String ownerPreviewReviewComment = resolveOwnerPreviewReviewComment(ownerPreviewVersion);
-        String ownerDisplayName = userAccountRepository.findById(skill.getOwnerId())
-                .map(UserAccount::getDisplayName)
-                .filter(name -> name != null && !name.isBlank())
-                .orElse(null);
+        String ownerDisplayName = responsibleDisplayName(skill);
 
         return new SkillDetailDTO(
                 skill.getId(),
@@ -719,10 +716,7 @@ public class SkillQueryService {
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notFound", skillVersionId));
         Skill skill = skillRepository.findById(activeVersion.getSkillId())
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", activeVersion.getSkillId()));
-        String ownerDisplayName = userAccountRepository.findById(skill.getOwnerId())
-                .map(UserAccount::getDisplayName)
-                .filter(name -> name != null && !name.isBlank())
-                .orElse(null);
+        String ownerDisplayName = responsibleDisplayName(skill);
 
         List<SkillVersion> versions = skillVersionRepository.findBySkillId(skill.getId()).stream()
                 .filter(version -> version.getStatus() == SkillVersionStatus.PUBLISHED
@@ -1128,6 +1122,22 @@ public class SkillQueryService {
         if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
+    }
+
+    /**
+     * Display name of the recorded responsible user: the owner of a user-owned Skill, or the
+     * maintainer of a namespace-owned one. Namespace-owned Skills have no owner id, so the lookup
+     * must not run for them (REQ-HO-06).
+     */
+    private String responsibleDisplayName(Skill skill) {
+        String responsibleId = skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId();
+        if (responsibleId == null) {
+            return null;
+        }
+        return userAccountRepository.findById(responsibleId)
+                .map(UserAccount::getDisplayName)
+                .filter(name -> name != null && !name.isBlank())
+                .orElse(null);
     }
 
     private boolean canManageRestrictedSkill(Skill skill, String currentUserId, Map<Long, NamespaceRole> userNsRoles) {

@@ -160,6 +160,36 @@ class VisibilityCheckerTest {
     }
 
     @Test
+    void testHiddenSkillAccessibleByItsRecordedMaintainer() {
+        // REQ-HO-12: after handover a hidden Skill is namespace-owned with a maintainer, and that
+        // maintainer must keep exactly the access the responsible user has while it stays hidden.
+        Skill hiddenHandedOver = Skill.namespaceOwned(NAMESPACE_ID, "hidden-handed-over", SkillVisibility.PRIVATE);
+        hiddenHandedOver.assignMaintainer(OTHER_USER_ID);
+        hiddenHandedOver.setLatestVersionId(14L);
+        hiddenHandedOver.setHidden(true);
+
+        VisibilityChecker responsibleAware = new VisibilityChecker(new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) {
+                return true;
+            }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) {
+                return skill.isNamespaceOwned()
+                        ? userId != null && userId.equals(skill.getMaintainerId())
+                        : userId != null && userId.equals(skill.getOwnerId());
+            }
+        });
+
+        assertTrue(responsibleAware.canAccess(hiddenHandedOver, OTHER_USER_ID, Map.of()));
+        // Still hidden from everyone else, including a plain member of the namespace.
+        assertFalse(responsibleAware.canAccess(hiddenHandedOver, ADMIN_USER_ID,
+                Map.of(NAMESPACE_ID, NamespaceRole.MEMBER)));
+        assertFalse(responsibleAware.canAccess(hiddenHandedOver, null, Map.of()));
+    }
+
+    @Test
     void testHiddenSkillAccessibleByNamespaceAdmin() {
         Map<Long, NamespaceRole> roles = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
         boolean canAccess = checker.canAccess(hiddenPublicSkill, ADMIN_USER_ID, roles);
@@ -208,6 +238,45 @@ class VisibilityCheckerTest {
         assertTrue(departed.isDepartedOwner(privateSkill, OWNER_ID));
         assertEquals("error.skill.owner.membershipEnded",
                 VisibilityChecker.readDenied(privateSkill, departed.isDepartedOwner(privateSkill, OWNER_ID)).messageCode());
+    }
+
+    @Test
+    void aNamespaceOwnedMaintainerReadsPrivateAndUnpublishedContent() {
+        Skill namespaceOwned = new Skill(NAMESPACE_ID, "maintained", OWNER_ID, SkillVisibility.PRIVATE);
+        namespaceOwned.setLatestVersionId(20L);
+        namespaceOwned.convertToNamespaceOwned(OTHER_USER_ID);
+        SkillOwnerAccess responsible = new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) { return true; }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) {
+                return userId != null && userId.equals(skill.getMaintainerId());
+            }
+        };
+        VisibilityChecker maintained = new VisibilityChecker(responsible);
+
+        assertTrue(maintained.canAccess(namespaceOwned, OTHER_USER_ID, Map.of()));
+        assertFalse(maintained.canAccess(namespaceOwned, OWNER_ID, Map.of()));
+        assertFalse(maintained.isDepartedOwner(namespaceOwned, OTHER_USER_ID));
+    }
+
+    @Test
+    void aMaintainerWhoLeftTheTeamNamespaceLosesInternalReads() {
+        Skill namespaceOwned = new Skill(NAMESPACE_ID, "maintained", OWNER_ID, SkillVisibility.PRIVATE);
+        namespaceOwned.setLatestVersionId(21L);
+        namespaceOwned.convertToNamespaceOwned(OTHER_USER_ID);
+        SkillOwnerAccess departed = new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) { return false; }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) { return false; }
+        };
+        VisibilityChecker maintained = new VisibilityChecker(departed);
+
+        assertFalse(maintained.canAccess(namespaceOwned, OTHER_USER_ID, Map.of()));
+        assertTrue(maintained.isDepartedOwner(namespaceOwned, OTHER_USER_ID));
     }
 
     @Test

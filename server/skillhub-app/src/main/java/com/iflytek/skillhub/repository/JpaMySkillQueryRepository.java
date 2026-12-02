@@ -52,10 +52,20 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     }
 
     /** Internal work such as pending reviews is listed only while the owner may read it as the owner. */
+    /**
+     * The owner keeps access only while they are still a member and no pending removal conversion
+     * restricts the responsibility they hold. The restriction is evaluated in SQL, so the list does
+     * not issue one query per card (REQ-DEP-09).
+     */
     private static final String OWNER_RETAINS_ACCESS = """
             (n.type <> 'TEAM'
-             OR EXISTS (SELECT 1 FROM namespace_member m
-                        WHERE m.namespace_id = s.namespace_id AND m.user_id = COALESCE(s.owner_id, s.maintainer_id)))
+             OR (EXISTS (SELECT 1 FROM namespace_member m
+                         WHERE m.namespace_id = s.namespace_id AND m.user_id = COALESCE(s.owner_id, s.maintainer_id))
+                 AND NOT EXISTS (SELECT 1 FROM skill_ownership_conversion_item i
+                                 WHERE i.skill_id = s.id
+                                   AND i.status = 'PENDING'
+                                   AND i.ownership_revision = s.ownership_revision
+                                   AND i.responsibility = CASE WHEN s.owner_id IS NOT NULL THEN 'OWNER' ELSE 'MAINTAINER' END)))
             """;
 
     /**

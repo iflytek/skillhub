@@ -686,6 +686,24 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 「我的组织」只向符合试点条件且有可用 OIDC 连接和本地密码的有效成员展示「绑定企业账号」。员工从该入口选择连接，重新验证 SkillHub 密码并完成企业身份源认证。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。绑定要求身份源在签名的 ID Token 中返回本次重新认证的 `auth_time`。现阶段使用其他登录方式且没有本地密码的员工继续使用已有账号登录流程。
 
+### 8.4 Skill 交接与成员离开后的责任转换
+
+两个开关分开部署，默认都关闭：
+
+| 环境变量 | 用途 |
+|---|---|
+| `SKILLHUB_HANDOVER_ENABLED` | 默认 `false`。开启后浏览器会话可以发起、接受、拒绝和撤销 Skill 交接。Token 始终不允许。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` | 默认 `false`。开启后后台任务才会把移除成员登记的责任真正转换。关闭时只登记不转换，登记产生的临时限制仍然生效。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE` | 默认 `50`。每轮处理的登记项上限。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS` | 默认 `60000`。两轮之间的固定间隔。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS` | 默认 `30000`。启动后首次执行前的延迟。 |
+
+升级不会转换任何历史 Skill：所有者已不是成员的历史记录保持用户所有，出现在命名空间管理的「责任待处理」列表里，由 OWNER/ADMIN 或 SUPER_ADMIN 显式处理并留审计。转换只处理移除事件登记时列出的记录，且只在 `ownership_revision` 未变化时生效。
+
+**回滚边界**：只要还没有任何 `ownership_type = 'NAMESPACE'` 的 Skill，回退到旧版本二进制是安全的。一旦出现第一条命名空间所有的 Skill，旧二进制不再受支持（它假设 `owner_id` 永远非空）；此时受支持的回退方式是在当前二进制上关闭这两个开关，已转换的记录仍然可读。
+
+下载链接不受交接影响：移除或交接前签发的预签名 URL 在 `SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY`（默认 `PT10M`）内仍可用，之后的新请求按当前授权判断。
+
 ## 9 裸金属上线清单
 
 推荐顺序：

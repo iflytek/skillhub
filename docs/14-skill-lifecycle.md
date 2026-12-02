@@ -139,6 +139,16 @@ Status: contract reference with documented implementation exception
 
 可见范围属于 Skill 容器，不需要新建 SkillVersion。缩小立即生效；扩大创建 `SKILL_METADATA` 范围申请，与内容待审互斥。原范围、目标范围和发布版本快照保存在 ReviewTask，审核通过才更新范围；旧审批不能覆盖新版本。未扫描的已发布包复用存量 bundle 扫描，保持 PUBLISHED，申请绑定扫描 taskId；未通过不得批准。头像按目标受众复用同一审核申请。范围事件仅刷新搜索，不发送“新内容版本发布”通知。操作和接口详见[使用指南](./skill-visibility.md)。
 
+### 4.10 成员离开后的责任转换
+
+- 移除成员的事务内只做三件事：删除成员、失效其在该命名空间的待处理交接请求、按责任登记转换项。登记是一次 `INSERT ... SELECT`，不逐条加载 Skill，因此移除不随技能数量无限变长（REQ-DEP-02、REQ-DEP-08）。
+- 被登记的 Skill 在事务提交时即失去该用户的内部访问权；公开已发布内容仍公开（REQ-DEP-01）。
+- 转换由后台批量任务在提交之后执行：加锁读取 Skill，比对登记时的 `ownership_revision`。一致则把用户拥有的技能转为命名空间所有且无维护者、或清空维护者；不一致则标记 `SKIPPED_CHANGED`，不动新的责任人（REQ-DEP-09）。
+- 未处理的转换项在 `ownership_revision` 未变化前持续限制登记的责任人。仅重新加入命名空间不解除限制；之后的有效交接或治理指派会推进 revision，从而结束限制并授予新的责任（REQ-DEP-09）。
+- 开关 `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` 默认关闭。关闭时只登记不转换，限制仍然生效；开关与 `SKILLHUB_HANDOVER_ENABLED` 分开，便于先观察登记量。
+- “我的技能”列表在 SQL 里一并应用同一条限制（`OWNER_RETAINS_ACCESS`），不为每张卡片额外查询；因此重新加入的用户不会在列表里看到仍被登记的技能。
+- 升级不转换历史数据：所有者已不是成员的历史 Skill 保持用户所有，出现在命名空间管理的“责任待处理”列表中，由 OWNER/ADMIN 或 SUPER_ADMIN 显式处理并留审计（REQ-DEP-05）。
+
 ## 5. 对外协议约束
 
 ### 5.1 Public / Search / Compat
