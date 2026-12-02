@@ -46,6 +46,7 @@ class BatchReviewAppServiceTest {
         when(ns.getType()).thenReturn(NamespaceType.TEAM);
         when(ns.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
         when(namespaces.findById(10L)).thenReturn(Optional.of(ns));
+        when(namespaces.findLockedById(10L)).thenReturn(Optional.of(ns));
         service = new BatchReviewAppService(portal, reviews, skills, versions, audits,
                 namespaces, NamespaceAccessTestSupport.manual(members),
                 new ReviewPermissionChecker(), rbac, em,
