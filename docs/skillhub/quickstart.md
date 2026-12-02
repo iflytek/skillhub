@@ -1,6 +1,10 @@
 # 快速开始：安装并使用技能
 
-本页从已有可访问的注册中心开始，完成单个技能的安装、Agent 发现及首次使用检查。不涉及部署注册中心或发布技能。流程终点是 Agent 能读取技能并完成一次具体任务，而不只是 CLI 返回安装成功。
+在 Codex 将要打开的项目根目录操作。准备好 Node.js 18 或更高版本和 npm，公共技能可直接从默认注册中心安装。
+
+1. 运行 `npm install -g @astron-team/skillhub` 安装 CLI，再用 `skillhub search pdf` 查找 PDF 技能。
+2. 从结果中复制技能坐标，用它替换下方命令中的 `@team/example-skill`：`skillhub install @team/example-skill --scope project --agent codex`。
+3. 用 Codex 打开同一项目，按技能说明提供一份示例文件，点名调用该技能并检查输出。
 
 ![选择注册中心、安装文件、确认发现与验收执行的顺序](/diagrams/first-install-flow.svg)
 
