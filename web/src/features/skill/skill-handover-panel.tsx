@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '@tanstack/react-router'
 import { UserRound } from 'lucide-react'
 import {
   useAcceptHandover,
@@ -81,24 +82,26 @@ export function SkillHandoverPanel({
       </div>
 
       {request ? (
-        <div className="space-y-2 text-sm">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-muted-foreground">
-              {t(`handover.kind.${request.kind ?? 'VOLUNTARY'}`)}
-            </span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass(request.status)}`}>
-              {t(`handover.status.${request.status ?? 'PENDING'}`)}
-            </span>
+        <div className="space-y-3 text-sm">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-muted-foreground">
+                {t(`handover.kind.${request.kind ?? 'VOLUNTARY'}`)}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass(request.status)}`}>
+                {t(`handover.status.${request.status ?? 'PENDING'}`)}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>{t('handover.fromLabel', { name: request.initiatedByName ?? request.initiatedBy ?? '—' })}</span>
+              <span aria-hidden="true">→</span>
+              <span>{t('handover.toLabel', { name: request.toUserDisplayName ?? request.toUserId ?? '—' })}</span>
+            </div>
+            {request.reason && <p className="text-muted-foreground">{request.reason}</p>}
+            {request.expiresAt && request.status === 'PENDING' && (
+              <p className="text-xs text-muted-foreground">{t('handover.expiresAt', { date: formatLocalDateTime(request.expiresAt, i18n.language) })}</p>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span>{t('handover.fromLabel', { name: request.initiatedByName ?? request.initiatedBy ?? '—' })}</span>
-            <span aria-hidden="true">→</span>
-            <span>{t('handover.toLabel', { name: request.toUserDisplayName ?? request.toUserId ?? '—' })}</span>
-          </div>
-          {request.reason && <p className="text-muted-foreground">{request.reason}</p>}
-          {request.expiresAt && request.status === 'PENDING' && (
-            <p className="text-xs text-muted-foreground">{t('handover.expiresAt', { date: formatLocalDateTime(request.expiresAt, i18n.language) })}</p>
-          )}
           <div className="flex flex-wrap gap-2 pt-1">
             {request.canDecide && (
               <>
@@ -116,6 +119,9 @@ export function SkillHandoverPanel({
               </Button>
             )}
           </div>
+          <Link to="/dashboard/handover" data-analytics-id="skill.handover.viewAllRequests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
+            {t('handover.viewAllRequests')}
+          </Link>
         </div>
       ) : (
         <>
@@ -125,6 +131,9 @@ export function SkillHandoverPanel({
               {t('handover.startAction')}
             </Button>
           </div>
+          <Link to="/dashboard/handover" data-analytics-id="skill.handover.viewAllRequests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
+            {t('handover.viewAllRequests')}
+          </Link>
         </>
       )}
 

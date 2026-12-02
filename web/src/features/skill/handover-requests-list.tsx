@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '@tanstack/react-router'
 import { Check, X } from 'lucide-react'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { toast } from '@/shared/lib/toast'
@@ -28,6 +29,7 @@ export function HandoverRequestsList({ direction }: { direction: HandoverDirecti
   const received = useReceivedHandoverRequests({ page, size: PAGE_SIZE }, direction === 'received')
   const sent = useSentHandoverRequests({ page, size: PAGE_SIZE }, direction === 'sent')
   const active = direction === 'received' ? received : sent
+  const refetch = active.refetch
   const accept = useAcceptHandover()
   const reject = useRejectHandover()
   const cancel = useCancelHandover()
@@ -67,6 +69,17 @@ export function HandoverRequestsList({ direction }: { direction: HandoverDirecti
     return <div className="space-y-3">{Array.from({ length: 2 }).map((_, index) => <div key={index} className="h-20 animate-shimmer rounded-xl" />)}</div>
   }
 
+  if (active.isError) {
+    return (
+      <div className="rounded-xl border border-border/60 bg-card p-6 text-center space-y-3">
+        <p role="alert" className="text-sm text-destructive">{t('handover.requestsFailed')}</p>
+        <Button size="sm" variant="outline" data-analytics-id="handover.request.retry" disabled={active.isFetching} onClick={() => void refetch()}>
+          {t('handover.retry')}
+        </Button>
+      </div>
+    )
+  }
+
   if (items.length === 0) {
     return <EmptyState title={t(`handover.empty.${direction}Title`)} description={t(`handover.empty.${direction}Description`)} />
   }
@@ -84,8 +97,29 @@ export function HandoverRequestsList({ direction }: { direction: HandoverDirecti
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <p className="truncate text-sm font-medium">{item.skillName ?? coordinate}</p>
-                <p className="truncate font-mono text-xs text-muted-foreground">{coordinate}</p>
+                {/* Skill name and coordinate link straight to the detail page: the recipient reads
+                    the full skill context before deciding, without hunting for it. */}
+                {coordinate ? (
+                  <Link
+                    to="/space/$namespace/$slug"
+                    params={{ namespace: item.namespaceSlug!, slug: item.skillSlug! }}
+                    data-analytics-id="handover.request.openSkill"
+                    className="block truncate text-sm font-medium text-foreground hover:underline"
+                  >
+                    {item.skillName ?? coordinate}
+                  </Link>
+                ) : (
+                  <p className="truncate text-sm font-medium">{item.skillName ?? coordinate}</p>
+                )}
+                {coordinate && (
+                  <Link
+                    to="/space/$namespace/$slug"
+                    params={{ namespace: item.namespaceSlug!, slug: item.skillSlug! }}
+                    className="block truncate font-mono text-xs text-muted-foreground hover:underline"
+                  >
+                    {coordinate}
+                  </Link>
+                )}
                 {/* Direction and status, split so the reader never infers who handed to whom. */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   <span className="text-muted-foreground">
@@ -98,13 +132,18 @@ export function HandoverRequestsList({ direction }: { direction: HandoverDirecti
                   </span>
                 </div>
                 {item.reason && <p className="text-xs text-muted-foreground">{item.reason}</p>}
-                {item.globalCopyNamespace && item.globalCopySlug && (
-                  <p className="text-xs text-muted-foreground">{t('handover.globalCopyNote', { coordinate: `@${item.globalCopyNamespace}/${item.globalCopySlug}` })}</p>
-                )}
-                {item.skillStatus === 'ARCHIVED' && <p className="text-xs text-warning">{t('handover.archivedNote')}</p>}
-                {item.skillHidden && <p className="text-xs text-warning">{t('handover.hiddenNote')}</p>}
-                {item.expiresAt && item.status === 'PENDING' && (
-                  <p className="text-xs text-muted-foreground">{t('handover.expiresAt', { date: formatLocalDateTime(item.expiresAt, i18n.language) })}</p>
+                {/* Asset constraints grouped together so they scan as one block. */}
+                {(item.globalCopyNamespace || item.skillStatus === 'ARCHIVED' || item.skillHidden || (item.expiresAt && item.status === 'PENDING')) && (
+                  <div className="space-y-1 rounded-md bg-muted/50 px-2.5 py-1.5">
+                    {item.skillStatus === 'ARCHIVED' && <p className="text-xs text-warning">{t('handover.archivedNote')}</p>}
+                    {item.skillHidden && <p className="text-xs text-warning">{t('handover.hiddenNote')}</p>}
+                    {item.globalCopyNamespace && item.globalCopySlug && (
+                      <p className="text-xs text-muted-foreground">{t('handover.globalCopyNote', { coordinate: `@${item.globalCopyNamespace}/${item.globalCopySlug}` })}</p>
+                    )}
+                    {item.expiresAt && item.status === 'PENDING' && (
+                      <p className="text-xs text-muted-foreground">{t('handover.expiresAt', { date: formatLocalDateTime(item.expiresAt, i18n.language) })}</p>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">

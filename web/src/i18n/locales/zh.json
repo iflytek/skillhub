@@ -4953,6 +4953,11 @@
     "rejectNotePlaceholder": "告诉发起人为什么拒绝…",
     "confirmCancelTitle": "取消交接请求",
     "confirmCancelIntro": "取消后，{{skill}} 的交接请求将结束，对方不会再看到待处理请求。",
-    "confirmCancel": "取消请求"
+    "confirmCancel": "取消请求",
+    "retry": "重试",
+    "requestsFailed": "无法加载交接请求。",
+    "unavailablePending": "该技能已有待处理的交接请求。",
+    "unavailableNoPermission": "你当前无法为该技能发起交接。",
+    "viewAllRequests": "查看全部交接请求"
   }
 }
