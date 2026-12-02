@@ -287,7 +287,7 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
             <div className="skillhub-installed-badges">{installedCardBadges(items, results, verified, t).filter(badge => badge.kind !== 'local-import').map(badge => <Badge key={badge.label} variant={badge.tone}>{badge.label}</Badge>)}</div>
             <div className="skillhub-installed-footer"><InstalledCardMetadata items={items} compact />
               <div className="skillhub-installed-actions astron-sh-card-actions">
-                {usable ? actions(items, t('skillhub.install.useSkill')) : <Button size="sm" variant="outline" onClick={event => {
+                {usable ? actions(items, t('skillhub.catalog.use')) : <Button size="sm" variant="outline" onClick={event => {
                   listScroll.current = scrollContainer.current?.scrollTop ?? 0;
                   triggerKey.current = key; trigger.current = event.currentTarget; setSelected(identity);
                 }}>{t('skillhub.install.viewDetails')}</Button>}

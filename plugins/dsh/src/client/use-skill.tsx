@@ -47,7 +47,7 @@ export interface SkillUseCapture {
   dispose?(): void;
 }
 export interface SkillUseEnvironment {
-  t: Translate;
+  t?: Translate;
   capture(sessionId: string, actions: SkillInputActions): SkillUseCapture;
   revision(): Promise<string>;
   prepare(sessionId: string, revision: string, itemKey: string, signal: AbortSignal): Promise<RemoteResult<SkillUsePreparation>>;

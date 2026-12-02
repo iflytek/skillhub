@@ -1,5 +1,3 @@
-import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
-
 export function skillInitial(name?: string | null, slug?: string | null): string {
   return Array.from(name?.trim() || slug?.trim() || '?')[0]!.toUpperCase();
 }
