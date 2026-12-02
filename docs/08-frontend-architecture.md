@@ -30,9 +30,9 @@
 | 搜索页 | `/search` | 关键词搜索 + 过滤 + 排序 |
 | 技能套件市场 | `/suites` | 浏览和搜索已发布的技能套件 |
 | 技能套件详情 | `/suite/{namespace}/{slug}` | 套件说明、成员技能和安装计划 |
-| 命名空间主页 | `/@{namespace}` | 空间介绍 + 技能列表 |
-| 技能详情页 | `/@{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载 |
-| 版本历史 | `/@{namespace}/{slug}/versions` | 版本列表 + changelog |
+| 命名空间主页 | `/space/{namespace}` | 空间介绍 + 技能列表 |
+| 技能详情页 | `/space/{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载 |
+| 版本历史 | `/space/{namespace}/{slug}/versions` | 版本列表 + changelog |
 
 门户区对符合读取条件的 PUBLIC 技能开放匿名浏览；PUBLIC 本身不保证可下载。隐藏及可见性检查、下载时容器须为 ACTIVE、目标版本的发布和可安装门禁仍然生效，归档技能的元数据可读不代表可下载。
 
