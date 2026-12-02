@@ -18,6 +18,8 @@ public class SkillMetadataParser {
     private static final int MAX_YAML_ALIASES = 20;
     private static final int MAX_YAML_NESTING_DEPTH = 20;
     private static final int MAX_YAML_CODE_POINTS = 200_000;
+    /** Finite upper bound for the configurable overview limit. */
+    public static final int MAX_OVERVIEW_LENGTH_CEILING = 200_000;
     private final int maxOverviewLength;
 
     public SkillMetadataParser() {
@@ -25,6 +27,11 @@ public class SkillMetadataParser {
     }
 
     public SkillMetadataParser(int maxOverviewLength) {
+        if (maxOverviewLength < 1 || maxOverviewLength > MAX_OVERVIEW_LENGTH_CEILING) {
+            throw new IllegalArgumentException(
+                    "maxOverviewLength must be between 1 and " + MAX_OVERVIEW_LENGTH_CEILING
+                            + ", got " + maxOverviewLength);
+        }
         this.maxOverviewLength = maxOverviewLength;
     }
 

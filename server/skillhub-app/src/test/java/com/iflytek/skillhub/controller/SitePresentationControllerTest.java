@@ -66,6 +66,7 @@ class SitePresentationControllerTest {
                 .andExpect(jsonPath("$.data.settings.heroTitle").doesNotExist())
                 .andExpect(jsonPath("$.data.settings.showPopular").doesNotExist())
                 .andExpect(jsonPath("$.data.version").value(0))
+                .andExpect(jsonPath("$.data.overviewMaxLength").value(20000))
                 .andExpect(jsonPath("$.data.updatedBy").doesNotExist())
                 .andExpect(jsonPath("$.data.settingKey").doesNotExist());
     }

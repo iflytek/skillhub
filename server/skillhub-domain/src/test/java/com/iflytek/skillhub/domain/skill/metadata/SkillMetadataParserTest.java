@@ -353,4 +353,25 @@ class SkillMetadataParserTest {
         );
         assertEquals("error.skill.metadata.frontmatter.missingEnd", exception.messageCode());
     }
+
+    @Test
+    void configurableOverviewLimitAppliesAndConstructorRejectsOutOfRange() {
+        assertThrows(DomainBadRequestException.class,
+                () -> parser.parse(skillMdWithOverview("x".repeat(20_001))));
+        assertNotNull(parser.parse(skillMdWithOverview("x".repeat(20_000))));
+
+        SkillMetadataParser raised = new SkillMetadataParser(50_000);
+        assertNotNull(raised.parse(skillMdWithOverview("x".repeat(30_000))));
+        DomainBadRequestException tooLong = assertThrows(DomainBadRequestException.class,
+                () -> raised.parse(skillMdWithOverview("x".repeat(50_001))));
+        assertEquals("error.skill.metadata.overview.tooLong", tooLong.messageCode());
+
+        assertThrows(IllegalArgumentException.class, () -> new SkillMetadataParser(0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SkillMetadataParser(SkillMetadataParser.MAX_OVERVIEW_LENGTH_CEILING + 1));
+    }
+
+    private static String skillMdWithOverview(String overview) {
+        return "---\nname: my-skill\ndescription: Original\nmetadata:\n  overview: '" + overview + "'\n---\nBody";
+    }
 }
