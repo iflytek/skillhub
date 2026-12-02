@@ -29,7 +29,7 @@ class FeishuDirectoryMigrationTest {
     void preservesScimAndScopesFeishuSourcesAndRunHistory() {
         var dataSource = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        migrate(dataSource, "134");
+        migrate(dataSource, "135");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('directory-admin', 'Directory admin')");
         jdbc.update("""
@@ -47,7 +47,7 @@ class FeishuDirectoryMigrationTest {
                 VALUES ('scim-group', 'org-a', 'scim-a', 'legacy-group', 'Legacy group', now(), now())
                 """);
 
-        migrate(dataSource, "135");
+        migrate(dataSource, "136");
 
         assertThat(jdbc.queryForMap("""
                 SELECT protocol, status, secret_hash, token_hint, secret_version

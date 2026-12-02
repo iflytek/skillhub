@@ -126,13 +126,13 @@ class MySkillManagementPostgresTest {
         entities.flush();
 
         var pageable = org.springframework.data.domain.PageRequest.of(0, 10);
-        var listed = query.findOwnedReadableSkills("owner", pageable);
+        var listed = readable("owner", pageable);
         assertThat(listed.getContent()).containsExactly(plain);
 
         // Once the item is no longer pending, the restriction ends and the Skill lists again.
         item.markSkippedChanged(java.time.Instant.now());
         entities.flush();
-        assertThat(query.findOwnedReadableSkills("owner", pageable).getContent())
+        assertThat(readable("owner", pageable).getContent())
                 .containsExactlyInAnyOrder(restricted, plain);
     }
 

@@ -3,8 +3,11 @@ package com.iflytek.skillhub.repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.domain.governance.GovernanceNotificationService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.review.ReviewPermissionChecker;
 import com.iflytek.skillhub.domain.review.ReviewService;
 import com.iflytek.skillhub.domain.review.ReviewTask;
@@ -40,6 +43,7 @@ import com.iflytek.skillhub.infra.jpa.SkillVersionJpaRepository;
 import com.iflytek.skillhub.infra.jpa.UserAccountJpaRepository;
 import com.iflytek.skillhub.infra.jpa.UserNotificationJpaRepository;
 import com.iflytek.skillhub.support.PostgresTestImage;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,6 +95,7 @@ import static org.mockito.Mockito.mock;
         com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
         JpaSkillOwnershipConversionRepositoryAdapter.class,
         com.iflytek.skillhub.domain.audit.AuditLogService.class,
+        ReviewAutoPublicationHandoff.class,
         SkillHandoverReviewConcurrencyPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SkillHandoverReviewConcurrencyPostgresTest {
@@ -127,7 +132,10 @@ class SkillHandoverReviewConcurrencyPostgresTest {
             return mock(SkillGovernanceService.class);
         }
 
-
+        @Bean
+        NamespaceAccessService namespaceAccessService(NamespaceMemberRepository members) {
+            return NamespaceAccessTestSupport.manual(members);
+        }
     }
 
     @Autowired private SkillHandoverService handover;

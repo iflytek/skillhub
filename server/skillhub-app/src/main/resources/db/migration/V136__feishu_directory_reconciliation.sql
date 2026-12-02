@@ -1,4 +1,4 @@
--- V135: SCIM connections retain their bearer credentials. Feishu connections own directory
+-- V136: SCIM connections retain their bearer credentials. Feishu connections own directory
 -- facts but use an application credential supplied outside this database.
 ALTER TABLE directory_connection
     DROP CONSTRAINT ck_directory_connection_protocol,

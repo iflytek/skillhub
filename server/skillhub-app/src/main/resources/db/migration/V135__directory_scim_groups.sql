@@ -1,4 +1,4 @@
--- V136: Directory groups retain their source-owned membership facts.
+-- V135: Directory groups retain their source-owned membership facts.
 CREATE TABLE directory_group (
     id VARCHAR(64) PRIMARY KEY,
     organization_id VARCHAR(64) NOT NULL,
