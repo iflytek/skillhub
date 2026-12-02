@@ -109,6 +109,7 @@ class SkillPublishServiceTest {
                 CLOCK
         );
         lenient().when(securityScanService.isEnabled()).thenReturn(true);
+        lenient().when(skillMetadataParser.getMaxOverviewLength()).thenReturn(20_000);
         lenient().when(skillVersionRepository.findBySkillIdAndStatus(anyLong(), eq(SkillVersionStatus.PENDING_REVIEW)))
                 .thenReturn(List.of());
         lenient().when(reviewTaskRepository.save(any(ReviewTask.class))).thenAnswer(invocation -> invocation.getArgument(0));

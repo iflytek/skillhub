@@ -15,7 +15,7 @@ class SkillMetadataParserTest {
     void packageOverviewDoesNotIncludeOverridesOrBodyFallback() {
         SkillMetadata declared = parser.parse("---\nname: my-skill\ndescription: Original\nmetadata:\n  overview: '  Package overview  '\n---\nBody");
         assertEquals("Package overview", declared.packageOverview());
-        assertEquals("Package overview", declared.withPresentation(null, "Web overview", null).packageOverview());
+        assertEquals("Package overview", declared.withPresentation(null, "Web overview", null, 20000).packageOverview());
         for (Map<String, Object> frontmatter : java.util.List.of(Map.<String, Object>of(),
                 Map.<String, Object>of("metadata", Map.of("overview", "   ")),
                 Map.<String, Object>of("metadata", Map.of("overview", 123)),
@@ -34,21 +34,21 @@ class SkillMetadataParserTest {
         assertEquals("Package overview", source.overview());
         assertNull(source.shortDescriptionOverride());
         assertNull(source.overviewOverride());
-        assertEquals("Original", source.withPresentation(null, null, null).description());
-        SkillMetadata reset = source.withPresentation("Web short", "Web overview", null)
-                .withPresentation(null, null, null);
+        assertEquals("Original", source.withPresentation(null, null, null, 20000).description());
+        SkillMetadata reset = source.withPresentation("Web short", "Web overview", null, 20000)
+                .withPresentation(null, null, null, 20000);
         assertNull(reset.shortDescriptionOverride());
         assertNull(reset.overviewOverride());
         assertEquals("Package short", reset.shortDescription());
         assertEquals("Package overview", reset.overview());
-        SkillMetadata custom = source.withPresentation("  Web short  ", "  # Web overview  ", null);
+        SkillMetadata custom = source.withPresentation("  Web short  ", "  # Web overview  ", null, 20000);
         assertEquals("Web short", custom.shortDescription());
         assertEquals("# Web overview", custom.overview());
         assertEquals(source.frontmatter(), custom.frontmatter());
         assertThrows(DomainBadRequestException.class,
-                () -> source.withPresentation("x".repeat(201), null, null));
+                () -> source.withPresentation("x".repeat(201), null, null, 20000));
         assertThrows(DomainBadRequestException.class,
-                () -> source.withPresentation(null, "x".repeat(20001), null));
+                () -> source.withPresentation(null, "x".repeat(20001), null, 20000));
     }
 
 
@@ -352,5 +352,26 @@ class SkillMetadataParserTest {
             () -> parser.parse(content)
         );
         assertEquals("error.skill.metadata.frontmatter.missingEnd", exception.messageCode());
+    }
+
+    @Test
+    void configurableOverviewLimitAppliesAndConstructorRejectsOutOfRange() {
+        assertThrows(DomainBadRequestException.class,
+                () -> parser.parse(skillMdWithOverview("x".repeat(20_001))));
+        assertNotNull(parser.parse(skillMdWithOverview("x".repeat(20_000))));
+
+        SkillMetadataParser raised = new SkillMetadataParser(50_000);
+        assertNotNull(raised.parse(skillMdWithOverview("x".repeat(30_000))));
+        DomainBadRequestException tooLong = assertThrows(DomainBadRequestException.class,
+                () -> raised.parse(skillMdWithOverview("x".repeat(50_001))));
+        assertEquals("error.skill.metadata.overview.tooLong", tooLong.messageCode());
+
+        assertThrows(IllegalArgumentException.class, () -> new SkillMetadataParser(0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SkillMetadataParser(SkillMetadataParser.MAX_OVERVIEW_LENGTH_CEILING + 1));
+    }
+
+    private static String skillMdWithOverview(String overview) {
+        return "---\nname: my-skill\ndescription: Original\nmetadata:\n  overview: '" + overview + "'\n---\nBody";
     }
 }
