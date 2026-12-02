@@ -49,8 +49,6 @@
   - 用于“浏览器自动带上 SSO Cookie，后端读取请求并向 SSO 校验”的模式
 - `PlatformSessionService`
   - 用于统一建立 SkillHub Web Session
-- `LogoutPropagationHandler`
-  - 用于未来低优先级登出联动
 
 关键代码位置：
 
