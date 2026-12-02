@@ -12,7 +12,7 @@ export function installedCardVersions(items: Item[], t: Translate = zhT) {
   }
   const versions = [...new Set(items.map(item => item.version))];
   return { label: versions.length === 1 ? `v${versions[0]}` : `${t('skillhub.install.multipleVersions')} · ${versions.map(version => `v${version}`).join(' / ')}`,
-    title: items.map(item => `${item.scope === 'user' ? t('skillhub.install.allProjects') : t('skillhub.install.thisProjectOnly')} · v${item.version}`).join('; ') };
+    title: items.map(item => `${item.scope === 'user' ? t('skillhub.install.allProjects') : t('skillhub.install.thisProjectOnly')} · v${item.version}`).join('；') };
 }
 export function InstalledCardMetadata({ items, compact = false }: { items: Item[]; compact?: boolean }) {
   const t = useT();

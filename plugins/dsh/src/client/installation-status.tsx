@@ -31,7 +31,7 @@ export function InstallationStatus({ installation, pending = false, snapshot = f
         partial ? t('skillhub.install.partialRecordsUnreadable') : '',
         !installation.records.length && !partial ? t('skillhub.install.noSourceRecordNote') : '',
         snapshot ? t('skillhub.install.snapshotStatus', { date: readableDate(installation.checkedAt, true) }) : t('skillhub.install.filePresentNotEnabled'),
-      ].filter(Boolean).join('; ');
+      ].filter(Boolean).join('；');
   return <span className="astron-sh-installation-status" role="status" data-multiple={present.length > 1 || undefined} data-tone={pending || !installation ? 'neutral' : abnormal.length ? 'warning' : present.length && !hasDisabled ? 'success' : 'neutral'}
     aria-label={`${label}。${detail}`} title={detail}>{present.length > 1 && !pending ? <>{present.map((record, index) => <span className="astron-sh-location-summary" key={index}>{scopeLabel[record.scope]} · v{record.version} · {record.installationState === 'disabled' ? t('skillhub.install.disabled') : t('skillhub.install.enabled')}</span>)}{(abnormal.length > 0 || partial) && <span className="astron-sh-location-summary">{[abnormal.length > 0 ? t('skillhub.install.partiallyAbnormal') : '', partial ? t('skillhub.install.partiallyUnknown') : ''].filter(Boolean).join(' · ')}</span>}</> : label}</span>;
 }

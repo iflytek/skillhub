@@ -187,7 +187,7 @@ export const zh: Record<string, string> = {
   'skillhub.mgmt.operationDetails': '操作详情',
   'skillhub.mgmt.viewCallDetails': '查看调用详情',
   'skillhub.mgmt.availabilityDisabledWithCache': '此安装已停用，但当前会话仍有缓存记录。',
-  'skillhub.mgmt.availabilityDisabled': '此安装已停用。',
+  'skillhub.mgmt.availabilityDisabled': '该安装已停用。',
   'skillhub.mgmt.userInvocation': '用户调用{state}',
   'skillhub.mgmt.modelInvocation': '模型调用{state}',
   'skillhub.mgmt.allowed': '允许',

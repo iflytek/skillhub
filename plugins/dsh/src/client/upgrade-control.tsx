@@ -238,5 +238,5 @@ export function UpgradeConfirmationSummary({ item, plan, targetVersion }: {
   const t = useT();
   return <><div className="astron-sh-removal-identity"><SkillAvatar namespace={item.namespace} slug={item.slug} /><div><strong>{item.slug}</strong><p>@{item.namespace}/{item.slug}</p></div></div>
     <div className="astron-sh-upgrade-versions"><span>v{plan?.currentVersion ?? item.version}</span><span aria-label={t('skillhub.ui.upgradeTo')}>→</span><strong>{plan?.candidateVersion || targetVersion ? `v${plan?.candidateVersion ?? targetVersion}` : t('skillhub.ui.checkingNewVersion')}</strong></div>
-    <p className="astron-sh-removal-impact">{plan?.targets.length ? t('skillhub.ui.updateScope', { scopes: plan.targets.map(target => target.scope === 'user' ? t('skillhub.ui.allProjectsCurrentUser') : t('skillhub.ui.thisProjectOnly')).join(', ') }) : t('skillhub.ui.verifyFilesBeforeUpdate')}</p></>;
+    <p className="astron-sh-removal-impact">{plan?.targets.length ? t('skillhub.ui.updateScope', { scopes: plan.targets.map(target => target.scope === 'user' ? t('skillhub.ui.allProjectsCurrentUser') : t('skillhub.ui.thisProjectOnly')).join('、') }) : t('skillhub.ui.verifyFilesBeforeUpdate')}</p></>;
 }

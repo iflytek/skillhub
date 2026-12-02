@@ -9,11 +9,7 @@ export function skillTone(identity: string): number {
   return hash % 6;
 }
 export function formatCount(value: number): string {
-  if (value >= 10000) {
-    try { return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value); }
-    catch { /* Fall back to the grouped default below. */ }
-  }
-  return value.toLocaleString();
+  return value >= 10000 ? `${(value / 10000).toFixed(1)}万` : value.toLocaleString('zh-CN');
 }
 export function validCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -22,10 +18,10 @@ export function validRating(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 5;
 }
 
-export function readableDate(value?: string | null, includeTime = false, t?: Translate): string {
-  if (!value) return t?.('skillhub.ui.unknownDate') ?? 'Unknown date';
+export function readableDate(value?: string | null, includeTime = false): string {
+  if (!value) return '日期未知';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? (t?.('skillhub.ui.unknownDate') ?? 'Unknown date') : new Intl.DateTimeFormat(undefined, {
+  return Number.isNaN(date.getTime()) ? '日期未知' : new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric', month: 'long', day: 'numeric',
     ...(includeTime ? { hour: '2-digit', minute: '2-digit' } as const : {}),
   }).format(date);

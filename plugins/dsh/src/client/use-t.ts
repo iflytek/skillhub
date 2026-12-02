@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 /**
  * Module-scoped translator seat for the SkillHub DSH plugin.
@@ -33,7 +34,6 @@ function getSnapshot(): number {
 }
 
 export function useT(): Translate {
-  useSyncExternalStore(subscribe, getSnapshot);
-  if (!translator) throw new Error('SkillHub translator not initialized');
-  return translator;
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return translator ?? zhT;
 }

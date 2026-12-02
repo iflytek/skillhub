@@ -90,7 +90,7 @@ export class SkillUseController {
   private pendingFocus: { sessionId: string; capture: SkillUseCapture } | undefined;
   private disposed = false;
   private inFlight = new Set<AbortController>();
-  private get t(): Translate { return this.environment.t; }
+  private get t(): Translate { return this.environment.t ?? zhT; }
   constructor(private environment: SkillUseEnvironment) {}
   readonly casePanel = () => this.panel;
   readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
