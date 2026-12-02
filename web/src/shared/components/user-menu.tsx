@@ -14,6 +14,7 @@ interface User {
   platformRoles?: string[]
   oauthProvider?: string
   canChangePassword?: boolean
+  skillHandoverEnabled?: boolean
 }
 
 interface UserMenuProps {
@@ -155,6 +156,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
             <Link data-analytics-id="navigation.owned.skills" to="/dashboard/skills" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySkills')}
             </Link>
+            {user.skillHandoverEnabled === true ? (
+              <Link data-analytics-id="navigation.handover.open" to="/dashboard/handover" className={menuItemClassName} onClick={closeMenu}>
+                {t('handover.requestsTitle')}
+              </Link>
+            ) : null}
             <Link data-analytics-id="navigation.owned.suites" to="/dashboard/suites" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySuites')}
             </Link>

@@ -10,12 +10,16 @@ import com.iflytek.skillhub.controller.support.ZipPackageExtractor;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotImplementedException;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillVersion;
+import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
 import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
 import com.iflytek.skillhub.domain.social.SkillStarService;
 import com.iflytek.skillhub.compat.dto.ClawHubSkillListResponse;
+import com.iflytek.skillhub.compat.dto.ClawHubSkillResponse;
 import com.iflytek.skillhub.dto.SkillLabelDto;
 import com.iflytek.skillhub.dto.SkillSummaryResponse;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
@@ -151,6 +155,66 @@ class ClawHubCompatAppServiceTest {
         assertThat(response.items().get(0).labels())
                 .extracting(SkillLabelDto::slug)
                 .containsExactly("automation");
+    }
+
+    @Test
+    void deleteSkill_throwsNotImplemented() {
+        assertThatThrownBy(service::deleteSkill)
+                .isInstanceOf(DomainNotImplementedException.class)
+                .hasMessage("compat.delete.notImplemented");
+    }
+
+    @Test
+    void undeleteSkill_throwsNotImplemented() {
+        assertThatThrownBy(service::undeleteSkill)
+                .isInstanceOf(DomainNotImplementedException.class)
+                .hasMessage("compat.undelete.notImplemented");
+    }
+
+    @Test
+    void getSkill_derivesModerationVerdictFromVersionStatus() {
+        Skill skill = mock(Skill.class);
+        when(skill.getId()).thenReturn(1L);
+        when(skill.getDisplayName()).thenReturn("Demo Skill");
+        when(skill.getSummary()).thenReturn("A demo");
+
+        SkillVersion version = mock(SkillVersion.class);
+        when(version.getVersion()).thenReturn("1.0.0");
+        when(version.getChangelog()).thenReturn("");
+        when(version.getStatus()).thenReturn(SkillVersionStatus.SCAN_FAILED);
+
+        Namespace namespace = mock(Namespace.class);
+        when(compatSkillLookupService.resolveVisible("team-a", "my-skill", "user-1", Map.of()))
+                .thenReturn(new CompatSkillLookupService.CompatSkillContext(namespace, skill, Optional.of(version)));
+
+        ClawHubSkillResponse response = service.getSkill("team-a--my-skill", "user-1");
+
+        assertThat(response.moderation().verdict()).isEqualTo("blocked");
+        assertThat(response.moderation().isMalwareBlocked()).isTrue();
+        assertThat(response.moderation().reasonCodes()).containsExactly("scan_failed");
+    }
+
+    @Test
+    void getSkill_reportsCleanForPublishedVersion() {
+        Skill skill = mock(Skill.class);
+        when(skill.getId()).thenReturn(1L);
+        when(skill.getDisplayName()).thenReturn("Demo Skill");
+        when(skill.getSummary()).thenReturn("A demo");
+
+        SkillVersion version = mock(SkillVersion.class);
+        when(version.getVersion()).thenReturn("1.0.0");
+        when(version.getChangelog()).thenReturn("");
+        when(version.getStatus()).thenReturn(SkillVersionStatus.PUBLISHED);
+
+        Namespace namespace = mock(Namespace.class);
+        when(compatSkillLookupService.resolveVisible("team-a", "my-skill", "user-1", Map.of()))
+                .thenReturn(new CompatSkillLookupService.CompatSkillContext(namespace, skill, Optional.of(version)));
+
+        ClawHubSkillResponse response = service.getSkill("team-a--my-skill", "user-1");
+
+        assertThat(response.moderation().verdict()).isEqualTo("clean");
+        assertThat(response.moderation().isSuspicious()).isFalse();
+        assertThat(response.moderation().isMalwareBlocked()).isFalse();
     }
 
     private static SkillSummaryResponse summary(Long id) {

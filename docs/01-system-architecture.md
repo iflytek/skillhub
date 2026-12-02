@@ -145,7 +145,7 @@ skillhub/
 单机运行时统一入口：
 - `http://localhost/` → Web 容器（Nginx）
 - `http://localhost/api/*` → Web 容器反向代理到 Spring Boot
-- `http://localhost:8080/actuator/health` → 后端健康检查
+- `http://localhost:8080/api/v1/health` → 后端健康检查
 
 单机运行时默认使用 `docker` profile：
 - `docker` 负责容器运行时初始化，例如首个管理员账户

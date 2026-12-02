@@ -39,12 +39,15 @@ class NamespacePortalCommandAppServiceTest {
     private final NamespaceGovernanceService namespaceGovernanceService = mock(NamespaceGovernanceService.class);
     private final NamespaceMemberService namespaceMemberService = mock(NamespaceMemberService.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+    private final com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService =
+            mock(com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class);
     private final NamespacePortalCommandAppService service = new NamespacePortalCommandAppService(
             namespaceService,
             namespaceRepository,
             namespaceGovernanceService,
             namespaceMemberService,
-            userAccountRepository
+            userAccountRepository,
+            conversionService
     );
 
     @Test

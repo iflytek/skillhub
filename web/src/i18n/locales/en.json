@@ -2743,7 +2743,23 @@
     "batchResultUnknownError": "Unknown error",
     "batchDone": "Done",
     "batchBack": "Back",
-    "cancelRole": "Cancel role change"
+    "cancelRole": "Cancel role change",
+    "removeImpactOwned": "{{count}} Skill(s) they own become namespace-owned with no maintainer.",
+    "removeImpactMaintained": "{{count}} Skill(s) they maintain lose their maintainer.",
+    "removeImpactAccess": "Access ends as soon as the removal commits; public content stays public.",
+    "remediationTitle": "Ownership needs attention",
+    "remediationHint": "These Skills are still owned by someone who is no longer a member. Converting makes them namespace-owned with no maintainer and records the operator and reason.",
+    "remediationEmpty": "Nothing needs attention.",
+    "remediationLoading": "Loading…",
+    "remediationConvert": "Convert to namespace-owned",
+    "remediationNoOwner": "no owner",
+    "remediationSuccessTitle": "Converted",
+    "remediationSuccessDescription": "The Skill is now namespace-owned with no maintainer.",
+    "remediationErrorTitle": "Conversion failed",
+    "noMaintainerTitle": "Skills without a maintainer",
+    "noMaintainerHint": "These Skills are namespace-owned and nobody maintains them. Assign a maintainer through handover before work continues.",
+    "noMaintainerEmpty": "No Skill is missing a maintainer.",
+    "noMaintainerLoading": "Loading…"
   },
   "namespaceEdit": {
     "editButton": "Edit",
@@ -3637,7 +3653,9 @@
       "promotion": "Promotion Notifications",
       "promotionDesc": "Notify on promotion request, approval, or rejection",
       "report": "Report Notifications",
-      "reportDesc": "Notify on report submission or resolution"
+      "reportDesc": "Notify on report submission or resolution",
+      "ownership": "Handover Notifications",
+      "ownershipDesc": "Notify when a skill handover is requested or decided"
     }
   },
   "adminNamespaces": {
@@ -4400,6 +4418,30 @@
       "title": "Skill published",
       "description": "{{skillName}}{{versionSuffix}} was published."
     },
+    "SKILL_HANDOVER_REQUESTED": {
+      "title": "Skill handover requested",
+      "description": "{{skillName}} has a pending handover request."
+    },
+    "SKILL_HANDOVER_ACCEPTED": {
+      "title": "Skill handover accepted",
+      "description": "The handover of {{skillName}} was accepted."
+    },
+    "SKILL_HANDOVER_REJECTED": {
+      "title": "Skill handover rejected",
+      "description": "The handover of {{skillName}} was rejected."
+    },
+    "SKILL_HANDOVER_CANCELLED": {
+      "title": "Skill handover cancelled",
+      "description": "The handover of {{skillName}} was cancelled."
+    },
+    "SKILL_HANDOVER_EXPIRED": {
+      "title": "Skill handover expired",
+      "description": "The handover of {{skillName}} expired."
+    },
+    "SKILL_HANDOVER_INVALIDATED": {
+      "title": "Skill handover invalidated",
+      "description": "The handover of {{skillName}} is no longer valid."
+    },
     "SUBSCRIPTION_NEW_VERSION": {
       "title": "Subscribed skill updated",
       "description": "{{skillName}}{{versionSuffix}} published a new version."
@@ -4998,5 +5040,70 @@
     "selectPassed": "Select scan-passed members on this page",
     "restoreFailed": "Previous selections could not be restored. Retry or select again.",
     "reselect": "Select again"
+  },
+  "handover": {
+    "kind": {
+      "VOLUNTARY": "Hand over to another member",
+      "RECOVERY": "Recover a departed owner's skill",
+      "GOVERNANCE": "Reassign a namespace skill"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired",
+      "INVALIDATED": "Invalidated"
+    },
+    "title": "Handover",
+    "dialogDescription": "Choose who takes responsibility for {{skill}}. They must accept before anything changes.",
+    "recipientLabel": "New maintainer",
+    "recipientPlaceholder": "Search active members",
+    "recipientsLoading": "Loading members…",
+    "recipientsFailed": "Could not load members. Please try again.",
+    "recipientsEmpty": "No eligible members match your search.",
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Why is this handover needed?",
+    "optional": "optional",
+    "acceptanceNote": "The skill keeps its identity, versions and statistics. Only responsibility changes, and only after the recipient accepts.",
+    "send": "Send request",
+    "sending": "Sending…",
+    "requestSentTitle": "Handover requested",
+    "requestSentDescription": "{{skill}} will change maintainer once the recipient accepts.",
+    "requestFailed": "Could not start the handover.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "cancel": "Cancel request",
+    "acceptSuccessTitle": "Handover accepted",
+    "acceptSuccessDescription": "You are now responsible for {{skill}}.",
+    "rejectSuccessTitle": "Handover rejected",
+    "rejectSuccessDescription": "The request for {{skill}} was rejected.",
+    "cancelSuccessTitle": "Handover cancelled",
+    "cancelSuccessDescription": "The request for {{skill}} was cancelled.",
+    "acceptFailedTitle": "Could not accept the handover",
+    "rejectFailedTitle": "Could not reject the handover",
+    "cancelFailedTitle": "Could not cancel the handover",
+    "metaLine": "{{kind}} · {{status}} · {{from}}",
+    "globalCopyNote": "Linked global copy: {{coordinate}}",
+    "archivedNote": "This skill is archived and stays archived.",
+    "hiddenNote": "This skill is hidden and stays hidden.",
+    "expiresAt": "Expires {{date}}",
+    "empty": {
+      "receivedTitle": "No handover requests",
+      "receivedDescription": "Requests for your skills appear here.",
+      "sentTitle": "No requests started",
+      "sentDescription": "Handovers you start appear here until they are decided."
+    },
+    "receivedTab": "Received",
+    "sentTab": "Sent",
+    "requestsTitle": "Handover requests",
+    "startAction": "Hand over",
+    "capabilitiesLoading": "Checking what you can do…",
+    "capabilitiesFailed": "Could not load handover options.",
+    "kindLabel": "Handover type",
+    "unavailable": "A handover is already pending, or you cannot start one for this skill right now.",
+    "requestsSubtitle": "Skills waiting for your decision, and handovers you started.",
+    "disabledSubtitle": "Skill handover is not enabled on this deployment.",
+    "detailHint": "Move responsibility for this skill to another member of its namespace."
   }
 }

@@ -20,6 +20,14 @@ public class SkillMetadataParser {
     private static final int MAX_YAML_CODE_POINTS = 200_000;
     /** Finite upper bound for the configurable overview limit. */
     public static final int MAX_OVERVIEW_LENGTH_CEILING = 200_000;
+    /**
+     * Allowed skill version charset, mirroring {@code docs/07-skill-protocol.md}
+     * and the suite bundle {@code PORTABLE_VERSION_PATTERN}. Intentionally not
+     * strict semver: {@code v19.1}, {@code 2.0} and generated {@code yyyyMMdd.HHmmss}
+     * versions are all valid.
+     */
+    static final java.util.regex.Pattern VERSION_PATTERN =
+            java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9._+-]{0,63}");
     private final int maxOverviewLength;
 
     public SkillMetadataParser() {
@@ -77,6 +85,9 @@ public class SkillMetadataParser {
         String version = extractOptionalField(frontmatter, "version");
         if (version == null) {
             version = extractNestedOptionalField(frontmatter, "metadata", "version");
+        }
+        if (version != null && !version.isBlank() && !VERSION_PATTERN.matcher(version).matches()) {
+            throw new DomainBadRequestException("error.skill.metadata.version.invalid", version);
         }
 
         validateDisplayName(frontmatter);

@@ -121,6 +121,7 @@ const dashboardRouteOptions = { silentFallback: true } satisfies LazyRouteOption
 
 const DashboardPage = createLazyRouteComponent(() => import('@/pages/dashboard'), 'DashboardPage', dashboardRouteOptions)
 const MySkillsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-skills'), 'MySkillsPage', dashboardRouteOptions)
+const HandoverRequestsPage = createLazyRouteComponent(() => import('@/pages/dashboard/handover-requests'), 'HandoverRequestsPage', dashboardRouteOptions)
 const PublishPage = createLazyRouteComponent(() => import('@/pages/dashboard/publish'), 'PublishPage', dashboardRouteOptions)
 const SuiteCreatePage = createLazyRouteComponent(
   () => import('@/pages/dashboard/suite-editor'),
@@ -446,6 +447,13 @@ const dashboardSkillsRoute = createRoute({
     filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
   }),
   component: MySkillsPage,
+})
+
+const dashboardHandoverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/handover',
+  beforeLoad: requireAuth,
+  component: HandoverRequestsPage,
 })
 
 const dashboardPublishRoute = createRoute({
@@ -894,6 +902,7 @@ const routeTree = rootRoute.addChildren([
   skillVersionCompareRoute,
   dashboardRoute,
   dashboardSkillsRoute,
+  dashboardHandoverRoute,
   dashboardPublishRoute,
   dashboardSuitesRoute,
   dashboardSuiteManagementRoute,

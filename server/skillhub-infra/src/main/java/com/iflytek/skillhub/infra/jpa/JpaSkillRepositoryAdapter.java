@@ -113,6 +113,11 @@ public class JpaSkillRepositoryAdapter implements SkillRepository {
     }
 
     @Override
+    public List<Skill> findBySourceSkillIdIn(List<Long> sourceSkillIds) {
+        return delegate.findBySourceSkillIdIn(sourceSkillIds);
+    }
+
+    @Override
     public List<Skill> findByNamespaceSlugAndSlug(String namespaceSlug, String slug) {
         return delegate.findByNamespaceSlugAndSlug(namespaceSlug, slug);
     }

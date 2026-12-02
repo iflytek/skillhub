@@ -150,6 +150,7 @@ public class PromotionService {
                     throw new DomainBadRequestException("promotion.duplicate_pending", sourceVersionId);
                 });
         PromotionRequest request = new PromotionRequest(sourceSkillId, sourceVersionId, targetNamespaceId, userId);
+        request.setOwnershipRevision(sourceSkill.getOwnershipRevision());
         promotionRequestRepository.findActiveInitialBySourceSkillId(sourceSkillId)
                 .ifPresent(initial -> {
                     Skill target = requireActiveTarget(initial, sourceSkill, targetNamespaceId);
@@ -191,7 +192,7 @@ public class PromotionService {
             throw new DomainForbiddenException("promotion.no_permission");
         }
 
-        Skill sourceSkill = skillRepository.findById(request.getSourceSkillId())
+        Skill sourceSkill = skillRepository.findLockedById(request.getSourceSkillId())
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", request.getSourceSkillId()));
         Map<Long, NamespaceRole> submitterNamespaceRoles = namespaceAccessService
                 .findRole(sourceSkill.getNamespaceId(), request.getSubmittedBy())
@@ -426,7 +427,10 @@ public class PromotionService {
                                          Set<String> platformRoles) {
         Skill source = skillRepository.findById(sourceSkillId)
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", sourceSkillId));
-        if (!permissionChecker.canSubmitPromotion(source, userId, userNamespaceRoles, platformRoles)) {
+        // Responsibility, not the historical owner id, decides who may promote: a completed
+        // handover leaves ownerId null and records the new responsible user as maintainer.
+        if (!ownerAccess.isResponsible(source, userId, platformRoles)
+                && !permissionChecker.canSubmitPromotion(source, userId, userNamespaceRoles, platformRoles)) {
             throw new DomainForbiddenException("promotion.submit.no_permission");
         }
         PromotionRequest pending = promotionRequestRepository

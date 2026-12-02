@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceService;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.dto.BatchMemberRequest;
@@ -38,17 +39,20 @@ public class NamespacePortalCommandAppService {
     private final NamespaceGovernanceService namespaceGovernanceService;
     private final NamespaceMemberService namespaceMemberService;
     private final UserAccountRepository userAccountRepository;
+    private final SkillOwnershipConversionService conversionService;
 
     public NamespacePortalCommandAppService(NamespaceService namespaceService,
                                             NamespaceRepository namespaceRepository,
                                             NamespaceGovernanceService namespaceGovernanceService,
                                             NamespaceMemberService namespaceMemberService,
-                                            UserAccountRepository userAccountRepository) {
+                                            UserAccountRepository userAccountRepository,
+                                            SkillOwnershipConversionService conversionService) {
         this.namespaceService = namespaceService;
         this.namespaceRepository = namespaceRepository;
         this.namespaceGovernanceService = namespaceGovernanceService;
         this.namespaceMemberService = namespaceMemberService;
         this.userAccountRepository = userAccountRepository;
+        this.conversionService = conversionService;
     }
 
     @Transactional
@@ -208,6 +212,21 @@ public class NamespacePortalCommandAppService {
     public MessageResponse removeMember(String slug, String memberUserId, String operatorUserId) {
         namespaceMemberService.removeMember(namespaceId(slug), memberUserId, operatorUserId);
         return new MessageResponse("Member removed successfully");
+    }
+
+    /**
+     * Explicitly converts one historical Skill whose owner already left the namespace
+     * (REQ-DEP-05). Nothing is converted on upgrade; this action is audited with the operator.
+     */
+    @Transactional
+    public MessageResponse remediateDepartedSkill(String slug,
+                                                  Long skillId,
+                                                  String reason,
+                                                  String operatorUserId) {
+        Namespace namespace = namespaceService.getNamespaceBySlug(slug);
+        namespaceService.assertAdminOrOwner(namespace.getId(), operatorUserId);
+        conversionService.remediateDepartedSkill(skillId, operatorUserId, reason);
+        return new MessageResponse("Skill ownership converted");
     }
 
     @Transactional

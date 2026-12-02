@@ -121,6 +121,16 @@ class TeamAutoPublicationServiceTest {
     }
 
     @Test
+    void ownershipChangeAfterSubmissionSkipsAutomaticApproval() throws Exception {
+        task.captureOwnershipRevision(1);
+        setField(skill, "ownershipRevision", 2);
+
+        service.onCurrentScanCompleted(VERSION_ID, SCAN, SecurityVerdict.SAFE);
+
+        verify(reviewService, never()).approveAutomatically(any(), any(), any(), any());
+    }
+
+    @Test
     void nonSafeVerdictsFallBackToNormalReview() {
         for (SecurityVerdict verdict : List.of(SecurityVerdict.SUSPICIOUS, SecurityVerdict.DANGEROUS,
                 SecurityVerdict.BLOCKED)) {
@@ -230,5 +240,11 @@ class TeamAutoPublicationServiceTest {
         Field field = entity.getClass().getDeclaredField("id");
         field.setAccessible(true);
         field.set(entity, id);
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 }

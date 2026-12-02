@@ -16,6 +16,7 @@ import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotImplementedException;
 import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
@@ -292,16 +293,39 @@ public class ClawHubCompatAppService {
                 skillInfo,
                 versionInfo,
                 null,
-                new ClawHubSkillResponse.ModerationInfo(false, false, "clean", new String[0], null, null, null)
+                toModerationInfo(latestVersionEntity)
         );
     }
 
+    /**
+     * Derives the ClawHub-compatible moderation verdict from the latest
+     * version's lifecycle status instead of returning a hard-coded "clean".
+     * A published version has passed scanning; anything incomplete or failed
+     * must not be reported as clean.
+     */
+    private ClawHubSkillResponse.ModerationInfo toModerationInfo(SkillVersion version) {
+        if (version == null) {
+            return new ClawHubSkillResponse.ModerationInfo(false, false, "pending", new String[0], null, null, null);
+        }
+        return switch (version.getStatus()) {
+            case PUBLISHED -> new ClawHubSkillResponse.ModerationInfo(false, false, "clean", new String[0], null, null, null);
+            case SCAN_FAILED -> new ClawHubSkillResponse.ModerationInfo(true, true, "blocked", new String[]{"scan_failed"}, null, null, null);
+            case REJECTED -> new ClawHubSkillResponse.ModerationInfo(true, false, "rejected", new String[]{"rejected"}, null, null, null);
+            // SCANNING, UPLOADED, PENDING_REVIEW, DRAFT, YANKED
+            default -> new ClawHubSkillResponse.ModerationInfo(false, false, "pending", new String[0], null, null, null);
+        };
+    }
+
     public ClawHubDeleteResponse deleteSkill() {
-        return new ClawHubDeleteResponse();
+        // ClawHub-compatible delete is intentionally unimplemented: SkillHub
+        // deletion goes through its own lifecycle (archive / hard delete) with
+        // explicit authorization. Returning 501 keeps the contract explicit
+        // instead of silently succeeding without changing state.
+        throw new DomainNotImplementedException("compat.delete.notImplemented");
     }
 
     public ClawHubDeleteResponse undeleteSkill() {
-        return new ClawHubDeleteResponse();
+        throw new DomainNotImplementedException("compat.undelete.notImplemented");
     }
 
     public ClawHubStarResponse starSkill(String canonicalSlug, PlatformPrincipal principal) {

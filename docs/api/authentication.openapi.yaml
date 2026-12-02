@@ -302,4 +302,4 @@ components:
         version: {type: string, example: 1.2.0}
         versionId: {type: integer, format: int64, example: 42}
         fingerprint: {type: string, example: 'sha256:abc123'}
-        downloadUrl: {type: string, example: /api/v1/skills/global/pdf-parser/versions/1.2.0/download}
+        downloadUrl: {type: string, example: /api/cli/v1/skills/global/pdf-parser/versions/1.2.0/download}

@@ -16,6 +16,10 @@ import com.iflytek.skillhub.dto.NamespaceLifecycleRequest;
 import com.iflytek.skillhub.dto.NamespaceRequest;
 import com.iflytek.skillhub.dto.NamespaceResponse;
 import com.iflytek.skillhub.dto.PageResponse;
+import com.iflytek.skillhub.dto.ownership.DepartedSkillResponse;
+import com.iflytek.skillhub.dto.ownership.MemberRemovalImpactResponse;
+import com.iflytek.skillhub.dto.ownership.SkillRemediationRequest;
+import com.iflytek.skillhub.dto.ownership.SkillConversionProgressResponse;
 import com.iflytek.skillhub.dto.TeamAutoPublicationRequest;
 import com.iflytek.skillhub.dto.TransferOwnershipRequest;
 import com.iflytek.skillhub.dto.UpdateMemberRoleRequest;
@@ -177,6 +181,64 @@ public class NamespaceController extends BaseApiController {
         return ok("response.success.read",
                 namespacePortalQueryAppService.listMembers(slug, pageable, userId,
                         principal != null && "api_token".equals(principal.oauthProvider()) ? Set.of() : platformRoles(principal)));
+    }
+
+    /** Explicitly convert one historical Skill whose owner left the namespace (REQ-DEP-05). */
+    @PostMapping("/namespaces/{slug}/ownership/departed/{skillId}/convert")
+    public ApiResponse<MessageResponse> convertDepartedSkill(
+            @PathVariable String slug,
+            @PathVariable Long skillId,
+            @RequestBody(required = false) SkillRemediationRequest request,
+            @RequestAttribute("userId") String userId) {
+        String reason = request == null ? null : request.reason();
+        return ok("response.success.updated",
+                namespacePortalCommandAppService.remediateDepartedSkill(slug, skillId, reason, userId));
+    }
+
+    /** What removing one member would take away, shown before the operator confirms (REQ-DEP-06). */
+    @GetMapping("/namespaces/{slug}/members/{userId}/removal-impact")
+    public ApiResponse<MemberRemovalImpactResponse> memberRemovalImpact(
+            @PathVariable String slug,
+            @PathVariable("userId") String memberUserId,
+            @RequestAttribute("userId") String userId,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", namespacePortalQueryAppService.memberRemovalImpact(
+                slug, memberUserId, userId, platformRoles(principal)));
+    }
+
+    /** Historical Skills whose owner left the namespace (REQ-DEP-05). Nothing is converted here. */
+    @GetMapping("/namespaces/{slug}/ownership/departed")
+    public ApiResponse<PageResponse<DepartedSkillResponse>> listDepartedOwnedSkills(
+            @PathVariable String slug,
+            @RequestParam(required = false) String keyword,
+            Pageable pageable,
+            @RequestAttribute("userId") String userId,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", namespacePortalQueryAppService.listDepartedOwnedSkills(
+                slug, keyword, pageable, userId, platformRoles(principal)));
+    }
+
+    /** Namespace-owned Skills nobody maintains (REQ-DEP-06). */
+    @GetMapping("/namespaces/{slug}/ownership/without-maintainer")
+    public ApiResponse<PageResponse<DepartedSkillResponse>> listSkillsWithoutMaintainer(
+            @PathVariable String slug,
+            @RequestParam(required = false) String keyword,
+            Pageable pageable,
+            @RequestAttribute("userId") String userId,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", namespacePortalQueryAppService.listSkillsWithoutMaintainer(
+                slug, keyword, pageable, userId, platformRoles(principal)));
+    }
+
+    /** Unfinished removal conversions with their item progress (REQ-DEP-09). */
+    @GetMapping("/namespaces/{slug}/ownership/conversions")
+    public ApiResponse<List<SkillConversionProgressResponse>> listConversionProgress(
+            @PathVariable String slug,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestAttribute("userId") String userId,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", namespacePortalQueryAppService.listConversionProgress(
+                slug, Math.min(Math.max(limit, 1), 100), userId, platformRoles(principal)));
     }
 
     private void requireBrowserSession(PlatformPrincipal principal, HttpServletRequest request) {

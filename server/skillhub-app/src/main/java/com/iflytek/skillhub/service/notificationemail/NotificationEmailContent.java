@@ -48,6 +48,7 @@ final class NotificationEmailContent {
             case REVIEW -> zh ? "审核进度" : "Reviews";
             case PROMOTION -> zh ? "全局提升" : "Promotions";
             case REPORT -> zh ? "举报处理" : "Reports";
+            case OWNERSHIP -> zh ? "维护交接" : "Handover";
         };
     }
 
@@ -68,6 +69,12 @@ final class NotificationEmailContent {
             case "PROMOTION_REJECTED" -> zh ? "全局提升申请未通过" : "Your promotion request was rejected";
             case "REPORT_SUBMITTED" -> zh ? "新的举报待处理" : "A new report needs your attention";
             case "REPORT_RESOLVED" -> zh ? "举报处理结果已更新" : "A report resolution is available";
+            case "SKILL_HANDOVER_REQUESTED" -> zh ? "有一个技能交接请求待处理" : "A skill handover request needs your attention";
+            case "SKILL_HANDOVER_ACCEPTED" -> zh ? "技能交接已接受" : "A skill handover was accepted";
+            case "SKILL_HANDOVER_REJECTED" -> zh ? "技能交接已被拒绝" : "A skill handover was rejected";
+            case "SKILL_HANDOVER_CANCELLED" -> zh ? "技能交接已取消" : "A skill handover was cancelled";
+            case "SKILL_HANDOVER_EXPIRED" -> zh ? "技能交接已过期" : "A skill handover expired";
+            case "SKILL_HANDOVER_INVALIDATED" -> zh ? "技能交接已失效" : "A skill handover became invalid";
             default -> zh ? categoryLabel(item.category(), true) + "有新通知"
                           : "A new notification about " + categoryLabel(item.category(), false).toLowerCase(java.util.Locale.ROOT);
         };

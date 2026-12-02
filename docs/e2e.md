@@ -55,7 +55,7 @@ web/
 
 ## 3. 当前覆盖范围
 
-当前真实请求 E2E 覆盖 23 个 spec：
+当前真实请求 E2E 覆盖 51 个 spec，下列为主要业务流：
 
 - `auth-entry.spec.ts`：登录入口、注册入口、`returnTo` 保留
 - `landing-navigation.spec.ts`：首页导航与匿名受限跳转
@@ -78,6 +78,7 @@ web/
 - `settings-routing.spec.ts`：`/settings/accounts` 重定向到 `/settings/security`
 - `tokens.spec.ts`：Token 管理入口可达
 - `protected-routes.spec.ts`：匿名访问 dashboard/admin 受保护路由跳转登录
+- `skill-handover.spec.ts`：从我的技能与技能详情发起交接、接收方接受、发起方撤销（需 `SKILLHUB_HANDOVER_ENABLED=true`，否则跳过）
 - `cli-auth.spec.ts`：CLI Auth 缺失参数错误路径
 - `role-access-control.spec.ts`：登录普通用户访问治理/管理台受限路由会被回退
 

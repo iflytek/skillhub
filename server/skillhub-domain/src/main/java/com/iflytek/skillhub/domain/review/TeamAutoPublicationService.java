@@ -113,6 +113,12 @@ public class TeamAutoPublicationService {
         }
         SkillVersion version = skillVersionRepository.findById(versionId).orElseThrow();
         Skill skill = skillRepository.findById(task.getSkillId()).orElseThrow();
+        Integer submittedRevision = task.getOwnershipRevision();
+        if (submittedRevision != null && submittedRevision != skill.getOwnershipRevision()) {
+            // Responsibility moved after submission: automatic approval is gone, the task stays for a human.
+            fallBack(task, "OWNERSHIP_CHANGED", scanTaskId);
+            return;
+        }
         UUID grantId = task.getAutoPublicationGrantId();
         if (!reviewService.approveAutomatically(task, skill, version, scanTaskId)) {
             return;

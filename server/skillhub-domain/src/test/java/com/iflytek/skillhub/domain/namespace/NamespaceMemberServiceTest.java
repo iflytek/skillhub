@@ -3,6 +3,7 @@ package com.iflytek.skillhub.domain.namespace;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,10 @@ class NamespaceMemberServiceTest {
     private AuditLogService auditLogService;
     @Mock
     private ReviewAutoPublicationHandoff autoPublicationHandoff;
+    @Mock
+    private SkillHandoverService handoverService;
+    @Mock
+    private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
 
     @InjectMocks
     private NamespaceMemberService namespaceMemberService;

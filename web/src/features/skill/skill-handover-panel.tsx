@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { UserRound } from 'lucide-react'
+import {
+  useAcceptHandover,
+  useCancelHandover,
+  useHandoverCapabilities,
+  useRejectHandover,
+  useSkillHandoverRequest,
+} from '@/shared/hooks/use-handover-queries'
+import { SkillHandoverDialog } from '@/features/skill/skill-handover-dialog'
+import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { toast } from '@/shared/lib/toast'
+import { Button } from '@/shared/ui/button'
+import { Card } from '@/shared/ui/card'
+
+/**
+ * Handover state and actions on the Skill detail page (REQ-HO-01 to REQ-HO-03).
+ *
+ * Everything shown here is decided by the server: which kinds the viewer may start, whether a
+ * pending request exists, and whether the viewer may decide or cancel it. The Skill's visibility,
+ * archived or hidden state and linked global copy are already shown on this page, which is where
+ * the recipient reads them before accepting.
+ */
+export function SkillHandoverPanel({
+  skillId,
+  skillName,
+  enabled,
+  onCloseAutoFocus,
+}: {
+  skillId: number | undefined
+  skillName: string
+  enabled: boolean
+  onCloseAutoFocus?: (event: Event) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const capabilities = useHandoverCapabilities(skillId, enabled)
+  const pending = useSkillHandoverRequest(skillId, enabled)
+  const accept = useAcceptHandover()
+  const reject = useRejectHandover()
+  const cancel = useCancelHandover()
+
+  if (!enabled || skillId == null) {
+    return null
+  }
+  const kinds = capabilities.data?.kinds ?? []
+  const request = pending.data ?? null
+  // Nothing to show until the server has answered, so the card never flashes an empty state.
+  if (!capabilities.isSuccess && !request) {
+    return null
+  }
+  if (kinds.length === 0 && !request) {
+    return null
+  }
+  const busy = accept.isPending || reject.isPending || cancel.isPending
+  const decide = async (action: 'accept' | 'reject' | 'cancel') => {
+    if (!request?.id) return
+    try {
+      if (action === 'accept') await accept.mutateAsync(request.id)
+      else if (action === 'reject') await reject.mutateAsync({ id: request.id })
+      else await cancel.mutateAsync(request.id)
+      toast.success(t(`handover.${action}SuccessTitle`), t(`handover.${action}SuccessDescription`, { skill: skillName }))
+    } catch (cause) {
+      toast.error(t(`handover.${action}FailedTitle`), cause instanceof Error ? cause.message : '')
+    }
+  }
+
+  return (
+    <Card className="p-5 space-y-3" data-analytics-id="skill.handover.panel">
+      <div className="flex items-center gap-2">
+        <UserRound aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
+        <span className="text-sm font-semibold font-heading text-foreground">{t('handover.title')}</span>
+      </div>
+
+      {request ? (
+        <div className="space-y-2 text-sm">
+          <p className="text-muted-foreground">
+            {t('handover.metaLine', {
+              kind: t(`handover.kind.${request.kind ?? 'VOLUNTARY'}`),
+              status: t(`handover.status.${request.status ?? 'PENDING'}`),
+              from: request.initiatedByName ?? request.initiatedBy ?? '',
+            })}
+          </p>
+          {request.reason && <p className="text-muted-foreground">{request.reason}</p>}
+          {request.expiresAt && request.status === 'PENDING' && (
+            <p className="text-xs text-muted-foreground">{t('handover.expiresAt', { date: formatLocalDateTime(request.expiresAt, i18n.language) })}</p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {request.canDecide && (
+              <>
+                <Button size="sm" data-analytics-id="handover.request.accept" disabled={busy} onClick={() => decide('accept')}>
+                  {t('handover.accept')}
+                </Button>
+                <Button size="sm" variant="outline" data-analytics-id="handover.request.reject" disabled={busy} onClick={() => decide('reject')}>
+                  {t('handover.reject')}
+                </Button>
+              </>
+            )}
+            {request.canCancel && (
+              <Button size="sm" variant="ghost" data-analytics-id="handover.request.cancel" disabled={busy} onClick={() => decide('cancel')}>
+                {t('handover.cancel')}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">{t('handover.detailHint')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" data-analytics-id="skill.handover.open" onClick={() => setDialogOpen(true)}>
+              {t('handover.startAction')}
+            </Button>
+          </div>
+        </>
+      )}
+
+      {dialogOpen && (
+        <SkillHandoverDialog
+          target={{ skillId, skillName }}
+          onClose={() => setDialogOpen(false)}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      )}
+    </Card>
+  )
+}

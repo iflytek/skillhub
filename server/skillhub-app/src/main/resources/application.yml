@@ -137,6 +137,13 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  handover:
+    enabled: ${SKILLHUB_HANDOVER_ENABLED:false}
+  ownership-conversion:
+    enabled: ${SKILLHUB_OWNERSHIP_CONVERSION_ENABLED:false}
+    batch-size: ${SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE:50}
+    interval-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS:60000}
+    initial-delay-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS:30000}
   identity:
     feishu-directory:
       enabled: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:false}

@@ -1779,4 +1779,26 @@ class SkillQueryServiceTest {
         idField.setAccessible(true);
         idField.set(entity, id);
     }
+
+    @Test
+    void aNamespaceOwnedSkillWithoutOwnerIdStillLoadsItsDetail() throws Exception {
+        Skill maintained = new Skill(1L, "maintained", "owner-1", SkillVisibility.NAMESPACE_ONLY);
+        setId(maintained, 40L);
+        maintained.setLatestVersionId(400L);
+        maintained.convertToNamespaceOwned("maintainer-1");
+        com.iflytek.skillhub.domain.namespace.Namespace namespace =
+                new com.iflytek.skillhub.domain.namespace.Namespace("team", "Team", "owner-1");
+        setId(namespace, 1L);
+        when(namespaceRepository.findBySlug("team")).thenReturn(java.util.Optional.of(namespace));
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "maintained")).thenReturn(List.of(maintained));
+        when(userAccountRepository.findById("maintainer-1"))
+                .thenReturn(java.util.Optional.of(new UserAccount("maintainer-1", "Maintainer", null, null)));
+
+        SkillQueryService.SkillDetailDTO detail = service.getSkillDetail(
+                "team", "maintained", null, "maintainer-1",
+                java.util.Map.of(1L, com.iflytek.skillhub.domain.namespace.NamespaceRole.MEMBER), java.util.Set.of());
+
+        org.junit.jupiter.api.Assertions.assertEquals("Maintainer", detail.ownerDisplayName());
+        org.junit.jupiter.api.Assertions.assertNull(detail.ownerId());
+    }
 }

@@ -40,12 +40,15 @@ class NamespacePortalQueryAppServiceTest {
     private final NamespaceMemberService namespaceMemberService = mock(NamespaceMemberService.class);
     private final NamespaceAccessPolicy namespaceAccessPolicy = mock(NamespaceAccessPolicy.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+    private final com.iflytek.skillhub.repository.SkillOwnershipQueryRepository ownershipQueryRepository =
+            mock(com.iflytek.skillhub.repository.SkillOwnershipQueryRepository.class);
     private final NamespacePortalQueryAppService service = new NamespacePortalQueryAppService(
             namespaceRepository,
             namespaceService,
             namespaceMemberService,
             namespaceAccessPolicy,
-            userAccountRepository
+            userAccountRepository,
+            ownershipQueryRepository
     );
 
     @Test

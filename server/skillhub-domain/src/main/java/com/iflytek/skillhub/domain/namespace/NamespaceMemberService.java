@@ -4,6 +4,8 @@ import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,6 +34,8 @@ public class NamespaceMemberService {
     private final UserAccountRepository userAccountRepository;
     private final AuditLogService auditLogService;
     private final ReviewAutoPublicationHandoff autoPublicationHandoff;
+    private final SkillHandoverService handoverService;
+    private final SkillOwnershipConversionService conversionService;
 
     public NamespaceMemberService(NamespaceMemberRepository namespaceMemberRepository,
                                   NamespaceService namespaceService,
@@ -39,7 +43,9 @@ public class NamespaceMemberService {
                                   NamespaceRepository namespaceRepository,
                                   UserAccountRepository userAccountRepository,
                                   AuditLogService auditLogService,
-                                  ReviewAutoPublicationHandoff autoPublicationHandoff) {
+                                  ReviewAutoPublicationHandoff autoPublicationHandoff,
+                                  SkillHandoverService handoverService,
+                                  SkillOwnershipConversionService conversionService) {
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceService = namespaceService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
@@ -47,6 +53,8 @@ public class NamespaceMemberService {
         this.userAccountRepository = userAccountRepository;
         this.auditLogService = auditLogService;
         this.autoPublicationHandoff = autoPublicationHandoff;
+        this.handoverService = handoverService;
+        this.conversionService = conversionService;
     }
 
     @Transactional
@@ -118,6 +126,10 @@ public class NamespaceMemberService {
         revokeForEligibilityLoss(member, operatorUserId, REASON_MEMBER_REMOVED);
         namespaceMemberRepository.deleteByNamespaceIdAndUserId(namespaceId, userId);
         recordMembership(operatorUserId, member, member.getRole(), null);
+        handoverService.invalidateForMembershipLoss(namespaceId, userId, REASON_MEMBER_REMOVED);
+        // REQ-DEP-02/REQ-DEP-08: record what this removal takes away in the same transaction; the
+        // conversion itself runs afterwards in bounded batches, so removal never waits for it.
+        conversionService.registerRemoval(namespaceId, userId, operatorUserId, REASON_MEMBER_REMOVED);
     }
 
     @Transactional

@@ -6,6 +6,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -33,13 +34,16 @@ public class SkillResponsibilityResolver {
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
     private final NamespaceAccessService namespaceAccessService;
+    private final SkillOwnershipConversionService conversionService;
 
     public SkillResponsibilityResolver(SkillRepository skillRepository,
                                        NamespaceRepository namespaceRepository,
-                                       NamespaceAccessService namespaceAccessService) {
+                                       NamespaceAccessService namespaceAccessService,
+                                       SkillOwnershipConversionService conversionService) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceAccessService = namespaceAccessService;
+        this.conversionService = conversionService;
     }
 
     /** Whether {@code userId} is the responsible user and still allowed to act (REQ-OM-04). */
@@ -58,7 +62,10 @@ public class SkillResponsibilityResolver {
             return recorded;
         }
         return recorded.filter(userId ->
-                namespaceAccessService.isMember(effective.getNamespaceId(), userId));
+                        namespaceAccessService.isMember(effective.getNamespaceId(), userId))
+                // REQ-DEP-09: a recorded removal restricts the responsibility it took away until
+                // that responsibility changes, so a rejoin alone does not restore it.
+                .filter(userId -> !conversionService.isRestricted(effective, userId));
     }
 
     /**

@@ -40,7 +40,7 @@ class ScimGroupsMigrationTest {
                        ('user-b', 'org-b', 'PROVISIONED', 'DIRECTORY', 'outside:upstream-user', 'other-user')
                 """);
 
-        migrate(dataSource, "133");
+        migrate(dataSource, "136");
 
         assertThat(jdbc.queryForObject("SELECT status FROM directory_connection WHERE id = 'directory-a'",
                 String.class)).isEqualTo("ACTIVE");

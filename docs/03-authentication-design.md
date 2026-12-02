@@ -72,7 +72,7 @@ public enum AccessDecision {
 ### 2.1 一期支持的策略（通过配置切换）
 
 ```yaml
-astron:
+skillhub:
   access-policy:
     mode: EMAIL_DOMAIN   # OPEN / PROVIDER_ALLOWLIST / EMAIL_DOMAIN / SUBJECT_WHITELIST
     allowed-providers:

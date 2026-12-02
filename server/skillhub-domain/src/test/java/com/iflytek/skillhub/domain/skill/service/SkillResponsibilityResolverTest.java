@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -24,12 +25,14 @@ class SkillResponsibilityResolverTest {
     private final SkillRepository skillRepository = mock(SkillRepository.class);
     private final NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
     private final NamespaceMemberRepository namespaceMemberRepository = mock(NamespaceMemberRepository.class);
+    private final SkillOwnershipConversionService conversionService = mock(SkillOwnershipConversionService.class);
     private final SkillResponsibilityResolver resolver =
             new SkillResponsibilityResolver(
                     skillRepository,
                     namespaceRepository,
                     com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
-                            .manual(namespaceMemberRepository));
+                            .manual(namespaceMemberRepository),
+                    conversionService);
 
     @Test
     void userOwnedSkillIsResponsibleThroughItsOwner() throws Exception {
