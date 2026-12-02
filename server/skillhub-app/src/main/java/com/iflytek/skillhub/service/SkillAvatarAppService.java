@@ -643,8 +643,12 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             throw new DomainForbiddenException("error.skill.avatar.ownerOnly");
         }
         Namespace namespace = namespaces.findBySlug(namespaceSlug).orElseThrow(() -> notFound());
-        return skills.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), slug, actor)
+        // A namespace-owned Skill has no owner user, so matching on owner_id alone would lock its
+        // maintainer out of the avatar surface. Ask the responsibility policy instead (REQ-HO-12).
+        return skills.findByNamespaceIdAndSlug(namespace.getId(), slug).stream()
                 .filter(skill -> skill.getStatus() == SkillStatus.ACTIVE)
+                .filter(skill -> ownerAccess.isResponsible(skill, actor))
+                .findFirst()
                 .orElseThrow(() -> new DomainForbiddenException("error.skill.avatar.ownerOnly"));
     }
 
