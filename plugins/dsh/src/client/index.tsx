@@ -42,13 +42,22 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['remote', 'slots'];
+export const inject = ['remote', 'slots', 'locale'];
 const panelId = 'skillhub' as MainPanelId;
 
 /** Register the native catalog and configuration surfaces. */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const availability = new UiAvailability();
   const unmount = await ctx.remote.$mount(TYPERT_REMOTE);
+  // Phase 0 i18n validation: register the plugin UI dictionary and bind a
+  // typed translator. Full key extraction lands in later phases.
+  ctx.effect(() => ctx.locale.register('skillhub', 'zh', {
+    'skillhub.sourceUnavailable': '来源不可用，请检查插件设置。',
+  }), 'skillhub-locale: zh dictionary');
+  ctx.effect(() => ctx.locale.register('skillhub', 'en', {
+    'skillhub.sourceUnavailable': 'Source unavailable, please check the plugin settings.',
+  }), 'skillhub-locale: en dictionary');
+  const t = ctx.locale.bind('skillhub');
   ctx.inject(['configForms', 'slots', 'remote.skillhub'], (ctx) => {
     const form = ctx.configForms.get<SkillHubConfig>('astron-skillhub');
     ctx.slots.inject('plugins.bundle.config', () => availability.enable('configuration'));
@@ -81,7 +90,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
       capture: (sessionId, actions) => captureSkillUse(ctx, sessionId, actions),
       revision: async () => {
         const response = await ctx.remote.skillhub.getContext();
-        if (!response.ok) throw new Error('来源不可用，请检查插件设置。');
+        if (!response.ok) throw new Error(t('skillhub.sourceUnavailable'));
         return response.value.sourceRevision;
       },
       prepare: async (sessionId, revision, itemKey, signal) => {
