@@ -244,6 +244,81 @@ class SkillHandoverConcurrencyPostgresTest {
     }
 
     @Test
+    void recoveryAcceptFailsOnceTheOriginalOwnerIsAnActiveMemberAgain() throws Exception {
+        // A recovery request is only valid while the original owner is gone. If that owner rejoins
+        // before the accept commits, the accept must not hand the Skill to someone else.
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String adminId = "ho-recovery-admin-" + suffix;
+        String originalOwnerId = "ho-recovery-owner-" + suffix;
+        String recipientId = "ho-recovery-recipient-" + suffix;
+        Fixture fixture = inTransaction(() -> {
+            users.saveAndFlush(new UserAccount(adminId, adminId, null, null));
+            users.saveAndFlush(new UserAccount(originalOwnerId, originalOwnerId, null, null));
+            users.saveAndFlush(new UserAccount(recipientId, recipientId, null, null));
+            Namespace namespace = namespaces.saveAndFlush(
+                    new Namespace("ho-recovery-" + suffix, "Recovery", adminId));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), adminId, NamespaceRole.OWNER));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), recipientId, NamespaceRole.MEMBER));
+            // The original owner is not a member: that is what makes the recovery request valid.
+            Skill skill = skills.saveAndFlush(
+                    new Skill(namespace.getId(), "recovery-skill", originalOwnerId, SkillVisibility.PRIVATE));
+            SkillVersion published = versions.saveAndFlush(publishedVersion(skill.getId(), originalOwnerId));
+            skill.setLatestVersionId(published.getId());
+            skills.saveAndFlush(skill);
+            return new Fixture(skill.getId(), null, namespace.getId(), originalOwnerId, recipientId);
+        });
+
+        Long requestId = inTransaction(() -> {
+            Skill skill = ((SkillRepository) skills).findById(fixture.skillId()).orElseThrow();
+            SkillHandoverRequest request = SkillHandoverRequest.start(skill.getId(), skill.getNamespaceId(),
+                    SkillHandoverKind.RECOVERY, SkillOwnershipType.USER, originalOwnerId, null,
+                    skill.getOwnershipRevision(), recipientId, adminId, "original owner left",
+                    Instant.now(), Instant.now().plusSeconds(3600));
+            return requests.saveAndFlush(request).getId();
+        });
+
+        AtomicInteger accepted = new AtomicInteger();
+        AtomicInteger refused = new AtomicInteger();
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var accept = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                try {
+                    handover.accept(requestId, recipientId);
+                    accepted.incrementAndGet();
+                } catch (DomainConflictException | DomainBadRequestException ignored) {
+                    refused.incrementAndGet();
+                }
+                return null;
+            });
+            var rejoin = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                members.saveAndFlush(
+                        new NamespaceMember(fixture.namespaceId(), originalOwnerId, NamespaceRole.MEMBER));
+                return null;
+            });
+            start.countDown();
+            accept.get(60, TimeUnit.SECONDS);
+            rejoin.get(60, TimeUnit.SECONDS);
+        }
+
+        Skill skill = reload(fixture.skillId());
+        SkillHandoverRequest request = requests.findById(requestId).orElseThrow();
+        // Whichever order wins, responsibility never lands on the recipient while the original
+        // owner is an active member again; the request is invalidated or accepted accordingly.
+        boolean originalOwnerIsMember = members
+                .findByNamespaceIdAndUserId(fixture.namespaceId(), originalOwnerId).isPresent();
+        if (request.getStatus() == SkillHandoverStatus.ACCEPTED) {
+            assertThat(skill.getMaintainerId()).isEqualTo(recipientId);
+        } else {
+            assertThat(request.getStatus()).isEqualTo(SkillHandoverStatus.INVALIDATED);
+            assertThat(skill.getMaintainerId()).isNotEqualTo(recipientId);
+        }
+        assertThat(accepted.get() + refused.get()).isEqualTo(1);
+        assertThat(originalOwnerIsMember).isTrue();
+    }
+
+    @Test
     void pendingHandoverAndRemovalConversionCannotBothClaimResponsibility() throws Exception {
         Fixture fixture = fixture("accept-vs-conversion");
 

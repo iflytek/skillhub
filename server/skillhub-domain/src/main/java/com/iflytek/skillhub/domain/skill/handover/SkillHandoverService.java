@@ -237,6 +237,12 @@ public class SkillHandoverService {
         } catch (DomainBadRequestException | DomainForbiddenException ex) {
             invalidate(request, "error.skill.handover.initiator.invalid", now);
             throw new DomainConflictException("error.skill.handover.initiator.invalid");
+        } catch (DomainConflictException ex) {
+            // The initiating condition no longer holds: a recovery request whose original owner
+            // rejoined can never complete. Retire it instead of leaving it PENDING, where it would
+            // keep blocking new requests for this Skill through uk_skill_handover_pending.
+            invalidate(request, ex.messageCode(), now);
+            throw ex;
         }
     }
 
