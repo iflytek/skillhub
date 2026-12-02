@@ -21,6 +21,7 @@ import com.iflytek.skillhub.dto.SkillSummaryResponse;
 import com.iflytek.skillhub.service.SkillAvatarUrls;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
@@ -54,8 +55,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     /** Internal work such as pending reviews is listed only while the owner may read it as the owner. */
     private static final String OWNER_RETAINS_ACCESS = """
             (n.type <> 'TEAM'
-             OR EXISTS (SELECT 1 FROM namespace_member m
-                        WHERE m.namespace_id = s.namespace_id AND m.user_id = COALESCE(s.owner_id, s.maintainer_id)))
+             OR s.namespace_id IN (:accessibleNamespaceIds))
             """;
 
     /**
@@ -68,14 +68,15 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     @Override
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public org.springframework.data.domain.Page<Skill> findOwnedReadableSkills(String ownerId,
-            org.springframework.data.domain.Pageable pageable) {
+            Set<Long> accessibleNamespaceIds, org.springframework.data.domain.Pageable pageable) {
         String from = " FROM skill s JOIN namespace n ON n.id = s.namespace_id"
                 + " WHERE (s.owner_id = :ownerId OR s.maintainer_id = :ownerId) AND s.hidden = FALSE AND " + OWNED_READABLE;
         var rows = entityManager.createNativeQuery("SELECT s.*" + from + " ORDER BY s.updated_at DESC, s.id DESC",
                 Skill.class);
         var count = entityManager.createNativeQuery("SELECT COUNT(*)" + from);
-        rows.setParameter("ownerId", ownerId);
-        count.setParameter("ownerId", ownerId);
+        List<Long> namespaceIds = namespaceIds(accessibleNamespaceIds);
+        rows.setParameter("ownerId", ownerId).setParameter("accessibleNamespaceIds", namespaceIds);
+        count.setParameter("ownerId", ownerId).setParameter("accessibleNamespaceIds", namespaceIds);
         @SuppressWarnings("unchecked")
         List<Skill> items = rows.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize())
                 .getResultList();
@@ -84,11 +85,16 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     }
 
     @Override
-    public Page<Skill> findOwnedNamespaceSkills(String userId, String namespace, String keyword, Pageable page) {
+    public Page<Skill> findOwnedNamespaceSkills(
+            String userId, String namespace, Set<Long> accessibleNamespaceIds,
+            String keyword, Pageable page) {
         var spaces = entityManager.createQuery("""
-                SELECT n.id FROM Namespace n, NamespaceMember m
-                WHERE m.namespaceId = n.id AND m.userId = :owner AND n.slug = :slug
-                """, Long.class).setParameter("owner", userId).setParameter("slug", namespace).getResultList();
+                SELECT n.id FROM Namespace n
+                WHERE n.slug = :slug AND n.id IN :accessibleNamespaceIds
+                """, Long.class)
+                .setParameter("slug", namespace)
+                .setParameter("accessibleNamespaceIds", namespaceIds(accessibleNamespaceIds))
+                .getResultList();
         if (spaces.isEmpty()) {
             throw new DomainForbiddenException("error.namespace.membership.required");
         }
@@ -158,7 +164,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
     @Override
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public org.springframework.data.domain.Page<Skill> findPendingSkills(String ownerId, String keyword,
-            Long namespaceId, org.springframework.data.domain.Pageable pageable) {
+            Long namespaceId, Set<Long> accessibleNamespaceIds, org.springframework.data.domain.Pageable pageable) {
         String query = keyword == null ? "" : keyword.trim().toLowerCase(java.util.Locale.ROOT);
         // Native PostgreSQL LATERAL mirrors the owner-preview resolver without per-skill lookups.
         var rows = entityManager.createNativeQuery("SELECT s.* " + PENDING_FROM_WHERE
@@ -166,7 +172,8 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
         var count = entityManager.createNativeQuery("SELECT COUNT(*) " + PENDING_FROM_WHERE);
         for (var statement : List.of(rows, count)) {
             statement.setParameter("ownerId", ownerId).setParameter("keyword", query)
-                    .setParameter("namespaceId", namespaceId);
+                    .setParameter("namespaceId", namespaceId)
+                    .setParameter("accessibleNamespaceIds", namespaceIds(accessibleNamespaceIds));
         }
         @SuppressWarnings("unchecked")
         List<Skill> items = rows.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize()).getResultList();
@@ -179,7 +186,8 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
      */
     @Override
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public Map<Long, SkillSummaryResponse.ManagementState> getManagementStates(List<Skill> skills, String ownerId) {
+    public Map<Long, SkillSummaryResponse.ManagementState> getManagementStates(
+            List<Skill> skills, String ownerId, Set<Long> accessibleNamespaceIds) {
         List<Long> ids = skills.stream().filter(skill -> ownerAccess.isResponsible(skill, ownerId))
                 .map(Skill::getId).toList();
         if (ids.isEmpty()) {
@@ -192,10 +200,9 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                        CASE WHEN s.source_skill_id IS NOT NULL THEN 'GLOBAL_COPY'
                             WHEN target_ns.id IS NOT NULL THEN 'TEAM_SOURCE' END,
                        CASE WHEN s.source_skill_id IS NOT NULL THEN source_ns.slug
-                            WHEN target.visibility <> 'NAMESPACE_ONLY' OR EXISTS (
-                                SELECT 1 FROM namespace_member m
-                                WHERE m.namespace_id = target.namespace_id AND m.user_id = :ownerId
-                            ) THEN target_ns.slug END,
+                            WHEN target.visibility <> 'NAMESPACE_ONLY'
+                              OR target.namespace_id IN (:accessibleNamespaceIds)
+                            THEN target_ns.slug END,
                        CASE WHEN s.source_skill_id IS NOT NULL THEN source.slug ELSE target.slug END
                 FROM skill s
                 LEFT JOIN LATERAL (
@@ -205,9 +212,8 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                 ) pending ON TRUE
                 LEFT JOIN skill source ON source.id = s.source_skill_id AND source.owner_id = :ownerId
                     AND source.hidden = FALSE AND source.status = 'ACTIVE'
-                    AND (source.visibility <> 'NAMESPACE_ONLY' OR EXISTS (
-                        SELECT 1 FROM namespace_member m WHERE m.namespace_id = source.namespace_id AND m.user_id = :ownerId
-                    ))
+                    AND (source.visibility <> 'NAMESPACE_ONLY'
+                         OR source.namespace_id IN (:accessibleNamespaceIds))
                 LEFT JOIN namespace source_ns ON source_ns.id = source.namespace_id AND source_ns.status = 'ACTIVE'
                 LEFT JOIN skill target ON target.source_skill_id = s.id AND target.owner_id = :ownerId
                     AND target.hidden = FALSE AND target.status = 'ACTIVE'
@@ -215,7 +221,9 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                     AND target_ns.type = 'GLOBAL' AND target_ns.status = 'ACTIVE'
                 WHERE s.id IN :ids AND s.owner_id = :ownerId
                 """)
-                .setParameter("ids", ids).setParameter("ownerId", ownerId).getResultList();
+                .setParameter("ids", ids).setParameter("ownerId", ownerId)
+                .setParameter("accessibleNamespaceIds", namespaceIds(accessibleNamespaceIds))
+                .getResultList();
         Map<Long, SkillSummaryResponse.ManagementState> states = new java.util.HashMap<>();
         for (Object[] row : rows) {
             states.put(((Number) row[0]).longValue(), new SkillSummaryResponse.ManagementState(
@@ -223,6 +231,12 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
                     (String) row[3], (String) row[4], row[4] == null ? null : (String) row[5]));
         }
         return states;
+    }
+
+    private static List<Long> namespaceIds(Set<Long> accessibleNamespaceIds) {
+        return accessibleNamespaceIds == null || accessibleNamespaceIds.isEmpty()
+                ? List.of(-1L)
+                : List.copyOf(accessibleNamespaceIds);
     }
 
     @Override

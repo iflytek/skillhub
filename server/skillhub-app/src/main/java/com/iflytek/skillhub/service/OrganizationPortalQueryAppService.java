@@ -168,6 +168,7 @@ public class OrganizationPortalQueryAppService {
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_DIRECTORY_CONNECTIONS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_DIRECTORY_CONNECTIONS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.ROTATE_DIRECTORY_SECRETS),
+                authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_NAMESPACE_ENTITLEMENTS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_MEMBERS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_AUDIT)
         );

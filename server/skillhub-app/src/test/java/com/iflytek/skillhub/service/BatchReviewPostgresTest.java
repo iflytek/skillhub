@@ -15,6 +15,7 @@ import com.iflytek.skillhub.infra.jpa.*;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.repository.GovernanceQueryRepository;
 import com.iflytek.skillhub.support.PostgresTestImage;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
@@ -91,7 +92,8 @@ class BatchReviewPostgresTest {
                 new AuditLogService(auditLogs, Clock.systemUTC()), mock(RequestIdAccessor.class),
                 mock(com.iflytek.skillhub.domain.suite.SkillSuiteLifecycleService.class),
                 mock(com.iflytek.skillhub.repository.ReviewQueueQueryRepository.class), new ReviewPermissionChecker()));
-        batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,members,
+        batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,
+                NamespaceAccessTestSupport.manual(members),
                 new ReviewPermissionChecker(),rbac,em,new StaticMessageSource(),manager);
     }
     record Fixture(long reviewId, long versionId, long skillId) {}

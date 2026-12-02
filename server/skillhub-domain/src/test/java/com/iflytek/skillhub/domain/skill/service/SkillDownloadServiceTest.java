@@ -639,7 +639,9 @@ class SkillDownloadServiceTest {
         var members = mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
         lenient().when(members.findByNamespaceIdAndUserId(namespace.getId(), "removed-owner")).thenReturn(Optional.empty());
         lenient().when(namespaceRepository.findById(namespace.getId())).thenReturn(Optional.of(namespace));
-        var ownerAccess = new SkillOwnerAccessPolicy(namespaceRepository, members);
+        var ownerAccess = new SkillOwnerAccessPolicy(
+                namespaceRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(members));
         return new SkillDownloadService(namespaceRepository, skillRepository, skillVersionRepository,
                 skillVersionStatsRepository, skillFileRepository, skillTagRepository, objectStorageService,
                 new VisibilityChecker(ownerAccess), eventPublisher, skillSlugResolutionService);

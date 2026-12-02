@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
@@ -22,7 +23,7 @@ public class SkillTagService {
     private static final String RESERVED_TAG_LATEST = "latest";
 
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillTagRepository skillTagRepository;
@@ -31,14 +32,14 @@ public class SkillTagService {
 
     public SkillTagService(
             NamespaceRepository namespaceRepository,
-            NamespaceMemberRepository namespaceMemberRepository,
+            NamespaceAccessService namespaceAccessService,
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             SkillTagRepository skillTagRepository,
             VisibilityChecker visibilityChecker,
             SkillSlugResolutionService skillSlugResolutionService) {
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillTagRepository = skillTagRepository;
@@ -138,8 +139,7 @@ public class SkillTagService {
     }
 
     private void assertAdminOrOwner(Long namespaceId, String operatorId) {
-        NamespaceRole role = namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorId)
-                .map(member -> member.getRole())
+        NamespaceRole role = namespaceAccessService.findRole(namespaceId, operatorId)
                 .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
         if (role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) {
             throw new DomainForbiddenException("error.namespace.admin.required");

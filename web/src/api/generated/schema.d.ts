@@ -648,6 +648,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update one explicit directory-group to Namespace entitlement mapping */
+        put: operations["updateOrganizationNamespaceEntitlement"];
+        post?: never;
+        /** Archive one Namespace entitlement mapping and revoke its source-owned grants */
+        delete: operations["removeOrganizationNamespaceEntitlement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users/{membershipId}": {
         parameters: {
             query?: never;
@@ -3357,6 +3375,92 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["startOrganizationOidcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List explicit Organization directory-group to Namespace entitlement mappings */
+        get: operations["listOrganizationNamespaceEntitlements"];
+        put?: never;
+        /** Create an explicit directory-group to Namespace entitlement mapping */
+        post: operations["createOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend one Namespace entitlement mapping without deleting its grants or history */
+        post: operations["suspendOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs/{runId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply one current Namespace entitlement preview */
+        post: operations["applyOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume one suspended Namespace entitlement mapping */
+        post: operations["resumeOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the exact grant changes for one Namespace entitlement mapping */
+        post: operations["previewOrganizationNamespaceEntitlement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7443,6 +7547,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the preview, apply and conflict history for one entitlement mapping */
+        get: operations["listOrganizationNamespaceEntitlementRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}": {
         parameters: {
             query?: never;
@@ -8971,6 +9092,46 @@ export interface components {
             capabilities?: string[];
             legacyCompat?: boolean;
         };
+        EntitlementMappingUpdateRequest: {
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementMapping: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementMapping"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementMapping: {
+            id?: string;
+            connectionId?: string;
+            connectionProtocol?: string;
+            externalGroupId?: string;
+            groupDisplayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            namespaceSlug?: string;
+            namespaceDisplayName?: string;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status?: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            /** Format: int64 */
+            revision?: number;
+            latestRunStatus?: string;
+            manageable?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         ScimEmail: {
             value?: string;
             type?: string;
@@ -10394,6 +10555,53 @@ export interface components {
         };
         OrganizationOidcLinkStartResponse: {
             authorizationUrl: string;
+        };
+        EntitlementMappingRequest: {
+            connectionId: string;
+            externalGroupId: string;
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementChange: {
+            /** @enum {string} */
+            action?: "ADD" | "UPDATE" | "REMOVE";
+            userId?: string;
+            displayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        EntitlementRun: {
+            id?: string;
+            mappingId?: string;
+            status?: string;
+            /** Format: int64 */
+            mappingRevision?: number;
+            sourceRevision?: string;
+            /** Format: int64 */
+            namespaceRevision?: number;
+            changes?: components["schemas"]["EntitlementChange"][];
+            errorCode?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            appliedAt?: string;
         };
         OrganizationMemberRequest: {
             userId: string;
@@ -13142,6 +13350,7 @@ export interface components {
             canViewDirectoryConnections?: boolean;
             canManageDirectoryConnections?: boolean;
             canRotateDirectorySecrets?: boolean;
+            canManageNamespaceEntitlements?: boolean;
             canManageMembers?: boolean;
             canViewAudit?: boolean;
         };
@@ -13220,6 +13429,56 @@ export interface components {
         };
         OrganizationOidcLinkOptionsResponse: {
             connections: components["schemas"]["Connection"][];
+        };
+        ApiResponseEntitlementIndex: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementIndex"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementConnection: {
+            id?: string;
+            protocol?: string;
+            groups?: components["schemas"]["EntitlementGroup"][];
+        };
+        EntitlementGroup: {
+            externalId?: string;
+            displayName?: string;
+            /** Format: int32 */
+            memberCount?: number;
+        };
+        EntitlementIndex: {
+            manageable?: boolean;
+            mappings?: components["schemas"]["EntitlementMapping"][];
+            connections?: components["schemas"]["EntitlementConnection"][];
+            namespaces?: components["schemas"]["EntitlementNamespace"][];
+            /** Format: int32 */
+            candidateLimit?: number;
+            groupCandidatesTruncated?: boolean;
+            namespaceCandidatesTruncated?: boolean;
+        };
+        EntitlementNamespace: {
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+            displayName?: string;
+            canGrantOwner?: boolean;
+        };
+        ApiResponseListEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponsePageResponseOrganizationMemberResponse: {
             /** Format: int32 */
@@ -16064,6 +16323,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseTokenSummaryResponse"];
+                };
+            };
+        };
+    };
+    updateOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    removeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
                 };
             };
         };
@@ -21269,6 +21578,147 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationNamespaceEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementIndex"];
+                };
+            };
+        };
+    };
+    createOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    suspendOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    applyOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
+                };
+            };
+        };
+    };
+    resumeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    previewOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
                 };
             };
         };
@@ -27754,6 +28204,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkOptionsResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationNamespaceEntitlementRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEntitlementRun"];
                 };
             };
         };

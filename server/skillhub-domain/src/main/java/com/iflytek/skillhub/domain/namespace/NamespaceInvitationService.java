@@ -27,17 +27,20 @@ public class NamespaceInvitationService {
     private final NamespaceRepository namespaces;
     private final NamespaceInvitationRepository invitations;
     private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final UserAccountRepository users;
     private final AuditLogService audit;
     private final Clock clock;
     private final NamespaceInvitationHistoryRepository histories;
 
     public NamespaceInvitationService(NamespaceRepository namespaces, NamespaceInvitationRepository invitations,
-                                      NamespaceMemberRepository members, UserAccountRepository users,
+                                      NamespaceMemberRepository members, NamespaceAccessService namespaceAccess,
+                                      UserAccountRepository users,
                                       AuditLogService audit, Clock clock, NamespaceInvitationHistoryRepository histories) {
         this.namespaces = namespaces;
         this.invitations = invitations;
         this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.users = users;
         this.audit = audit;
         this.clock = clock;
@@ -118,7 +121,7 @@ public class NamespaceInvitationService {
     public Preview preview(String token, String userId) {
         NamespaceInvitation invitation = current(token);
         Namespace namespace = namespaces.findById(invitation.getNamespaceId()).orElseThrow(this::invalid);
-        boolean member = members.findByNamespaceIdAndUserId(namespace.getId(), userId).isPresent();
+        boolean member = namespaceAccess.isMember(namespace.getId(), userId);
         if (!member) {
             requireActiveUser(userId);
             requireValid(namespace, invitation);
@@ -139,7 +142,7 @@ public class NamespaceInvitationService {
                 hash(token).getBytes(StandardCharsets.US_ASCII))) {
             throw invalid();
         }
-        if (members.findByNamespaceIdAndUserId(namespace.getId(), userId).isPresent()) {
+        if (namespaceAccess.isMember(namespace.getId(), userId)) {
             return new Accepted(namespace.getSlug(), AcceptOutcome.ALREADY_MEMBER);
         }
         requireActiveUser(userId);
@@ -189,8 +192,7 @@ public class NamespaceInvitationService {
     }
 
     private void requireManager(Namespace namespace, String userId) {
-        NamespaceRole role = members.findByNamespaceIdAndUserId(namespace.getId(), userId)
-                .map(NamespaceMember::getRole).orElse(null);
+        NamespaceRole role = namespaceAccess.findRole(namespace.getId(), userId).orElse(null);
         if (role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) throw invalid();
         requireActiveUser(userId);
     }

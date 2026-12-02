@@ -1,7 +1,7 @@
 package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
@@ -32,14 +32,14 @@ public class SkillResponsibilityResolver {
 
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
 
     public SkillResponsibilityResolver(SkillRepository skillRepository,
                                        NamespaceRepository namespaceRepository,
-                                       NamespaceMemberRepository namespaceMemberRepository) {
+                                       NamespaceAccessService namespaceAccessService) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
     }
 
     /** Whether {@code userId} is the responsible user and still allowed to act (REQ-OM-04). */
@@ -57,9 +57,8 @@ public class SkillResponsibilityResolver {
         if (recorded.isEmpty() || !requiresMembership(effective)) {
             return recorded;
         }
-        return recorded.filter(userId -> namespaceMemberRepository
-                .findByNamespaceIdAndUserId(effective.getNamespaceId(), userId)
-                .isPresent());
+        return recorded.filter(userId ->
+                namespaceAccessService.isMember(effective.getNamespaceId(), userId));
     }
 
     /**

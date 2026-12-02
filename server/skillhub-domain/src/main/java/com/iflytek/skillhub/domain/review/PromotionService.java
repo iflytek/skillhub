@@ -11,8 +11,7 @@ import com.iflytek.skillhub.domain.event.PromotionSubmittedEvent;
 import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
 import com.iflytek.skillhub.domain.governance.GovernanceNotificationService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -52,7 +51,7 @@ public class PromotionService {
     private final SkillVersionRepository skillVersionRepository;
     private final SkillFileRepository skillFileRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final ReviewPermissionChecker permissionChecker;
     private final ApplicationEventPublisher eventPublisher;
     private final GovernanceNotificationService governanceNotificationService;
@@ -70,7 +69,7 @@ public class PromotionService {
                             SkillVersionRepository skillVersionRepository,
                             SkillFileRepository skillFileRepository,
                             NamespaceRepository namespaceRepository,
-                            NamespaceMemberRepository namespaceMemberRepository,
+                            NamespaceAccessService namespaceAccessService,
                             ReviewPermissionChecker permissionChecker,
                             ApplicationEventPublisher eventPublisher,
                             GovernanceNotificationService governanceNotificationService,
@@ -83,7 +82,7 @@ public class PromotionService {
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.permissionChecker = permissionChecker;
         this.eventPublisher = eventPublisher;
         this.governanceNotificationService = governanceNotificationService;
@@ -194,9 +193,8 @@ public class PromotionService {
 
         Skill sourceSkill = skillRepository.findById(request.getSourceSkillId())
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", request.getSourceSkillId()));
-        Map<Long, NamespaceRole> submitterNamespaceRoles = namespaceMemberRepository
-                .findByNamespaceIdAndUserId(sourceSkill.getNamespaceId(), request.getSubmittedBy())
-                .map(NamespaceMember::getRole)
+        Map<Long, NamespaceRole> submitterNamespaceRoles = namespaceAccessService
+                .findRole(sourceSkill.getNamespaceId(), request.getSubmittedBy())
                 .map(role -> Map.of(sourceSkill.getNamespaceId(), role))
                 .orElseGet(Map::of);
         if (!permissionChecker.canSubmitPromotion(sourceSkill, request.getSubmittedBy(),

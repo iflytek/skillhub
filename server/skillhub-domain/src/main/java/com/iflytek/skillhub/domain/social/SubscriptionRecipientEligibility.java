@@ -13,14 +13,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class SubscriptionRecipientEligibility {
     private final UserAccountRepository accountRepository;
-    private final NamespaceMemberRepository memberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SubscriptionMetadataAccessPolicy policy;
 
     public SubscriptionRecipientEligibility(UserAccountRepository accountRepository,
-                                            NamespaceMemberRepository memberRepository,
+                                            NamespaceAccessService namespaceAccessService,
                                             SubscriptionMetadataAccessPolicy policy) {
         this.accountRepository = accountRepository;
-        this.memberRepository = memberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.policy = policy;
     }
 
@@ -41,9 +41,8 @@ public class SubscriptionRecipientEligibility {
         if (ids.isEmpty()) return List.of();
         Map<String, UserAccount> accounts = new HashMap<>();
         accountRepository.findByIdIn(ids).forEach(account -> accounts.put(account.getId(), account));
-        Map<String, NamespaceRole> roles = new HashMap<>();
-        memberRepository.findByNamespaceIdAndUserIdIn(skill.getNamespaceId(), ids)
-                .forEach(member -> roles.put(member.getUserId(), member.getRole()));
+        Map<String, NamespaceRole> roles =
+                namespaceAccessService.rolesForUsers(skill.getNamespaceId(), ids);
         return ids.stream().filter(id -> {
             NamespaceRole role = roles.get(id);
             Map<Long, NamespaceRole> roleMap = role == null ? Map.of() : Map.of(skill.getNamespaceId(), role);

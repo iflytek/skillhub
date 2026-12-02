@@ -51,7 +51,9 @@ class LabelPermissionCheckerTest {
         var members = org.mockito.Mockito.mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
         var namespace = new com.iflytek.skillhub.domain.namespace.Namespace("team", "Team", "admin");
         org.mockito.Mockito.when(namespaces.findById(1L)).thenReturn(java.util.Optional.of(namespace));
-        var policy = new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(namespaces, members);
+        var policy = new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                namespaces,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(members));
         var realChecker = new LabelPermissionChecker(policy);
         var skill = new com.iflytek.skillhub.domain.skill.Skill(1L, "demo", "author",
                 com.iflytek.skillhub.domain.skill.SkillVisibility.PRIVATE);

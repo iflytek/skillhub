@@ -93,7 +93,8 @@ class SkillPublishServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         service = new SkillPublishService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), namespaceRepository,
-                namespaceMemberRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                        .manual(namespaceMemberRepository),
                 skillRepository,
                 skillVersionRepository,
                 skillFileRepository,

@@ -11,6 +11,7 @@ public record OrganizationPermissionsResponse(
         boolean canViewDirectoryConnections,
         boolean canManageDirectoryConnections,
         boolean canRotateDirectorySecrets,
+        boolean canManageNamespaceEntitlements,
         boolean canManageMembers,
         boolean canViewAudit
 ) {

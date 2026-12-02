@@ -90,7 +90,9 @@ class SkillQueryServiceTest {
     /** A service whose owner-based reads consult real TEAM membership, as in production. */
     private SkillQueryService serviceCheckingMembership() {
         members = mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
-        var ownerAccess = new SkillOwnerAccessPolicy(namespaceRepository, members);
+        var ownerAccess = new SkillOwnerAccessPolicy(
+                namespaceRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(members));
         return new SkillQueryService(ownerAccess, namespaceRepository, skillRepository, skillVersionRepository,
                 skillFileRepository, skillTagRepository, objectStorageService, new VisibilityChecker(ownerAccess),
                 promotionRequestRepository, reviewTaskRepository, skillSlugResolutionService,

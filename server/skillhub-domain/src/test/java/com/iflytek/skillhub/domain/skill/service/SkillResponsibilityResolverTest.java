@@ -25,7 +25,11 @@ class SkillResponsibilityResolverTest {
     private final NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
     private final NamespaceMemberRepository namespaceMemberRepository = mock(NamespaceMemberRepository.class);
     private final SkillResponsibilityResolver resolver =
-            new SkillResponsibilityResolver(skillRepository, namespaceRepository, namespaceMemberRepository);
+            new SkillResponsibilityResolver(
+                    skillRepository,
+                    namespaceRepository,
+                    com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                            .manual(namespaceMemberRepository));
 
     @Test
     void userOwnedSkillIsResponsibleThroughItsOwner() throws Exception {

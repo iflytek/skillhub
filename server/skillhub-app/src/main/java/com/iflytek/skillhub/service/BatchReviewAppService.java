@@ -1,7 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.rbac.RbacService;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -40,7 +40,7 @@ public class BatchReviewAppService {
     private final SkillVersionRepository versions;
     private final SecurityAuditRepository audits;
     private final NamespaceRepository namespaces;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final ReviewPermissionChecker permissions;
     private final RbacService rbac;
     private final EntityManager entityManager;
@@ -49,7 +49,7 @@ public class BatchReviewAppService {
 
     public BatchReviewAppService(ReviewPortalAppService portal, ReviewTaskRepository reviews,
             SkillRepository skills, SkillVersionRepository versions, SecurityAuditRepository audits,
-            NamespaceRepository namespaces, NamespaceMemberRepository members,
+            NamespaceRepository namespaces, NamespaceAccessService namespaceAccess,
             ReviewPermissionChecker permissions, RbacService rbac, EntityManager entityManager,
             MessageSource messages, PlatformTransactionManager transactionManager) {
         this.portal = portal;
@@ -58,7 +58,7 @@ public class BatchReviewAppService {
         this.versions = versions;
         this.audits = audits;
         this.namespaces = namespaces;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.permissions = permissions;
         this.rbac = rbac;
         this.entityManager = entityManager;
@@ -156,11 +156,9 @@ public class BatchReviewAppService {
     }
 
     private Map<Long, NamespaceRole> authorizedRoles(ReviewTask task, String actor) {
-        var roles = members.findByNamespaceIdAndUserId(task.getNamespaceId(), actor)
-                .map(member -> {
-                    entityManager.refresh(member);
-                    return Map.of(task.getNamespaceId(), member.getRole());
-                }).orElseGet(Map::of);
+        var roles = namespaceAccess.findRole(task.getNamespaceId(), actor)
+                .map(role -> Map.of(task.getNamespaceId(), role))
+                .orElseGet(Map::of);
         var namespace = namespaces.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         entityManager.refresh(namespace);

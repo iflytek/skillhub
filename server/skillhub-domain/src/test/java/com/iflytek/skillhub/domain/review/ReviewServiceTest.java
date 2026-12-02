@@ -122,7 +122,9 @@ class ReviewServiceTest {
 
     private com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository useRealMembershipPolicy() {
         var members = mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
-        reviewService = new ReviewService(new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(namespaceRepository, members),
+        reviewService = new ReviewService(new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                namespaceRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(members)),
                 reviewTaskRepository, skillVersionRepository, skillRepository, namespaceRepository,
                 new ReviewPermissionChecker(), eventPublisher, objectMapper, skillGovernanceService,
                 governanceNotificationService, entityManager, CLOCK);

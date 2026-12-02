@@ -17,17 +17,20 @@ public class NamespaceGovernanceService {
 
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final AuditLogService auditLogService;
     private final UserAccountRepository userAccountRepository;
 
     public NamespaceGovernanceService(NamespaceRepository namespaceRepository,
                                       NamespaceMemberRepository namespaceMemberRepository,
+                                      NamespaceAccessService namespaceAccessService,
                                       NamespaceAccessPolicy namespaceAccessPolicy,
                                       AuditLogService auditLogService,
                                       UserAccountRepository userAccountRepository) {
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.auditLogService = auditLogService;
         this.userAccountRepository = userAccountRepository;
@@ -201,8 +204,7 @@ public class NamespaceGovernanceService {
     }
 
     private NamespaceRole requireRole(Long namespaceId, String userId) {
-        return namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId)
-                .map(NamespaceMember::getRole)
+        return namespaceAccessService.findRole(namespaceId, userId)
                 .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
     }
 

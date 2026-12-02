@@ -22,6 +22,7 @@ import {
   feishuDirectoryKey,
   safeDirectoryMessage,
 } from './organization-directory-reconciliation'
+import { OrganizationNamespaceEntitlements } from './organization-namespace-entitlements'
 
 type Props = {
   viewerId: string
@@ -200,6 +201,7 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canRotateSecr
           {!enabled ? <p>{t(`${labels}.feishuUnavailable`)}</p> : null}
         </Card>
       ) : null}
+      <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} />
 
       <Dialog open={setupOpen} onOpenChange={(open) => { if (!open && !busy) closeSetup() }}>
         <DialogContent hideClose={busy} onCloseAutoFocus={(event) => {

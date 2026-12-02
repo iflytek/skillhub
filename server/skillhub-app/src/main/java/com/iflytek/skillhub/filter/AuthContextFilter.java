@@ -4,8 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.session.IdentitySessionOriginGuard;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
@@ -16,7 +15,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
@@ -34,7 +32,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(SecurityProperties.DEFAULT_FILTER_ORDER + 1)
 public class AuthContextFilter extends OncePerRequestFilter {
 
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final UserAccountRepository userAccountRepository;
     private final ApiResponseFactory apiResponseFactory;
     private final ObjectMapper objectMapper;
@@ -42,14 +40,14 @@ public class AuthContextFilter extends OncePerRequestFilter {
     private final RouteSecurityPolicyRegistry routeSecurityPolicyRegistry;
     private final IdentitySessionOriginGuard identitySessionOriginGuard;
 
-    public AuthContextFilter(NamespaceMemberRepository namespaceMemberRepository,
+    public AuthContextFilter(NamespaceAccessService namespaceAccessService,
                              UserAccountRepository userAccountRepository,
                              ApiResponseFactory apiResponseFactory,
                              ObjectMapper objectMapper,
                              @Value("${skillhub.auth.enforce-active-user-check:true}") boolean enforceActiveUserCheck,
                              RouteSecurityPolicyRegistry routeSecurityPolicyRegistry,
                              IdentitySessionOriginGuard identitySessionOriginGuard) {
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.userAccountRepository = userAccountRepository;
         this.apiResponseFactory = apiResponseFactory;
         this.objectMapper = objectMapper;
@@ -94,11 +92,8 @@ public class AuthContextFilter extends OncePerRequestFilter {
             }
             request.setAttribute("userId", principal.userId());
             request.setAttribute("platformRoles", principal.platformRoles() != null ? principal.platformRoles() : java.util.Set.of());
-            Map<Long, NamespaceRole> userNsRoles = namespaceMemberRepository.findByUserId(principal.userId()).stream()
-                    .collect(Collectors.toMap(
-                            NamespaceMember::getNamespaceId,
-                            NamespaceMember::getRole,
-                            (left, right) -> left));
+            Map<Long, NamespaceRole> userNsRoles =
+                    namespaceAccessService.rolesForUser(principal.userId());
             request.setAttribute("userNsRoles", userNsRoles);
         }
 
