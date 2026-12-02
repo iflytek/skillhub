@@ -102,8 +102,7 @@
 |------|------|------|
 | id | bigint | |
 | skill_id | bigint | |
-| version | varchar(32) | 版本标识；可来自 SKILL.md 或系统生成，不按字符串大小判断“最新” |
-| version_sort | bigint | 排序用数值 |
+| version | varchar(64) | 版本标识；可来自 SKILL.md 或系统生成，不按字符串大小判断“最新” |
 | changelog | text | |
 | manifest_json | json | 文件清单 |
 | parsed_metadata_json | json | SKILL.md frontmatter 解析结果 |
@@ -126,12 +125,12 @@
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | id | bigint | |
-| skill_version_id | bigint | |
+| version_id | bigint | |
 | file_path | varchar(512) | |
 | content_type | varchar(128) | |
-| size_bytes | bigint | |
+| file_size | bigint | |
 | sha256 | varchar(64) | |
-| object_key | varchar(512) | |
+| storage_key | varchar(512) | |
 | is_entry_file | boolean | |
 | created_at | datetime | |
 
@@ -244,7 +243,7 @@
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| id | bigint | |
+| id | varchar(128) | |
 | display_name | varchar(128) | |
 | email | varchar(256) | |
 | avatar_url | varchar(512) | |
