@@ -371,6 +371,34 @@ class SkillMetadataParserTest {
                 () -> new SkillMetadataParser(SkillMetadataParser.MAX_OVERVIEW_LENGTH_CEILING + 1));
     }
 
+    @Test
+    void acceptsPortableVersionsBeyondStrictSemver() {
+        for (String version : new String[] {
+                "1.1", "v19.1", "2.0", "20261202.143000", "1.0.0", "rc-1+build.5"
+        }) {
+            SkillMetadata metadata = parser.parse(
+                    "---\nname: my-skill\ndescription: Test\nversion: \"" + version + "\"\n---\nBody");
+            assertEquals(version, metadata.version(), "version should be accepted: " + version);
+        }
+    }
+
+    @Test
+    void rejectsInvalidVersionCharacters() {
+        for (String version : new String[] {
+                "not-a-version with spaces", "bad/version", "a b", "contains#hash", ""
+        }) {
+            if (version.isBlank()) {
+                continue; // blank version falls back to auto-generated version downstream
+            }
+            DomainBadRequestException exception = assertThrows(
+                    DomainBadRequestException.class,
+                    () -> parser.parse(
+                            "---\nname: my-skill\ndescription: Test\nversion: \"" + version + "\"\n---\nBody"),
+                    "version should be rejected: [" + version + "]");
+            assertEquals("error.skill.metadata.version.invalid", exception.messageCode());
+        }
+    }
+
     private static String skillMdWithOverview(String overview) {
         return "---\nname: my-skill\ndescription: Original\nmetadata:\n  overview: '" + overview + "'\n---\nBody";
     }
