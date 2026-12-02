@@ -42,6 +42,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import com.iflytek.skillhub.domain.shared.exception.LocalizedDomainException;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.ChangeAction;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementChange;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementConnection;
@@ -236,37 +237,74 @@ public class NamespaceEntitlementAppService {
                 Namespace namespace = requireTeamNamespace(request.namespaceId());
                 requireNamespaceAuthority(actor, namespace, request.namespaceRole(),
                         actorNamespaceRoles, platformRoles);
-                if (entitlements.findMappingByGroup(organizationId, current.connectionId(),
-                        current.externalGroupId(), namespace.getId())
-                        .filter(existing -> !existing.id().equals(mappingId)).isPresent()) {
-                    throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
-                }
                 List<Grant> grants = entitlements.findActiveGrantsByMapping(mappingId);
                 List<EntitlementChange> changes = grants.stream()
                         .map(grant -> change(ChangeAction.REMOVE, grant.userId(), null, grant))
                         .sorted(Comparator.comparing(EntitlementChange::userId))
                         .toList();
                 Instant now = clock.instant();
+                if (current.namespaceId().equals(namespace.getId())) {
+                    for (Grant grant : grants) {
+                        entitlements.revokeGrant(mappingId, grant.userId(), now);
+                        record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(),
+                                revocationDetail(grant));
+                    }
+                    Mapping updated = entitlements.updateMappingRole(
+                            organizationId, mappingId, request.namespaceRole(), actor, now);
+                    if (!changes.isEmpty()) {
+                        Run run = entitlements.insertRun(
+                                UUID.randomUUID().toString(), organizationId, mappingId, "APPLIED",
+                                current.revision(), "mapping:UPDATED",
+                                entitlements.namespaceRevision(current.namespaceId()),
+                                encode(changes), summary(changes.size()), null, null, actor, now);
+                        entitlements.updateRun(organizationId, mappingId, run.id(), "APPLIED",
+                                summary(changes.size()), null, now);
+                    }
+                    record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_UPDATED", organizationId, mappingId,
+                            mappingUpdateDetail(current, namespace.getId(), request.namespaceRole()));
+                    return mappingView(updated, actorNamespaceRoles, platformRoles);
+                }
+                var target = entitlements.findMappingByGroup(organizationId, current.connectionId(),
+                        current.externalGroupId(), namespace.getId());
+                if (target.filter(existing -> existing.status()
+                        != NamespaceEntitlementMappingStatus.ARCHIVED).isPresent()) {
+                    throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
+                }
+                long previousNamespaceRevision = entitlements.namespaceRevision(current.namespaceId());
+                Mapping archived = entitlements.changeMappingStatus(
+                        organizationId, mappingId, NamespaceEntitlementMappingStatus.ARCHIVED,
+                        actor, now);
                 for (Grant grant : grants) {
                     entitlements.revokeGrant(mappingId, grant.userId(), now);
                     record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(),
                             revocationDetail(grant));
                 }
-                Mapping updated = entitlements.updateMapping(
-                        organizationId, mappingId, namespace.getId(), request.namespaceRole(),
-                        actor, now);
-                if (!changes.isEmpty()) {
-                    Run run = entitlements.insertRun(
-                            UUID.randomUUID().toString(), organizationId, mappingId, "APPLIED",
-                            current.revision(), "mapping:UPDATED",
-                            entitlements.namespaceRevision(current.namespaceId()),
-                            encode(changes), summary(changes.size()), null, null, actor, now);
-                    entitlements.updateRun(organizationId, mappingId, run.id(), "APPLIED",
-                            summary(changes.size()), null, now);
-                }
-                record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_UPDATED", organizationId, mappingId,
-                        mappingUpdateDetail(current, namespace.getId(), request.namespaceRole()));
-                return mappingView(updated, actorNamespaceRoles, platformRoles);
+                Run run = entitlements.insertRun(
+                        UUID.randomUUID().toString(), organizationId, mappingId, "APPLIED",
+                        archived.revision(), "mapping:MOVED", previousNamespaceRevision,
+                        encode(changes), summary(changes.size()), null, null, actor, now);
+                entitlements.updateRun(
+                        organizationId, mappingId, run.id(), "APPLIED",
+                        summary(changes.size()), null, now);
+                record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_ARCHIVED", organizationId, mappingId,
+                        detail(current.connectionId(), current.externalGroupId(), current.namespaceId(),
+                                current.namespaceRole()));
+                Mapping replacement = target
+                        .map(existing -> entitlements.reactivateMapping(
+                                organizationId, existing.id(), request.namespaceRole(), actor, now))
+                        .orElseGet(() -> entitlements.insertMapping(
+                                UUID.randomUUID().toString(), organizationId, current.connectionId(),
+                                current.externalGroupId(), namespace.getId(), request.namespaceRole(),
+                                actor, now));
+                record(actor, target.isPresent()
+                                ? "NAMESPACE_ENTITLEMENT_MAPPING_REACTIVATED"
+                                : "NAMESPACE_ENTITLEMENT_MAPPING_CREATED",
+                        organizationId, replacement.id(),
+                        detail(replacement.connectionId(), replacement.externalGroupId(),
+                                replacement.namespaceId(), replacement.namespaceRole()));
+                record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_MOVED", organizationId, mappingId,
+                        mappingMoveDetail(current, replacement));
+                return mappingView(replacement, actorNamespaceRoles, platformRoles);
             });
         } catch (DataIntegrityViolationException | EmptyResultDataAccessException duplicate) {
             throw new DomainConflictException("error.namespace.entitlement.mapping.duplicate");
@@ -334,12 +372,11 @@ public class NamespaceEntitlementAppService {
             record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_ARCHIVED", organizationId, mappingId,
                     detail(current.connectionId(), current.externalGroupId(), current.namespaceId(),
                             current.namespaceRole()));
+            Map<String, Grant> grantsByUser = grants.stream()
+                    .collect(Collectors.toMap(Grant::userId, grant -> grant));
             for (EntitlementChange change : changes) {
                 record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, change.userId(),
-                        revocationDetail(grants.stream()
-                                .filter(grant -> grant.userId().equals(change.userId()))
-                                .findFirst()
-                                .orElseThrow()));
+                        revocationDetail(grantsByUser.get(change.userId())));
             }
             entityManager.flush();
             return mappingView(archived, actorNamespaceRoles, platformRoles);
@@ -417,6 +454,11 @@ public class NamespaceEntitlementAppService {
         try {
             return inTransaction(() -> applyLocked(
                     organizationId, mappingId, runId, actor, actorNamespaceRoles, platformRoles));
+        } catch (ReplayRejectedException replay) {
+            recordConflict(
+                    organizationId, mappingId, runId, actor,
+                    replay.original().messageCode(), true);
+            throw replay.original();
         } catch (StaleRunException stale) {
             recordConflict(organizationId, mappingId, runId, actor, stale.getMessageKey());
             throw new DomainConflictException(stale.getMessageKey());
@@ -460,15 +502,28 @@ public class NamespaceEntitlementAppService {
         Run run = entitlements.findRun(organizationId, mappingId, runId)
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.entitlement.run.not-found"));
         if ("APPLIED".equals(run.status()) || "NO_CHANGES".equals(run.status())) {
-            return runView(run);
-        }
-        if (!"PREVIEWED".equals(run.status())) {
-            throw new DomainConflictException("error.namespace.entitlement.run.not-applicable");
+            try {
+                requireActiveMapping(mapping);
+                requireActiveNamespace(namespace);
+                requireNamespaceAuthority(actor, namespace, mapping.namespaceRole(),
+                        actorNamespaceRoles, platformRoles);
+                requireActiveConnection(organizationId, mapping.connectionId());
+                return runView(run);
+            } catch (DomainConflictException
+                    | DomainBadRequestException
+                    | DomainForbiddenException
+                    | DomainNotFoundException rejected) {
+                throw new ReplayRejectedException(rejected);
+            }
         }
         requireActiveMapping(mapping);
         requireActiveNamespace(namespace);
         requireNamespaceAuthority(actor, namespace, mapping.namespaceRole(),
                 actorNamespaceRoles, platformRoles);
+        requireActiveConnection(organizationId, mapping.connectionId());
+        if (!"PREVIEWED".equals(run.status())) {
+            throw new DomainConflictException("error.namespace.entitlement.run.not-applicable");
+        }
         if (run.expiresAt() == null || !clock.instant().isBefore(run.expiresAt())) {
             throw new StaleRunException("error.namespace.entitlement.run.expired");
         }
@@ -510,10 +565,18 @@ public class NamespaceEntitlementAppService {
             String organizationId, String mappingId, String runId,
             String actor, String errorCode
     ) {
+        recordConflict(organizationId, mappingId, runId, actor, errorCode, false);
+    }
+
+    private void recordConflict(
+            String organizationId, String mappingId, String runId,
+            String actor, String errorCode, boolean allowCompletedRun
+    ) {
         inTransaction(() -> {
             Run original = entitlements.findRun(organizationId, mappingId, runId).orElse(null);
-            if (original == null || "APPLIED".equals(original.status())
-                    || "NO_CHANGES".equals(original.status())) {
+            if (original == null || (!allowCompletedRun
+                    && ("APPLIED".equals(original.status())
+                    || "NO_CHANGES".equals(original.status())))) {
                 return null;
             }
             insertConflictRun(organizationId, mappingId, runId, actor, errorCode, original);
@@ -655,7 +718,15 @@ public class NamespaceEntitlementAppService {
                 mapping.namespaceRole(),
                 mapping.status(),
                 mapping.revision(),
-                entitlements.latestRunStatus(mapping.organizationId(), mapping.id(), mapping.revision()),
+                mapping.status() != NamespaceEntitlementMappingStatus.ACTIVE
+                        || connection == null
+                        || connection.getStatus() != DirectoryConnectionStatus.ACTIVE
+                        || !supportsGroupProjection(connection)
+                        || namespace == null
+                        || namespace.getStatus() != NamespaceStatus.ACTIVE
+                        ? null
+                        : entitlements.latestRunStatus(
+                                mapping.organizationId(), mapping.id(), mapping.revision()),
                 canManageMapping(mapping, actorNamespaceRoles, platformRoles),
                 mapping.createdAt(),
                 mapping.updatedAt());
@@ -679,27 +750,56 @@ public class NamespaceEntitlementAppService {
     private CandidateConnections candidateConnections(String organizationId) {
         List<EntitlementConnection> result = new ArrayList<>();
         boolean truncated = false;
+        int remaining = CANDIDATE_LIMIT;
         for (DirectoryConnection connection : connections.findByOrganizationId(organizationId)) {
             if (connection.getStatus() != DirectoryConnectionStatus.ACTIVE
                     || !supportsGroupProjection(connection)) {
                 continue;
             }
             Scope scope = new Scope(organizationId, connection.getId());
-            var page = groups.list(scope, new Filter(null, null), 0, CANDIDATE_LIMIT);
-            truncated |= page.total() > page.groups().size();
-            Map<String, List<String>> members = groups.members(scope,
-                    page.groups().stream().map(DirectoryGroup::id).toList());
-            result.add(new EntitlementConnection(
-                    connection.getId(),
-                    connection.getProtocol().name(),
-                    page.groups().stream()
-                            .filter(group -> !group.deleted())
-                            .filter(group -> group.externalId() != null && !group.externalId().isBlank())
-                            .map(group -> new EntitlementGroup(
-                                    group.externalId(),
-                                    group.displayName(),
-                                    members.getOrDefault(group.id(), List.of()).size()))
-                            .toList()));
+            if (remaining == 0) {
+                var probe = groups.list(scope, new Filter(null, null), 0, 1);
+                if (probe.total() > 0) {
+                    truncated = true;
+                    break;
+                }
+                continue;
+            }
+            int offset = 0;
+            boolean exhausted = false;
+            List<DirectoryGroup> visibleGroups = new ArrayList<>();
+            while (remaining > 0) {
+                int count = Math.min(CANDIDATE_LIMIT, remaining);
+                var page = groups.list(scope, new Filter(null, null), offset, count);
+                List<DirectoryGroup> eligible = page.groups().stream()
+                        .filter(group -> !group.deleted())
+                        .filter(group -> group.externalId() != null && !group.externalId().isBlank())
+                        .limit(remaining)
+                        .toList();
+                visibleGroups.addAll(eligible);
+                remaining -= eligible.size();
+                offset += page.groups().size();
+                exhausted = offset >= page.total() || page.groups().isEmpty();
+                if (exhausted) {
+                    break;
+                }
+            }
+            if (!visibleGroups.isEmpty()) {
+                Map<String, List<String>> members = groups.members(scope,
+                        visibleGroups.stream().map(DirectoryGroup::id).toList());
+                List<EntitlementGroup> candidates = visibleGroups.stream()
+                        .map(group -> new EntitlementGroup(
+                                group.externalId(),
+                                group.displayName(),
+                                members.getOrDefault(group.id(), List.of()).size()))
+                        .toList();
+                result.add(new EntitlementConnection(
+                        connection.getId(), connection.getProtocol().name(), candidates));
+            }
+            if (!exhausted) {
+                truncated = true;
+                break;
+            }
         }
         return new CandidateConnections(List.copyOf(result), truncated);
     }
@@ -710,18 +810,28 @@ public class NamespaceEntitlementAppService {
         boolean superAdmin = isSuperAdmin(platformRoles);
         Map<Long, NamespaceRole> roles = actorNamespaceRoles == null ? Map.of() : actorNamespaceRoles;
         if (superAdmin) {
-            var page = namespaces.findByStatus(
-                    NamespaceStatus.ACTIVE, PageRequest.of(0, CANDIDATE_LIMIT));
+            List<Namespace> candidates = new ArrayList<>();
+            boolean hasMore;
+            int pageIndex = 0;
+            do {
+                var page = namespaces.findByStatus(
+                        NamespaceStatus.ACTIVE, PageRequest.of(pageIndex++, CANDIDATE_LIMIT));
+                candidates.addAll(page.getContent());
+                hasMore = page.hasNext();
+            } while (hasMore && namespaceCandidates(candidates, roles, true).size() <= CANDIDATE_LIMIT);
+            List<EntitlementNamespace> visible = namespaceCandidates(candidates, roles, true);
             return new CandidateNamespaces(
-                    namespaceCandidates(page.getContent(), roles, true),
-                    page.getTotalElements() > page.getContent().size());
+                    visible.stream().limit(CANDIDATE_LIMIT).toList(),
+                    visible.size() > CANDIDATE_LIMIT || hasMore);
         }
         List<Namespace> candidates = namespaces.findByIdIn(roles.entrySet().stream()
                 .filter(entry -> isNamespaceAdmin(entry.getValue()))
                 .map(Map.Entry::getKey)
                 .toList());
+        List<EntitlementNamespace> visible = namespaceCandidates(candidates, roles, false);
         return new CandidateNamespaces(
-                namespaceCandidates(candidates, roles, false), false);
+                visible.stream().limit(CANDIDATE_LIMIT).toList(),
+                visible.size() > CANDIDATE_LIMIT);
     }
 
     private List<EntitlementNamespace> namespaceCandidates(
@@ -910,6 +1020,19 @@ public class NamespaceEntitlementAppService {
                 .build();
     }
 
+    private String mappingMoveDetail(Mapping current, Mapping replacement) {
+        return AuditDetail.builder()
+                .put("connectionId", current.connectionId())
+                .put("externalGroupId", current.externalGroupId())
+                .put("previousMappingId", current.id())
+                .put("previousNamespaceId", current.namespaceId())
+                .put("previousNamespaceRole", current.namespaceRole().name())
+                .put("mappingId", replacement.id())
+                .put("namespaceId", replacement.namespaceId())
+                .put("namespaceRole", replacement.namespaceRole().name())
+                .build();
+    }
+
     private String runDetail(Mapping mapping, int changeCount) {
         return AuditDetail.builder()
                 .put("mappingId", mapping.id())
@@ -984,6 +1107,24 @@ public class NamespaceEntitlementAppService {
 
         private String getMessageKey() {
             return messageKey;
+        }
+    }
+
+    private static final class ReplayRejectedException extends LocalizedDomainException {
+        private final LocalizedDomainException original;
+
+        private ReplayRejectedException(LocalizedDomainException original) {
+            super(original.messageCode(), original.messageArgs());
+            this.original = original;
+        }
+
+        private LocalizedDomainException original() {
+            return original;
+        }
+
+        @Override
+        public int statusCode() {
+            return original.statusCode();
         }
     }
 }

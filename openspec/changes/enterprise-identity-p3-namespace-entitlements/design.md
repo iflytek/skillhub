@@ -41,9 +41,9 @@ Preview reads a complete current P2 snapshot and records the mapping revision, s
 
 ## Mapping lifecycle
 
-`ACTIVE` mappings participate in preview and apply. `SUSPENDED` mappings retain their existing source grants and history but reject new previews and applies. Removing an active or suspended mapping changes it to `ARCHIVED`, immediately revokes all grants still owned by that mapping, and appends an applied removal run with the exact revocations. Archived mappings remain readable in history. Creating the same source group and Namespace mapping again reactivates the archived row and requires a fresh preview before grants are recreated.
+`ACTIVE` mappings participate in preview and apply. `SUSPENDED` mappings retain their existing source grants and history but reject new previews and applies. A suspended mapping does not surface an older run as `PENDING_APPLY`; only an active mapping can request a fresh preview after its revision changes. Removing an active or suspended mapping changes it to `ARCHIVED`, immediately revokes all grants still owned by that mapping, and appends an applied removal run with the exact revocations. Archived mappings remain readable in history. Creating the same source group and Namespace mapping again reactivates the archived row and requires a fresh preview before grants are recreated.
 
-Every mutation requires both Organization authority and authority over the current or target TEAM Namespace. Moving a mapping to another Namespace requires authority over both Namespaces. Suspending or removing an OWNER-role mapping requires Namespace OWNER authority.
+Every mutation requires both Organization authority and authority over the current or target TEAM Namespace. Changing a mapping to another Namespace preserves audit history by archiving the current mapping, revoking only its active source grants, and creating or reactivating the explicit mapping for the target Namespace. The replacement requires a fresh preview before it grants access. Suspending or removing an OWNER-role mapping requires Namespace OWNER authority.
 
 ## UI and API
 
@@ -53,4 +53,4 @@ The Organization Identity Access page adds an entitlement section under director
 
 Before rolling back the application version, archive active or suspended mappings that must no longer grant access. Archiving revokes only that mapping's source-owned grants immediately and preserves mappings, grants, runs, and audit records for inspection. Manual Namespace membership is never removed by rollback. There is no down migration.
 
-The console intentionally returns at most 200 group and Namespace candidates per response. The response exposes `candidateLimit`, `groupCandidatesTruncated`, and `namespaceCandidatesTruncated` so the UI can disclose the bound instead of silently hiding candidates. Existing mappings are always returned and are not subject to the candidate limit.
+The console intentionally returns at most 200 group candidates and 200 Namespace candidates per response, not 200 per directory connection. The response exposes `candidateLimit`, `groupCandidatesTruncated`, and `namespaceCandidatesTruncated` so the UI can disclose the bound instead of silently hiding candidates. Existing mappings are always returned and are not subject to the candidate limit.

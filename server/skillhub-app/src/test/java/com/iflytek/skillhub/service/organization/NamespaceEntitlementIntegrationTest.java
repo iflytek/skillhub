@@ -15,10 +15,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
 import com.iflytek.skillhub.domain.organization.DirectoryGroup;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
@@ -93,6 +95,7 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired TransactionTemplate transaction;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
+    @MockBean DirectoryProvisioningProperties directoryProvisioning;
     @MockBean FeishuDirectoryProperties feishuDirectory;
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
@@ -102,6 +105,9 @@ class NamespaceEntitlementIntegrationTest {
         org.mockito.Mockito.when(feishuDirectory.allows(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(true);
         org.mockito.Mockito.when(feishuDirectory.getAppId()).thenReturn("cli_fixture");
+        org.mockito.Mockito.when(directoryProvisioning.isGroupsEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(directoryProvisioning.allows(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(true);
     }
 
     @Test
@@ -141,6 +147,10 @@ class NamespaceEntitlementIntegrationTest {
         JsonNode unchanged = data(submit(mappingPath + "/preview", fixture.identityAdmin(), null));
         assertThat(unchanged.path("status").asText()).isEqualTo("NO_CHANGES");
         assertThat(unchanged.path("changes")).isEmpty();
+        JsonNode unchangedReplay = data(submit(
+                mappingPath + "/runs/" + unchanged.path("id").asText() + "/apply",
+                fixture.identityAdmin(), null));
+        assertThat(unchangedReplay.path("status").asText()).isEqualTo("NO_CHANGES");
 
         Scope scope = new Scope(fixture.organization(), fixture.connection());
         groups.changeMembers(scope, fixture.group(), Set.of(), Set.of(fixture.bobMembership()));
@@ -250,7 +260,10 @@ class NamespaceEntitlementIntegrationTest {
         submit(mappingPath + "/preview", fixture.owner(), null).andExpect(status().isConflict());
 
         jdbc.update("UPDATE directory_connection SET status = 'ACTIVE' WHERE id = ?", fixture.connection());
-        submit(mappingPath + "/suspend", fixture.owner(), null).andExpect(status().isOk());
+        JsonNode suspended = data(submit(
+                mappingPath + "/suspend", fixture.owner(), null));
+        assertThat(suspended.path("status").asText()).isEqualTo("SUSPENDED");
+        assertThat(suspended.path("latestRunStatus").isNull()).isTrue();
         submit(mappingPath + "/preview", fixture.owner(), null).andExpect(status().isConflict());
         submit(mappingPath + "/resume", fixture.owner(), null).andExpect(status().isOk());
         data(submit(mappingPath + "/preview", fixture.owner(), null));
@@ -355,6 +368,122 @@ class NamespaceEntitlementIntegrationTest {
     }
 
     @Test
+    void movingMappingWithGrantHistoryArchivesOldAndRequiresFreshPreview() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode original = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String originalPath = fixture.base() + "/" + original.path("id").asText();
+        applyNextPreview(originalPath, fixture.owner());
+        Long targetNamespaceId = secondNamespace(fixture.owner());
+
+        JsonNode replacement = data(mvc.perform(put(originalPath)
+                .with(authentication(auth(fixture.owner()))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createBody(fixture, targetNamespaceId, "ADMIN"))));
+
+        assertThat(replacement.path("id").asText()).isNotEqualTo(original.path("id").asText());
+        assertThat(replacement.path("namespaceId").asLong()).isEqualTo(targetNamespaceId);
+        assertThat(replacement.path("namespaceRole").asText()).isEqualTo("ADMIN");
+        assertThat(replacement.path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(replacement.path("latestRunStatus").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM organization_namespace_entitlement_mapping WHERE id = ?
+                """, String.class, original.path("id").asText())).isEqualTo("ARCHIVED");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND status = 'ACTIVE'
+                """, Long.class, original.path("id").asText())).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND status = 'REVOKED'
+                """, Long.class, original.path("id").asText())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND status = 'ACTIVE'
+                """, Long.class, replacement.path("id").asText())).isZero();
+
+        JsonNode oldHistory = data(mvc.perform(get(originalPath + "/runs")
+                .with(authentication(auth(fixture.owner())))));
+        assertThat(oldHistory.get(0).path("status").asText()).isEqualTo("APPLIED");
+        assertThat(oldHistory.get(0).path("sourceRevision").asText()).isEqualTo("mapping:MOVED");
+        assertThat(oldHistory.get(0).path("changes")).hasSize(2);
+        assertThat(oldHistory.get(0).path("changes").get(0).path("action").asText())
+                .isEqualTo("REMOVE");
+        mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        String replacementPath = fixture.base() + "/" + replacement.path("id").asText();
+        applyNextPreview(replacementPath, fixture.owner());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND namespace_id = ? AND status = 'ACTIVE'
+                """, Long.class, replacement.path("id").asText(), targetNamespaceId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE mapping_id = ? AND status = 'ACTIVE'
+                """, Long.class, original.path("id").asText())).isZero();
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_MOVED"))
+                .isEqualTo(1);
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_ARCHIVED"))
+                .isEqualTo(1);
+
+        JsonNode restored = data(mvc.perform(put(replacementPath)
+                .with(authentication(auth(fixture.owner()))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createBody(fixture))));
+        assertThat(restored.path("id").asText()).isEqualTo(original.path("id").asText());
+        assertThat(restored.path("namespaceId").asLong()).isEqualTo(fixture.namespaceId());
+        assertThat(restored.path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM organization_namespace_entitlement_mapping WHERE id = ?
+                """, String.class, replacement.path("id").asText())).isEqualTo("ARCHIVED");
+        applyNextPreview(originalPath, fixture.owner());
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_MAPPING_REACTIVATED"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void replayRequiresCurrentMappingNamespaceConnectionAndAuthority() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        JsonNode applied = applyNextPreview(mappingPath, fixture.owner());
+        String replayPath = mappingPath + "/runs/" + applied.path("id").asText() + "/apply";
+
+        submit(mappingPath + "/suspend", fixture.owner(), null).andExpect(status().isOk());
+        submit(replayPath, fixture.owner(), null).andExpect(status().isConflict());
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(1);
+        submit(mappingPath + "/resume", fixture.owner(), null).andExpect(status().isOk());
+        data(submit(replayPath, fixture.owner(), null));
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(1);
+
+        jdbc.update("UPDATE directory_connection SET status = 'SUSPENDED' WHERE id = ?",
+                fixture.connection());
+        submit(replayPath, fixture.owner(), null).andExpect(status().isConflict());
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(2);
+        jdbc.update("UPDATE directory_connection SET status = 'ACTIVE' WHERE id = ?",
+                fixture.connection());
+
+        jdbc.update("UPDATE namespace SET status = 'FROZEN' WHERE id = ?", fixture.namespaceId());
+        JsonNode frozenIndex = data(mvc.perform(get(fixture.base())
+                .with(authentication(auth(fixture.owner())))));
+        assertThat(frozenIndex.path("mappings").get(0).path("latestRunStatus").isNull()).isTrue();
+        submit(replayPath, fixture.owner(), null).andExpect(status().isBadRequest());
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(3);
+        jdbc.update("UPDATE namespace SET status = ? WHERE id = ?",
+                NamespaceStatus.ACTIVE.name(), fixture.namespaceId());
+
+        jdbc.update("DELETE FROM namespace_member WHERE namespace_id = ? AND user_id = ?",
+                fixture.namespaceId(), fixture.identityAdmin());
+        submit(replayPath, fixture.identityAdmin(), null).andExpect(status().isForbidden());
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(4);
+        transaction.executeWithoutResult(ignored -> entities.persist(new NamespaceMember(
+                fixture.namespaceId(), fixture.identityAdmin(), NamespaceRole.ADMIN)));
+        data(submit(replayPath, fixture.identityAdmin(), null));
+        assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(4);
+    }
+
+    @Test
     void historyUsesDirectoryViewPermissionWithoutExposingMutationAuthority() throws Exception {
         Fixture fixture = fixture();
         JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
@@ -377,7 +506,7 @@ class NamespaceEntitlementIntegrationTest {
                         UUID.randomUUID().toString(),
                         fixture.organization(),
                         fixture.connection(),
-                        "fixture-extra-" + index,
+                        null,
                         "Fixture extra " + index
                 })
                 .toList();
@@ -387,13 +516,56 @@ class NamespaceEntitlementIntegrationTest {
                      revision, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, 0, now(), now())
                 """, rows);
+        transaction.executeWithoutResult(ignored -> {
+            DirectoryConnection second = DirectoryConnection.create(
+                    fixture.organization(), fixture.owner(), "a".repeat(64), "fixture-prefix", Instant.now());
+            second.activate(Instant.now());
+            entities.persist(second);
+            entities.flush();
+            Scope secondScope = new Scope(fixture.organization(), second.getId());
+            for (int index = 0; index < 205; index++) {
+                groups.insert(
+                        secondScope,
+                        UUID.randomUUID().toString(),
+                        "second-extra-" + index,
+                        "Second extra " + index);
+            }
+        });
 
         JsonNode index = data(mvc.perform(get(fixture.base())
                 .with(authentication(auth(fixture.owner())))));
 
         assertThat(index.path("candidateLimit").asInt()).isEqualTo(200);
         assertThat(index.path("groupCandidatesTruncated").asBoolean()).isTrue();
-        assertThat(index.path("connections").get(0).path("groups")).hasSize(200);
+        int candidateCount = 0;
+        for (JsonNode connection : index.path("connections")) {
+            candidateCount += connection.path("groups").size();
+        }
+        assertThat(candidateCount).isEqualTo(200);
+        assertThat(index.path("connections")).hasSize(2);
+    }
+
+    @Test
+    void candidateNamespaceLimitIsResponseScopedAndExplicit() throws Exception {
+        Fixture fixture = fixture();
+        transaction.executeWithoutResult(ignored -> {
+            for (int index = 0; index < 205; index++) {
+                Namespace namespace = new Namespace(
+                        "candidate-" + index + "-" + UUID.randomUUID(),
+                        "Candidate " + index,
+                        fixture.owner());
+                entities.persist(namespace);
+                entities.flush();
+                entities.persist(new NamespaceMember(
+                        namespace.getId(), fixture.owner(), NamespaceRole.OWNER));
+            }
+        });
+
+        JsonNode index = data(mvc.perform(get(fixture.base())
+                .with(authentication(auth(fixture.owner())))));
+
+        assertThat(index.path("namespaces")).hasSize(200);
+        assertThat(index.path("namespaceCandidatesTruncated").asBoolean()).isTrue();
     }
 
     @Test
@@ -409,6 +581,17 @@ class NamespaceEntitlementIntegrationTest {
         submit(fixture.base(), fixture.owner(), createBody(
                 fixture.connection(), " ", fixture.namespaceId(), "MEMBER"))
                 .andExpect(status().isBadRequest());
+
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        data(submit(fixture.base() + "/" + mapping.path("id").asText() + "/preview",
+                fixture.owner(), null));
+        org.mockito.Mockito.when(feishuDirectory.allows(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(false);
+        JsonNode unavailable = data(mvc.perform(get(fixture.base())
+                .with(authentication(auth(fixture.owner())))));
+        assertThat(unavailable.path("mappings").get(0).path("latestRunStatus").isNull()).isTrue();
+        org.mockito.Mockito.when(feishuDirectory.allows(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(true);
 
         JsonNode adminIndex = data(mvc.perform(get(fixture.base())
                 .with(authentication(auth(fixture.identityAdmin())))));
@@ -619,6 +802,18 @@ class NamespaceEntitlementIntegrationTest {
     private JsonNode applyNextPreview(String mappingPath, String actor) throws Exception {
         JsonNode preview = data(submit(mappingPath + "/preview", actor, null));
         return data(submit(mappingPath + "/runs/" + preview.path("id").asText() + "/apply", actor, null));
+    }
+
+    private Long secondNamespace(String owner) {
+        return transaction.execute(ignored -> {
+            Namespace namespace = new Namespace(
+                    "target-" + UUID.randomUUID(), "Target", owner);
+            entities.persist(namespace);
+            entities.flush();
+            entities.persist(new NamespaceMember(
+                    namespace.getId(), owner, NamespaceRole.OWNER));
+            return namespace.getId();
+        });
     }
 
     private MockMultipartFile archive(String name, String version) throws Exception {

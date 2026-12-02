@@ -158,6 +158,24 @@ describe('OrganizationNamespaceEntitlements', () => {
     expect(await screen.findByText('namespaceEntitlements.runStatus.PENDING_APPLY')).toBeTruthy()
   })
 
+  it('does not present a stale pending run while a mapping is suspended', async () => {
+    api.list.mockResolvedValue({
+      ...index,
+      mappings: [{
+        ...mapping,
+        status: 'SUSPENDED',
+        latestRunStatus: 'PENDING_APPLY',
+      }],
+    })
+    renderSection()
+
+    expect(
+      await screen.findByText('namespaceEntitlements.mappingStatus.SUSPENDED'),
+    ).toBeTruthy()
+    expect(screen.queryByText('namespaceEntitlements.runStatus.PENDING_APPLY')).toBeNull()
+    expect(screen.getByRole('button', { name: 'namespaceEntitlements.resume' })).toBeTruthy()
+  })
+
   it('previews then applies the exact run', async () => {
     renderSection()
 

@@ -282,7 +282,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
                     tone={mapping.status === 'ACTIVE' ? 'success' : 'muted'}
                     text={t(`namespaceEntitlements.mappingStatus.${mapping.status}`)}
                   />
-                  {mapping.latestRunStatus ? (
+                  {mapping.status === 'ACTIVE' && mapping.latestRunStatus ? (
                     <StatusLabel
                       tone={runTone(mapping.latestRunStatus)}
                       text={t(`namespaceEntitlements.runStatus.${mapping.latestRunStatus}`)}

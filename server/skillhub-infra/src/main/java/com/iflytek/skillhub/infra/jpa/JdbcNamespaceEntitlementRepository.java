@@ -134,18 +134,17 @@ public class JdbcNamespaceEntitlementRepository
     }
 
     @Override
-    public Mapping updateMapping(
-            String organizationId, String mappingId, Long namespaceId, NamespaceRole role,
+    public Mapping updateMappingRole(
+            String organizationId, String mappingId, NamespaceRole role,
             String actor, Instant now) {
         return jdbc.queryForObject("""
                 UPDATE organization_namespace_entitlement_mapping
-                   SET namespace_id = :namespace, namespace_role = :role, revision = revision + 1,
+                   SET namespace_role = :role, revision = revision + 1,
                        updated_by = :actor, updated_at = :now
                  WHERE organization_id = :organization AND id = :mapping
                 RETURNING *
                 """, params().addValue("organization", organizationId)
                 .addValue("mapping", mappingId)
-                .addValue("namespace", namespaceId)
                 .addValue("role", role.name())
                 .addValue("actor", actor)
                 .addValue("now", timestamp(now)), MAPPING);

@@ -21,6 +21,11 @@ The system SHALL require an Organization-authorized administrator to map one sou
 - **WHEN** an authorized Organization administrator targets a TEAM Namespace where they are not an OWNER or ADMIN, or attempts to grant OWNER without being a Namespace OWNER
 - **THEN** the request is rejected and no mapping or grant changes
 
+#### Scenario: Mapping moves between Namespaces
+
+- **WHEN** an administrator with authority over the current and target Namespaces changes a mapping to another TEAM Namespace
+- **THEN** the current mapping is archived with its history preserved, its active source grants are revoked, and a replacement mapping requires a fresh preview before granting access
+
 ### Requirement: Capability and source isolation
 
 The system SHALL accept only an active directory source with the required group and direct-membership capability. Mapping and grant identity SHALL use the source connection and stable external group ID. Data from another Organization or connection SHALL be inaccessible.
@@ -52,7 +57,7 @@ The system SHALL persist a preview containing the mapping revision, source revis
 #### Scenario: Repeated apply
 
 - **WHEN** an already applied run is applied again
-- **THEN** the same result is returned without duplicate grants or audit entries
+- **THEN** the same result is returned without duplicate grants or audit entries only while the mapping, Namespace, source connection, and caller authority remain valid; otherwise the replay is rejected without changing grants
 
 ### Requirement: Source-aware revocation
 
@@ -66,7 +71,12 @@ The system SHALL revoke only source-owned grants that are no longer supported by
 #### Scenario: Source is suspended
 
 - **WHEN** the directory source is suspended
-- **THEN** new entitlement previews and applies are rejected while existing facts, grants, manual membership, and audit history remain available
+- **THEN** new entitlement previews and applies, including replays, are rejected while existing facts, grants, manual membership, and audit history remain available
+
+#### Scenario: Mapping is suspended
+
+- **WHEN** an administrator suspends a mapping
+- **THEN** existing source grants and history remain available, new previews and applies are rejected, and the console does not present an older run as pending application
 
 #### Scenario: Multiple sources grant the same user
 
@@ -91,6 +101,11 @@ The system SHALL audit mapping changes, preview creation, application, conflicts
 
 - **WHEN** the same mapping and source snapshot are reconciled again
 - **THEN** the run is `NO_CHANGES`, no grant is duplicated, and no redundant grant-change audit is written
+
+#### Scenario: Candidate list is bounded
+
+- **WHEN** the selected directory sources or manageable Namespaces exceed the response candidate limit
+- **THEN** the response returns no more than 200 candidates in that category and the corresponding truncation flag is true
 
 #### Scenario: Read-only console
 

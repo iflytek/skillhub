@@ -70,8 +70,8 @@ public interface NamespaceEntitlementRepository {
             String id, String organizationId, String connectionId, String externalGroupId,
             Long namespaceId, NamespaceRole role, String actor, Instant now);
 
-    Mapping updateMapping(
-            String organizationId, String mappingId, Long namespaceId, NamespaceRole role,
+    Mapping updateMappingRole(
+            String organizationId, String mappingId, NamespaceRole role,
             String actor, Instant now);
 
     Mapping reactivateMapping(
