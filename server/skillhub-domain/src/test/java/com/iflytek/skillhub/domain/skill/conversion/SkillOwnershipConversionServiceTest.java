@@ -42,8 +42,20 @@ class SkillOwnershipConversionServiceTest {
     private final SkillRepository skillRepository = mock(SkillRepository.class);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    /**
+     * Stands in for the Spring proxy: hands back this same instance, as the real proxy would. The
+     * batch path calls through it so each item gets its own transaction in production.
+     */
+    @SuppressWarnings("unchecked")
+    private final org.springframework.beans.factory.ObjectProvider<SkillOwnershipConversionService> self =
+            mock(org.springframework.beans.factory.ObjectProvider.class);
     private final SkillOwnershipConversionService service = new SkillOwnershipConversionService(
-            repository, skillRepository, auditLogService, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
+            repository, skillRepository, auditLogService, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC), self);
+
+    @BeforeEach
+    void wireSelf() {
+        when(self.getObject()).thenReturn(service);
+    }
 
     @BeforeEach
     void stubEventSave() {

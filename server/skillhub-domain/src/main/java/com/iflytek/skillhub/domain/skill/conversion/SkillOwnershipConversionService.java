@@ -5,6 +5,7 @@ import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.event.SkillResponsibilityChangedEvent;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,17 +31,21 @@ public class SkillOwnershipConversionService {
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    /** This bean through its proxy, so a batch converts each item in its own transaction. */
+    private final ObjectProvider<SkillOwnershipConversionService> self;
 
     public SkillOwnershipConversionService(SkillOwnershipConversionRepository repository,
                                            SkillRepository skillRepository,
                                            AuditLogService auditLogService,
                                            ApplicationEventPublisher eventPublisher,
-                                           Clock clock) {
+                                           Clock clock,
+                                           ObjectProvider<SkillOwnershipConversionService> self) {
         this.repository = repository;
         this.skillRepository = skillRepository;
         this.auditLogService = auditLogService;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.self = self;
     }
 
     /**
@@ -72,12 +77,14 @@ public class SkillOwnershipConversionService {
      *
      * @return how many items reached a terminal state
      */
-    @Transactional
     public int convertBatch(int limit) {
+        // Deliberately not transactional: each item must commit or roll back on its own, so one
+        // failing item cannot undo the others. Calling convertItem directly here would bypass the
+        // proxy and fold the whole batch into one transaction, so go through the bean.
         List<SkillOwnershipConversionItem> items = repository.findProcessableItems(limit);
         int processed = 0;
         for (SkillOwnershipConversionItem preview : items) {
-            if (convertItem(preview.getId())) {
+            if (self.getObject().convertItem(preview.getId())) {
                 processed++;
             }
         }

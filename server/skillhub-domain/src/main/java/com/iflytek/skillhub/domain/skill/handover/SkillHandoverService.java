@@ -16,6 +16,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillOwnershipType;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.domain.skill.SkillStatus;
 import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
@@ -102,6 +103,7 @@ public class SkillHandoverService {
         }
         requireReason(kind, reason);
         assertInitiatorCondition(skill, namespace.getId(), kind, initiatorId);
+        assertNoSameSlugConflict(skill, toUserId);
         if (requestRepository.findPendingBySkillId(skillId).isPresent()) {
             throw new DomainConflictException("error.skill.handover.pendingExists", skill.getSlug());
         }
@@ -232,6 +234,7 @@ public class SkillHandoverService {
             throw new DomainConflictException("error.skill.handover.recipient.isResponsible");
         }
         requireRecipient(namespace.getId(), request.getToUserId());
+        assertNoSameSlugConflict(skill, request.getToUserId());
         try {
             assertInitiatorCondition(skill, namespace.getId(), request.getKind(), request.getInitiatedBy());
         } catch (DomainBadRequestException | DomainForbiddenException ex) {
@@ -258,6 +261,31 @@ public class SkillHandoverService {
             skill.assignMaintainer(recipientId);
         } else {
             skill.convertToNamespaceOwned(recipientId);
+        }
+    }
+
+    /**
+     * REQ-ADDR-04: a handover that would leave the recipient or the former owner with same-slug
+     * records stays refused until exact addressing is validated for that case. Completion turns a
+     * user-owned Skill into a namespace-owned one, whose record has no owner, so it can only coexist
+     * with a personal record of the same slug by relying on slug-only resolution to choose one.
+     */
+    private void assertNoSameSlugConflict(Skill skill, String recipientId) {
+        List<Skill> sameSlug = skillRepository.findByNamespaceIdAndSlug(skill.getNamespaceId(), skill.getSlug())
+                .stream()
+                .filter(other -> !other.getId().equals(skill.getId()))
+                .filter(other -> other.getStatus() == SkillStatus.ACTIVE)
+                .toList();
+        if (sameSlug.isEmpty()) {
+            return;
+        }
+        boolean recipientHasOne = sameSlug.stream()
+                .anyMatch(other -> recipientId.equals(other.getOwnerId()));
+        String formerResponsible = skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId();
+        boolean formerHasAnother = sameSlug.stream()
+                .anyMatch(other -> formerResponsible != null && formerResponsible.equals(other.getOwnerId()));
+        if (recipientHasOne || formerHasAnother) {
+            throw new DomainConflictException("error.skill.handover.sameSlugConflict", skill.getSlug());
         }
     }
 

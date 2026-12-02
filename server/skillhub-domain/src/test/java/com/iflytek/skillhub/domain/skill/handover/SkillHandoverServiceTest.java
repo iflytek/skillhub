@@ -351,6 +351,69 @@ class SkillHandoverServiceTest {
         assertTrue(skill.isHidden());
     }
 
+    @Test
+    void aHandoverThatWouldLeaveTheRecipientWithSameSlugRecordsIsRefused() {
+        // REQ-ADDR-04: completion makes the Skill namespace-owned, so a personal record of the same
+        // slug held by the recipient would force slug-only resolution to choose between them.
+        Skill recipientRecord = new Skill(NAMESPACE_ID, "demo", RECIPIENT, SkillVisibility.PRIVATE);
+        setId(recipientRecord, 99L);
+        when(skillRepository.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo"))
+                .thenReturn(List.of(skill, recipientRecord));
+
+        DomainConflictException conflict = assertThrows(DomainConflictException.class,
+                () -> service.start(SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, "please maintain"));
+
+        assertEquals("error.skill.handover.sameSlugConflict", conflict.messageCode());
+        verify(requestRepository, never()).save(any());
+    }
+
+    @Test
+    void aHandoverThatWouldLeaveTheFormerOwnerWithSameSlugRecordsIsRefused() {
+        // The former owner keeps a personal record under the same slug, so the same ambiguity applies.
+        Skill formerOwnerRecord = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PRIVATE);
+        setId(formerOwnerRecord, 98L);
+        when(skillRepository.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo"))
+                .thenReturn(List.of(skill, formerOwnerRecord));
+
+        DomainConflictException conflict = assertThrows(DomainConflictException.class,
+                () -> service.start(SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, "please maintain"));
+
+        assertEquals("error.skill.handover.sameSlugConflict", conflict.messageCode());
+    }
+
+    @Test
+    void anUnrelatedSameSlugRecordDoesNotBlockTheHandover() {
+        // A third party's same-slug record is exactly the case exact addressing already resolves.
+        Skill unrelated = new Skill(NAMESPACE_ID, "demo", "stranger", SkillVisibility.PRIVATE);
+        setId(unrelated, 97L);
+        when(skillRepository.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo"))
+                .thenReturn(List.of(skill, unrelated));
+        when(requestRepository.findPendingBySkillId(SKILL_ID)).thenReturn(Optional.empty());
+
+        SkillHandoverRequest started = service.start(
+                SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, "please maintain");
+
+        assertEquals(SkillHandoverStatus.PENDING, started.getStatus());
+    }
+
+    @Test
+    void completionReChecksTheSameSlugConflict() {
+        // REQ-HO-04: every condition is re-checked under the lock at completion.
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+        Skill recipientRecord = new Skill(NAMESPACE_ID, "demo", RECIPIENT, SkillVisibility.PRIVATE);
+        setId(recipientRecord, 96L);
+        when(skillRepository.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo"))
+                .thenReturn(List.of(skill, recipientRecord));
+
+        DomainConflictException conflict = assertThrows(DomainConflictException.class,
+                () -> service.accept(1L, RECIPIENT));
+
+        assertEquals("error.skill.handover.sameSlugConflict", conflict.messageCode());
+        assertEquals(SkillOwnershipType.USER, skill.getOwnershipType());
+    }
+
     private SkillHandoverRequest pendingRequest() {
         SkillHandoverRequest request = SkillHandoverRequest.start(
                 SKILL_ID, NAMESPACE_ID, SkillHandoverKind.VOLUNTARY, SkillOwnershipType.USER,

@@ -100,6 +100,7 @@ class SkillOwnershipConversionPostgresTest {
     @Autowired private SkillOwnershipConversionItemJpaRepository items;
     @Autowired private AuditLogJpaRepository audits;
     @Autowired private PlatformTransactionManager transactions;
+    @org.springframework.boot.test.mock.mockito.SpyBean private AuditLogService auditSpy;
 
     @Test
     void removalRegistersOwnedAndMaintainedSkillsAndConvertsBoth() {
@@ -277,6 +278,55 @@ class SkillOwnershipConversionPostgresTest {
         // The insert is set-based, so this is a coarse guard against an accidental per-Skill loop
         // turning removal into thousands of round trips.
         assertThat(elapsedMillis).isLessThan(5_000);
+    }
+
+    /**
+     * One failing item must not undo the items that already committed (REQ-DEP-09).
+     *
+     * <p>The batch is deliberately not transactional: it calls {@code convertItem} through the
+     * proxy so each item commits on its own. If the batch wrapped them in one transaction, the
+     * forced failure below would roll the first conversion back too.
+     */
+    @Test
+    void aFailingItemDoesNotUndoTheItemsThatAlreadyCommitted() {
+        Fixture fixture = fixture("batch-partial-failure");
+
+        Long eventId = inTransaction(() -> conversions.registerRemoval(
+                fixture.namespaceId(), fixture.leaverId(), fixture.adminId(), "MEMBER_REMOVED"));
+
+        var registered = items.findByConversionIdOrderByIdAsc(eventId);
+        assertThat(registered).hasSize(2);
+        Long firstItemId = registered.get(0).getId();
+        Long secondItemId = registered.get(1).getId();
+
+        // Let the first item finish, then fail the batch when it audits the second one.
+        org.mockito.Mockito.doAnswer(call -> {
+            String detailJson = call.getArgument(7);
+            if (detailJson != null && detailJson.contains("\"itemId\":" + secondItemId)) {
+                throw new IllegalStateException("forced failure on the second item");
+            }
+            return call.callRealMethod();
+        }).when(auditSpy).record(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.nullable(Long.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class));
+
+        assertThrows(RuntimeException.class, () -> conversions.convertBatch(10));
+
+        // The first item committed despite the batch failing on the second.
+        assertThat(items.findById(firstItemId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionItemStatus.DONE);
+        Skill first = reload(fixture.ownedSkillId());
+        assertThat(first.getOwnershipType()).isEqualTo(SkillOwnershipType.NAMESPACE);
+
+        // The second item did not reach a terminal state, so a retry can still process it.
+        assertThat(items.findById(secondItemId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionItemStatus.PENDING);
     }
 
     /** A failure while registering must leave the member and every row untouched (REQ-DEP-09). */
