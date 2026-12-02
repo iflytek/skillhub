@@ -6,18 +6,21 @@ import { Button } from './ui.js';
 import { Icon } from './skill-card.js';
 import { readCacheOptions } from './read-cache.js';
 import { buildSkillFileTree, fileAncestors, fileBrowserStateKey, fileLineNumbers, revealFileDirectories, type SkillFileBrowserState, type SkillFileNode } from './file-tree.js';
+import { useT } from './use-t.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
 import '../../lib/typert.remote-client.js';
+import { zhT } from './strings.js';
 
 type Remote = TypertRemoteNamespaceMap['skillhub'];
 class StaleFilesError extends Error {}
-function value<T>(result: RemoteResult<T>): T {
+function value<T>(result: RemoteResult<T>, t: Translate = zhT): T {
   if (result.ok) return result.value;
   if (result.error.code === 'skillhub/registry-error' && result.error.details.reason === 'AUTH_REQUIRED') throw catalogError(result.error);
-  if (result.error.code === 'skillhub/context-stale') throw new StaleFilesError('详情已过期，正在重新读取。');
+  if (result.error.code === 'skillhub/context-stale') throw new StaleFilesError(t('skillhub.ui.detailExpiredReloading'));
   if (result.error.code === 'skillhub/registry-error' && result.error.details.reason === 'ANONYMOUS_DENIED') {
-    throw new Error('当前来源不允许匿名读取文件。');
+    throw new Error(t('skillhub.ui.anonymousReadDenied'));
   }
-  throw new Error('文件暂时无法读取，请重试；来源或版本变化后请重新打开详情。');
+  throw new Error(t('skillhub.ui.filesTemporarilyUnavailable'));
 }
 
 export function formatFileSize(bytes: number): string {
@@ -29,12 +32,13 @@ export function formatFileSize(bytes: number): string {
 export function SkillFiles({ token, identity, remote, onContextStale, rootName }: {
   token: string; identity: string; remote: Remote; onContextStale?(): void; rootName?: string;
 }) {
+  const t = useT();
   const client = useQueryClient();
   const saved = client.getQueryData<SkillFileBrowserState>(fileBrowserStateKey(identity, token));
   const [selected, setSelected] = useState<string | null>(saved?.selected ?? null);
   const [copied, setCopied] = useState<'idle' | 'pending' | 'done' | 'error'>('idle');
   const list = useQuery({ ...readCacheOptions, queryKey: ['skillhub-files', identity, token], retry: false,
-    queryFn: async ({ signal }) => value(await remote.listSkillFiles(token, signal)),
+    queryFn: async ({ signal }) => value(await remote.listSkillFiles(token, signal), t),
   });
   const items = list.data?.state === 'ready' ? list.data.items : [];
   const file = items.find(file => file.path === selected) ?? items.find(file => file.path === 'SKILL.md') ?? items[0];
@@ -46,7 +50,7 @@ export function SkillFiles({ token, identity, remote, onContextStale, rootName }
     if (list.data?.state !== 'ready' || !initializedTree.current) return;
     client.setQueryData<SkillFileBrowserState>(fileBrowserStateKey(identity, token), { selected: file?.path ?? selected, expanded: [...expanded] });
   }, [client, identity, token, list.data?.state, file?.path, selected, expanded]);
-  const packageName = rootName?.trim() || '技能包';
+  const packageName = rootName?.trim() || t('skillhub.ui.skillPackage');
   const treeViewport = useRef<HTMLDivElement>(null);
   const selectedRow = useRef<HTMLButtonElement>(null);
   const revealedPath = useRef<string>();
@@ -82,7 +86,7 @@ export function SkillFiles({ token, identity, remote, onContextStale, rootName }
   }
   const preview = useQuery({ ...readCacheOptions, queryKey: ['skillhub-file', identity, token, file?.path], retry: false,
     enabled: !!file && list.data?.state === 'ready' && !list.isError,
-    queryFn: async ({ signal }) => value(await remote.readSkillFile(token, file!.path, signal)),
+    queryFn: async ({ signal }) => value(await remote.readSkillFile(token, file!.path, signal), t),
   });
   const text = !preview.isError && preview.data?.state === 'text' ? preview.data.content : null;
   const lineNumbers = useMemo(() => text === null ? '' : fileLineNumbers(text), [text]);
@@ -106,35 +110,35 @@ export function SkillFiles({ token, identity, remote, onContextStale, rootName }
   };
 
   return <div className="astron-sh-files"><FileStyles />
-    {list.isPending ? <p role="status">正在读取文件清单…</p> : list.isError ? <div role="alert"><p>{list.error.message}</p><Button onClick={() => { void list.refetch(); }}>重试</Button></div>
-      : list.data.state === 'unsupported' ? <p role="status">当前来源未提供文件清单。仍可查看概览或安装可下载版本。</p>
-        : items.length === 0 ? <p role="status">当前版本没有可展示的文件。</p>
+    {list.isPending ? <p role="status">{t('skillhub.ui.readingFileList')}</p> : list.isError ? <div role="alert"><p>{list.error.message}</p><Button onClick={() => { void list.refetch(); }}>{t('skillhub.ui.retry')}</Button></div>
+      : list.data.state === 'unsupported' ? <p role="status">{t('skillhub.ui.noFileListProvided')}</p>
+        : items.length === 0 ? <p role="status">{t('skillhub.ui.noFilesToShow')}</p>
           : <><div className="astron-sh-file-workspace">
-            <nav className="astron-sh-file-list" aria-label="版本文件列表">
-              <header><strong>文件</strong><span>{formatFileSize(items.reduce((sum, file) => sum + file.size, 0))}</span></header>
+            <nav className="astron-sh-file-list" aria-label={t('skillhub.ui.versionFileList')}>
+              <header><strong>{t('skillhub.ui.files')}</strong><span>{formatFileSize(items.reduce((sum, file) => sum + file.size, 0))}</span></header>
               <div className="astron-sh-file-list-items" ref={treeViewport}>
-                <button type="button" className="astron-sh-file-root" aria-label={`${packageName} 根目录`} aria-expanded={expanded.has('')} title={packageName} onClick={() => toggleDirectory('')}>
+                <button type="button" className="astron-sh-file-root" aria-label={t('skillhub.ui.rootDirectory', { name: packageName })} aria-expanded={expanded.has('')} title={packageName} onClick={() => toggleDirectory('')}>
                   <Icon name={expanded.has('') ? 'chevron-down' : 'chevron-right'} /><Icon name={expanded.has('') ? 'folder-open' : 'folder'} /><span>{packageName}</span>
                 </button>
                 {expanded.has('') && <FileTreeNodes nodes={tree.children} expanded={expanded} selected={file?.path} selectedRow={selectedRow} toggleDirectory={toggleDirectory} selectFile={selectFile} />}
               </div>
             </nav>
-            <section className="astron-sh-file-content" aria-label={`文件预览 ${file!.path}`}>
+            <section className="astron-sh-file-content" aria-label={t('skillhub.ui.filePreview', { path: file!.path })}>
               <header><span className="astron-sh-file-breadcrumb-root" title={packageName}>{packageName}</span><Icon name="chevron-right" /><strong title={file!.path}>{file!.path.split('/').join(' / ')}</strong>
-                <span className="astron-sh-file-readonly">只读</span><Button size="sm" disabled={text === null || copied === 'pending'} onClick={() => { void copy(); }}>
-                  <Icon name="copy" />{copied === 'pending' ? '复制中' : copied === 'done' ? '已复制' : '复制'}
+                <span className="astron-sh-file-readonly">{t('skillhub.ui.readOnly')}</span><Button size="sm" disabled={text === null || copied === 'pending'} onClick={() => { void copy(); }}>
+                  <Icon name="copy" />{copied === 'pending' ? t('skillhub.ui.copying') : copied === 'done' ? t('skillhub.ui.copied') : t('skillhub.ui.copy')}
                 </Button></header>
-              {preview.isPending ? <div className="astron-sh-file-message" role="status">正在读取文件…</div>
-                : preview.isError ? <div className="astron-sh-file-message" role="alert"><p>{preview.error.message}</p><Button onClick={() => { void preview.refetch(); }}>重试</Button></div>
-                  : text !== null ? <div className="astron-sh-file-code" tabIndex={0} role="region" aria-label="只读文件正文"><div className="astron-sh-file-code-grid">
+              {preview.isPending ? <div className="astron-sh-file-message" role="status">{t('skillhub.ui.readingFile')}</div>
+                : preview.isError ? <div className="astron-sh-file-message" role="alert"><p>{preview.error.message}</p><Button onClick={() => { void preview.refetch(); }}>{t('skillhub.ui.retry')}</Button></div>
+                  : text !== null ? <div className="astron-sh-file-code" tabIndex={0} role="region" aria-label={t('skillhub.ui.readOnlyFileBody')}><div className="astron-sh-file-code-grid">
                     <pre className="astron-sh-file-line-numbers" aria-hidden="true">{lineNumbers}</pre><pre className="astron-sh-file-text"><code>{text}</code></pre>
                   </div></div>
-                    : <div className="astron-sh-file-message" role="status"><Icon name="info" /><p>{preview.data.state === 'binary' ? '二进制文件，仅展示文件信息。'
-                      : preview.data.state === 'too-large' ? `文件超过 ${formatFileSize(preview.data.limitBytes)} 的预览上限。`
-                        : '此文件无法作为 UTF-8 文本预览。'}</p></div>}
-              {copied === 'error' && <p role="alert">无法写入剪贴板，可在正文中选择并复制。</p>}
+                    : <div className="astron-sh-file-message" role="status"><Icon name="info" /><p>{preview.data.state === 'binary' ? t('skillhub.ui.binaryFileInfo')
+                      : preview.data.state === 'too-large' ? t('skillhub.ui.fileTooLarge', { limit: formatFileSize(preview.data.limitBytes) })
+                        : t('skillhub.ui.notUtf8Text')}</p></div>}
+              {copied === 'error' && <p role="alert">{t('skillhub.ui.clipboardWriteFailed')}</p>}
             </section>
-            <footer className="astron-sh-file-status"><span>{tree.fileCount} 个文件 · {tree.directoryCount} 个目录</span><span>{text !== null ? 'UTF-8 · 只读' : '只读'}</span></footer>
+            <footer className="astron-sh-file-status"><span>{t('skillhub.ui.fileCount', { files: tree.fileCount, directories: tree.directoryCount })}</span><span>{text !== null ? t('skillhub.ui.utf8ReadOnly') : t('skillhub.ui.readOnly')}</span></footer>
           </div></>}
   </div>;
 }
@@ -143,9 +147,10 @@ function FileTreeNodes({ nodes, expanded, selected, selectedRow, toggleDirectory
   nodes: SkillFileNode[]; expanded: ReadonlySet<string>; selected?: string; selectedRow: RefObject<HTMLButtonElement>;
   toggleDirectory(path: string): void; selectFile(path: string): void;
 }) {
+  const t = useT();
   return <ul className="astron-sh-file-tree-nodes">{nodes.map(node => <li key={`${node.kind}:${node.path}`}>
     {node.kind === 'directory' ? <>
-      <button type="button" aria-label={`目录 ${node.path}`} title={`${node.path}/`} aria-expanded={expanded.has(node.path)} onClick={() => toggleDirectory(node.path)}>
+      <button type="button" aria-label={t('skillhub.ui.directory', { path: node.path })} title={`${node.path}/`} aria-expanded={expanded.has(node.path)} onClick={() => toggleDirectory(node.path)}>
         <Icon name={expanded.has(node.path) ? 'chevron-down' : 'chevron-right'} /><Icon name={expanded.has(node.path) ? 'folder-open' : 'folder'} /><span>{node.name}</span>
       </button>
       {expanded.has(node.path) && <FileTreeNodes nodes={node.children} expanded={expanded} selected={selected} selectedRow={selectedRow} toggleDirectory={toggleDirectory} selectFile={selectFile} />}

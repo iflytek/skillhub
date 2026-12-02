@@ -2,24 +2,26 @@ import type { Context } from '@deepseek-ai/cordis';
 import { SessionId } from '@deepseek-ai/dsh-session/types';
 import type { InputState } from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type {} from '@deepseek-ai/dsh-api-session-controller/client';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 /** Native scope ownership, not a second draft/attachment store. */
 export class SkillDraftRetentions {
   private held = new Map<string, () => void>();
   private disposed = false;
-  constructor(private ctx: Context, private limit = 8) {}
+  constructor(private ctx: Context, private t: Translate = zhT, private limit = 8) {}
   preserve(sessionId: string): () => void {
-    if (this.disposed) throw new Error('技能使用服务已关闭，请重新打开插件。');
+    if (this.disposed) throw new Error(this.t('skillhub.ui.skillUseServiceClosed'));
     if (this.held.has(sessionId)) return () => {};
     const id = SessionId(sessionId);
     const scope = this.ctx.sessions.scope(id), binding = this.ctx.sessions.binding(id);
     const conversation = this.ctx.get('conversation');
-    if (!scope || !binding || !conversation) throw new Error('原对话输入框不可用，请重试。');
+    if (!scope || !binding || !conversation) throw new Error(this.t('skillhub.ui.originalInputUnavailable'));
     const input = conversation.input.for(scope);
     const hasContent = (state: InputState) => state.draft.length > 0 || state.attachmentIds.length > 0 || state.occurrences.length > 0
       || state.phase !== 'plain' || state.claim !== undefined || state.queue.length > 0 || binding.session.getSnapshot().pendingSubmissions.length > 0;
     if (!hasContent(input.state.getSnapshot())) return () => {};
-    if (this.held.size >= this.limit) throw new Error('已有 8 个对话保留了未完成草稿，请先返回这些对话处理草稿，再使用技能新建对话。');
+    if (this.held.size >= this.limit) throw new Error(this.t('skillhub.ui.draftLimitReached', { count: this.limit }));
     const reference = this.ctx.sessions.retain(id, { source: 'workspaceOperation' });
     // retain() starts an existing binding's open waiter; ownership itself is synchronous.
     void reference.ready.catch(() => release());

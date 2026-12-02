@@ -1,5 +1,6 @@
 import { Button } from './ui.js';
 import { Icon } from './skill-card.js';
+import { useT } from './use-t.js';
 
 /** Use only the API's complete public page URL; never append local configuration or credentials. */
 export function safeSkillWebUrl(value: string | null | undefined): string | undefined {
@@ -14,7 +15,8 @@ export function safeSkillWebUrl(value: string | null | undefined): string | unde
   } catch { return undefined; }
 }
 
-export function SkillWebsiteLink({ webUrl, enabled, label = '在官网查看' }: { webUrl?: string | null; enabled: boolean; label?: string }) {
+export function SkillWebsiteLink({ webUrl, enabled, label }: { webUrl?: string | null; enabled: boolean; label?: string }) {
+  const t = useT();
   const href = enabled ? safeSkillWebUrl(webUrl) : undefined;
-  return href ? <Button asChild size="sm" variant="outline" className="astron-sh-website-link"><a href={href} target="_blank" rel="noopener noreferrer">{label}<Icon name="arrow" /></a></Button> : null;
+  return href ? <Button asChild size="sm" variant="outline" className="astron-sh-website-link"><a href={href} target="_blank" rel="noopener noreferrer">{label ?? t('skillhub.ui.viewOnWebsite')}<Icon name="arrow" /></a></Button> : null;
 }

@@ -9,6 +9,7 @@ import * as AvatarPrimitive from '@radix-ui/react-avatar';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
+import { useT } from './use-t.js';
 
 const classes = (...values: (string | undefined)[]) => values.filter(Boolean).join(' ');
 const buttonVariants = cva('astron-sh-button', {
@@ -91,6 +92,7 @@ export const SelectField = React.forwardRef<HTMLButtonElement, {
   label: string; value: string; placeholder?: string; onValueChange(value: string): void; disabled?: boolean;
   options: readonly { value: string; label: string; disabled?: boolean }[];
 }>(({ label, value, onValueChange, disabled, options, placeholder }, ref) => {
+  const t = useT();
   const [container, setContainer] = React.useState<HTMLSpanElement | null>(null);
   return <span className="astron-sh-select-root" ref={setContainer}>
     <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
@@ -99,14 +101,14 @@ export const SelectField = React.forwardRef<HTMLButtonElement, {
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal container={container}>
         <SelectPrimitive.Content position="popper" sideOffset={5} className="astron-sh-select-content">
-          <SelectPrimitive.ScrollUpButton className="astron-sh-select-scroll" aria-label="向上滚动"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg></SelectPrimitive.ScrollUpButton>
+          <SelectPrimitive.ScrollUpButton className="astron-sh-select-scroll" aria-label={t('skillhub.ui.scrollUp')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg></SelectPrimitive.ScrollUpButton>
           <SelectPrimitive.Viewport><SelectPrimitive.Group>
             {options.map(option => <SelectPrimitive.Item key={option.value} value={option.value} disabled={option.disabled} className="astron-sh-select-item">
               <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
               <SelectPrimitive.ItemIndicator aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg></SelectPrimitive.ItemIndicator>
             </SelectPrimitive.Item>)}
           </SelectPrimitive.Group></SelectPrimitive.Viewport>
-          <SelectPrimitive.ScrollDownButton className="astron-sh-select-scroll" aria-label="向下滚动"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></SelectPrimitive.ScrollDownButton>
+          <SelectPrimitive.ScrollDownButton className="astron-sh-select-scroll" aria-label={t('skillhub.ui.scrollDown')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></SelectPrimitive.ScrollDownButton>
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>

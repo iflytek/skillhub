@@ -113,6 +113,9 @@ describe('native M0 package', () => {
     };
     const dispose = await module.apply({
       remote: { $mount: async () => async () => {} },
+      effect: () => () => {},
+      locale: { register: () => () => {}, bind: () => (key: string) => key },
+      on: () => () => {},
       inject: (dependencies: string[], setup: (ctx: typeof settings) => void) => {
         if (dependencies.includes('configForms')) setup(settings);
         return { dispose: async () => {} };

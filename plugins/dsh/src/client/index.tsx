@@ -1,5 +1,7 @@
 import { installedContext } from './installed-context.js';
 import { ManagementToolView, type ManagementViewServices } from './management-tool-view.js';
+import { zh, en, zhT } from './strings.js';
+import { initTranslator } from './use-t.js';
 import { SkillDraftRetentions } from './use-skill-drafts.js';
 import { newSkillConversation } from './use-skill-navigation.js';
 import type {} from '@deepseek-ai/dsh-client-locale/client';
@@ -42,13 +44,18 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['remote', 'slots'];
+export const inject = ['remote', 'slots', 'locale'];
 const panelId = 'skillhub' as MainPanelId;
 
 /** Register the native catalog and configuration surfaces. */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const availability = new UiAvailability();
   const unmount = await ctx.remote.$mount(TYPERT_REMOTE);
+  // Register the plugin UI dictionary and expose the translator seat.
+  ctx.effect(() => ctx.locale.register('skillhub', 'zh', zh), 'skillhub-locale: zh');
+  ctx.effect(() => ctx.locale.register('skillhub', 'en', en), 'skillhub-locale: en');
+  const t = ctx.locale.bind('skillhub');
+  initTranslator(t, cb => ctx.on('locale/change', cb));
   ctx.inject(['configForms', 'slots', 'remote.skillhub'], (ctx) => {
     const form = ctx.configForms.get<SkillHubConfig>('astron-skillhub');
     ctx.slots.inject('plugins.bundle.config', () => availability.enable('configuration'));
@@ -72,30 +79,31 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
     ctx.slots.inject('tool.call.toolview', () => availability.enable('conversation'));
     const navigation = createCatalogNavigation();
     const requests = new InstallationRequests(() => window.sessionStorage);
-    const upgradeRequests = new UpgradeRequests(() => window.sessionStorage);
-    const removalRequests = new RemovalRequests(() => window.sessionStorage);
+    const upgradeRequests = new UpgradeRequests(() => window.sessionStorage, t);
+    const removalRequests = new RemovalRequests(() => window.sessionStorage, t);
     ctx.effect(() => () => { requests.dispose(); upgradeRequests.dispose(); removalRequests.dispose(); client.clear(); });
-    const drafts = new SkillDraftRetentions(ctx);
+    const drafts = new SkillDraftRetentions(ctx, t);
     ctx.effect(() => () => drafts.dispose());
     const useSkills = new SkillUseController({
-      capture: (sessionId, actions) => captureSkillUse(ctx, sessionId, actions),
+      t,
+      capture: (sessionId, actions) => captureSkillUse(ctx, sessionId, actions, t),
       revision: async () => {
         const response = await ctx.remote.skillhub.getContext();
-        if (!response.ok) throw new Error('来源不可用，请检查插件设置。');
+        if (!response.ok) throw new Error(t('skillhub.sourceUnavailable'));
         return response.value.sourceRevision;
       },
       prepare: async (sessionId, revision, itemKey, signal) => {
         const scope = ctx.sessions.scope(SessionId(sessionId));
-        if (!scope) throw new Error('当前会话已关闭。');
+        if (!scope) throw new Error(t('skillhub.sessionClosed'));
         return withSessionRemote(scope, remote => remote.skillhub.prepareSkillUse(revision, itemKey, signal));
       },
       newConversation: (sessionId, revision, key, signal) => newSkillConversation(ctx, sessionId, revision, key, signal, async (target, source, abort) => {
         const scope = ctx.sessions.scope(SessionId(target));
-        if (!scope) throw new Error('新对话尚未就绪，请重试。');
+        if (!scope) throw new Error(t('skillhub.newConversationNotReady'));
         const response = await withSessionRemote(scope, remote => remote.skillhub.listInstalled(source, abort));
-        if (!response.ok) throw new Error('来源或安装记录已变化，请重试。');
+        if (!response.ok) throw new Error(t('skillhub.sourceOrInstallChanged'));
         return response.value;
-      }, drafts),
+      }, drafts, t),
       current: sessionId => (ctx.sessions.list.getSnapshot().byId[SessionId(sessionId)]?.retainedBy.mainView ?? 0) > 0,
       subscribeContext: listener => ctx.sessions.list.subscribe(listener),
       locale: () => ctx.get('locale')?.getLocale().active,
@@ -110,7 +118,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
     function changesFor(sessionId: string): ChangeServices {
       const call = async <T,>(action: (remote: AgentContext['remote']) => Promise<T>): Promise<T> => {
         const scope = ctx.sessions.scope(SessionId(sessionId));
-        if (!scope) throw new Error('当前会话不可用。');
+        if (!scope) throw new Error(t('skillhub.sessionUnavailable'));
         return withSessionRemote(scope, action);
       };
       return {
@@ -126,7 +134,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
       let management: ManagementViewServices | undefined;
       const call = async <T,>(action: (remote: AgentContext['remote']) => Promise<T>): Promise<T> => {
         const scope = ctx.sessions.scope(SessionId(sessionId));
-        if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+        if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
         return withSessionRemote(scope, action);
       };
       const upgrades: UpgradeServices = { changes: changesFor(sessionId), sessionId, upgradeRequests, compatibility: () => ctx.remote.skillhub.getCompatibility(),
@@ -136,11 +144,11 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         operation: (id, host) => call(remote => remote.skillhub.getOperation(id, host)),
         recoverOperation: input => call(remote => remote.skillhub.recoverOperation(input)),
       };
-      return { sessionId, requests, upgrades, get management() { return management ??= managementFor(sessionId); }, skillUse: catalog ? useSkills.catalogServices(sessionId) : useSkills.services(sessionId), registryIdentity: async revision => { const source = await ctx.remote.skillhub.getContext(); if (!source.ok || !source.value.configured || source.value.sourceRevision !== revision) throw new Error('来源已变化，请重新读取详情。'); return source.value.registryUrl; },
+      return { sessionId, requests, upgrades, get management() { return management ??= managementFor(sessionId); }, skillUse: catalog ? useSkills.catalogServices(sessionId) : useSkills.services(sessionId), registryIdentity: async revision => { const source = await ctx.remote.skillhub.getContext(); if (!source.ok || !source.value.configured || source.value.sourceRevision !== revision) throw new Error(t('skillhub.sourceChanged')); return source.value.registryUrl; },
         checkVersionUpdate: (revision, itemKey, version, signal) => call(remote => remote.skillhub.checkVersionUpdate(revision, itemKey, version, signal)),
         manageInstalled: (sourceRevision, item) => {
         const layout = ctx.get('layout');
-        if (!layout || !ctx.sessions.scope(SessionId(sessionId))) throw new Error('当前会话不可用。');
+        if (!layout || !ctx.sessions.scope(SessionId(sessionId))) throw new Error(t('skillhub.sessionUnavailable'));
         const installed = installedNavigationFor(navigation, sessionId, sourceRevision);
         Object.assign(installed, { scope: item.scope, keyword: '', selected: item, intent: 'detail', completed: null, removalCompleted: null, triggerKey: item.itemKey });
         navigation.selected = null; navigation.tab = 'installed'; navigation.scrollTop = 0;
@@ -171,25 +179,25 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
       const receipt = receiptReadsFor(sessionId);
       const call = async <T,>(action: (remote: AgentContext['remote']) => Promise<T>): Promise<T> => {
         receipt.assertCurrent();
-        if (!(ctx.sessions.list.getSnapshot().byId[SessionId(sessionId)]?.retainedBy.mainView ?? 0)) throw new Error('请回到原会话后重试。');
+        if (!(ctx.sessions.list.getSnapshot().byId[SessionId(sessionId)]?.retainedBy.mainView ?? 0)) throw new Error(t('skillhub.returnToOriginalSession'));
         const scope = ctx.sessions.scope(SessionId(sessionId));
-        if (!scope) throw new Error('当前会话已关闭。');
+        if (!scope) throw new Error(t('skillhub.sessionClosed'));
         return withSessionRemote(scope, action);
       };
       const services: ManagementViewServices = { openChanges: (item, upgrade, version, revision) => {
-        const layout = ctx.get('layout'); if (!layout) throw new Error('技能中心暂不可用。');
+        const layout = ctx.get('layout'); if (!layout) throw new Error(t('skillhub.skillCenterUnavailable'));
         const sourceRevision = revision ?? navigation.sourceRevision;
-        if (!sourceRevision) throw new Error('请先打开技能中心。');
+        if (!sourceRevision) throw new Error(t('skillhub.openSkillCenterFirst'));
         const installed = installedNavigationFor(navigation, sessionId, sourceRevision);
         Object.assign(installed, { selected: item, intent: upgrade ? 'upgrade' : 'local-changes', changeVersion: version });
         navigation.selected = null; navigation.tab = 'installed'; navigation.installedOrigin = { sessionId, sourceRevision }; layout.selectPanel(panelId);
       }, selectSkillUse: (revision, namespace, slug, signal) => call(remote => remote.skillhub.selectSkillUse(revision, namespace, slug, signal)), client, installation: installationFor(sessionId), assertCurrent: receipt.assertCurrent,
         refreshInstalled: signal => call(async remote => {
           const source = await ctx.remote.skillhub.getContext();
-          if (!source.ok) throw new Error('无法读取技能上下文。');
+          if (!source.ok) throw new Error(t('skillhub.cannotReadSkillContext'));
           receipt.assertCurrent();
           const installed = await remote.skillhub.listInstalled(source.value.sourceRevision, signal);
-          if (!installed.ok) throw new Error('无法读取当前安装记录。');
+          if (!installed.ok) throw new Error(t('skillhub.cannotReadInstallRecord'));
           receipt.assertCurrent();
           return { sourceRevision: source.value.sourceRevision, list: installed.value };
         }),
@@ -214,19 +222,19 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         const receipt = receiptReadsFor(sessionId);
         return { services: { client, installation: installationFor(sessionId), receipt,
           confirmation: { client, remote: ctx.remote.skillhub, installation: installationFor(sessionId),
-            openCatalog: async () => { throw new Error('请从技能中心重新搜索。'); },
+            openCatalog: async () => { throw new Error(t('skillhub.searchFromSkillCenter')); },
             openDetail: async (reference: string, signal: AbortSignal) => {
               receipt.assertCurrent();
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新搜索技能。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedSearch'));
               return withSessionRemote(scope, remote => remote.skillhub.openConversationDetail(reference, signal));
             },
             // Pending install history is not trusted search history and must never be reissued.
-            reopenDetail: async () => { throw new Error('此安装选择已过期，请在当前会话重新搜索技能。'); },
+            reopenDetail: async () => { throw new Error(t('skillhub.installSelectionExpired')); },
             acknowledgeDetail: async (reference: string, token: string) => {
               receipt.assertCurrent();
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新搜索技能。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedSearch'));
               return withSessionRemote(scope, remote => remote.skillhub.acknowledgeConversationDetail(reference, token));
             },
           }, openInstalled: async (result: InstallResult) => {
@@ -234,11 +242,11 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         if (!layout) throw new CatalogUnavailableError();
         const reads = receipt;
         const active = () => (ctx.sessions.list.getSnapshot().byId[SessionId(sessionId)]?.retainedBy.mainView ?? 0) > 0;
-        if (!active()) throw new Error('当前会话已变化。');
+        if (!active()) throw new Error(t('skillhub.sessionChanged'));
         const current = await resolveReceiptContext(reads, result, new AbortController().signal);
         reads.assertCurrent();
         if (ctx.get('layout') !== layout) throw new CatalogUnavailableError();
-        if (!active()) throw new Error('当前会话已变化。');
+        if (!active()) throw new Error(t('skillhub.sessionChanged'));
         navigation.tab = 'installed'; navigation.selected = null; navigation.scrollTop = 0;
         navigation.installedOrigin = { sessionId, sourceRevision: current.sourceRevision };
         client.setQueryData(['skillhub-context'], current);
@@ -268,17 +276,17 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         },
         openDetail: async (reference: string, signal: AbortSignal) => {
           const scope = ctx.sessions.scope(SessionId(sessionId));
-          if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+          if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
           return withSessionRemote(scope, remote => remote.skillhub.openConversationDetail(reference, signal));
         },
         reopenDetail: async (callId: string, reference: string, signal: AbortSignal) => {
           const scope = ctx.sessions.scope(SessionId(sessionId));
-          if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+          if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
           return withSessionRemote(scope, remote => remote.skillhub.reopenConversationDetail(callId, reference, signal));
         },
         acknowledgeDetail: async (reference: string, token: string) => {
           const scope = ctx.sessions.scope(SessionId(sessionId));
-          if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+          if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
           return withSessionRemote(scope, remote => remote.skillhub.acknowledgeConversationDetail(reference, token));
         },
       } }),
@@ -295,56 +303,56 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
             operation: installationFor(sessionId).operation,
             recoverOperation: async input => {
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
               return withSessionRemote(scope, remote => remote.skillhub.recoverOperation(input));
             },
             prepareUninstall: async (revision, itemKey, signal) => {
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
               return withSessionRemote(scope, remote => remote.skillhub.prepareUninstall(revision, itemKey, signal));
             },
             prepareVersionUpgrade: installationFor(sessionId).upgrades!.prepareVersionUpgrade,
             prepareUpgrade: async (revision, itemKey, signal) => {
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
               return withSessionRemote(scope, remote => remote.skillhub.prepareUpgrade(revision, itemKey, signal));
             }, executePlan: async (input, signal) => {
               const scope = ctx.sessions.scope(SessionId(sessionId));
-              if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+              if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
               return withSessionRemote(scope, remote => remote.skillhub.executePlan(input, signal));
             }, list: async (revision, signal) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.listInstalled(revision, signal));
           }, packages: {
-            preview: async (...args) => { const scope = ctx.sessions.scope(SessionId(sessionId)); if (!scope) throw new Error('当前会话不可用。'); return withSessionRemote(scope, remote => remote.skillhub.previewPackageImport(...args)); },
-            confirm: async (...args) => { const scope = ctx.sessions.scope(SessionId(sessionId)); if (!scope) throw new Error('当前会话不可用。'); return withSessionRemote(scope, remote => remote.skillhub.confirmPackageImport(...args)); },
+            preview: async (...args) => { const scope = ctx.sessions.scope(SessionId(sessionId)); if (!scope) throw new Error(t('skillhub.sessionUnavailable')); return withSessionRemote(scope, remote => remote.skillhub.previewPackageImport(...args)); },
+            confirm: async (...args) => { const scope = ctx.sessions.scope(SessionId(sessionId)); if (!scope) throw new Error(t('skillhub.sessionUnavailable')); return withSessionRemote(scope, remote => remote.skillhub.confirmPackageImport(...args)); },
           }, detail: async (revision, itemKey, signal) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.getInstalledDetail(revision, itemKey, signal));
           }, beginInstalledUpdateScan: async (revision, signal) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.beginInstalledUpdateScan(revision, signal));
           }, checkInstalledUpdateScan: async (revision, scanId, itemKey, signal) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.checkInstalledUpdateScan(revision, scanId, itemKey, signal));
           }, endInstalledUpdateScan: async (revision, scanId) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.endInstalledUpdateScan(revision, scanId));
           }, checkUpdate: async (revision, itemKey, signal) => {
             const scope = ctx.sessions.scope(SessionId(sessionId));
-            if (!scope) throw new Error('当前会话已关闭，请重新打开会话。');
+            if (!scope) throw new Error(t('skillhub.sessionClosedReopen'));
             return withSessionRemote(scope, remote => remote.skillhub.checkUpdate(revision, itemKey, signal));
           } } satisfies InstalledServices : undefined }),
       }, ({ installation, installed, inputActions, sessionId }) => <SkillUseBinding controller={useSkills} sessionId={sessionId} actions={inputActions}><CatalogPage remote={ctx.remote.skillhub} navigation={navigation} client={client}
         installation={installation} installed={installed} availability={availability}
         onSettings={ctx.get('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle('@astron-team/skillhub-dsh') : undefined}
         onReturn={() => ctx.layout.selectPanel(null)} /></SkillUseBinding>));
-      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panelId, label: '技能中心', order: 10 }, ({ size }) => (
+      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panelId, label: () => t('skillhub.skillCenter'), order: 10 }, ({ size }) => (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="3" width="7" height="7" rx="1.6" /><rect x="3" y="14" width="7" height="7" rx="1.6" />
           <rect x="14" y="14" width="7" height="7" rx="1.6" /><path d="M17.5 2.5v8M13.5 6.5h8" />
@@ -372,7 +380,7 @@ async function withSessionRemote<T>(scope: AgentContext, call: (remote: AgentCon
   });
   try {
     await consumer;
-    if (!outcome) throw new Error('当前会话服务不可用，请重新打开会话。');
+    if (!outcome) throw new Error(zhT('skillhub.sessionServiceUnavailable'));
     if ('error' in outcome) throw outcome.error;
     return outcome.value;
   } finally {

@@ -1,4 +1,6 @@
 import type { HostInstallRequest, NativeOperation } from '../host/types.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 import { z } from 'zod';
 import { installRequest } from '../host/install-request.js';
 
@@ -42,21 +44,21 @@ export class InstallationRequests {
   };
 
   submit(key: string, input: Omit<HostInstallRequest, 'requestKey' | 'mode'>,
-    send: (request: HostInstallRequest) => Promise<NativeOperation | null>, supersededOperationId?: string): Promise<void> {
+    send: (request: HostInstallRequest) => Promise<NativeOperation | null>, supersededOperationId?: string, t: Translate = zhT): Promise<void> {
     if (this.disposed) return Promise.reject(new Error('Installation view is unavailable'));
     const pending = this.pending.get(key);
     if (pending) return pending;
     const previous = this.get(key);
-    if (this.storageFailed) return Promise.reject(new Error('无法读取浏览器保存的安装请求，暂不能提交安装。'));
+    if (this.storageFailed) return Promise.reject(new Error(t('skillhub.install.cannotReadStoredRequest')));
     if (supersededOperationId && (previous?.state !== 'accepted' || previous.operationId !== supersededOperationId)) {
-      return Promise.reject(new Error('原安装请求已变化，请重新核验当前状态。'));
+      return Promise.reject(new Error(t('skillhub.install.originalRequestChanged')));
     }
     if (previous?.state === 'accepted' && !supersededOperationId) return Promise.resolve();
     // Only an explicit new installation may supersede an accepted receipt; retries retain its key.
     const request: HostInstallRequest = previous && !supersededOperationId ? { ...previous.request, mode: 'retry' }
       : { ...input, requestKey: crypto.randomUUID(), mode: 'new' };
     try { this.save(key, request); }
-    catch { return Promise.reject(new Error('无法保存安装请求，请检查浏览器存储后重试。')); }
+    catch { return Promise.reject(new Error(t('skillhub.install.cannotSaveRequestStorage'))); }
     this.attempts.set(key, { request, state: 'submitting', operation: null });
     // Register before notifying subscribers or invoking transport; reentrant clicks share this task.
     const task = Promise.resolve().then(async () => {

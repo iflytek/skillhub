@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { executePlanRequest } from '../host/install-request.js';
 import type { HostExecutePlanRequest, NativeOperation } from '../host/types.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 const savedRequest = z.object({ schemaVersion: z.literal(1), request: executePlanRequest,
   hostInstanceId: z.uuid(), operationId: z.uuid().optional() }).strict();
@@ -23,9 +25,9 @@ class PlanRequests {
   protected storageFailed = false;
   private revision = 0;
   getRevision = (): number => this.revision;
-  constructor(protected readonly storage: () => RequestStorage, private readonly kind: 'upgrade' | 'removal' | 'change') {}
+  constructor(protected readonly storage: () => RequestStorage, private readonly kind: 'upgrade' | 'removal' | 'change', private readonly t: Translate = zhT) {}
   protected get prefix(): string { return `skillhub:${this.kind}:v1:`; }
-  private get label(): string { return this.kind === 'upgrade' ? '升级' : this.kind === 'change' ? '文件操作' : '卸载'; }
+  private get label(): string { return this.kind === 'upgrade' ? this.t('skillhub.ui.upgradeLabel') : this.kind === 'change' ? this.t('skillhub.ui.fileOperationLabel') : this.t('skillhub.ui.uninstallLabel'); }
   private accepts(operation: NativeOperation): boolean {
     return this.kind === 'change' ? ['upgrade', 'reset-files'].includes(operation.kind) : this.kind === 'upgrade' ? operation.kind === 'upgrade' : ['uninstall', 'remove-stale-record'].includes(operation.kind);
   }
@@ -46,16 +48,16 @@ class PlanRequests {
   }
   submit(key: string, planId: string, hostInstanceId: string,
     send: (request: HostExecutePlanRequest) => Promise<NativeOperation | null>): Promise<void> {
-    if (this.disposed) return Promise.reject(new Error(`${this.label}页面已关闭。`));
+    if (this.disposed) return Promise.reject(new Error(this.t('skillhub.ui.requestPageClosed', { label: this.label })));
     const pending = this.pending.get(key);
     if (pending) return pending;
     const previous = this.get(key);
-    if (this.storageFailed) return Promise.reject(new Error(`无法读取已保存的${this.label}请求，请先恢复浏览器存储。`));
+    if (this.storageFailed) return Promise.reject(new Error(this.t('skillhub.ui.cannotReadSavedRequest', { label: this.label })));
     if (previous?.state === 'accepted') return Promise.resolve();
     const request = previous?.request ?? { planId, requestKey: crypto.randomUUID() };
     const host = previous?.hostInstanceId ?? hostInstanceId;
     try { this.save(key, request, host); }
-    catch { return Promise.reject(new Error(`无法保存${this.label}请求，尚未提交。`)); }
+    catch { return Promise.reject(new Error(this.t('skillhub.ui.cannotSaveRequest', { label: this.label }))); }
     this.attempts.set(key, { request, hostInstanceId: host, state: 'submitting', operation: null });
     const task = Promise.resolve().then(async () => {
       try {
@@ -87,7 +89,7 @@ class PlanRequests {
       return result;
     } catch {
       this.storageFailed = true;
-      throw new Error(`无法读取已保存的${this.label}请求，请先恢复浏览器存储。`);
+      throw new Error(this.t('skillhub.ui.cannotReadSavedRequest', { label: this.label }));
     }
   }
   dispose(): void { this.disposed = true; this.listeners.clear(); this.attempts.clear(); }
@@ -97,7 +99,7 @@ class PlanRequests {
     if (this.disposed || this.pending.has(key) || !attempt?.operationId || attempt.operationId !== operation.operationId
       || attempt.hostInstanceId !== operation.context.hostInstanceId || !this.accepts(operation)
       || !(operation.phase === 'completed' || (operation.phase === 'failed' && ['restored', 'not-needed'].includes(operation.recovery)))) {
-      throw new Error('操作结果尚未完成核验，不能清除原请求。');
+      throw new Error(this.t('skillhub.ui.operationNotVerified'));
     }
     this.storage().removeItem(this.prefix + key);
     this.attempts.delete(key); this.notify();
@@ -110,14 +112,14 @@ class PlanRequests {
 }
 
 export class UpgradeRequests extends PlanRequests {
-  constructor(storage: () => RequestStorage) { super(storage, 'upgrade'); }
+  constructor(storage: () => RequestStorage, t: Translate = zhT) { super(storage, 'upgrade', t); }
 }
 
 /** Persisted coordinates keep removal results reachable after the installed row disappears. */
 export class RemovalRequests extends PlanRequests {
-  constructor(storage: () => RequestStorage & Pick<Storage, 'length' | 'key'>) {
-    super(storage, 'removal');
+  constructor(storage: () => RequestStorage & Pick<Storage, 'length' | 'key'>, t: Translate = zhT) {
+    super(storage, 'removal', t);
   }
 }
 
-export class ChangeRequests extends PlanRequests { constructor(storage: () => RequestStorage) { super(storage, 'change'); } }
+export class ChangeRequests extends PlanRequests { constructor(storage: () => RequestStorage, t: Translate = zhT) { super(storage, 'change', t); } }

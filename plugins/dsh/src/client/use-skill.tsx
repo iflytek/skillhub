@@ -4,6 +4,9 @@ import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol';
 import type { InstalledSkillList, SkillUsePreparation, SkillExample, SkillExamples } from '../host/types.js';
 import { Button } from './ui.js';
 import { NativeControlStyles } from './native-control-styles.js';
+import { useT } from './use-t.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 type SkillInputActions = Pick<InputActions, 'captureInsertion' | 'insertText'>;
 type SkillInput = { state: Pick<SessionInput['state'], 'getSnapshot'>; focus(): void };
@@ -15,10 +18,10 @@ export function selectExampleLocale(examples: Extract<SkillExamples, { state: 'r
   while (candidate) { const match = keys.find(key => key.toLowerCase() === candidate); if (match) return match; candidate = candidate.includes('-') ? candidate.slice(0, candidate.lastIndexOf('-')) : undefined; }
   return keys.find(key => key.toLowerCase() === examples.defaultLocale.toLowerCase()) ?? examples.defaultLocale;
 }
-export function exampleTask(prompt: string, name: string, draft: string): string {
+export function exampleTask(prompt: string, name: string, draft: string, t: Translate = zhT): string {
   const token = `/${name}`;
   if (prompt.includes('{{skill}}')) return prompt.replaceAll('{{skill}}', token);
-  return `${draft.split(/\s+/u).includes(token) ? '' : `请使用 ${token} 完成本次任务。\n`}${prompt}`;
+  return `${draft.split(/\s+/u).includes(token) ? '' : `${t('skillhub.ui.useSkillToken', { token })}\n`}${prompt}`;
 }
 /** Read separator boundaries in the native detect projection; never alter captured coordinates. */
 export function skillTaskInsertion(task: string, state: Pick<InputState, 'draft' | 'occurrences'>, at: number): string {
@@ -44,6 +47,7 @@ export interface SkillUseCapture {
   dispose?(): void;
 }
 export interface SkillUseEnvironment {
+  t?: Translate;
   capture(sessionId: string, actions: SkillInputActions): SkillUseCapture;
   revision(): Promise<string>;
   prepare(sessionId: string, revision: string, itemKey: string, signal: AbortSignal): Promise<RemoteResult<SkillUsePreparation>>;
@@ -54,20 +58,22 @@ export interface SkillUseEnvironment {
   subscribeContext?(listener: () => void): () => void;
   current?(sessionId: string): boolean;
 }
-const blocked: Record<Extract<SkillUsePreparation, { status: 'blocked' }>['reason'], string> = {
-  'installation-unverified': '安装记录已变化，请刷新已安装列表。',
-  'operation-pending': '此技能仍有操作进行中，请完成后重试。',
-  'shared-installation': '此安装暂不支持直接使用，请在 DSH 中选择技能。',
-  'installation-disabled': '该安装已停用，请先启用。',
-  'files-changed': '本地技能文件已变化，请先核对安装。',
-  'skill-unavailable': '当前会话尚未发现此技能，请稍后重试。',
-  'skill-shadowed': '当前会话实际使用的是另一份同名技能，无法直接使用所选安装。请检查安装位置，并选择当前会话生效的那份技能。',
-  'user-invocation-disabled': '此技能不允许用户直接调用。',
-  'unsupported-name': '此技能名称暂不支持原生调用。',
-  'host-unavailable': 'DSH 技能服务暂不可用，请重新打开会话。',
-};
+function blockedReasons(t: Translate = zhT): Record<Extract<SkillUsePreparation, { status: 'blocked' }>['reason'], string> {
+  return {
+    'installation-unverified': t('skillhub.ui.installationRecordChangedRefresh'),
+    'operation-pending': t('skillhub.ui.skillOperationPending'),
+    'shared-installation': t('skillhub.ui.sharedInstallation'),
+    'installation-disabled': t('skillhub.ui.installationDisabled'),
+    'files-changed': t('skillhub.ui.skillFilesChanged'),
+    'skill-unavailable': t('skillhub.ui.skillUnavailable'),
+    'skill-shadowed': t('skillhub.ui.skillShadowed'),
+    'user-invocation-disabled': t('skillhub.ui.userInvocationDisabled'),
+    'unsupported-name': t('skillhub.ui.unsupportedName'),
+    'host-unavailable': t('skillhub.ui.hostUnavailable'),
+  };
+}
 class SkillUseCancelled extends Error {}
-const stale = () => new Error('会话、来源或输入框已变化，请在当前会话重试。');
+const stale = (t: Translate = zhT) => new Error(t('skillhub.ui.sessionSourceInputChanged'));
 
 /** One path for every entry. All edits use native revision comparison; no whole-draft replacement. */
 export interface SkillCasePanel {
@@ -79,7 +85,16 @@ export class SkillUseController {
   private panel: SkillCasePanel | undefined;
   private catalogRequest: Promise<void> | undefined;
   private routeAbort: AbortController | undefined;
+  private leases = new Map<string, Set<{ actions: SkillInputActions }>>();
+  private listeners = new Set<() => void>();
+  private pendingFocus: { sessionId: string; capture: SkillUseCapture } | undefined;
+  private disposed = false;
+  private inFlight = new Set<AbortController>();
+  private get t(): Translate { return this.environment.t ?? zhT; }
+  constructor(private environment: SkillUseEnvironment) {}
   readonly casePanel = () => this.panel;
+  readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  readonly focusRequest = () => this.pendingFocus;
   private publishPanel(panel: SkillCasePanel | undefined): void { this.panel = panel; for (const listener of this.listeners) listener(); }
   private choose(sessionId: string, name: string): ChooseExample {
     return (items, locale, signal) => new Promise((resolve, reject) => {
@@ -90,7 +105,7 @@ export class SkillUseController {
         if (settled) return;
         settled = true; signal.removeEventListener('abort', abort);
         if (selection) { this.publishPanel({ ...this.panel!, busy: true }); resolve(selection); }
-        else { this.publishPanel(undefined); reject(new SkillUseCancelled('已取消选择。')); }
+        else { this.publishPanel(undefined); reject(new SkillUseCancelled(this.t('skillhub.ui.selectionCancelled'))); }
       };
       signal.addEventListener('abort', abort, { once: true });
       if (signal.aborted) { finish(); return; }
@@ -101,9 +116,9 @@ export class SkillUseController {
     if (this.leases.get(sessionId)?.size) return;
     await new Promise<void>((resolve, reject) => {
       const done = (error?: Error) => { stop?.(); clearTimeout(timer); this.listeners.delete(check); signal.removeEventListener('abort', abort); if (error) reject(error); else resolve(); };
-      const check = () => { if (this.environment.current?.(sessionId) === false) done(stale()); else if (this.leases.get(sessionId)?.size) done(); };
-      const abort = () => done(stale());
-      const timer = setTimeout(() => done(new Error('新对话输入框尚未就绪，请重新打开会话。')), 10000);
+      const check = () => { if (this.environment.current?.(sessionId) === false) done(stale(this.t)); else if (this.leases.get(sessionId)?.size) done(); };
+      const abort = () => done(stale(this.t));
+      const timer = setTimeout(() => done(new Error(this.t('skillhub.ui.newConversationInputNotReady'))), 10000);
       this.listeners.add(check); const stop = this.environment.subscribeContext?.(check); signal.addEventListener('abort', abort, { once: true });
       if (signal.aborted) abort(); else check();
     });
@@ -115,17 +130,17 @@ export class SkillUseController {
       const run = async () => {
         let target: { sessionId: string; itemKey: string } | undefined;
         try {
-          if (!this.environment.newConversation) throw new Error('DSH 新对话服务暂不可用。');
+          if (!this.environment.newConversation) throw new Error(this.t('skillhub.ui.newConversationServiceUnavailable'));
           const key = itemKey ?? await resolve?.(signal);
-          if (signal.aborted || route.signal.aborted || this.disposed) throw stale();
-          if (!key) throw new Error('原安装版本已变化，请刷新已安装列表。');
+          if (signal.aborted || route.signal.aborted || this.disposed) throw stale(this.t);
+          if (!key) throw new Error(this.t('skillhub.ui.originalVersionChangedRefresh'));
           target = await this.environment.newConversation(sessionId, revision, key, AbortSignal.any([signal, route.signal]));
           // The catalog unmount now releases its button. The resident controller owns the handoff.
           await this.waitForComposer(target.sessionId, route.signal);
           await this.use(target.sessionId, revision, target.itemKey, route.signal, undefined, undefined, onHandoff);
         } catch (cause) {
           if (target && !this.disposed && !route.signal.aborted && this.environment.current?.(target.sessionId) !== false && !(cause instanceof SkillUseCancelled) && !this.panel) {
-            this.publishPanel({ sessionId: target.sessionId, name: '', items: [], locale: '', busy: false, error: cause instanceof Error ? cause.message : '暂时无法使用，请重试。', finish: () => this.publishPanel(undefined) });
+            this.publishPanel({ sessionId: target.sessionId, name: '', items: [], locale: '', busy: false, error: cause instanceof Error ? cause.message : this.t('skillhub.ui.temporarilyUnavailable'), finish: () => this.publishPanel(undefined) });
           }
           throw cause;
         }
@@ -134,11 +149,6 @@ export class SkillUseController {
       return this.catalogRequest;
     } };
   }
-  private leases = new Map<string, Set<{ actions: SkillInputActions }>>();
-  private listeners = new Set<() => void>();
-  private pendingFocus: { sessionId: string; capture: SkillUseCapture } | undefined;
-  private disposed = false;
-  private inFlight = new Set<AbortController>();
   bind(sessionId: string, actions: SkillInputActions): () => void {
     const entry = { actions };
     const leases = this.leases.get(sessionId) ?? new Set();
@@ -146,9 +156,6 @@ export class SkillUseController {
     for (const listener of this.listeners) listener();
     return () => { leases.delete(entry); if (!leases.size) this.leases.delete(sessionId); };
   }
-  constructor(private environment: SkillUseEnvironment) {}
-  readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  readonly focusRequest = () => this.pendingFocus;
   focus(sessionId: string): void {
     const pending = this.pendingFocus;
     if (!pending || pending.sessionId !== sessionId) return;
@@ -160,8 +167,8 @@ export class SkillUseController {
   }
   private async use(sessionId: string, revision: string, itemKey: string | undefined, signal: AbortSignal, resolve?: (signal: AbortSignal) => Promise<string>, choose?: ChooseExample, onHandoff?: () => void): Promise<void> {
     const actions = [...(this.leases.get(sessionId) ?? [])].at(-1)?.actions;
-    if (this.disposed || !actions) throw new Error('请先打开当前会话，再使用此技能。');
-    if (this.activeSessions.has(sessionId)) throw new Error('请先完成或关闭当前技能的案例选择。');
+    if (this.disposed || !actions) throw new Error(this.t('skillhub.ui.openConversationFirst'));
+    if (this.activeSessions.has(sessionId)) throw new Error(this.t('skillhub.ui.finishOrCloseCaseSelection'));
     const capture = this.environment.capture(sessionId, actions);
     this.activeSessions.add(sessionId);
     const controller = new AbortController();
@@ -172,26 +179,26 @@ export class SkillUseController {
     const stopLocale = this.environment.subscribeLocale?.(abort);
     const stopContext = this.environment.subscribeContext?.(() => { try { capture.assertCurrent(); } catch { abort(); } });
     const assertCurrent = () => {
-      if (this.disposed || (!detached && signal.aborted) || controller.signal.aborted || ![...(this.leases.get(sessionId) ?? [])].some(lease => lease.actions === actions)) throw stale();
+      if (this.disposed || (!detached && signal.aborted) || controller.signal.aborted || ![...(this.leases.get(sessionId) ?? [])].some(lease => lease.actions === actions)) throw stale(this.t);
       capture.assertCurrent();
-      if (capture.input.state.getSnapshot().phase !== 'plain') throw stale();
+      if (capture.input.state.getSnapshot().phase !== 'plain') throw stale(this.t);
     };
     try {
       capture.assertCurrent();
-      if (capture.input.state.getSnapshot().phase !== 'plain') throw new Error('请先完成或取消输入框中的命令，再使用技能。');
+      if (capture.input.state.getSnapshot().phase !== 'plain') throw new Error(this.t('skillhub.ui.finishOrCancelCommand'));
       const initialDraftRev = capture.input.state.getSnapshot().draftRev;
       let span: ReturnType<SkillInputActions['captureInsertion']> | undefined;
       assertCurrent();
-      if (await this.environment.revision() !== revision) throw stale();
+      if (await this.environment.revision() !== revision) throw stale(this.t);
       assertCurrent();
       const key = itemKey ?? await resolve?.(controller.signal);
       assertCurrent();
-      if (!key) throw new Error('原安装版本已变化，请在已安装中选择当前版本。');
+      if (!key) throw new Error(this.t('skillhub.ui.originalVersionChangedSelect'));
       const response = await this.environment.prepare(sessionId, revision, key, controller.signal);
       assertCurrent();
-      if (!response.ok) throw stale();
-      if (response.value.status === 'blocked') throw new Error(blocked[response.value.reason]);
-      if (await this.environment.revision() !== revision) throw stale();
+      if (!response.ok) throw stale(this.t);
+      if (response.value.status === 'blocked') throw new Error(blockedReasons(this.t)[response.value.reason]);
+      if (await this.environment.revision() !== revision) throw stale(this.t);
       assertCurrent();
       let prepared = response.value;
       let task: string | undefined;
@@ -207,47 +214,47 @@ export class SkillUseController {
         }
         const selection = await (choose ?? this.choose(sessionId, prepared.name))(items, locale, controller.signal);
         assertCurrent();
-        if (this.environment.locale?.() !== language) throw stale();
+        if (this.environment.locale?.() !== language) throw stale(this.t);
         span = actions.captureInsertion();
         const latest = await this.environment.prepare(sessionId, revision, key, controller.signal);
         assertCurrent();
-        if (!latest.ok || latest.value.status !== 'ready') throw stale();
+        if (!latest.ok || latest.value.status !== 'ready') throw stale(this.t);
         const fresh = latest.value;
         if (fresh.name !== prepared.name || fresh.version !== prepared.version || fresh.scope !== prepared.scope
-          || this.environment.locale?.() !== language) throw stale();
+          || this.environment.locale?.() !== language) throw stale(this.t);
         if (examples.state === 'ready' && (fresh.examples.state !== 'ready'
-          || fresh.examples.digest !== examples.digest || selectExampleLocale(fresh.examples, language) !== locale)) throw new Error('技能或案例已变化，请重新选择。');
+          || fresh.examples.digest !== examples.digest || selectExampleLocale(fresh.examples, language) !== locale)) throw new Error(this.t('skillhub.ui.skillOrCaseChanged'));
         if ('id' in selection) {
-          if (selection.locale !== locale || fresh.examples.state !== 'ready') throw stale();
+          if (selection.locale !== locale || fresh.examples.state !== 'ready') throw stale(this.t);
           const item = fresh.examples.items[locale]?.find(item => item.id === selection.id);
-          if (!item) throw stale();
+          if (!item) throw stale(this.t);
           task = item.prompt;
         }
         prepared = fresh;
-        if (await this.environment.revision() !== revision) throw stale();
+        if (await this.environment.revision() !== revision) throw stale(this.t);
         assertCurrent();
       }
       if (!span) {
         span = actions.captureInsertion();
-        if (span.draftRev !== initialDraftRev) throw new Error('草稿已被编辑，内容已保留，请再次点击使用。');
+        if (span.draftRev !== initialDraftRev) throw new Error(this.t('skillhub.ui.draftEditedRetry'));
       }
       const name = prepared.name;
       // A non-command leading phrase avoids collisions with native slash commands.
       const snapshot = capture.input.state.getSnapshot();
-      if (snapshot.draftRev !== span.draftRev) throw new Error('草稿已被编辑，内容已保留，请再次点击使用。');
+      if (snapshot.draftRev !== span.draftRev) throw new Error(this.t('skillhub.ui.draftEditedRetry'));
       const draft = snapshot.draft;
       const token = `/${name}`;
       const exists = draft.split(/\s+/u).includes(token);
-      const body = task !== undefined ? exampleTask(task, name, draft) : `请使用 ${token} 完成本次任务。请补充任务目标和输入材料。`;
+      const body = task !== undefined ? exampleTask(task, name, draft, this.t) : this.t('skillhub.ui.useSkillWithGoal', { token });
       if ((task !== undefined || !exists) && !actions.insertText(skillTaskInsertion(body, snapshot, span.end), { start: span.end, end: span.end, draftRev: span.draftRev })) {
-        throw new Error('草稿已被编辑，内容已保留，请再次点击使用。');
+        throw new Error(this.t('skillhub.ui.draftEditedRetry'));
       }
       this.pendingFocus = { sessionId, capture };
       this.environment.reveal();
       for (const listener of this.listeners) listener();
     } catch (cause) {
       if (this.panel?.sessionId === sessionId && !(cause instanceof SkillUseCancelled) && !controller.signal.aborted) {
-        this.publishPanel({ ...this.panel, items: [], busy: false, error: cause instanceof Error ? cause.message : '暂时无法使用，请重试。', finish: () => this.publishPanel(undefined) });
+        this.publishPanel({ ...this.panel, items: [], busy: false, error: cause instanceof Error ? cause.message : this.t('skillhub.ui.temporarilyUnavailable'), finish: () => this.publishPanel(undefined) });
       }
       throw cause;
     } finally {
@@ -284,6 +291,7 @@ export class SkillUseButtonRequests {
   private current: AbortController | undefined;
   private snapshot = { busy: false, error: '' };
   private listeners = new Set<() => void>();
+  constructor(private t: Translate = zhT) {}
   readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   readonly getSnapshot = () => this.snapshot;
   private update(busy: boolean, error: string) {
@@ -297,7 +305,7 @@ export class SkillUseButtonRequests {
       await action(request.signal);
       if (this.current === request && !request.signal.aborted) onUsed?.();
     } catch (cause) {
-      if (this.current === request && !request.signal.aborted && !(cause instanceof SkillUseCancelled)) this.update(true, cause instanceof Error ? cause.message : '暂时无法使用，请重试。');
+      if (this.current === request && !request.signal.aborted && !(cause instanceof SkillUseCancelled)) this.update(true, cause instanceof Error ? cause.message : this.t('skillhub.ui.temporarilyUnavailable'));
     } finally {
       if (this.current === request) { this.current = undefined; this.update(false, this.snapshot.error); }
     }
@@ -306,29 +314,31 @@ export class SkillUseButtonRequests {
 
 /** Resident full-width native dock; catalog teardown cannot remove the pending choice. */
 export function SkillCaseChoices({ controller, sessionId }: { controller: SkillUseController; sessionId: string }) {
+  const t = useT();
   const panel = useSyncExternalStore(controller.subscribe, controller.casePanel, controller.casePanel);
   const [selected, setSelected] = useState('');
   useEffect(() => { setSelected(panel?.items[0]?.id ?? ''); }, [panel?.items]);
   if (!panel || panel.sessionId !== sessionId) return null;
-  return <section className="skillhub-controls astron-sh-case-panel" aria-label="技能任务案例">
+  return <section className="skillhub-controls astron-sh-case-panel" aria-label={t('skillhub.ui.skillTaskCases')}>
     <NativeControlStyles />
-    <header><div><strong>{panel.name ? `使用 /${panel.name}` : '使用此技能'}</strong><span>选择任务后填入输入框，可继续编辑。</span></div><Button size="icon" variant="ghost" aria-label="关闭案例选择" disabled={panel.busy} onClick={() => panel.finish()}>×</Button></header>
+    <header><div><strong>{panel.name ? t('skillhub.ui.useSlashCommand', { name: panel.name }) : t('skillhub.ui.useThisSkill')}</strong><span>{t('skillhub.ui.selectTaskThenEdit')}</span></div><Button size="icon" variant="ghost" aria-label={t('skillhub.ui.closeCaseSelection')} disabled={panel.busy} onClick={() => panel.finish()}>×</Button></header>
     {panel.error ? <p role="alert">{panel.error}</p> : <>
-      {!panel.items.length && <p>案例暂时无法读取，仍可自定义任务。</p>}
-      <div className="astron-sh-case-grid" role="group" aria-label="可选任务">{panel.items.map(item => <button type="button" key={item.id} disabled={panel.busy} aria-pressed={selected === item.id} className="astron-sh-case" onClick={() => setSelected(item.id)}><strong>{item.title}</strong><span>{item.prompt.replaceAll('{{skill}}', `/${panel.name}`)}</span></button>)}</div>
-      <footer><Button size="sm" variant="ghost" disabled={panel.busy} onClick={() => panel.finish({ custom: true })}>自定义任务</Button><Button size="sm" variant="default" disabled={panel.busy || !selected} onClick={() => panel.finish({ locale: panel.locale, id: selected })}>{panel.busy ? '核验中…' : '填入输入框'}</Button></footer>
+      {!panel.items.length && <p>{t('skillhub.ui.casesUnavailableCustom')}</p>}
+      <div className="astron-sh-case-grid" role="group" aria-label={t('skillhub.ui.availableTasks')}>{panel.items.map(item => <button type="button" key={item.id} disabled={panel.busy} aria-pressed={selected === item.id} className="astron-sh-case" onClick={() => setSelected(item.id)}><strong>{item.title}</strong><span>{item.prompt.replaceAll('{{skill}}', `/${panel.name}`)}</span></button>)}</div>
+      <footer><Button size="sm" variant="ghost" disabled={panel.busy} onClick={() => panel.finish({ custom: true })}>{t('skillhub.ui.customTask')}</Button><Button size="sm" variant="default" disabled={panel.busy || !selected} onClick={() => panel.finish({ locale: panel.locale, id: selected })}>{panel.busy ? t('skillhub.ui.verifying') : t('skillhub.ui.fillInput')}</Button></footer>
     </>}
   </section>;
 }
 
-export function UseSkillButton({ services, revision, itemKey, resolve, onUsed, onHandoff, onError, renderAction, label = '使用此技能' }: {
+export function UseSkillButton({ services, revision, itemKey, resolve, onUsed, onHandoff, onError, renderAction, label }: {
   services?: SkillUseServices; revision: string; itemKey?: string; label?: string;
   /** Keep the request owner mounted while a transient menu action closes. */
   renderAction?(action: { disabled: boolean; run(): void }): React.ReactNode;
   resolve?(signal: AbortSignal): Promise<string>; onUsed?(): void; onHandoff?(): void; onError?(message: string): void;
 }) {
+  const t = useT();
   const ref = useRef<SkillUseButtonRequests>();
-  if (!ref.current) ref.current = new SkillUseButtonRequests();
+  if (!ref.current) ref.current = new SkillUseButtonRequests(t);
   const requests = ref.current;
   const { busy, error } = useSyncExternalStore(requests.subscribe, requests.getSnapshot, requests.getSnapshot);
   useLayoutEffect(() => { requests.reset(); return () => requests.reset(); }, [requests, services, revision, itemKey]);
@@ -337,5 +347,5 @@ export function UseSkillButton({ services, revision, itemKey, resolve, onUsed, o
     if (services) void requests.run(signal => services.useSkill(revision, itemKey, signal, resolve, undefined, onHandoff), onUsed);
   };
   if (renderAction) return <>{renderAction({ disabled: busy || !services, run })}{error && !onError && <span role="alert">{error}</span>}</>;
-  return <span className="astron-sh-use-skill skillhub-controls"><Button size="sm" variant="default" disabled={busy || !services} onClick={run}>{busy ? '核验中…' : label}</Button>{error && !onError && <span role="alert">{error}</span>}</span>;
+  return <span className="astron-sh-use-skill skillhub-controls"><Button size="sm" variant="default" disabled={busy || !services} onClick={run}>{busy ? t('skillhub.ui.verifying') : (label ?? t('skillhub.ui.useThisSkill'))}</Button>{error && !onError && <span role="alert">{error}</span>}</span>;
 }
