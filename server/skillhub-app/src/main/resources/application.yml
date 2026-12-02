@@ -318,6 +318,8 @@ skillhub:
     max-file-count: 100
     max-single-file-size: 10485760 # 10MB
     max-package-size: 104857600 # 100MB
+    # Detailed overview character limit (default 20,000; self-hosted deployments may raise it).
+    overview-max-length: ${SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH:20000}
     # allowed-file-extensions: uses SkillPackagePolicy.ALLOWED_EXTENSIONS by default
     # Override via SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS env var if needed
   profile:

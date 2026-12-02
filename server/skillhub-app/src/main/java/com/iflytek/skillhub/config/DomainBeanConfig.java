@@ -23,8 +23,8 @@ public class DomainBeanConfig {
     }
 
     @Bean
-    public SkillMetadataParser skillMetadataParser() {
-        return new SkillMetadataParser();
+    public SkillMetadataParser skillMetadataParser(SkillPublishProperties skillPublishProperties) {
+        return new SkillMetadataParser(skillPublishProperties.getOverviewMaxLength());
     }
 
     @Bean

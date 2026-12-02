@@ -54,7 +54,7 @@ class SitePresentationControllerTest {
 
     @Test
     void anonymousCanReadOnlyPublicPresentationWithoutCaching() throws Exception {
-        when(service.current()).thenReturn(new SitePresentationResponse(SitePresentationSettings.defaults(), 0));
+        when(service.current()).thenReturn(new SitePresentationResponse(SitePresentationSettings.defaults(), 0, 20000));
         mvc.perform(get("/api/v1/site-presentation"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -85,7 +85,7 @@ class SitePresentationControllerTest {
     @Test
     void superAdminCanSaveAndUpload() throws Exception {
         when(service.update(any(), eq("admin"), any()))
-                .thenReturn(new SitePresentationResponse(SitePresentationSettings.defaults(), 1));
+                .thenReturn(new SitePresentationResponse(SitePresentationSettings.defaults(), 1, 20000));
         mvc.perform(put(ADMIN).with(authentication(auth("SUPER_ADMIN"))).with(csrf())
                         .contentType("application/json").content(SETTINGS))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.version").value(1));

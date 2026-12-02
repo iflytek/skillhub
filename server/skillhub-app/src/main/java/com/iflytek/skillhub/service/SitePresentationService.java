@@ -2,6 +2,7 @@ package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.settings.SystemSetting;
 import com.iflytek.skillhub.auth.settings.SystemSettingRepository;
+import com.iflytek.skillhub.config.SkillPublishProperties;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
@@ -25,21 +26,25 @@ public class SitePresentationService {
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
     private final Validator validator;
+    private final SkillPublishProperties publishProperties;
 
     public SitePresentationService(SystemSettingRepository repository, SitePresentationAssetService assets,
-            AuditLogService audit, RequestIdAccessor requestIds, Validator validator) {
+            AuditLogService audit, RequestIdAccessor requestIds, Validator validator,
+            SkillPublishProperties publishProperties) {
         this.repository = repository;
         this.assets = assets;
         this.audit = audit;
         this.requestIds = requestIds;
         this.validator = validator;
+        this.publishProperties = publishProperties;
     }
 
     @Transactional(readOnly = true)
     public SitePresentationResponse current() {
         return repository.findBySettingKey(SETTING_KEY)
                 .map(this::response)
-                .orElseGet(() -> new SitePresentationResponse(SitePresentationSettings.defaults(), 0));
+                .orElseGet(() -> new SitePresentationResponse(SitePresentationSettings.defaults(), 0,
+                        publishProperties.getOverviewMaxLength()));
     }
 
     @Transactional
@@ -143,7 +148,7 @@ public class SitePresentationService {
         var settings = new SitePresentationSettings(text(values.get("siteName"), 80),
                 text(values.get("logoUrl"), 256), text(values.get("faviconUrl"), 256),
                 Map.copyOf(sections), Map.copyOf(links));
-        return new SitePresentationResponse(settings, stored.getVersion());
+        return new SitePresentationResponse(settings, stored.getVersion(), publishProperties.getOverviewMaxLength());
     }
 
     private boolean legacyEnabled(Map<String, Object> values, String id) {
