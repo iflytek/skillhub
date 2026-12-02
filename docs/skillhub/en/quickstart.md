@@ -1,6 +1,10 @@
 # Quickstart: install and use a skill
 
-This page starts from an existing accessible registry and covers installation, Agent discovery and a first-use check for one skill. It does not cover registry deployment or skill publication. The endpoint is an Agent reading the skill and completing a concrete task, rather than only a successful CLI installation message.
+Start in the project directory you will open in Codex, with Node.js 18 or later and npm. Public skills are available from the default registry.
+
+1. Install the CLI with `npm install -g @astron-team/skillhub`, then run `skillhub search pdf` to find a PDF skill.
+2. Copy a skill coordinate from the results. Replace `@team/example-skill` in `skillhub install @team/example-skill --scope project --agent codex` with that coordinate.
+3. Open the same project in Codex. Ask it to use the skill by name on a sample file and check the output against the skill description.
 
 ![Sequence for selecting a registry, installing files, checking discovery and assessing execution](/diagrams/first-install-flow-en.svg)
 

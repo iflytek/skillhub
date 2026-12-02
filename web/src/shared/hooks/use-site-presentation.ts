@@ -1,11 +1,13 @@
 import { createContext, useContext } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PRESENTATION_CONTENT, type PresentationSection } from '@/shared/lib/presentation-content'
-import { sitePresentationApi, type SitePresentationSettings } from '@/api/site-presentation'
+import { sitePresentationApi, type SitePresentationResponse, type SitePresentationSettings } from '@/api/site-presentation'
 
 export const SitePresentationPreviewContext = createContext<SitePresentationSettings | null>(null)
 
 export const SITE_PRESENTATION_QUERY_KEY = ['site-presentation'] as const
+/** Fallback when a server predates the configurable overview limit. */
+export const DEFAULT_OVERVIEW_MAX_LENGTH = 20_000
 
 export function defaultSitePresentation(): SitePresentationSettings {
   return { siteName: null, logoUrl: null, faviconUrl: null, sections: {
@@ -24,7 +26,8 @@ export function localizedPresentationText(values: Record<string, string>, langua
 export function useSitePresentation() {
   const preview = useContext(SitePresentationPreviewContext)
   const query = useQuery({ enabled: preview === null, queryKey: SITE_PRESENTATION_QUERY_KEY, queryFn: sitePresentationApi.get, staleTime: 30_000, retry: false, refetchOnMount: false, meta: { skipGlobalErrorHandler: true } })
-  return { ...query, settings: preview ?? query.data?.settings ?? defaultSitePresentation() }
+  const data = query.data as (SitePresentationResponse & { overviewMaxLength?: number }) | undefined
+  return { ...query, settings: preview ?? query.data?.settings ?? defaultSitePresentation(), overviewMaxLength: data?.overviewMaxLength ?? DEFAULT_OVERVIEW_MAX_LENGTH }
 }
 
 /** The allowlist has one authoritative fallback for both the homepage and its settings editor. */

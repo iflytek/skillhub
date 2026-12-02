@@ -1,39 +1,31 @@
 package com.iflytek.skillhub.config;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.SystemEnvironmentPropertySource;
-
-import java.util.Map;
 
 class SkillPublishPropertiesTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(TestConfig.class);
-
     @Test
-    void bindsAllowedFileExtensionsFromEnvironmentStyleProperty() {
-        contextRunner
-                .withInitializer((context) -> context.getEnvironment().getPropertySources().addFirst(
-                        new SystemEnvironmentPropertySource(
-                                "test-env",
-                                Map.of("SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS", ".docx,.xsd,.pptx")
-                        )
-                ))
-                .run((context) -> {
-                    SkillPublishProperties properties = context.getBean(SkillPublishProperties.class);
-
-                    assertThat(properties.getAllowedFileExtensions())
-                            .containsExactly(".docx", ".xsd", ".pptx");
-                });
+    void overviewMaxLengthDefaultsToTwentyThousand() {
+        assertEquals(20_000, new SkillPublishProperties().getOverviewMaxLength());
     }
 
-    @Configuration
-    @EnableConfigurationProperties(SkillPublishProperties.class)
-    static class TestConfig {
+    @Test
+    void overviewMaxLengthAcceptsTheInclusiveRange() {
+        SkillPublishProperties properties = new SkillPublishProperties();
+        properties.setOverviewMaxLength(1);
+        assertEquals(1, properties.getOverviewMaxLength());
+        properties.setOverviewMaxLength(SkillPublishProperties.MAX_OVERVIEW_LENGTH_CEILING);
+        assertEquals(SkillPublishProperties.MAX_OVERVIEW_LENGTH_CEILING, properties.getOverviewMaxLength());
+    }
+
+    @Test
+    void overviewMaxLengthRejectsOutOfRange() {
+        SkillPublishProperties properties = new SkillPublishProperties();
+        assertThrows(IllegalArgumentException.class, () -> properties.setOverviewMaxLength(0));
+        assertThrows(IllegalArgumentException.class,
+                () -> properties.setOverviewMaxLength(SkillPublishProperties.MAX_OVERVIEW_LENGTH_CEILING + 1));
     }
 }

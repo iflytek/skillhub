@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.iflytek.skillhub.auth.settings.SystemSetting;
 import com.iflytek.skillhub.auth.settings.SystemSettingRepository;
+import com.iflytek.skillhub.config.SkillPublishProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
@@ -45,7 +46,8 @@ class SitePresentationServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new SitePresentationService(repository, assets, audit, requestIds, VALIDATORS.getValidator());
+        service = new SitePresentationService(repository, assets, audit, requestIds, VALIDATORS.getValidator(),
+                new SkillPublishProperties());
         stored = new SystemSetting(SitePresentationService.SETTING_KEY, Map.of());
     }
 

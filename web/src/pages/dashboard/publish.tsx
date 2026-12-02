@@ -43,6 +43,7 @@ import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { navigateAfterOverlays } from '@/shared/lib/navigate-after-overlays'
 import { toast } from '@/shared/lib/toast'
 import { refreshSkillPermissionsAfterForbidden } from '@/features/skill/refresh-skill-permissions'
+import { useSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { ApiError, skillAvatarApi } from '@/api/client'
 
 const EMPTY_NAMESPACE_VALUE = '__select_namespace__'
@@ -55,6 +56,7 @@ export function PublishPage() {
   const updateSlug = typeof search.updateSkill === 'string' ? search.updateSkill : prefill.resubmitSkill
   const isUpdate = !!search.updateSkill && !prefill.resubmitSkill
   const queryClient = useQueryClient()
+  const { overviewMaxLength } = useSitePresentation()
   const submitting = useRef(false)
   const [isSavingAvatar, setIsSavingAvatar] = useState(false)
   const [avatarEdit, setAvatarEdit] = useState<AvatarEdit>(KEEP_AVATAR)
@@ -157,7 +159,7 @@ export function PublishPage() {
   const previewOverview = resourceReady ? (overviewSource === 'custom' ? overview : packageBody) : ''
   const previewShortDescription = resourceReady ? (shortSource === 'custom' ? shortDescription : packageShort) : ''
   const shortInvalid = !previewShortDescription.trim() || previewShortDescription.length > 200
-  const overviewInvalid = !stripMarkdownFrontmatter(previewOverview).trim() || previewOverview.length > 20000
+  const overviewInvalid = !stripMarkdownFrontmatter(previewOverview).trim() || previewOverview.length > overviewMaxLength
   const { data: publishedDetail, isLoading: readingPublished, isError: publishedFailed, refetch: retryPublished } = useSkillVersionDetail(namespaceSlug, updateSlug ?? '', updateTarget?.publishedVersion?.version, resourceReady && !!updateSlug && !!updateTarget?.publishedVersion?.version)
   useEffect(() => {
     const key = `${namespaceSlug}/${updateSlug}/${publishedDetail?.version}`
@@ -566,7 +568,7 @@ export function PublishPage() {
         <Dialog open={viewOverview} onOpenChange={setViewOverview}>
           <DialogContent className="w-[min(calc(100vw-2rem),56rem)]"><DialogTitle>{t('publish.overview')}</DialogTitle><MarkdownRenderer content={previewOverview} /></DialogContent>
         </Dialog>
-        <PresentationEditor open={editorOpen} value={editorOriginal.current} maxLength={20000} onCancel={() => setEditorOpen(false)} onApply={value => {
+        <PresentationEditor open={editorOpen} value={editorOriginal.current} maxLength={overviewMaxLength} onCancel={() => setEditorOpen(false)} onApply={value => {
           if (ownerReadOnly || isBusy) { setEditorOpen(false); return }
           if (value !== editorOriginal.current) {
             sourceTouched.current.overview = true

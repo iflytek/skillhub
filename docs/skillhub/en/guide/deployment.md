@@ -51,6 +51,7 @@ Edit `.env.release` before starting:
 | `SKILLHUB_PUBLIC_BASE_URL` | The address users actually visit; use HTTPS in production |
 | `WEB_PORT` / `API_PORT` | Defaults are 80 / 8080; check availability |
 | `SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET` | Generate a random value of at least 32 characters; the placeholder prevents startup |
+| `SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH` | Detail-page overview (Markdown) character limit, default `20000`, allowed 1–200000; affects only the displayed overview, not ZIP size, scanning, or review limits |
 | `POSTGRES_PASSWORD` | Set your own database password |
 | `BOOTSTRAP_ADMIN_ENABLED` / `BOOTSTRAP_ADMIN_PASSWORD` | Decide whether to initialize an administrator; replace the example password when enabled |
 | Storage | Follow the template and the [object storage guide (Chinese)](https://github.com/iflytek/skillhub/blob/main/docs/object-storage.md) for external storage |
