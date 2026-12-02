@@ -1,4 +1,6 @@
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
 import type { FavoriteSkill, FavoriteVersion, SkillList } from '../host/types.js';
+import { zhT } from './strings.js';
 
 export const favoritesKey = (sourceRevision: string | undefined) => ['skillhub-favorites', sourceRevision] as const;
 export const favoriteIdentity = (item: Pick<FavoriteSkill, 'namespace' | 'slug'>) => JSON.stringify([item.namespace, item.slug]);
@@ -19,9 +21,9 @@ export function filterFavorites(items: FavoriteSkill[], query: string): Favorite
 }
 
 /** A saved snapshot becomes a catalog selection only after a current-source resolve. */
-export function resolvedFavoriteItem(item: FavoriteSkill, version: FavoriteVersion): SkillList['items'][number] {
+export function resolvedFavoriteItem(item: FavoriteSkill, version: FavoriteVersion, t: Translate = zhT): SkillList['items'][number] {
   if (version.namespace !== item.namespace || version.slug !== item.slug || !version.version.trim()) {
-    throw new Error('技能版本暂时无法读取，请重试。');
+    throw new Error(t('skillhub.account.favoriteVersionUnavailable'));
   }
   return { ...favoriteSnapshot(item), namespace: version.namespace, slug: version.slug, latestVersion: version.version, summary: item.summary ?? '' };
 }

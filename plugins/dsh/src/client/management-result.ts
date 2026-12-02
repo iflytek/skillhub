@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zh } from './locales/mgmt.js';
+
+function msg(key: string, t?: Translate, params?: Record<string, unknown>): string {
+  if (t) return t(key, params);
+  const template = zh[key] ?? key;
+  return params ? template.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? '')) : template;
+}
 
 const text = z.string().min(1).max(2048);
 const item = z.object({ itemKey: text, namespace: text, slug: text, version: text,
@@ -32,22 +40,22 @@ export function parseManagementResult(value: unknown, callId: string): Managemen
     || (result.data.status === 'accepted' && !result.data.operation))) return undefined;
   return result.data;
 }
-export function managementReason(reason: string): string {
-  const messages: Record<string, string> = {
-    'already-enabled': '该安装已启用，请重新查询。',
-    'already-disabled': '该安装已停用，请重新查询。',
-    'same-content': '已安装此版本，无需更新。',
-    'local-changes': '存在本地修改，本次操作已阻止。',
-    'remote-older': '所选版本较旧，暂不支持降级。',
-    'unknown-order': '无法确定版本先后顺序，暂不能更新。',
-    'same-version-content-changed': '相同版本内容已变化，请核实来源。',
-    'shared-target': '此安装由多个来源共同管理，暂不能修改。',
-    'record-changed': '安装记录已变化，请重新查询。',
-    'recovery-required': '有未完成的操作，请先核验恢复状态。',
-    'metadata-invalid': '安装记录无法核验，暂不能修改。',
-    'other-source': '请切换到此技能的来源后检查更新。',
-    'local-record-unverified': '安装记录无法核验，暂不能修改。',
-    'missing-fingerprint': '缺少内容基线，暂不能更新。',
-  };
-  return messages[reason] ?? '当前条件不满足，请重新查询安装记录后重试。';
+const reasonKeys: Record<string, string> = {
+  'already-enabled': 'skillhub.mgmt.reasonAlreadyEnabled',
+  'already-disabled': 'skillhub.mgmt.reasonAlreadyDisabled',
+  'same-content': 'skillhub.mgmt.reasonSameContent',
+  'local-changes': 'skillhub.mgmt.reasonLocalChanges',
+  'remote-older': 'skillhub.mgmt.reasonRemoteOlder',
+  'unknown-order': 'skillhub.mgmt.reasonUnknownOrder',
+  'same-version-content-changed': 'skillhub.mgmt.reasonSameVersionContentChanged',
+  'shared-target': 'skillhub.mgmt.reasonSharedTarget',
+  'record-changed': 'skillhub.mgmt.reasonRecordChanged',
+  'recovery-required': 'skillhub.mgmt.reasonRecoveryRequired',
+  'metadata-invalid': 'skillhub.mgmt.reasonMetadataInvalid',
+  'other-source': 'skillhub.mgmt.reasonOtherSource',
+  'local-record-unverified': 'skillhub.mgmt.reasonLocalRecordUnverified',
+  'missing-fingerprint': 'skillhub.mgmt.reasonMissingFingerprint',
+};
+export function managementReason(reason: string, t?: Translate): string {
+  return msg(reasonKeys[reason] ?? 'skillhub.mgmt.reasonDefault', t);
 }

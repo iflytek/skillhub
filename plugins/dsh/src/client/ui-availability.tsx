@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { useT } from './use-t.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 type Entry = 'main' | 'sidebar' | 'conversation' | 'configuration';
 /** Client entry availability is independent of the Host's write authorization. */
@@ -22,21 +25,22 @@ export class UiAvailability {
   }
 }
 
-export function unavailableEntries(value: ReturnType<UiAvailability['getSnapshot']>): string[] {
+export function unavailableEntries(value: ReturnType<UiAvailability['getSnapshot']>, t: Translate = zhT): string[] {
   const messages: string[] = [];
   const catalog = value.main && value.sidebar;
-  if (!catalog) messages.push(value.conversation ? '技能广场入口暂不可用，可继续使用对话中的技能卡片。' : '技能广场入口暂不可用。');
-  if (!value.conversation) messages.push(catalog ? '对话技能卡片暂不可用，可在技能广场浏览和管理技能。' : '对话技能卡片暂不可用。');
-  if (!value.configuration) messages.push('配置入口暂不可用，当前来源设置保持不变。');
+  if (!catalog) messages.push(value.conversation ? t('skillhub.ui.catalogUnavailableKeepConversation') : t('skillhub.ui.catalogUnavailable'));
+  if (!value.conversation) messages.push(catalog ? t('skillhub.ui.conversationUnavailableUseCatalog') : t('skillhub.ui.conversationUnavailable'));
+  if (!value.configuration) messages.push(t('skillhub.ui.configurationUnavailable'));
   return messages;
 }
 
 export function UiAvailabilityNotice({ availability }: { availability: UiAvailability }) {
+  const t = useT();
   const value = useSyncExternalStore(availability.subscribe, availability.getSnapshot);
-  const messages = unavailableEntries(value);
+  const messages = unavailableEntries(value, t);
   if (!messages.length) return null;
-  return <aside role="status" aria-label="SkillHub 部分可用" style={{ padding: 12, border: '1px solid #8885', borderRadius: 8, marginBlock: 12 }}>
-    <strong>SkillHub 部分功能暂不可用</strong>
+  return <aside role="status" aria-label={t('skillhub.ui.partiallyAvailable')} style={{ padding: 12, border: '1px solid #8885', borderRadius: 8, marginBlock: 12 }}>
+    <strong>{t('skillhub.ui.partiallyUnavailable')}</strong>
     {messages.map(message => <p key={message} style={{ marginBlock: 6 }}>{message}</p>)}
   </aside>;
 }

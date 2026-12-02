@@ -28,13 +28,13 @@ export function ConversationStyles() {
 .skillhub-controls .astron-sh-conversation-provenance p{margin:6px 0;overflow-wrap:anywhere}
 .skillhub-controls .astron-sh-conversation-install>p{margin:8px 0;font-size:13px;line-height:20px}
 .skillhub-controls .astron-sh-conversation-install>button{margin:8px 8px 0 0;font-size:12px;padding:6px 10px}
-.skillhub-controls .astron-sh-conversation-install [aria-label="技能发现核验"]{font-size:12px;line-height:18px;color:var(--astron-sh-muted)}
-.skillhub-controls .astron-sh-conversation-install [aria-label="技能发现核验"] p{margin:5px 0}
-.skillhub-controls .astron-sh-conversation-install [aria-label="技能发现核验"] button{font-size:12px;padding:4px 8px;min-height:30px}
-.skillhub-controls .astron-sh-conversation-install [aria-label="当前安装记录"]{margin-top:12px;padding:12px;background:var(--astron-sh-soft);border:1px solid var(--astron-sh-border);border-radius:8px;font-size:13px}
-.skillhub-controls .astron-sh-conversation-install [aria-label="当前安装记录"] h4{margin:0 0 6px;font-size:13px;font-weight:600}
-.skillhub-controls .astron-sh-conversation-install [aria-label="当前安装记录"] p,.skillhub-controls .astron-sh-conversation-install [aria-label="当前安装记录"] ul{margin:6px 0}
-.skillhub-controls .astron-sh-conversation-install [aria-label="当前安装记录"] button{font-size:12px;padding:4px 8px;min-height:30px}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-discovery-status{font-size:12px;line-height:18px;color:var(--astron-sh-muted)}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-discovery-status p{margin:5px 0}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-discovery-status button{font-size:12px;padding:4px 8px;min-height:30px}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-current-install-record{margin-top:12px;padding:12px;background:var(--astron-sh-soft);border:1px solid var(--astron-sh-border);border-radius:8px;font-size:13px}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-current-install-record h4{margin:0 0 6px;font-size:13px;font-weight:600}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-current-install-record p,.skillhub-controls .astron-sh-conversation-install .astron-sh-current-install-record ul{margin:6px 0}
+.skillhub-controls .astron-sh-conversation-install .astron-sh-current-install-record button{font-size:12px;padding:4px 8px;min-height:30px}
 .skillhub-controls .astron-sh-install-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
 .skillhub-controls .astron-sh-install-actions>button{width:auto;min-height:32px;margin:0;padding:5px 10px;font-size:12px}
 .skillhub-controls .astron-sh-install-badge{margin-left:auto;flex:none;border-radius:999px;padding:3px 8px;font-size:12px;line-height:18px;font-weight:500;background:var(--astron-sh-soft);color:var(--astron-sh-accent)}
