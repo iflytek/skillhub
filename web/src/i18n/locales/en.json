@@ -4944,6 +4944,19 @@
     "unavailable": "A handover is already pending, or you cannot start one for this skill right now.",
     "requestsSubtitle": "Skills waiting for your decision, and handovers you started.",
     "disabledSubtitle": "Skill handover is not enabled on this deployment.",
-    "detailHint": "Move responsibility for this skill to another member of its namespace."
+    "detailHint": "Move responsibility for this skill to another member of its namespace.",
+    "fromLabel": "From: {{name}}",
+    "toLabel": "To: {{name}}",
+    "confirmAcceptTitle": "Accept handover",
+    "confirmAcceptIntro": "After accepting, you will become the responsible owner of {{skill}}.",
+    "confirmAccept": "Accept and become responsible",
+    "confirmRejectTitle": "Reject handover",
+    "confirmRejectIntro": "You will reject the handover request for {{skill}}.",
+    "confirmReject": "Reject",
+    "rejectNoteLabel": "Rejection note (optional)",
+    "rejectNotePlaceholder": "Tell the initiator why you're rejecting…",
+    "confirmCancelTitle": "Cancel handover request",
+    "confirmCancelIntro": "After cancelling, the handover request for {{skill}} ends and the recipient no longer sees a pending request.",
+    "confirmCancel": "Cancel request"
   }
 }

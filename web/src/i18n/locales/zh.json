@@ -4940,6 +4940,19 @@
     "unavailable": "该技能已有待处理的交接，或你当前无法发起交接。",
     "requestsSubtitle": "等待你决定的技能，以及你发起的交接。",
     "disabledSubtitle": "当前部署未启用技能交接。",
-    "detailHint": "将该技能的责任人转交给其命名空间内的其他成员。"
+    "detailHint": "将该技能的责任人转交给其命名空间内的其他成员。",
+    "fromLabel": "来自：{{name}}",
+    "toLabel": "交给：{{name}}",
+    "confirmAcceptTitle": "接受交接",
+    "confirmAcceptIntro": "接受后，你将成为 {{skill}} 的责任人。",
+    "confirmAccept": "接受并成为责任人",
+    "confirmRejectTitle": "拒绝交接",
+    "confirmRejectIntro": "你将拒绝 {{skill}} 的交接请求。",
+    "confirmReject": "拒绝",
+    "rejectNoteLabel": "拒绝原因（可选）",
+    "rejectNotePlaceholder": "告诉发起人为什么拒绝…",
+    "confirmCancelTitle": "取消交接请求",
+    "confirmCancelIntro": "取消后，{{skill}} 的交接请求将结束，对方不会再看到待处理请求。",
+    "confirmCancel": "取消请求"
   }
 }
