@@ -51,6 +51,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -161,7 +162,7 @@ public class SkillController extends BaseApiController {
                         .toList(),
                 memberOfSuites,
                 SkillVisibility.PRIVATE == SkillVisibility.valueOf(detail.visibility())
-                        && !detail.ownerId().equals(userId) ? null
+                        && !Objects.equals(detail.ownerId(), userId) ? null
                         : SkillAvatarUrls.current(detail.activeAvatarId(), detail.activeAvatarAudience(),
                                 SkillVisibility.valueOf(detail.visibility()), namespace, detail.slug()),
                 detail.ownerReadOnly(),

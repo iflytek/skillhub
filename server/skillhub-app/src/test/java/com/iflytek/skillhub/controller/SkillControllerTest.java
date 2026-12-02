@@ -127,6 +127,31 @@ class SkillControllerTest {
     }
 
     @Test
+    void getSkillDetailHandlesAHandedOverNamespaceOwnedArchivedSkill() throws Exception {
+        SkillQueryService.SkillDetailDTO dto = new SkillQueryService.SkillDetailDTO(
+                1L, "demo", "Demo", null, "Maintainer", "Handed over skill",
+                "PRIVATE", "ARCHIVED", 0L, 0, 0, null, 0, false, 1L,
+                Instant.parse("2026-03-15T10:00:00Z"),
+                Instant.parse("2026-03-15T10:00:00Z"),
+                true, false, true, false,
+                new com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService.VersionProjection(
+                        10L, "1.0.0", "PUBLISHED"),
+                new com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService.VersionProjection(
+                        10L, "1.0.0", "PUBLISHED"),
+                null, null, "PUBLISHED", null, null);
+        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), org.mockito.ArgumentMatchers.<Long>isNull(), eq((String) null), eq(Map.of()), eq(Set.of())))
+                .thenReturn(dto);
+        when(skillSuiteAppService.findVisibleMemberships(
+                eq(1L), eq((String) null), eq(Map.of()), anySet(), eq(0), eq(20)))
+                .thenReturn(new com.iflytek.skillhub.dto.PageResponse<>(List.of(), 0, 0, 20));
+
+        mockMvc.perform(get("/api/web/skills/team/demo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ARCHIVED"))
+                .andExpect(jsonPath("$.data.ownerId").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void generatedOpenApiDescribesNativeRegistryFileAndDownloadContracts() throws Exception {
         var response = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
