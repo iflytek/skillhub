@@ -1,5 +1,7 @@
 import { installedContext } from './installed-context.js';
 import { ManagementToolView, type ManagementViewServices } from './management-tool-view.js';
+import { zh, en } from './strings.js';
+import { initTranslator } from './use-t.js';
 import { SkillDraftRetentions } from './use-skill-drafts.js';
 import { newSkillConversation } from './use-skill-navigation.js';
 import type {} from '@deepseek-ai/dsh-client-locale/client';
@@ -49,15 +51,11 @@ const panelId = 'skillhub' as MainPanelId;
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const availability = new UiAvailability();
   const unmount = await ctx.remote.$mount(TYPERT_REMOTE);
-  // Phase 0 i18n validation: register the plugin UI dictionary and bind a
-  // typed translator. Full key extraction lands in later phases.
-  ctx.effect(() => ctx.locale.register('skillhub', 'zh', {
-    'skillhub.sourceUnavailable': '来源不可用，请检查插件设置。',
-  }), 'skillhub-locale: zh dictionary');
-  ctx.effect(() => ctx.locale.register('skillhub', 'en', {
-    'skillhub.sourceUnavailable': 'Source unavailable, please check the plugin settings.',
-  }), 'skillhub-locale: en dictionary');
+  // Register the plugin UI dictionary and expose the translator seat.
+  ctx.effect(() => ctx.locale.register('skillhub', 'zh', zh), 'skillhub-locale: zh');
+  ctx.effect(() => ctx.locale.register('skillhub', 'en', en), 'skillhub-locale: en');
   const t = ctx.locale.bind('skillhub');
+  initTranslator(t, cb => ctx.on('locale/change', cb));
   ctx.inject(['configForms', 'slots', 'remote.skillhub'], (ctx) => {
     const form = ctx.configForms.get<SkillHubConfig>('astron-skillhub');
     ctx.slots.inject('plugins.bundle.config', () => availability.enable('configuration'));
