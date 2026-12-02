@@ -160,6 +160,36 @@ class VisibilityCheckerTest {
     }
 
     @Test
+    void testHiddenSkillAccessibleByItsRecordedMaintainer() {
+        // REQ-HO-12: after handover a hidden Skill is namespace-owned with a maintainer, and that
+        // maintainer must keep exactly the access the responsible user has while it stays hidden.
+        Skill hiddenHandedOver = Skill.namespaceOwned(NAMESPACE_ID, "hidden-handed-over", SkillVisibility.PRIVATE);
+        hiddenHandedOver.assignMaintainer(OTHER_USER_ID);
+        hiddenHandedOver.setLatestVersionId(14L);
+        hiddenHandedOver.setHidden(true);
+
+        VisibilityChecker responsibleAware = new VisibilityChecker(new SkillOwnerAccess() {
+            @Override
+            public boolean ownerRetainsAccess(Skill skill) {
+                return true;
+            }
+
+            @Override
+            public boolean isResponsible(Skill skill, String userId) {
+                return skill.isNamespaceOwned()
+                        ? userId != null && userId.equals(skill.getMaintainerId())
+                        : userId != null && userId.equals(skill.getOwnerId());
+            }
+        });
+
+        assertTrue(responsibleAware.canAccess(hiddenHandedOver, OTHER_USER_ID, Map.of()));
+        // Still hidden from everyone else, including a plain member of the namespace.
+        assertFalse(responsibleAware.canAccess(hiddenHandedOver, ADMIN_USER_ID,
+                Map.of(NAMESPACE_ID, NamespaceRole.MEMBER)));
+        assertFalse(responsibleAware.canAccess(hiddenHandedOver, null, Map.of()));
+    }
+
+    @Test
     void testHiddenSkillAccessibleByNamespaceAdmin() {
         Map<Long, NamespaceRole> roles = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
         boolean canAccess = checker.canAccess(hiddenPublicSkill, ADMIN_USER_ID, roles);

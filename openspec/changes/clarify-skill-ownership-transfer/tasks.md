@@ -28,7 +28,7 @@
 
 - [ ] Handover service: start, accept, reject, cancel, expire, invalidate (REQ-HO-01 to REQ-HO-04, REQ-HO-06, REQ-HO-09, REQ-HO-10).
 - [ ] No pending-work blocking; lock the source Skill and compare `ownership_revision` in review decisions, promotion approval and auto-approval (REQ-HO-05, REQ-HO-11, REQ-DEP-03, REQ-DEP-10).
-- [ ] Archived and hidden Skills keep their state; no unhide path (REQ-HO-08, REQ-HO-12, REQ-HO-13).
+- [x] Archived and hidden Skills keep their state; no unhide path (REQ-HO-08, REQ-HO-12, REQ-HO-13). `SkillHandoverServiceTest` pins that an archived Skill stays `ARCHIVED` and a hidden one stays hidden through acceptance, that a hidden Skill can be handed over without being unhidden first, and that completion touches neither hidden nor publication state. `VisibilityCheckerTest` pins that the recorded maintainer of a hidden, namespace-owned Skill can read it while anonymous users and plain members still cannot. Both tests were mutation-checked: injecting an accidental unhide or status reset makes them fail.
 - [ ] Notifications (`OWNERSHIP`) and audit actions (REQ-HO-07).
 - [ ] UI: handover dialog with recipient search, My Skills requests tab, Skill detail panel. Dialog, `/dashboard/handover` inbox and the Skill detail panel are delivered.
 - [ ] Keep same-slug handover cases off until 2a validation passes (REQ-ADDR-04).

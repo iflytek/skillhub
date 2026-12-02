@@ -307,6 +307,50 @@ class SkillHandoverServiceTest {
         verify(eventPublisher).publishEvent(any(com.iflytek.skillhub.domain.event.SkillHandoverRequestedEvent.class));
     }
 
+    @Test
+    void anArchivedSkillStaysArchivedThroughHandover() {
+        // REQ-HO-08: an archived Skill may be handed over and must stay archived afterwards.
+        skill.setStatus(com.iflytek.skillhub.domain.skill.SkillStatus.ARCHIVED);
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        service.accept(1L, RECIPIENT);
+
+        assertEquals(com.iflytek.skillhub.domain.skill.SkillStatus.ARCHIVED, skill.getStatus());
+        assertEquals(RECIPIENT, skill.getMaintainerId());
+    }
+
+    @Test
+    void aHiddenSkillStaysHiddenAndHandoverGrantsNoUnhide() {
+        // REQ-HO-08 / REQ-HO-13: a hidden Skill may be handed over without being unhidden first,
+        // and the handover itself must not unhide it.
+        skill.setHidden(true);
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        service.accept(1L, RECIPIENT);
+
+        assertTrue(skill.isHidden());
+        assertEquals(RECIPIENT, skill.getMaintainerId());
+        // Nothing in the completion path touches publication or promotion state either.
+        assertNull(skill.getLatestVersionId());
+    }
+
+    @Test
+    void aHiddenSkillCanBeHandedOverWithoutBeingUnhiddenFirst() {
+        // REQ-HO-08: starting a handover on a hidden Skill is allowed; hiding is not a blocker.
+        skill.setHidden(true);
+        when(requestRepository.findPendingBySkillId(SKILL_ID)).thenReturn(Optional.empty());
+
+        SkillHandoverRequest started = service.start(
+                SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, "please maintain");
+
+        assertEquals(SkillHandoverStatus.PENDING, started.getStatus());
+        assertTrue(skill.isHidden());
+    }
+
     private SkillHandoverRequest pendingRequest() {
         SkillHandoverRequest request = SkillHandoverRequest.start(
                 SKILL_ID, NAMESPACE_ID, SkillHandoverKind.VOLUNTARY, SkillOwnershipType.USER,
