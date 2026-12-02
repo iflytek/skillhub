@@ -43,12 +43,13 @@ class PromotionRevocationPortalAppServiceTest {
     @Mock RbacService rbacService;
     @Mock SearchIndexService searchIndexService;
     @Mock AuditLogService auditLogService;
+    @Mock com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess;
     private PromotionRevocationPortalAppService service;
 
     @BeforeEach
     void setUp() {
         service = new PromotionRevocationPortalAppService(domain, repository, promotionRepository, skillRepository,
-                rbacService, searchIndexService, auditLogService, new RequestIdAccessor());
+                rbacService, searchIndexService, auditLogService, new RequestIdAccessor(), ownerAccess);
     }
 
     @Test
@@ -94,6 +95,18 @@ class PromotionRevocationPortalAppServiceTest {
 
         assertThatThrownBy(() -> service.history(10L, "other", Map.of()))
                 .isInstanceOf(DomainForbiddenException.class);
+    }
+
+    @Test
+    void maintainerOfAHandedOverSkillCanReadSourceHistory() {
+        Skill source = new Skill(2L, "foo", "former-owner", SkillVisibility.PUBLIC);
+        source.convertToNamespaceOwned("maintainer-1");
+        when(rbacService.getUserRoleCodes("maintainer-1")).thenReturn(Set.of());
+        when(skillRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(ownerAccess.isResponsible(source, "maintainer-1")).thenReturn(true);
+        when(repository.findBySourceSkillIdOrderBySubmittedAtDesc(10L)).thenReturn(List.of());
+
+        assertThat(service.history(10L, "maintainer-1", Map.of())).isEmpty();
     }
 
     @Test

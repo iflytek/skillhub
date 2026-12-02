@@ -429,7 +429,10 @@ public class PromotionService {
                                          Set<String> platformRoles) {
         Skill source = skillRepository.findById(sourceSkillId)
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", sourceSkillId));
-        if (!permissionChecker.canSubmitPromotion(source, userId, userNamespaceRoles, platformRoles)) {
+        // Responsibility, not the historical owner id, decides who may promote: a completed
+        // handover leaves ownerId null and records the new responsible user as maintainer.
+        if (!ownerAccess.isResponsible(source, userId, platformRoles)
+                && !permissionChecker.canSubmitPromotion(source, userId, userNamespaceRoles, platformRoles)) {
             throw new DomainForbiddenException("promotion.submit.no_permission");
         }
         PromotionRequest pending = promotionRequestRepository

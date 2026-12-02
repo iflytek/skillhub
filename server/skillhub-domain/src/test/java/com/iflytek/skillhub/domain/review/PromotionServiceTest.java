@@ -50,6 +50,7 @@ class PromotionServiceTest {
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private GovernanceNotificationService governanceNotificationService;
     @Mock private EntityManager entityManager;
+    @Mock private com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess;
 
     private PromotionService promotionService;
 
@@ -64,7 +65,7 @@ class PromotionServiceTest {
 
     @BeforeEach
     void setUp() {
-        promotionService = new PromotionService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), promotionRequestRepository, skillRepository, skillVersionRepository,
+        promotionService = new PromotionService(ownerAccess, promotionRequestRepository, skillRepository, skillVersionRepository,
                 skillFileRepository, namespaceRepository, namespaceMemberRepository, permissionChecker,
                 eventPublisher, governanceNotificationService, entityManager, CLOCK, new ObjectMapper());
         lenient().when(namespaceRepository.findById(5L)).thenReturn(Optional.of(createSourceNamespace()));
@@ -811,6 +812,20 @@ class PromotionServiceTest {
                         SOURCE_SKILL_ID, SOURCE_VERSION_ID, TARGET_NAMESPACE_ID, USER_ID, Map.of()));
             }
             verify(promotionRequestRepository, never()).save(any(PromotionRequest.class));
+        }
+
+        @Test
+        void sourceStateAllowsTheMaintainerOfAHandedOverSkill() {
+            Skill source = createSourceSkill();
+            source.convertToNamespaceOwned(USER_ID);
+            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            when(ownerAccess.isResponsible(source, USER_ID, Set.of())).thenReturn(true);
+
+            PromotionState state = promotionService.getSourceState(SOURCE_SKILL_ID, USER_ID,
+                    Map.of(), Set.of());
+
+            assertEquals("INITIAL", state.requestKind());
+            verify(permissionChecker, never()).canSubmitPromotion(any(), any(), any(), any());
         }
 
         @Test
