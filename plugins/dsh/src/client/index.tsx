@@ -352,7 +352,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         installation={installation} installed={installed} availability={availability}
         onSettings={ctx.get('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle('@astron-team/skillhub-dsh') : undefined}
         onReturn={() => ctx.layout.selectPanel(null)} /></SkillUseBinding>));
-      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panelId, label: t('skillhub.skillCenter'), order: 10 }, ({ size }) => (
+      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panelId, label: () => t('skillhub.skillCenter'), order: 10 }, ({ size }) => (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="3" width="7" height="7" rx="1.6" /><rect x="3" y="14" width="7" height="7" rx="1.6" />
           <rect x="14" y="14" width="7" height="7" rx="1.6" /><path d="M17.5 2.5v8M13.5 6.5h8" />
