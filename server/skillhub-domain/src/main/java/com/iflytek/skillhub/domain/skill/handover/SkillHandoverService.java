@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.event.SkillHandoverDecidedEvent;
 import com.iflytek.skillhub.domain.event.SkillHandoverRequestedEvent;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
@@ -57,6 +58,7 @@ public class SkillHandoverService {
     private final SkillResponsibilityResolver responsibilityResolver;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReviewAutoPublicationHandoff autoPublicationHandoff;
     private final Clock clock;
 
     public SkillHandoverService(SkillRepository skillRepository,
@@ -67,6 +69,7 @@ public class SkillHandoverService {
                                 SkillResponsibilityResolver responsibilityResolver,
                                 AuditLogService auditLogService,
                                 ApplicationEventPublisher eventPublisher,
+                                ReviewAutoPublicationHandoff autoPublicationHandoff,
                                 Clock clock) {
         this.skillRepository = skillRepository;
         this.requestRepository = requestRepository;
@@ -76,6 +79,7 @@ public class SkillHandoverService {
         this.responsibilityResolver = responsibilityResolver;
         this.auditLogService = auditLogService;
         this.eventPublisher = eventPublisher;
+        this.autoPublicationHandoff = autoPublicationHandoff;
         this.clock = clock;
     }
 
@@ -128,6 +132,7 @@ public class SkillHandoverService {
             Snapshot before = Snapshot.of(locked);
             convert(locked, toUserId);
             skillRepository.save(locked);
+            autoPublicationHandoff.handOffSkill(locked.getId());
             saved.accept(initiatorId, now);
             saved = requestRepository.save(saved);
             audit(initiatorId, "SKILL_HANDOVER_ACCEPTED", saved, locked, null);
@@ -155,6 +160,7 @@ public class SkillHandoverService {
         Snapshot before = Snapshot.of(skill);
         convert(skill, recipientId);
         skillRepository.save(skill);
+        autoPublicationHandoff.handOffSkill(skill.getId());
         request.accept(recipientId, now);
         SkillHandoverRequest saved = requestRepository.save(request);
         audit(recipientId, "SKILL_HANDOVER_ACCEPTED", saved, skill, null);

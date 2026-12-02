@@ -2,6 +2,7 @@ package com.iflytek.skillhub.domain.skill.conversion;
 
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.event.SkillResponsibilityChangedEvent;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
@@ -42,6 +43,7 @@ class SkillOwnershipConversionServiceTest {
     private final SkillRepository skillRepository = mock(SkillRepository.class);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final ReviewAutoPublicationHandoff autoPublicationHandoff = mock(ReviewAutoPublicationHandoff.class);
     /**
      * Stands in for the Spring proxy: hands back this same instance, as the real proxy would. The
      * batch path calls through it so each item gets its own transaction in production.
@@ -50,7 +52,8 @@ class SkillOwnershipConversionServiceTest {
     private final org.springframework.beans.factory.ObjectProvider<SkillOwnershipConversionService> self =
             mock(org.springframework.beans.factory.ObjectProvider.class);
     private final SkillOwnershipConversionService service = new SkillOwnershipConversionService(
-            repository, skillRepository, auditLogService, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC), self);
+            repository, skillRepository, auditLogService, eventPublisher, autoPublicationHandoff,
+            Clock.fixed(NOW, ZoneOffset.UTC), self);
 
     @BeforeEach
     void wireSelf() {
@@ -98,6 +101,7 @@ class SkillOwnershipConversionServiceTest {
                 ArgumentCaptor.forClass(SkillResponsibilityChangedEvent.class);
         verify(eventPublisher).publishEvent(events.capture());
         assertEquals(7L, events.getValue().skillId());
+        verify(autoPublicationHandoff).handOffSkill(7L);
     }
 
     @Test

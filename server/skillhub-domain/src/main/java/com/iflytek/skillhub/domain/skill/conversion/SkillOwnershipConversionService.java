@@ -3,6 +3,7 @@ package com.iflytek.skillhub.domain.skill.conversion;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.event.SkillResponsibilityChangedEvent;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,6 +31,7 @@ public class SkillOwnershipConversionService {
     private final SkillRepository skillRepository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReviewAutoPublicationHandoff autoPublicationHandoff;
     private final Clock clock;
     /** This bean through its proxy, so a batch converts each item in its own transaction. */
     private final ObjectProvider<SkillOwnershipConversionService> self;
@@ -38,12 +40,14 @@ public class SkillOwnershipConversionService {
                                            SkillRepository skillRepository,
                                            AuditLogService auditLogService,
                                            ApplicationEventPublisher eventPublisher,
+                                           ReviewAutoPublicationHandoff autoPublicationHandoff,
                                            Clock clock,
                                            ObjectProvider<SkillOwnershipConversionService> self) {
         this.repository = repository;
         this.skillRepository = skillRepository;
         this.auditLogService = auditLogService;
         this.eventPublisher = eventPublisher;
+        this.autoPublicationHandoff = autoPublicationHandoff;
         this.clock = clock;
         this.self = self;
     }
@@ -239,6 +243,9 @@ public class SkillOwnershipConversionService {
     }
 
     private void publishResponsibilityChanged(Skill skill, Instant now) {
+        // REQ-DEP-03: the change removes automatic-approval eligibility itself instead of relying
+        // on a later revision comparison, so the task is already queued for a human.
+        autoPublicationHandoff.handOffSkill(skill.getId());
         eventPublisher.publishEvent(new SkillResponsibilityChangedEvent(
                 skill.getId(), skill.getNamespaceId(), skill.getOwnerId(), skill.getMaintainerId(), now));
     }

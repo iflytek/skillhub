@@ -6,6 +6,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.Skill;
@@ -52,6 +53,7 @@ class SkillHandoverServiceTest {
     private SkillResponsibilityResolver responsibilityResolver;
     private AuditLogService auditLogService;
     private ApplicationEventPublisher eventPublisher;
+    private ReviewAutoPublicationHandoff autoPublicationHandoff;
     private SkillHandoverService service;
 
     private Skill skill;
@@ -67,10 +69,11 @@ class SkillHandoverServiceTest {
         responsibilityResolver = mock(SkillResponsibilityResolver.class);
         auditLogService = mock(AuditLogService.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
+        autoPublicationHandoff = mock(ReviewAutoPublicationHandoff.class);
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
         service = new SkillHandoverService(skillRepository, requestRepository, namespaceRepository,
                 memberRepository, userAccountRepository, responsibilityResolver,
-                auditLogService, eventPublisher, clock);
+                auditLogService, eventPublisher, autoPublicationHandoff, clock);
 
         skill = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PUBLIC);
         setId(skill, SKILL_ID);
@@ -156,6 +159,17 @@ class SkillHandoverServiceTest {
         assertNull(skill.getOwnerId());
         assertEquals(RECIPIENT, skill.getMaintainerId());
         assertEquals(4, skill.getOwnershipRevision());
+    }
+
+    @Test
+    void acceptRemovesAutomaticApprovalEligibilityOfTheSkill() {
+        SkillHandoverRequest request = pendingRequest();
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+
+        service.accept(1L, RECIPIENT);
+
+        verify(autoPublicationHandoff).handOffSkill(SKILL_ID);
     }
 
     @Test
