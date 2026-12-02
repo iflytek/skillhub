@@ -40,7 +40,12 @@ def demo_read(client: SkillHubClient) -> None:
     for skill in items:
         name = _pick(skill, "name", "slug", default="(unnamed)")
         ns = _pick(skill, "namespace", default="")
-        version = _pick(skill, "version", "latestVersion", default="?")
+        published = skill.get("publishedVersion")
+        version = published.get("version") if isinstance(published, dict) else None
+        if version is None:
+            version = _pick(skill, "version", "latestVersion", default="?")
+            if isinstance(version, dict):
+                version = version.get("version", "?")
         downloads = _pick(skill, "downloadCount", "downloads", default=0)
         coord = f"{ns}/{name}" if ns else name
         print(f"  - {coord}  v{version}  ({downloads} downloads)")
