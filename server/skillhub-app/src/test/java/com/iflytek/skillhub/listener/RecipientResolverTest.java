@@ -2,8 +2,7 @@ package com.iflytek.skillhub.listener;
 
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +20,7 @@ import static org.mockito.Mockito.*;
 class RecipientResolverTest {
 
     @Mock
-    NamespaceMemberRepository namespaceMemberRepository;
+    NamespaceAccessService namespaceAccessService;
 
     @Mock
     UserRoleBindingRepository userRoleBindingRepository;
@@ -31,10 +30,9 @@ class RecipientResolverTest {
 
     @Test
     void resolveNamespaceAdmins_shouldReturnAdminAndOwnerUserIds() {
-        NamespaceMember owner = new NamespaceMember(1L, "user-owner", NamespaceRole.OWNER);
-        NamespaceMember admin = new NamespaceMember(1L, "user-admin", NamespaceRole.ADMIN);
-        when(namespaceMemberRepository.findByNamespaceIdAndRoleIn(1L, Set.of(NamespaceRole.OWNER, NamespaceRole.ADMIN)))
-                .thenReturn(List.of(owner, admin));
+        when(namespaceAccessService.usersWithRoleIn(
+                1L, Set.of(NamespaceRole.OWNER, NamespaceRole.ADMIN)))
+                .thenReturn(List.of("user-owner", "user-admin"));
 
         List<String> result = resolver.resolveNamespaceAdmins(1L);
 
@@ -43,7 +41,7 @@ class RecipientResolverTest {
 
     @Test
     void resolveNamespaceAdmins_shouldReturnEmptyWhenNoAdmins() {
-        when(namespaceMemberRepository.findByNamespaceIdAndRoleIn(anyLong(), anySet()))
+        when(namespaceAccessService.usersWithRoleIn(anyLong(), anySet()))
                 .thenReturn(List.of());
 
         List<String> result = resolver.resolveNamespaceAdmins(99L);

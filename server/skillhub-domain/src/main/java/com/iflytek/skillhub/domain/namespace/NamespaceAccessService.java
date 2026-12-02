@@ -57,7 +57,8 @@ public class NamespaceAccessService {
     }
 
     public boolean isMember(Long namespaceId, String userId) {
-        return findRole(namespaceId, userId).isPresent();
+        return members.findByNamespaceIdAndUserId(namespaceId, userId).isPresent()
+                || grants.findActiveRoleGrant(namespaceId, userId).isPresent();
     }
 
     public boolean isAdminOrOwner(Long namespaceId, String userId) {

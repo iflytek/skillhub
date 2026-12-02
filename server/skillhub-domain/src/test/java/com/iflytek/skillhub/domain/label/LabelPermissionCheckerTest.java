@@ -61,7 +61,8 @@ class LabelPermissionCheckerTest {
         assertThat(realChecker.canManageSkillLabel(skill, label(LabelType.RECOMMENDED), "admin", Map.of(1L, NamespaceRole.ADMIN), Set.of())).isTrue();
         assertThat(realChecker.canManageSkillLabel(skill, label(LabelType.PRIVILEGED), "author", Map.of(), Set.of("SUPER_ADMIN"))).isTrue();
         org.mockito.Mockito.when(members.findByNamespaceIdAndUserId(1L, "author"))
-                .thenReturn(java.util.Optional.of(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.namespace.NamespaceMember.class)));
+                .thenReturn(java.util.Optional.of(new com.iflytek.skillhub.domain.namespace.NamespaceMember(
+                        1L, "author", NamespaceRole.MEMBER)));
         assertThat(realChecker.canManageSkillLabel(skill, label(LabelType.RECOMMENDED), "author", Map.of(1L, NamespaceRole.MEMBER), Set.of())).isTrue();
     }
 
