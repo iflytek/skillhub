@@ -9,7 +9,7 @@ API reference: https://iflytek.github.io/skillhub/ (Developer Docs -> API)
 
 Endpoints used (see docs/04-developer/api):
     Public (no auth):
-        GET  /api/v1/skills?keyword=&namespace=&page=&size=
+        GET  /api/web/skills?q=&namespace=&page=&size=
         GET  /api/v1/skills/{namespace}/{slug}
         GET  /api/v1/skills/{namespace}/{slug}/versions
         GET  /api/v1/skills/{namespace}/{slug}/resolve?version=&tag=
@@ -124,12 +124,16 @@ class SkillHubClient:
         page: int = 1,
         size: int = 20,
     ) -> Any:
-        """Search public skills."""
-        params = {"keyword": keyword, "namespace": namespace, "page": page, "size": size}
+        """Search visible skills. Python pages are one-based; the API is zero-based."""
+        if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+            raise ValueError("page must be a positive integer (one-based)")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError("size must be a positive integer")
+        params = {"q": keyword, "namespace": namespace, "page": page - 1, "size": size}
         params = {k: v for k, v in params.items() if v is not None}
         return self._unwrap(
             self.session.get(
-                self._url("/api/v1/skills"),
+                self._url("/api/web/skills"),
                 params=params,
                 headers=self._headers(),
                 timeout=self.timeout,

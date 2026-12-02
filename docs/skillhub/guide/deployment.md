@@ -91,6 +91,7 @@ cp .env.release.example .env.release
 | `SKILLHUB_PUBLIC_BASE_URL` | 用户实际访问的地址，生产环境使用 HTTPS |
 | `WEB_PORT` / `API_PORT` | 默认分别为 80 / 8080，确认端口可用 |
 | `SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET` | 自行生成至少 32 字符的随机值；默认占位值会阻止启动 |
+| `SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH` | 详情页概述（Markdown）字符上限，默认 `20000`，可选 1–200000；仅影响展示概述，不改变 ZIP 大小、扫描或评审限制 |
 | `POSTGRES_PASSWORD` | 设置自己的数据库密码 |
 | `BOOTSTRAP_ADMIN_ENABLED` / `BOOTSTRAP_ADMIN_PASSWORD` | 是否初始化首个管理员；启用时必须更换示例密码 |
 | 存储配置 | 默认及可选配置以模板为准；外部存储按[对象存储手册](https://github.com/iflytek/skillhub/blob/main/docs/object-storage.md)配置 |

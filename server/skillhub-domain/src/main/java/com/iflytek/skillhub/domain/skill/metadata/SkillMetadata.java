@@ -23,14 +23,15 @@ public record SkillMetadata(
         this(name, description, version, body, frontmatter, displayNameOverride, null, null, null);
     }
 
-    public SkillMetadata withPresentation(String shortDescription, String overview, String inheritedFrom) {
+    public SkillMetadata withPresentation(String shortDescription, String overview, String inheritedFrom,
+                                          int maxOverviewLength) {
         String shortValue = normalize(shortDescription);
         String overviewValue = normalize(overview);
         if (shortValue != null && shortValue.length() > 200) {
             throw new DomainBadRequestException("error.skill.shortDescription.tooLong", 200);
         }
-        if (overviewValue != null && overviewValue.length() > 20000) {
-            throw new DomainBadRequestException("error.skill.overview.tooLong", 20000);
+        if (overviewValue != null && overviewValue.length() > maxOverviewLength) {
+            throw new DomainBadRequestException("error.skill.overview.tooLong", maxOverviewLength);
         }
         return new SkillMetadata(name, description, version, body, frontmatter, displayNameOverride,
                 shortValue, overviewValue, inheritedFrom);

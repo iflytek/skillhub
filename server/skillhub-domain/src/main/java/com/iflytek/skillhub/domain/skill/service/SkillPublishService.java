@@ -667,7 +667,7 @@ public class SkillPublishService {
         String skillMdContent = new String(skillMd.content());
         SkillMetadata metadata = skillMetadataParser.parse(skillMdContent).withDisplayNameOverride(displayName);
         metadata = metadata.withPresentation(resetPresentation ? null : shortDescription,
-                resetPresentation ? null : overview, null);
+                resetPresentation ? null : overview, null, skillMetadataParser.getMaxOverviewLength());
         String upstreamVersion = syncTarget == null ? null : metadata.version();
         if (syncTarget != null) {
             // A reverted upstream package is a new review target after an intervening update.
@@ -847,7 +847,8 @@ public class SkillPublishService {
                             .readValue(published.getParsedMetadataJson());
                     if (previous.shortDescriptionOverride() != null || previous.overviewOverride() != null) {
                         metadata = metadata.withPresentation(previous.shortDescriptionOverride(),
-                                previous.overviewOverride(), published.getVersion());
+                                previous.overviewOverride(), published.getVersion(),
+                                skillMetadataParser.getMaxOverviewLength());
                     }
                 } catch (java.io.IOException e) {
                     throw new IllegalStateException("Failed to deserialize published skill metadata", e);
