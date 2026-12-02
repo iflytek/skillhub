@@ -6,7 +6,7 @@
 
 接口同时支持 `/api/v1/authoring` 与 `/api/web/authoring`；复用平台认证及浏览器 CSRF 规则。草稿与运行的读取、编辑和事件订阅仅允许所有者或超级管理员。创建草稿还要求目标空间可写，并满足已有空间成员权限。
 
-`POST /drafts` 创建草稿并生成 `SKILL.md` 模板。文件操作在 `/drafts/{draftId}/files`，读取内容在 `/drafts/{draftId}/files/content?path=...`。保存请求可带 `expectedRevision`；版本不匹配返回冲突。同一草稿的写入串行化，文件仍受技能包路径、扩展名、单文件大小、文件数量和总大小限制。
+`POST /drafts` 创建草稿并生成 `SKILL.md` 模板。文件保存用 `PUT /drafts/{draftId}/files`，读取内容在 `GET /drafts/{draftId}/files/content?path=...`。保存请求可带 `expectedRevision`；版本不匹配返回冲突。同一草稿的写入串行化，文件仍受技能包路径、扩展名、单文件大小、文件数量和总大小限制。
 
 文件保存和读取的 `encoding` 为 `text` 或 `base64`。合法 UTF-8 内容返回 `text`，非 UTF-8 字节返回 `base64`；调用方按返回的 encoding 解码，保存时使用相同 encoding，不能将图片等二进制内容当普通字符串处理。
 

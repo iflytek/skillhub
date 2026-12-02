@@ -74,7 +74,7 @@ slug 模板渲染后按 `SlugValidator` 的规则归一化：转小写、
 
 | 位置 | 项 | 默认 |
 |------|-----|------|
-| `application.yml` | `skillhub.namespace.personal-provisioning.enabled` | `false` |
+| `application.yml` | `skillhub.namespace.personal-provisioning.enabled` | `true` |
 | 配置文件/环境变量 | 启用开关 | `true` |
 
 默认只对新激活账号生效，不回填已有账号；如需关闭可设置环境变量。

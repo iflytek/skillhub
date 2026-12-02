@@ -1,6 +1,6 @@
 # Compliance Metadata 设计方案
 
-状态：第一阶段已落地发布校验和版本级 snapshot 固化；详情展示、审核 diff、搜索 facet 和 Runtime trace 集成仍按本文后续阶段推进。
+状态：第一阶段已落地发布校验和版本级 snapshot 固化；详情展示、审核 diff 与轻量搜索投影已落地；Runtime trace 集成仍按本文后续阶段推进。
 
 ## 1. 背景
 
