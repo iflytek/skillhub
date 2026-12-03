@@ -28,6 +28,8 @@ class NamespaceMemberServiceTest {
     @Mock
     private NamespaceMemberRepository namespaceMemberRepository;
     @Mock
+    private NamespaceAccessService namespaceAccessService;
+    @Mock
     private NamespaceService namespaceService;
     @Mock
     private NamespaceAccessPolicy namespaceAccessPolicy;
@@ -188,6 +190,7 @@ class NamespaceMemberServiceTest {
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "publisher")).thenReturn(Optional.of(promoted));
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "leaver")).thenReturn(Optional.of(removed));
         when(namespaceMemberRepository.save(any(NamespaceMember.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(namespaceAccessService.isMember(1L, "leaver")).thenReturn(false);
 
         namespaceMemberService.updateMemberRole(1L, "publisher", NamespaceRole.ADMIN, "owner");
         namespaceMemberService.removeMember(1L, "leaver", "owner");
@@ -198,6 +201,39 @@ class NamespaceMemberServiceTest {
         verify(autoPublicationHandoff).handOffMember(1L, "leaver");
         verify(auditLogService, times(2)).record(eq("owner"), eq("TEAM_AUTO_PUBLICATION_CHANGE"),
                 eq("NAMESPACE_MEMBER"), isNull(), isNull(), isNull(), isNull(), anyString());
+        verify(handoverService).invalidateForMembershipLoss(
+                1L, "leaver", NamespaceMemberService.REASON_MEMBER_REMOVED);
+        verify(conversionService).registerRemoval(
+                1L, "leaver", "owner", NamespaceMemberService.REASON_MEMBER_REMOVED);
+    }
+
+    @Test
+    void removingManualMembershipDoesNotRegisterRemovalWhileSourceGrantRemains() {
+        Namespace namespace = new Namespace("team-a", "Team A", "owner");
+        NamespaceMember member = new NamespaceMember(1L, "member", NamespaceRole.MEMBER);
+        when(namespaceService.getNamespace(1L)).thenReturn(namespace);
+        when(namespaceAccessPolicy.canManageMembers(namespace)).thenReturn(true);
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "member"))
+                .thenReturn(Optional.of(member));
+        when(namespaceAccessService.isMember(1L, "member")).thenReturn(true);
+
+        namespaceMemberService.removeMember(1L, "member", "owner");
+
+        verify(namespaceMemberRepository).deleteByNamespaceIdAndUserId(1L, "member");
+        verifyNoInteractions(handoverService, conversionService);
+    }
+
+    @Test
+    void revokingLastEffectiveAccessRecordsHandoverAndOwnershipTransition() {
+        when(namespaceAccessService.isMember(1L, "member")).thenReturn(false);
+
+        namespaceMemberService.recordRemovalIfAccessIsLost(
+                1L, "member", "admin", NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
+
+        verify(handoverService).invalidateForMembershipLoss(
+                1L, "member", NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
+        verify(conversionService).registerRemoval(
+                1L, "member", "admin", NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
     }
 
     @Test

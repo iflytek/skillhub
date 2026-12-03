@@ -68,6 +68,16 @@ The system SHALL revoke only source-owned grants that are no longer supported by
 - **WHEN** a P2 group edge is removed and a new preview is applied
 - **THEN** only that mapping's source grant is removed. The user account, Organization membership, manual Namespace membership, and other source grants remain
 
+#### Scenario: The last effective access is revoked
+
+- **WHEN** a source grant is revoked and the user has no manual Namespace membership or other active source grant
+- **THEN** pending handovers for that user in the Namespace are invalidated and the user's affected Skill responsibilities are registered for conversion in the same transaction
+
+#### Scenario: Manual membership is removed while a source grant remains
+
+- **WHEN** an administrator removes a manual Namespace membership but an active source grant still grants access
+- **THEN** team-only automatic publication is revoked, while effective Namespace access, pending handovers, and Skill responsibilities remain unchanged
+
 #### Scenario: Source is suspended
 
 - **WHEN** the directory source is suspended
@@ -110,4 +120,18 @@ The system SHALL audit mapping changes, preview creation, application, conflicts
 #### Scenario: Read-only console
 
 - **WHEN** a viewer can inspect the Organization's directory sources but lacks `MANAGE_NAMESPACE_ENTITLEMENTS`
-- **THEN** mappings and history are readable according to existing view permissions, while create, edit, suspend, resume, remove, preview, and apply actions are unavailable
+- **THEN** mapping metadata remains readable, while user-level run history is returned only when the viewer is also an effective OWNER or ADMIN of the target Namespace or a platform super administrator; mutation actions remain unavailable
+
+### Requirement: Effective participant parity
+
+The system SHALL treat manual members and active source-granted users consistently for Skill responsibility operations, except for team-only automatic publication, which remains tied to manual membership.
+
+#### Scenario: Source-granted user participates in handover
+
+- **WHEN** a responsible source-granted user starts a voluntary handover, or a source-granted Namespace ADMIN or OWNER starts governance or recovery handover
+- **THEN** the operation uses the same effective-role and active-member checks as a manually managed member
+
+#### Scenario: Recipient search includes source grants
+
+- **WHEN** an authorized user searches handover recipients
+- **THEN** the paged result is the union of active manual members and active source-granted users, deduplicated by user with the highest effective role

@@ -53,6 +53,7 @@ type MappingView = {
   revision: number
   latestRunStatus?: string
   manageable: boolean
+  canViewHistory: boolean
   createdAt?: string
   updatedAt?: string
 }
@@ -104,6 +105,7 @@ function normalizeIndex(index: EntitlementIndex): IndexView {
       revision: mapping.revision ?? 0,
       latestRunStatus: mapping.latestRunStatus,
       manageable: mapping.manageable === true,
+      canViewHistory: mapping.canViewHistory === true,
       createdAt: mapping.createdAt,
       updatedAt: mapping.updatedAt,
     })),
@@ -291,11 +293,13 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="ghost" disabled={mutation.isPending}
-                  onClick={() => openHistory(mapping)}>
-                  <History className="size-4" aria-hidden="true" />
-                  {t('namespaceEntitlements.history')}
-                </Button>
+                {mapping.canViewHistory ? (
+                  <Button type="button" size="sm" variant="ghost" disabled={mutation.isPending}
+                    onClick={() => openHistory(mapping)}>
+                    <History className="size-4" aria-hidden="true" />
+                    {t('namespaceEntitlements.history')}
+                  </Button>
+                ) : null}
                 {data.manageable && mapping.manageable && mapping.status === 'ACTIVE' ? (
                   <>
                     <Button type="button" size="sm" variant="outline" disabled={mutation.isPending}

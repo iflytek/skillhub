@@ -2,8 +2,9 @@ package com.iflytek.skillhub.domain.skill.handover;
 
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
+import com.iflytek.skillhub.domain.namespace.NamespaceEffectiveMember;
+import com.iflytek.skillhub.domain.namespace.NamespaceEffectiveMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
@@ -48,7 +49,8 @@ class SkillHandoverServiceTest {
     private SkillRepository skillRepository;
     private SkillHandoverRequestRepository requestRepository;
     private NamespaceRepository namespaceRepository;
-    private NamespaceMemberRepository memberRepository;
+    private NamespaceAccessService namespaceAccess;
+    private NamespaceEffectiveMemberRepository effectiveMembers;
     private UserAccountRepository userAccountRepository;
     private SkillResponsibilityResolver responsibilityResolver;
     private AuditLogService auditLogService;
@@ -64,7 +66,8 @@ class SkillHandoverServiceTest {
         skillRepository = mock(SkillRepository.class);
         requestRepository = mock(SkillHandoverRequestRepository.class);
         namespaceRepository = mock(NamespaceRepository.class);
-        memberRepository = mock(NamespaceMemberRepository.class);
+        namespaceAccess = mock(NamespaceAccessService.class);
+        effectiveMembers = mock(NamespaceEffectiveMemberRepository.class);
         userAccountRepository = mock(UserAccountRepository.class);
         responsibilityResolver = mock(SkillResponsibilityResolver.class);
         auditLogService = mock(AuditLogService.class);
@@ -72,7 +75,7 @@ class SkillHandoverServiceTest {
         autoPublicationHandoff = mock(ReviewAutoPublicationHandoff.class);
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
         service = new SkillHandoverService(skillRepository, requestRepository, namespaceRepository,
-                memberRepository, userAccountRepository, responsibilityResolver,
+                namespaceAccess, effectiveMembers, userAccountRepository, responsibilityResolver,
                 auditLogService, eventPublisher, autoPublicationHandoff, clock);
 
         skill = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PUBLIC);
@@ -86,10 +89,10 @@ class SkillHandoverServiceTest {
         when(namespaceRepository.findLockedById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
         when(userAccountRepository.findById(OWNER)).thenReturn(Optional.of(user(OWNER)));
         when(userAccountRepository.findById(RECIPIENT)).thenReturn(Optional.of(user(RECIPIENT)));
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, OWNER))
-                .thenReturn(Optional.of(member(OWNER, NamespaceRole.OWNER)));
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, RECIPIENT))
-                .thenReturn(Optional.of(member(RECIPIENT, NamespaceRole.MEMBER)));
+        when(namespaceAccess.findRole(NAMESPACE_ID, OWNER)).thenReturn(Optional.of(NamespaceRole.OWNER));
+        when(namespaceAccess.findRole(NAMESPACE_ID, RECIPIENT)).thenReturn(Optional.of(NamespaceRole.MEMBER));
+        when(namespaceAccess.isMember(NAMESPACE_ID, OWNER)).thenReturn(true);
+        when(namespaceAccess.isMember(NAMESPACE_ID, RECIPIENT)).thenReturn(true);
         when(responsibilityResolver.responsibleUser(skill)).thenReturn(Optional.of(OWNER));
         when(responsibilityResolver.isResponsible(skill, OWNER)).thenReturn(true);
         when(requestRepository.findPendingBySkillId(SKILL_ID)).thenReturn(Optional.empty());
@@ -213,8 +216,7 @@ class SkillHandoverServiceTest {
                 Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-15T00:00:00Z"));
         when(requestRepository.findById(1L)).thenReturn(Optional.of(request));
         when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, OWNER))
-                .thenReturn(Optional.of(member(OWNER, NamespaceRole.OWNER)));
+        when(namespaceAccess.findRole(NAMESPACE_ID, OWNER)).thenReturn(Optional.of(NamespaceRole.OWNER));
 
         service.cancel(1L, OWNER);
 
@@ -272,8 +274,10 @@ class SkillHandoverServiceTest {
     @Test
     void recipientsExcludeTheResponsibleUserAndCarryProfileData() {
         when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-        when(memberRepository.searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
+        when(effectiveMembers.searchEligibleMembers(
+                NAMESPACE_ID, OWNER, "   ", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(
+                        new NamespaceEffectiveMember(RECIPIENT, NamespaceRole.MEMBER))));
         when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
                 .thenReturn(List.of(user(RECIPIENT)));
 
@@ -284,28 +288,31 @@ class SkillHandoverServiceTest {
         assertEquals(RECIPIENT, page.getContent().get(0).userId());
         assertEquals(RECIPIENT, page.getContent().get(0).displayName());
         assertEquals(NamespaceRole.MEMBER, page.getContent().get(0).role());
-        verify(memberRepository).searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20));
+        verify(effectiveMembers).searchEligibleMembers(
+                NAMESPACE_ID, OWNER, "   ", PageRequest.of(0, 20));
     }
 
     @Test
     void recipientsAreSearchableByTrimmedKeyword() {
         when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-        when(memberRepository.searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
+        when(effectiveMembers.searchEligibleMembers(
+                NAMESPACE_ID, OWNER, "  rec  ", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(
+                        new NamespaceEffectiveMember(RECIPIENT, NamespaceRole.MEMBER))));
         when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
                 .thenReturn(List.of(user(RECIPIENT)));
 
         service.searchRecipients(SKILL_ID, OWNER, "  rec  ", PageRequest.of(0, 20));
 
-        verify(memberRepository).searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20));
+        verify(effectiveMembers).searchEligibleMembers(
+                NAMESPACE_ID, OWNER, "  rec  ", PageRequest.of(0, 20));
     }
 
     @Test
     void anUnrelatedUserCannotSearchRecipients() {
         when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
         when(responsibilityResolver.isResponsible(skill, RECIPIENT)).thenReturn(false);
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, RECIPIENT))
-                .thenReturn(Optional.of(member(RECIPIENT, NamespaceRole.MEMBER)));
+        when(namespaceAccess.findRole(NAMESPACE_ID, RECIPIENT)).thenReturn(Optional.of(NamespaceRole.MEMBER));
 
         assertThrows(DomainForbiddenException.class, () -> service.searchRecipients(
                 SKILL_ID, RECIPIENT, null, PageRequest.of(0, 20)));
@@ -439,10 +446,6 @@ class SkillHandoverServiceTest {
 
     private static UserAccount user(String id) {
         return new UserAccount(id, id, id + "@example.test", null);
-    }
-
-    private static NamespaceMember member(String userId, NamespaceRole role) {
-        return new NamespaceMember(NAMESPACE_ID, userId, role);
     }
 
     private static void setId(Object target, Long id) {

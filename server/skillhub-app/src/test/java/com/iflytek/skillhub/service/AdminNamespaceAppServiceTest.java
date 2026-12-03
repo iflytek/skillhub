@@ -45,10 +45,6 @@ class AdminNamespaceAppServiceTest {
     private final NamespaceMemberCandidateService namespaceMemberCandidateService = mock(NamespaceMemberCandidateService.class);
     private final NamespaceAccessPolicy namespaceAccessPolicy = mock(NamespaceAccessPolicy.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
-    private final com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handoverService =
-            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class);
-    private final com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService =
-            mock(com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class);
     private final AdminNamespaceAppService service = new AdminNamespaceAppService(
             adminNamespaceQueryRepository,
             namespaceService,
@@ -58,9 +54,7 @@ class AdminNamespaceAppServiceTest {
             namespaceRepository,
             namespaceMemberCandidateService,
             namespaceAccessPolicy,
-            userAccountRepository,
-            handoverService,
-            conversionService
+            userAccountRepository
     );
 
     @Test

@@ -72,7 +72,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest(properties = {
         "skillhub.builtin-skills.enabled=false",
-        "skillhub.bootstrap.admin.enabled=false"
+        "skillhub.bootstrap.admin.enabled=false",
+        "skillhub.handover.enabled=true"
 })
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @ActiveProfiles("test")
@@ -249,6 +250,104 @@ class NamespaceEntitlementIntegrationTest {
     }
 
     @Test
+    void sourceGrantedMemberHasHandoverParityAndLastAccessRevocationTransitionsResponsibility()
+            throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        applyNextPreview(mappingPath, fixture.owner());
+
+        long bobSkill = publishSkill(fixture, fixture.bob(), "bob-source-handover");
+
+        mvc.perform(get("/api/web/skills/" + bobSkill + "/handover-capabilities")
+                        .with(authentication(auth(fixture.bob()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.kinds[0]").value("VOLUNTARY"));
+
+        long aliceSkill = publishSkill(fixture, fixture.alice(), "alice-manual-handover");
+        JsonNode recipients = data(mvc.perform(get("/api/web/skills/" + aliceSkill + "/handover-recipients")
+                        .param("size", "100")
+                        .with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk()));
+        assertThat(recipients.path("items").toString()).contains(fixture.bob());
+
+        JsonNode request = data(mvc.perform(post("/api/web/skills/" + bobSkill + "/handover-requests")
+                        .with(authentication(auth(fixture.bob()))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.createObjectNode()
+                                .put("kind", "VOLUNTARY")
+                                .put("toUserId", fixture.owner())
+                                .put("reason", "owner handoff")
+                                .toString()))
+                .andExpect(status().isOk()));
+        assertThat(request.path("status").asText()).isEqualTo("PENDING");
+
+        groups.changeMembers(
+                new Scope(fixture.organization(), fixture.connection()),
+                fixture.group(), Set.of(), Set.of(fixture.bobMembership()));
+        JsonNode removal = data(submit(mappingPath + "/preview", fixture.owner(), null));
+        data(submit(mappingPath + "/runs/" + removal.path("id").asText() + "/apply",
+                fixture.owner(), null));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM skill_handover_request WHERE id = ?
+                """, String.class, request.path("id").asLong())).isEqualTo("INVALIDATED");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'SOURCE_ACCESS_REVOKED'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion_item item
+                  JOIN skill_ownership_conversion conversion ON conversion.id = item.conversion_id
+                 WHERE conversion.namespace_id = ? AND conversion.removed_user_id = ?
+                   AND item.skill_id = ?
+                """, Long.class, fixture.namespaceId(), fixture.bob(), bobSkill)).isEqualTo(1);
+    }
+
+    @Test
+    void removingManualMembershipKeepsSourceAccessAndPendingHandover() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        applyNextPreview(fixture.base() + "/" + mapping.path("id").asText(), fixture.owner());
+        long aliceSkill = publishSkill(fixture, fixture.alice(), "alice-both-access");
+
+        JsonNode request = data(mvc.perform(post("/api/web/skills/" + aliceSkill + "/handover-requests")
+                        .with(authentication(auth(fixture.alice()))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.createObjectNode()
+                                .put("kind", "VOLUNTARY")
+                                .put("toUserId", fixture.owner())
+                                .put("reason", "manual membership can leave")
+                                .toString()))
+                .andExpect(status().isOk()));
+
+        mvc.perform(delete("/api/web/namespaces/" + fixture.namespaceSlug()
+                        + "/members/" + fixture.alice())
+                        .with(authentication(auth(fixture.owner()))).with(csrf()))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM namespace_member
+                 WHERE namespace_id = ? AND user_id = ?
+                """, Long.class, fixture.namespaceId(), fixture.alice())).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM organization_namespace_entitlement_grant
+                 WHERE namespace_id = ? AND user_id = ? AND status = 'ACTIVE'
+                """, Long.class, fixture.namespaceId(), fixture.alice())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM skill_handover_request WHERE id = ?
+                """, String.class, request.path("id").asLong())).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                """, Long.class, fixture.namespaceId(), fixture.alice())).isZero();
+        mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.alice()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].slug").value(fixture.namespaceSlug()));
+    }
+
+    @Test
     void rejectsStalePreviewAndSuspendedSourceWithoutPartialWrites() throws Exception {
         Fixture fixture = fixture();
         JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
@@ -347,6 +446,11 @@ class NamespaceEntitlementIntegrationTest {
                 SELECT count(*) FROM organization_namespace_entitlement_grant
                  WHERE mapping_id = ? AND status = 'ACTIVE'
                 """, Long.class, mapping.path("id").asText())).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'SOURCE_ACCESS_REVOKED'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
         mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
@@ -401,6 +505,11 @@ class NamespaceEntitlementIntegrationTest {
                 SELECT count(*) FROM organization_namespace_entitlement_grant
                  WHERE mapping_id = ? AND status = 'REVOKED'
                 """, Long.class, original.path("id").asText())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'SOURCE_ACCESS_REVOKED'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM organization_namespace_entitlement_grant
                  WHERE mapping_id = ? AND status = 'ACTIVE'
@@ -489,18 +598,23 @@ class NamespaceEntitlementIntegrationTest {
     }
 
     @Test
-    void historyUsesDirectoryViewPermissionWithoutExposingMutationAuthority() throws Exception {
+    void historyRequiresTargetNamespaceAuthorityWithoutExposingMutationAuthority() throws Exception {
         Fixture fixture = fixture();
         JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
         String historyPath = fixture.base() + "/" + mapping.path("id").asText() + "/runs";
 
+        mvc.perform(get(historyPath).with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
         for (String viewer : List.of(fixture.memberAdmin(), fixture.auditor())) {
             mvc.perform(get(historyPath).with(authentication(auth(viewer))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").isArray());
+                    .andExpect(status().isForbidden());
         }
         mvc.perform(get(historyPath).with(authentication(auth(fixture.bob()))))
                 .andExpect(status().isForbidden());
+        JsonNode readerIndex = data(mvc.perform(get(fixture.base())
+                .with(authentication(auth(fixture.auditor())))));
+        assertThat(readerIndex.path("mappings").get(0).path("canViewHistory").asBoolean()).isFalse();
     }
 
     @Test
@@ -934,6 +1048,18 @@ class NamespaceEntitlementIntegrationTest {
     private JsonNode applyNextPreview(String mappingPath, String actor) throws Exception {
         JsonNode preview = data(submit(mappingPath + "/preview", actor, null));
         return data(submit(mappingPath + "/runs/" + preview.path("id").asText() + "/apply", actor, null));
+    }
+
+    private long publishSkill(Fixture fixture, String actor, String slug) throws Exception {
+        data(mvc.perform(multipart("/api/v1/skills/" + fixture.namespaceSlug() + "/publish")
+                        .file(archive(slug, "1.0.0"))
+                        .param("visibility", "PRIVATE")
+                        .param("confirmWarnings", "true")
+                        .with(authentication(auth(actor))).with(csrf()))
+                .andExpect(status().isOk()));
+        return jdbc.queryForObject("""
+                SELECT id FROM skill WHERE namespace_id = ? AND slug = ?
+                """, Long.class, fixture.namespaceId(), slug);
     }
 
     private Long secondNamespace(String owner) {

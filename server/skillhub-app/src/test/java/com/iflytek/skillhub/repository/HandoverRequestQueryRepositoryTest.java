@@ -1,8 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.Skill;
@@ -39,7 +38,7 @@ class HandoverRequestQueryRepositoryTest {
 
     private SkillRepository skillRepository;
     private NamespaceRepository namespaceRepository;
-    private NamespaceMemberRepository memberRepository;
+    private NamespaceAccessService namespaceAccess;
     private UserAccountRepository userAccountRepository;
     private JpaHandoverRequestQueryRepository repository;
 
@@ -47,10 +46,10 @@ class HandoverRequestQueryRepositoryTest {
     void setUp() {
         skillRepository = mock(SkillRepository.class);
         namespaceRepository = mock(NamespaceRepository.class);
-        memberRepository = mock(NamespaceMemberRepository.class);
+        namespaceAccess = mock(NamespaceAccessService.class);
         userAccountRepository = mock(UserAccountRepository.class);
         repository = new JpaHandoverRequestQueryRepository(
-                skillRepository, namespaceRepository, memberRepository, userAccountRepository);
+                skillRepository, namespaceRepository, namespaceAccess, userAccountRepository);
     }
 
     @Test
@@ -121,8 +120,8 @@ class HandoverRequestQueryRepositoryTest {
 
     @Test
     void aSingleRequestStaysHiddenFromUninvolvedMembers() throws Exception {
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, "stranger"))
-                .thenReturn(Optional.of(new NamespaceMember(NAMESPACE_ID, "stranger", NamespaceRole.MEMBER)));
+        when(namespaceAccess.findRole(NAMESPACE_ID, "stranger"))
+                .thenReturn(Optional.of(NamespaceRole.MEMBER));
 
         assertNull(repository.toItem(request(SkillHandoverStatus.PENDING), "stranger"));
     }
@@ -134,14 +133,14 @@ class HandoverRequestQueryRepositoryTest {
                 INITIATOR, null, 3, RECIPIENT, INITIATOR, "owner left",
                 Instant.now(), Instant.now().plusSeconds(3600));
         setId(recovery, 5L);
-        when(memberRepository.findByNamespaceIdAndUserId(NAMESPACE_ID, "admin-1"))
-                .thenReturn(Optional.of(new NamespaceMember(NAMESPACE_ID, "admin-1", NamespaceRole.ADMIN)));
+        when(namespaceAccess.findRole(NAMESPACE_ID, "admin-1"))
+                .thenReturn(Optional.of(NamespaceRole.ADMIN));
         when(skillRepository.findByIdIn(anyList())).thenReturn(List.of(skill(3)));
         when(namespaceRepository.findByIdIn(anyList())).thenReturn(List.of(namespace()));
         when(userAccountRepository.findByIdIn(anyList())).thenReturn(List.of());
         when(skillRepository.findBySourceSkillIdIn(anyList())).thenReturn(List.of());
-        when(memberRepository.findByUserId("admin-1"))
-                .thenReturn(List.of(new NamespaceMember(NAMESPACE_ID, "admin-1", NamespaceRole.ADMIN)));
+        when(namespaceAccess.rolesForUser("admin-1"))
+                .thenReturn(java.util.Map.of(NAMESPACE_ID, NamespaceRole.ADMIN));
 
         HandoverRequestItemResponse item = repository.toItem(recovery, "admin-1");
         assertNotNull(item);

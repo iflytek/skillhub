@@ -13,6 +13,7 @@ import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -103,6 +104,7 @@ public class NamespaceEntitlementAppService {
     private final OrganizationMembershipRepository memberships;
     private final NamespaceRepository namespaces;
     private final NamespaceAccessService namespaceAccess;
+    private final NamespaceMemberService namespaceMembers;
     private final NamespaceEntitlementRepository entitlements;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -125,6 +127,7 @@ public class NamespaceEntitlementAppService {
             OrganizationMembershipRepository memberships,
             NamespaceRepository namespaces,
             NamespaceAccessService namespaceAccess,
+            NamespaceMemberService namespaceMembers,
             NamespaceEntitlementRepository entitlements,
             AuditLogService audit,
             RequestIdAccessor requestIds,
@@ -146,6 +149,7 @@ public class NamespaceEntitlementAppService {
         this.memberships = memberships;
         this.namespaces = namespaces;
         this.namespaceAccess = namespaceAccess;
+        this.namespaceMembers = namespaceMembers;
         this.entitlements = entitlements;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -267,6 +271,9 @@ public class NamespaceEntitlementAppService {
                 if (current.namespaceId().equals(request.namespaceId())) {
                     for (Grant grant : grants) {
                         entitlements.revokeGrant(mappingId, grant.userId(), now);
+                        namespaceMembers.recordRemovalIfAccessIsLost(
+                                grant.namespaceId(), grant.userId(), actor,
+                                NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
                         record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(),
                                 revocationDetail(grant));
                     }
@@ -297,6 +304,9 @@ public class NamespaceEntitlementAppService {
                         actor, now);
                 for (Grant grant : grants) {
                     entitlements.revokeGrant(mappingId, grant.userId(), now);
+                    namespaceMembers.recordRemovalIfAccessIsLost(
+                            grant.namespaceId(), grant.userId(), actor,
+                            NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
                     record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(),
                             revocationDetail(grant));
                 }
@@ -374,6 +384,9 @@ public class NamespaceEntitlementAppService {
                     organizationId, mappingId, NamespaceEntitlementMappingStatus.ARCHIVED, actor, now);
             for (Grant grant : grants) {
                 entitlements.revokeGrant(mappingId, grant.userId(), now);
+                namespaceMembers.recordRemovalIfAccessIsLost(
+                        grant.namespaceId(), grant.userId(), actor,
+                        NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
             }
             Run run = entitlements.insertRun(
                     UUID.randomUUID().toString(), organizationId, mappingId, "APPLIED",
@@ -508,8 +521,11 @@ public class NamespaceEntitlementAppService {
     ) {
         requireOrganizationAuthority(
                 organizationId, actor, VIEW_DIRECTORY_CONNECTIONS, platformRoles);
-        if (entitlements.findMapping(organizationId, mappingId).isEmpty()) {
-            throw new DomainNotFoundException("error.namespace.entitlement.mapping.not-found");
+        Mapping mapping = entitlements.findMapping(organizationId, mappingId)
+                .orElseThrow(() -> new DomainNotFoundException(
+                        "error.namespace.entitlement.mapping.not-found"));
+        if (!canViewHistory(mapping, actor, platformRoles)) {
+            throw new DomainForbiddenException("error.organization.permission.denied");
         }
         return entitlements.listRuns(organizationId, mappingId).stream().map(this::runView).toList();
     }
@@ -582,6 +598,9 @@ public class NamespaceEntitlementAppService {
         for (EntitlementChange change : expected) {
             if (change.action() == ChangeAction.REMOVE) {
                 entitlements.revokeGrant(mappingId, change.userId(), clock.instant());
+                namespaceMembers.recordRemovalIfAccessIsLost(
+                        change.namespaceId(), change.userId(), actor,
+                        NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
                 record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, change.userId(),
                         revocationDetail(
                                 mapping.id(), change.userId(),
@@ -771,8 +790,32 @@ public class NamespaceEntitlementAppService {
                         : entitlements.latestRunStatus(
                                 mapping.organizationId(), mapping.id(), mapping.revision()),
                 canManageMapping(mapping, actorNamespaceRoles, platformRoles),
+                canViewHistory(mapping, actorNamespaceRoles, platformRoles),
                 mapping.createdAt(),
                 mapping.updatedAt());
+    }
+
+    private boolean canViewHistory(
+            Mapping mapping,
+            Map<Long, NamespaceRole> actorNamespaceRoles,
+            Set<String> platformRoles
+    ) {
+        if (isSuperAdmin(platformRoles)) {
+            return true;
+        }
+        NamespaceRole role = actorNamespaceRoles == null
+                ? null
+                : actorNamespaceRoles.get(mapping.namespaceId());
+        return isNamespaceAdmin(role);
+    }
+
+    private boolean canViewHistory(Mapping mapping, String actor, Set<String> platformRoles) {
+        if (isSuperAdmin(platformRoles)) {
+            return true;
+        }
+        return namespaceAccess.findRole(mapping.namespaceId(), actor)
+                .map(this::isNamespaceAdmin)
+                .orElse(false);
     }
 
     private boolean canManageMapping(

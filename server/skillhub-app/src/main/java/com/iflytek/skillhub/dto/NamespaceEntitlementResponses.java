@@ -37,6 +37,7 @@ public final class NamespaceEntitlementResponses {
             long revision,
             String latestRunStatus,
             boolean manageable,
+            boolean canViewHistory,
             Instant createdAt,
             Instant updatedAt
     ) {}

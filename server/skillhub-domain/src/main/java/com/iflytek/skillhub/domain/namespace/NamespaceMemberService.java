@@ -26,8 +26,10 @@ public class NamespaceMemberService {
     public static final String REASON_ROLE_CHANGED = "ROLE_CHANGED";
     public static final String REASON_MEMBER_REMOVED = "MEMBER_REMOVED";
     public static final String REASON_ACCOUNT_MERGED = "ACCOUNT_MERGED";
+    public static final String REASON_SOURCE_ACCESS_REVOKED = "SOURCE_ACCESS_REVOKED";
 
     private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final NamespaceService namespaceService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final NamespaceRepository namespaceRepository;
@@ -38,6 +40,7 @@ public class NamespaceMemberService {
     private final SkillOwnershipConversionService conversionService;
 
     public NamespaceMemberService(NamespaceMemberRepository namespaceMemberRepository,
+                                  NamespaceAccessService namespaceAccessService,
                                   NamespaceService namespaceService,
                                   NamespaceAccessPolicy namespaceAccessPolicy,
                                   NamespaceRepository namespaceRepository,
@@ -47,6 +50,7 @@ public class NamespaceMemberService {
                                   SkillHandoverService handoverService,
                                   SkillOwnershipConversionService conversionService) {
         this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.namespaceService = namespaceService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.namespaceRepository = namespaceRepository;
@@ -126,10 +130,28 @@ public class NamespaceMemberService {
         revokeForEligibilityLoss(member, operatorUserId, REASON_MEMBER_REMOVED);
         namespaceMemberRepository.deleteByNamespaceIdAndUserId(namespaceId, userId);
         recordMembership(operatorUserId, member, member.getRole(), null);
-        handoverService.invalidateForMembershipLoss(namespaceId, userId, REASON_MEMBER_REMOVED);
-        // REQ-DEP-02/REQ-DEP-08: record what this removal takes away in the same transaction; the
+        recordRemovalIfAccessIsLost(namespaceId, userId, operatorUserId, REASON_MEMBER_REMOVED);
+    }
+
+    /**
+     * Records the downstream responsibility transition only when this Namespace no longer has any
+     * effective access for the user. Manual membership and source-owned grants are independent;
+     * callers that remove either authority must invoke this while holding the Namespace row lock.
+     */
+    @Transactional
+    public void recordRemovalIfAccessIsLost(
+            Long namespaceId,
+            String userId,
+            String operatorUserId,
+            String reason
+    ) {
+        if (namespaceAccessService.isMember(namespaceId, userId)) {
+            return;
+        }
+        handoverService.invalidateForMembershipLoss(namespaceId, userId, reason);
+        // REQ-DEP-02/REQ-DEP-08: record what this loss takes away in the same transaction; the
         // conversion itself runs afterwards in bounded batches, so removal never waits for it.
-        conversionService.registerRemoval(namespaceId, userId, operatorUserId, REASON_MEMBER_REMOVED);
+        conversionService.registerRemoval(namespaceId, userId, operatorUserId, reason);
     }
 
     @Transactional

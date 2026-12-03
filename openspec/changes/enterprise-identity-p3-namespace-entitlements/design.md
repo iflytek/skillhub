@@ -31,6 +31,10 @@ Add expand-only tables for:
 
 Manual `namespace_member` rows remain untouched. Effective access is the union of manual membership and active source grants. A source grant is removed only when its mapping no longer contains the user and no other active source grant or manual membership requires the Namespace membership.
 
+When the last effective access source is removed, the same transaction invalidates that user's pending handovers and registers affected Skill ownership responsibilities for conversion. Removing a manual member while an active source grant remains revokes only the manual-membership-specific team automatic publication capability; it does not trigger responsibility loss.
+
+Handover permissions and recipient searches use the same effective-member union. Source-granted users can be responsible, initiate eligible handovers, receive recovered Skills, and appear in recipient search. Recipient search is database-paged and deduplicates manual and source roles by choosing the highest role.
+
 Source-derived access is visible through entitlement previews and history, not as a synthetic `namespace_member` row. The manual Namespace member page therefore continues to show only manually managed membership. This prevents a directory reconciliation from creating user-owned manual grants that survive after the source mapping is removed.
 
 Team automatic publication remains a manual-membership capability. A source-owned Namespace grant may authorize ordinary Namespace work, but it does not inherit or create `team_auto_publication_grant_id`. This keeps an organization directory policy from silently changing the review bypass used for team-only publication.
@@ -47,7 +51,7 @@ Every mutation requires both Organization authority and authority over the curre
 
 ## UI and API
 
-The Organization Identity Access page adds an entitlement section under directory sources. It lists mappings, supports create/edit/suspend/resume/remove, shows preview and apply actions, and provides source-scoped history. Removal requires explicit confirmation and explains its revocation impact. Read-only viewers can inspect authorized mappings and history without mutation actions. The UI uses the existing Organization authorization response and shared dialog, table, status, and error components.
+The Organization Identity Access page adds an entitlement section under directory sources. It lists mappings, supports create/edit/suspend/resume/remove, shows preview and apply actions, and provides source-scoped history. Removal requires explicit confirmation and explains its revocation impact. Organization viewers without target-Namespace administration can inspect mapping metadata but cannot read user-level run history; the API exposes `canViewHistory` so the UI does not offer a request that authorization will reject. The UI uses the existing Organization authorization response and shared dialog, table, status, and error components.
 
 ## Rollback
 

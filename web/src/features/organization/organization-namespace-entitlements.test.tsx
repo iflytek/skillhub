@@ -45,6 +45,7 @@ const mapping = {
   revision: 0,
   latestRunStatus: 'APPLIED',
   manageable: true,
+  canViewHistory: true,
 }
 const index = {
   manageable: true,
@@ -117,20 +118,24 @@ describe('OrganizationNamespaceEntitlements', () => {
   })
 
   it('hides mutation controls for read-only viewers', async () => {
-    api.list.mockResolvedValue({ ...index, manageable: false })
+    api.list.mockResolvedValue({
+      ...index,
+      manageable: false,
+      mappings: [{ ...mapping, manageable: false, canViewHistory: false }],
+    })
     renderSection()
 
     expect(await screen.findByText('Fixture Group')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.add' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.preview' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.suspend' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'namespaceEntitlements.history' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'namespaceEntitlements.history' })).toBeNull()
   })
 
   it('hides mutation controls when the target Namespace is not manageable', async () => {
     api.list.mockResolvedValue({
       ...index,
-      mappings: [{ ...mapping, manageable: false }],
+      mappings: [{ ...mapping, manageable: false, canViewHistory: false }],
     })
     renderSection()
 
@@ -138,7 +143,7 @@ describe('OrganizationNamespaceEntitlements', () => {
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.preview' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.suspend' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'namespaceEntitlements.remove' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'namespaceEntitlements.history' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'namespaceEntitlements.history' })).toBeNull()
   })
 
   it('discloses bounded candidate lists instead of silently truncating them', async () => {

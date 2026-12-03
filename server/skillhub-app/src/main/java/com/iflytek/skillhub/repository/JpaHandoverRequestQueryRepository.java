@@ -1,8 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.Skill;
@@ -34,16 +33,16 @@ public class JpaHandoverRequestQueryRepository implements HandoverRequestQueryRe
 
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository memberRepository;
+    private final NamespaceAccessService namespaceAccess;
     private final UserAccountRepository userAccountRepository;
 
     public JpaHandoverRequestQueryRepository(SkillRepository skillRepository,
                                              NamespaceRepository namespaceRepository,
-                                             NamespaceMemberRepository memberRepository,
+                                             NamespaceAccessService namespaceAccess,
                                              UserAccountRepository userAccountRepository) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
-        this.memberRepository = memberRepository;
+        this.namespaceAccess = namespaceAccess;
         this.userAccountRepository = userAccountRepository;
     }
 
@@ -74,9 +73,7 @@ public class JpaHandoverRequestQueryRepository implements HandoverRequestQueryRe
                         .map(Skill::getNamespaceId).distinct().toList())
                 .stream().collect(Collectors.toMap(Namespace::getId, Function.identity()));
 
-        Map<Long, NamespaceRole> viewerRoles = memberRepository.findByUserId(viewerId).stream()
-                .collect(Collectors.toMap(NamespaceMember::getNamespaceId, NamespaceMember::getRole,
-                        (first, second) -> first));
+        Map<Long, NamespaceRole> viewerRoles = namespaceAccess.rolesForUser(viewerId);
 
         Instant now = Instant.now();
         List<HandoverRequestItemResponse> items = rows.stream()
@@ -144,8 +141,8 @@ public class JpaHandoverRequestQueryRepository implements HandoverRequestQueryRe
     }
 
     private boolean hasGovernanceRole(Long namespaceId, String userId) {
-        return memberRepository.findByNamespaceIdAndUserId(namespaceId, userId)
-                .map(member -> isGovernance(member.getRole()))
+        return namespaceAccess.findRole(namespaceId, userId)
+                .map(JpaHandoverRequestQueryRepository::isGovernance)
                 .orElse(false);
     }
 
