@@ -59,7 +59,7 @@ class DownloadRateLimitControllerTest {
     @Test
     void anonymousDownloadUsesIpAndSignedCookieBuckets() throws Exception {
         given(rateLimiter.tryAcquire(anyString(), anyInt(), anyInt())).willReturn(true);
-        given(skillDownloadService.downloadVersion("global", "demo-skill", "1.0.0", null, null, Map.of()))
+        given(skillDownloadService.downloadVersion("global", "demo-skill", "1.0.0", null, null, Map.of(), java.util.Set.of()))
                 .willReturn(new SkillDownloadService.DownloadResult(
                         () -> new ByteArrayInputStream("zip".getBytes()),
                         "demo-skill-1.0.0.zip",
