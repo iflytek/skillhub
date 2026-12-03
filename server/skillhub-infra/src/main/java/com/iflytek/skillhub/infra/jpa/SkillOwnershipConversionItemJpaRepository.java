@@ -16,6 +16,8 @@ public interface SkillOwnershipConversionItemJpaRepository
 
     List<SkillOwnershipConversionItem> findByConversionIdOrderByIdAsc(Long conversionId);
 
+    long countByConversionIdAndStatus(Long conversionId, SkillConversionItemStatus status);
+
     @Query("select count(i) from SkillOwnershipConversionItem i where i.conversionId = :conversionId "
             + "and i.status in (com.iflytek.skillhub.domain.skill.conversion.SkillConversionItemStatus.PENDING, "
             + "com.iflytek.skillhub.domain.skill.conversion.SkillConversionItemStatus.FAILED)")
