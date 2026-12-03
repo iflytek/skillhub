@@ -119,7 +119,7 @@ export function SkillHandoverPanel({
               </Button>
             )}
           </div>
-          <Link to="/dashboard/handover" data-analytics-id="skill.handover.viewAllRequests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
+          <Link to="/dashboard/handover" data-analytics-id="skill.handover.view.all.requests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
             {t('handover.viewAllRequests')}
           </Link>
         </div>
@@ -131,7 +131,7 @@ export function SkillHandoverPanel({
               {t('handover.startAction')}
             </Button>
           </div>
-          <Link to="/dashboard/handover" data-analytics-id="skill.handover.viewAllRequests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
+          <Link to="/dashboard/handover" data-analytics-id="skill.handover.view.all.requests" className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">
             {t('handover.viewAllRequests')}
           </Link>
         </>

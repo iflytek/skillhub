@@ -109,7 +109,7 @@ export function SkillHandoverDialog({
               {hasPendingRequest ? t('handover.unavailablePending') : t('handover.unavailableNoPermission')}
             </p>
             {hasPendingRequest && (
-              <Link to="/dashboard/handover" data-analytics-id="skill.handover.viewRequests" className="inline-block text-sm text-primary hover:underline">
+              <Link to="/dashboard/handover" data-analytics-id="skill.handover.view.requests" className="inline-block text-sm text-primary hover:underline">
                 {t('handover.viewAllRequests')}
               </Link>
             )}

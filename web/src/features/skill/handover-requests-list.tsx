@@ -103,7 +103,7 @@ export function HandoverRequestsList({ direction }: { direction: HandoverDirecti
                   <Link
                     to="/space/$namespace/$slug"
                     params={{ namespace: item.namespaceSlug!, slug: item.skillSlug! }}
-                    data-analytics-id="handover.request.openSkill"
+                    data-analytics-id="handover.request.open.skill"
                     className="block truncate text-sm font-medium text-foreground hover:underline"
                   >
                     {item.skillName ?? coordinate}

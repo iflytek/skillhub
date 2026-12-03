@@ -129,7 +129,9 @@ export function HandoverDecisionDialog({ action, item, open, onOpenChange, onCon
           <Button
             variant={isReject ? 'destructive' : 'default'}
             disabled={pending}
-            data-analytics-id={`handover.decision.confirm.${action}`}
+            // The manifest scanner rejects template literals, so each action carries its own
+            // literal id: the three actions share one branch but not one identifier.
+            data-analytics-id={isAccept ? 'handover.decision.confirm.accept' : isReject ? 'handover.decision.confirm.reject' : 'handover.decision.confirm.cancel'}
             onClick={handleConfirm}
           >
             {pending ? t('dialog.processing') : confirmText}
