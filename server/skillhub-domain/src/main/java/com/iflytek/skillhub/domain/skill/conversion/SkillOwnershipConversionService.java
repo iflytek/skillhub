@@ -73,6 +73,7 @@ public class SkillOwnershipConversionService {
                         .put("reason", reason)
                         .put("items", items)
                         .build());
+        repository.completeIfFinished(conversion.getId());
         return conversion.getId();
     }
 
@@ -245,9 +246,8 @@ public class SkillOwnershipConversionService {
 
     private void finishItem(SkillOwnershipConversion event, SkillOwnershipConversionItem item) {
         repository.saveItem(item);
-        if (event != null && repository.countUnfinishedItems(event.getId()) == 0) {
-            event.setStatus(SkillConversionEventStatus.COMPLETED);
-            repository.save(event);
+        if (event != null) {
+            repository.completeIfFinished(event.getId());
         }
     }
 

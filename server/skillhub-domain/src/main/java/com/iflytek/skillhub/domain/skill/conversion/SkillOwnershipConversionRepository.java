@@ -34,8 +34,8 @@ public interface SkillOwnershipConversionRepository {
     /** Unfinished events of one namespace, newest first. */
     Page<SkillOwnershipConversion> findUnfinishedByNamespace(Long namespaceId, Pageable pageable);
 
-    /** Items that still need work, including failures that remain retryable. */
-    long countUnfinishedItems(Long conversionId);
+    /** Completes an event when it has no item still needing work, including retryable failures. */
+    boolean completeIfFinished(Long conversionId);
 
     /** Writes back one item's new status. */
     SkillOwnershipConversionItem saveItem(SkillOwnershipConversionItem item);

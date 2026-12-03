@@ -70,4 +70,19 @@ public interface SkillOwnershipConversionJpaRepository
 
     @Query("select c from SkillOwnershipConversion c where c.id = :id")
     Optional<SkillOwnershipConversion> findEventById(@Param("id") Long id);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE skill_ownership_conversion
+               SET status = 'COMPLETED',
+                   updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id
+               AND NOT EXISTS (
+                     SELECT 1
+                       FROM skill_ownership_conversion_item i
+                      WHERE i.conversion_id = :id
+                        AND i.status IN ('PENDING', 'FAILED')
+               )
+            """, nativeQuery = true)
+    int completeIfFinished(@Param("id") Long id);
 }

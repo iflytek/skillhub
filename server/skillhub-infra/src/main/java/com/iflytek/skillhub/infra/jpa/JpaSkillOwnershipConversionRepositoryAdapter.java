@@ -71,8 +71,8 @@ public class JpaSkillOwnershipConversionRepositoryAdapter implements SkillOwners
     }
 
     @Override
-    public long countUnfinishedItems(Long conversionId) {
-        return items.countUnfinishedByConversionId(conversionId);
+    public boolean completeIfFinished(Long conversionId) {
+        return events.completeIfFinished(conversionId) > 0;
     }
 
     @Override

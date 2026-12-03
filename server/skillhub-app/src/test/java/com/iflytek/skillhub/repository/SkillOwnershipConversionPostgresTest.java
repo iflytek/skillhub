@@ -249,6 +249,30 @@ class SkillOwnershipConversionPostgresTest {
     }
 
     @Test
+    void accessLossWithoutResponsibilitiesCompletesImmediately() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String leaverId = "conv-empty-leaver-" + suffix;
+        String adminId = "conv-empty-admin-" + suffix;
+
+        Long namespaceId = inTransaction(() -> {
+            users.saveAndFlush(new UserAccount(leaverId, leaverId, null, null));
+            users.saveAndFlush(new UserAccount(adminId, adminId, null, null));
+            Namespace namespace = namespaces.saveAndFlush(
+                    new Namespace("conv-empty-" + suffix, "Empty Loss", adminId));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), adminId, NamespaceRole.OWNER));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), leaverId, NamespaceRole.MEMBER));
+            return namespace.getId();
+        });
+
+        Long eventId = inTransaction(() -> conversions.registerRemoval(
+                namespaceId, leaverId, adminId, "MEMBER_REMOVED"));
+
+        assertThat(items.findByConversionIdOrderByIdAsc(eventId)).isEmpty();
+        assertThat(events.findById(eventId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionEventStatus.COMPLETED);
+    }
+
+    @Test
     void historicalRemediationConvertsOnlyWhenAskedAndAuditsTheOperator() {
         Fixture fixture = fixture("remediation");
 

@@ -97,6 +97,7 @@ class SkillOwnershipConversionServiceTest {
         assertEquals(List.of("ACCOUNT_INACTIVE", "MEMBER_REMOVED"),
                 events.getAllValues().stream().map(SkillOwnershipConversion::getReason).toList());
         verify(repository, times(2)).registerItems(11L, 3L, "leaver");
+        verify(repository, times(2)).completeIfFinished(11L);
         verify(auditLogService, times(2)).record(
                 any(), eq("SKILL_OWNERSHIP_CONVERSION_REGISTERED"),
                 eq("SKILL_OWNERSHIP_CONVERSION"), eq(11L), any(), any(), any(), any());
