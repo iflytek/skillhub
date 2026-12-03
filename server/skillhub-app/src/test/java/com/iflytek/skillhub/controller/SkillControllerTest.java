@@ -169,7 +169,7 @@ class SkillControllerTest {
     @Test
     void anonymousVersionDownloadRetainsStreamAndRedirectDelivery() throws Exception {
         byte[] archive = new byte[] {80, 75, 3, 4};
-        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of()))
+        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of(), Set.of()))
                 .thenReturn(new SkillDownloadService.DownloadResult(() -> new ByteArrayInputStream(archive),
                         "demo.zip", archive.length, "application/zip", null, false));
         mockMvc.perform(get("/api/v1/skills/team/demo/versions/1.0.0/download"))
@@ -177,7 +177,7 @@ class SkillControllerTest {
                 .andExpect(content().contentType("application/zip"))
                 .andExpect(content().bytes(archive));
 
-        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of()))
+        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of(), Set.of()))
                 .thenReturn(new SkillDownloadService.DownloadResult(() -> { throw new AssertionError("Redirect must not open content"); },
                         "demo.zip", archive.length, "application/zip", "https://storage.example/demo.zip", false));
         mockMvc.perform(get("/api/v1/skills/team/demo/versions/1.0.0/download"))

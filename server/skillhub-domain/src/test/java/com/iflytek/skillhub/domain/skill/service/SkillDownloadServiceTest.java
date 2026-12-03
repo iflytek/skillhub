@@ -130,7 +130,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findById(10L)).thenReturn(Optional.of(version));
         when(objectStorageService.exists(storageKey)).thenReturn(true);
         when(objectStorageService.getMetadata(storageKey)).thenReturn(metadata);
@@ -194,7 +194,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, null, Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, null, Map.of(), java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findById(10L)).thenReturn(Optional.of(version));
 
         DomainBadRequestException ex = assertThrows(DomainBadRequestException.class, () ->
@@ -228,7 +228,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, null, Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, null, Map.of(), java.util.Set.of())).thenReturn(true);
         org.mockito.Mockito.lenient().when(skillVersionRepository.findById(10L)).thenReturn(Optional.of(version));
         org.mockito.Mockito.lenient().when(objectStorageService.exists("packages/1/10/bundle.zip")).thenReturn(true);
         org.mockito.Mockito.lenient().when(objectStorageService.getMetadata("packages/1/10/bundle.zip")).thenReturn(metadata);
@@ -326,7 +326,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillTagRepository.findBySkillIdAndTagName(1L, tagName)).thenReturn(Optional.of(tag));
         when(skillVersionRepository.findById(10L)).thenReturn(Optional.of(version));
         when(objectStorageService.exists(storageKey)).thenReturn(true);
@@ -370,7 +370,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, versionStr)).thenReturn(Optional.of(version));
         when(objectStorageService.exists(storageKey)).thenReturn(true);
         when(objectStorageService.getMetadata(storageKey)).thenReturn(metadata);
@@ -407,7 +407,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, "another-user", userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, "another-user", userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, versionStr)).thenReturn(Optional.of(version));
 
         assertThrows(DomainForbiddenException.class, () ->
@@ -437,7 +437,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, versionStr)).thenReturn(Optional.of(version));
 
         DomainBadRequestException ex = assertThrows(DomainBadRequestException.class, () ->
@@ -471,7 +471,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, versionStr)).thenReturn(Optional.of(version));
 
         DomainBadRequestException ex = assertThrows(DomainBadRequestException.class, () ->
@@ -506,7 +506,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, userId, userNsRoles)).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, userId, userNsRoles, java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, versionStr)).thenReturn(Optional.of(version));
         when(objectStorageService.exists("packages/1/10/bundle.zip")).thenReturn(false);
         when(skillFileRepository.findByVersionId(10L)).thenReturn(List.of(file));
@@ -554,7 +554,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, "demo-skill")).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, null, Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, null, Map.of(), java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, "1.0.0")).thenReturn(Optional.of(version));
         when(objectStorageService.exists("packages/1/10/bundle.zip")).thenReturn(false);
         when(skillFileRepository.findByVersionId(10L)).thenReturn(List.of(
@@ -590,7 +590,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug("team-ai")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(2L, "demo-skill")).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, null, Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, null, Map.of(), java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, "1.0.0")).thenReturn(Optional.of(version));
         when(objectStorageService.exists("packages/1/10/bundle.zip")).thenReturn(false);
         when(skillFileRepository.findByVersionId(10L)).thenReturn(List.of(
@@ -624,7 +624,7 @@ class SkillDownloadServiceTest {
 
         when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, "demo-skill")).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, null, Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, null, Map.of(), java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(1L, "1.1.0")).thenReturn(Optional.of(version));
 
         assertThrows(DomainForbiddenException.class, () ->
@@ -731,7 +731,7 @@ class SkillDownloadServiceTest {
         version.setStatus(status);
         when(namespaceRepository.findBySlug("team")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, "owned")).thenReturn(List.of(skill));
-        when(visibilityChecker.canAccess(skill, "owner", Map.of())).thenReturn(true);
+        when(visibilityChecker.canAccess(skill, "owner", Map.of(), java.util.Set.of())).thenReturn(true);
         when(skillVersionRepository.findBySkillIdAndVersion(9L, "1.0.0")).thenReturn(Optional.of(version));
         assertThrows(DomainBadRequestException.class,
                 () -> service.downloadVersion("team", "owned", "1.0.0", "owner", Map.of()));

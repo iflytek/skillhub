@@ -5122,6 +5122,8 @@
     "requestsFailed": "Unable to load handover requests.",
     "unavailablePending": "This Skill already has a pending handover request.",
     "unavailableNoPermission": "You cannot start a handover for this Skill right now.",
-    "viewAllRequests": "View all handover requests"
+    "viewAllRequests": "View all handover requests",
+    "fromPrefix": "From",
+    "toPrefix": "To"
   }
 }

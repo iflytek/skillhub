@@ -5116,6 +5116,8 @@
     "rejectNotePlaceholder": "거절 이유를 알려주세요…",
     "confirmCancelTitle": "인수 요청 취소",
     "confirmCancelIntro": "취소하면 {{skill}}의 인수 요청이 종료되며 상대방에게 더 이상 표시되지 않습니다.",
-    "confirmCancel": "요청 취소"
+    "confirmCancel": "요청 취소",
+    "fromPrefix": "보낸 사람",
+    "toPrefix": "받는 사람"
   }
 }

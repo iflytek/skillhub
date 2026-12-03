@@ -78,6 +78,9 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class SkillPublishService {
     private final SkillOwnerAccessPolicy ownerAccess;
+    // Optional so partially wired contexts (focused slice tests) still boot; production always
+    // provides it and then every publish target check follows current responsibility.
+    private final org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction;
 
     private static final DateTimeFormatter AUTO_VERSION_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneId.systemDefault());
@@ -150,6 +153,7 @@ public class SkillPublishService {
 
     public SkillPublishService(
             SkillOwnerAccessPolicy ownerAccess,
+            org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction,
             NamespaceRepository namespaceRepository,
             NamespaceAccessService namespaceAccessService,
             SkillRepository skillRepository,
@@ -166,6 +170,7 @@ public class SkillPublishService {
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.ownerAccess = ownerAccess;
+        this.conversionRestriction = conversionRestriction;
         this.namespaceRepository = namespaceRepository;
         this.namespaceAccessService = namespaceAccessService;
         this.skillRepository = skillRepository;
@@ -1274,8 +1279,13 @@ public class SkillPublishService {
 
     /** The owner, or the maintainer of a namespace-owned record, may update it. */
     private boolean isResponsiblePublisher(Skill skill, String publisherId) {
-        return publisherId != null && (publisherId.equals(skill.getOwnerId())
-                || (skill.isNamespaceOwned() && publisherId.equals(skill.getMaintainerId())));
+        // Responsibility, not the historical owner id: membership decides, and a pending removal
+        // conversion keeps the recorded user out even after they rejoin (REQ-OWN-02, REQ-DEP-09).
+        if (!ownerAccess.isResponsible(skill, publisherId)) {
+            return false;
+        }
+        var conversion = conversionRestriction.getIfAvailable();
+        return conversion == null || !conversion.isRestricted(skill, publisherId);
     }
 
     private String formatValidationMessages(List<String> warnings) {
