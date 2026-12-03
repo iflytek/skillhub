@@ -22,5 +22,11 @@ public interface NamespaceAccessGrantRepository {
 
     Map<String, NamespaceRole> findActiveRoleGrantsForNamespace(Long namespaceId);
 
+    /**
+     * Returns Namespace IDs with an ACTIVE source grant row even when the grant is not currently
+     * effective because the account, Organization membership, or Organization is inactive.
+     */
+    java.util.List<Long> findActiveGrantedNamespaceIdsForUser(String userId);
+
     boolean hasConfiguredMappingForNamespace(Long namespaceId);
 }

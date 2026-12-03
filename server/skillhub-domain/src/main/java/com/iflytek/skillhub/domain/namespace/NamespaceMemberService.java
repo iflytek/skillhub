@@ -26,10 +26,14 @@ public class NamespaceMemberService {
     public static final String REASON_ROLE_CHANGED = "ROLE_CHANGED";
     public static final String REASON_MEMBER_REMOVED = "MEMBER_REMOVED";
     public static final String REASON_ACCOUNT_MERGED = "ACCOUNT_MERGED";
+    public static final String REASON_ACCOUNT_INACTIVE = "ACCOUNT_INACTIVE";
+    public static final String REASON_ORGANIZATION_MEMBERSHIP_INACTIVE =
+            "ORGANIZATION_MEMBERSHIP_INACTIVE";
     public static final String REASON_SOURCE_ACCESS_REVOKED = "SOURCE_ACCESS_REVOKED";
 
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final NamespaceAccessService namespaceAccessService;
+    private final NamespaceAccessGrantRepository namespaceAccessGrants;
     private final NamespaceService namespaceService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final NamespaceRepository namespaceRepository;
@@ -41,6 +45,7 @@ public class NamespaceMemberService {
 
     public NamespaceMemberService(NamespaceMemberRepository namespaceMemberRepository,
                                   NamespaceAccessService namespaceAccessService,
+                                  NamespaceAccessGrantRepository namespaceAccessGrants,
                                   NamespaceService namespaceService,
                                   NamespaceAccessPolicy namespaceAccessPolicy,
                                   NamespaceRepository namespaceRepository,
@@ -51,6 +56,7 @@ public class NamespaceMemberService {
                                   SkillOwnershipConversionService conversionService) {
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceAccessService = namespaceAccessService;
+        this.namespaceAccessGrants = namespaceAccessGrants;
         this.namespaceService = namespaceService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.namespaceRepository = namespaceRepository;
@@ -152,6 +158,28 @@ public class NamespaceMemberService {
         // REQ-DEP-02/REQ-DEP-08: record what this loss takes away in the same transaction; the
         // conversion itself runs afterwards in bounded batches, so removal never waits for it.
         conversionService.registerRemoval(namespaceId, userId, operatorUserId, reason);
+    }
+
+    /**
+     * Re-evaluates every Namespace with an ACTIVE source grant after an account or Organization
+     * membership transition made that grant ineffective. Namespace rows are locked in stable ID
+     * order before the effective-access check so this composes with grant and membership changes.
+     */
+    @Transactional
+    public void recordSourceAccessLossForUser(
+            String userId,
+            String operatorUserId,
+            String reason
+    ) {
+        if (userId == null || userId.isBlank()) {
+            return;
+        }
+        for (Long namespaceId : namespaceAccessGrants.findActiveGrantedNamespaceIdsForUser(userId)) {
+            if (namespaceRepository.findLockedById(namespaceId).isEmpty()) {
+                continue;
+            }
+            recordRemovalIfAccessIsLost(namespaceId, userId, operatorUserId, reason);
+        }
     }
 
     @Transactional

@@ -41,13 +41,15 @@ class AdminUserAppServiceTest {
     private final com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation emailCancellation = mock(com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation.class);
     private final com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handoverService =
             mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class);
+    private final com.iflytek.skillhub.domain.namespace.NamespaceMemberService namespaceMemberService =
+            mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberService.class);
     private final AdminUserAppService service = new AdminUserAppService(
             adminUserSearchRepository,
             userAccountRepository,
             userRoleBindingRepository,
             roleRepository,
             eventPublisher, emailPolicy, emailCancellation, mock(com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle.class),
-            handoverService
+            handoverService, namespaceMemberService
     );
 
 
@@ -156,7 +158,8 @@ class AdminUserAppServiceTest {
         when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
 
-        assertThrows(DomainBadRequestException.class, () -> service.updateUserStatus("user-1", "MERGED"));
+        assertThrows(DomainBadRequestException.class,
+                () -> service.updateUserStatus("user-1", "MERGED", "admin-1"));
     }
 
     @Test
@@ -165,7 +168,7 @@ class AdminUserAppServiceTest {
         when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
         when(userAccountRepository.save(user)).thenReturn(user);
 
-        var response = service.updateUserStatus("user-1", "DISABLED");
+        var response = service.updateUserStatus("user-1", "DISABLED", "admin-1");
 
         verify(userAccountRepository).save(user);
         assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
@@ -173,19 +176,32 @@ class AdminUserAppServiceTest {
     }
 
     @Test
-    void disablingAnAccountOnlyInvalidatesPendingHandoversAndKeepsOwnership() {
-        // REQ-OWN-04: disabling keeps membership and ownership. This service has no conversion
-        // dependency, and the only skill-side effect is invalidating the user's pending requests.
+    void disablingAnAccountRechecksSourceAccessAfterInvalidatingPendingHandovers() {
         UserAccount user = user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE);
         when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
         when(userAccountRepository.save(user)).thenReturn(user);
 
-        service.updateUserStatus("user-1", "DISABLED");
+        service.updateUserStatus("user-1", "DISABLED", "admin-1");
 
         verify(userAccountRepository).save(user);
         assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
         verify(handoverService).invalidateForAccountStatus("user-1", "ACCOUNT_INACTIVE");
+        verify(namespaceMemberService).recordSourceAccessLossForUser(
+                "user-1", "admin-1",
+                com.iflytek.skillhub.domain.namespace.NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
         verifyNoMoreInteractions(handoverService);
+    }
+
+    @Test
+    void repeatedDisableDoesNotDuplicateSourceAccessConversion() {
+        UserAccount user = user("user-1", "alice", "alice@example.com", UserStatus.DISABLED);
+        when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
+        when(userAccountRepository.save(user)).thenReturn(user);
+
+        service.updateUserStatus("user-1", "DISABLED", "admin-1");
+
+        verify(namespaceMemberService, never()).recordSourceAccessLossForUser(
+                any(), any(), any());
     }
 
     @Test
@@ -194,7 +210,8 @@ class AdminUserAppServiceTest {
                 .thenReturn(Optional.of(systemUser()));
 
         assertThrows(DomainForbiddenException.class,
-                () -> service.updateUserStatus("builtin-skill-publisher", "DISABLED"));
+                () -> service.updateUserStatus(
+                        "builtin-skill-publisher", "DISABLED", "admin-1"));
 
         verify(userAccountRepository, never()).save(any(UserAccount.class));
     }
@@ -203,7 +220,8 @@ class AdminUserAppServiceTest {
     void updateUserStatus_withUnknownUser_throwsNotFound() {
         when(userAccountRepository.findLockedFreshById("missing")).thenReturn(Optional.empty());
 
-        assertThrows(DomainNotFoundException.class, () -> service.updateUserStatus("missing", "DISABLED"));
+        assertThrows(DomainNotFoundException.class,
+                () -> service.updateUserStatus("missing", "DISABLED", "admin-1"));
     }
 
     private UserAccount user(String id, String displayName, String email, UserStatus status) {
@@ -238,8 +256,8 @@ class AdminUserAppServiceTest {
         var user = user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE);
         when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
         when(userAccountRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        service.updateUserStatus("user-1", "DISABLED");
-        service.updateUserStatus("user-1", "ACTIVE");
+        service.updateUserStatus("user-1", "DISABLED", "admin-1");
+        service.updateUserStatus("user-1", "ACTIVE", "admin-1");
         verify(emailCancellation).cancelCategories(eq("user-1"), eq(Set.of(com.iflytek.skillhub.notification.domain.NotificationCategory.values())));
         var order = inOrder(emailPolicy, userAccountRepository, emailCancellation);
         order.verify(emailPolicy).lockCurrent();

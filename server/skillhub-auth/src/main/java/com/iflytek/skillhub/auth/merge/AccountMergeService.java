@@ -194,6 +194,12 @@ public class AccountMergeService {
         secondaryUser.setStatus(UserStatus.MERGED);
         secondaryUser.setMergedToUserId(primaryUser.getId());
         userAccountRepository.save(secondaryUser);
+        userAccountRepository.flush();
+        namespaceMemberService.recordSourceAccessLossForUser(
+                secondaryUser.getId(),
+                primaryUser.getId(),
+                NamespaceMemberService.REASON_ACCOUNT_MERGED
+        );
 
         request.setStatus(AccountMergeRequest.STATUS_COMPLETED);
         request.setCompletedAt(currentTime());

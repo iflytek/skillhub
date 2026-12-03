@@ -29,6 +29,7 @@ import com.iflytek.skillhub.domain.organization.DirectoryReconciliationRepositor
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
+import com.iflytek.skillhub.domain.organization.OrganizationMembershipService;
 import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -101,6 +102,8 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired TransactionTemplate transaction;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
+    @Autowired OrganizationMembershipService organizationMemberships;
+    @Autowired com.iflytek.skillhub.service.AdminUserAppService adminUsers;
     @MockBean DirectoryProvisioningProperties directoryProvisioning;
     @MockBean FeishuDirectoryProperties feishuDirectory;
     @MockBean ObjectStorageService storage;
@@ -730,27 +733,59 @@ class NamespaceEntitlementIntegrationTest {
         JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
         applyNextPreview(fixture.base() + "/" + mapping.path("id").asText(), fixture.owner());
 
-        jdbc.update("""
-                UPDATE organization_membership SET status = 'SUSPENDED'
-                 WHERE organization_id = ? AND user_id = ?
-                """, fixture.organization(), fixture.bob());
-        mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isEmpty());
-
-        jdbc.update("""
-                UPDATE organization_membership SET status = 'ACTIVE'
-                 WHERE organization_id = ? AND user_id = ?
-                """, fixture.organization(), fixture.bob());
-        jdbc.update("UPDATE user_account SET merged_to_user_id = ? WHERE id = ?",
-                fixture.alice(), fixture.bob());
+        organizationMemberships.suspend(
+                fixture.organization(), fixture.bobMembership(), fixture.owner(), Instant.now());
         mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
         assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'ORGANIZATION_MEMBERSHIP_INACTIVE'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
+
+        organizationMemberships.reactivate(
+                fixture.organization(), fixture.bobMembership(), fixture.owner(), Instant.now());
+        adminUsers.updateUserStatus(fixture.bob(), "DISABLED", fixture.owner());
+        mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'ACCOUNT_INACTIVE'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM organization_namespace_entitlement_grant
                  WHERE mapping_id = ? AND user_id = ? AND status = 'ACTIVE'
                 """, Long.class, mapping.path("id").asText(), fixture.bob())).isEqualTo(1);
+    }
+
+    @Test
+    void archivingLastSourceMappingRegistersResponsibilityConversion() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        applyNextPreview(mappingPath, fixture.owner());
+        long bobSkill = publishSkill(fixture, fixture.bob(), "bob-archive-conversion");
+
+        data(mvc.perform(delete(mappingPath)
+                .with(authentication(auth(fixture.owner()))).with(csrf())));
+
+        mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                   AND reason = 'SOURCE_ACCESS_REVOKED'
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion_item item
+                  JOIN skill_ownership_conversion conversion ON conversion.id = item.conversion_id
+                 WHERE conversion.namespace_id = ? AND conversion.removed_user_id = ?
+                   AND item.skill_id = ?
+                """, Long.class, fixture.namespaceId(), fixture.bob(), bobSkill)).isEqualTo(1);
     }
 
     @Test

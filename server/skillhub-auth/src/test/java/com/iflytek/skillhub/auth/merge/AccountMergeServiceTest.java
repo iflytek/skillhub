@@ -205,6 +205,8 @@ class AccountMergeServiceTest {
         assertThat(secondaryMembership.getUserId()).isEqualTo("usr_primary");
         assertThat(secondary.getStatus()).isEqualTo(com.iflytek.skillhub.domain.user.UserStatus.MERGED);
         assertThat(secondary.getMergedToUserId()).isEqualTo("usr_primary");
+        verify(namespaceMemberService).recordSourceAccessLossForUser(
+            "usr_secondary", "usr_primary", NamespaceMemberService.REASON_ACCOUNT_MERGED);
         assertThat(request.getStatus()).isEqualTo(AccountMergeRequest.STATUS_COMPLETED);
         assertThat(request.getCompletedAt()).isEqualTo(Instant.parse("2026-03-18T00:00:00Z"));
         assertThat(request.getVerificationToken()).isNull();

@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.domain.organization;
 
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -18,19 +19,22 @@ public class OrganizationMembershipService {
     private final OrganizationRoleBindingRepository roleBindingRepository;
     private final UserAccountRepository userAccountRepository;
     private final OrganizationAuthorizationService authorizationService;
+    private final NamespaceMemberService namespaceMemberService;
 
     public OrganizationMembershipService(
             OrganizationRepository organizationRepository,
             OrganizationMembershipRepository membershipRepository,
             OrganizationRoleBindingRepository roleBindingRepository,
             UserAccountRepository userAccountRepository,
-            OrganizationAuthorizationService authorizationService
+            OrganizationAuthorizationService authorizationService,
+            NamespaceMemberService namespaceMemberService
     ) {
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
         this.roleBindingRepository = roleBindingRepository;
         this.userAccountRepository = userAccountRepository;
         this.authorizationService = authorizationService;
+        this.namespaceMemberService = namespaceMemberService;
     }
 
     @Transactional
@@ -99,7 +103,14 @@ public class OrganizationMembershipService {
         }
         requireNoActiveOwnerRole(organizationId, membership);
         membership.suspend(occurredAt);
-        return membershipRepository.save(membership);
+        OrganizationMembership saved = membershipRepository.save(membership);
+        membershipRepository.flush();
+        namespaceMemberService.recordSourceAccessLossForUser(
+                saved.getUserId(),
+                actorUserId,
+                NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
+        );
+        return saved;
     }
 
     @Transactional
@@ -147,7 +158,14 @@ public class OrganizationMembershipService {
             organizationRepository.save(organization);
         }
         membership.deprovision(occurredAt);
-        return membershipRepository.save(membership);
+        OrganizationMembership saved = membershipRepository.save(membership);
+        membershipRepository.flush();
+        namespaceMemberService.recordSourceAccessLossForUser(
+                saved.getUserId(),
+                actorUserId,
+                NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
+        );
+        return saved;
     }
 
     private void authorize(String organizationId, String actorUserId) {

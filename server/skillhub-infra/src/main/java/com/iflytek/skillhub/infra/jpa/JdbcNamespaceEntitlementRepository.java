@@ -315,6 +315,17 @@ public class JdbcNamespaceEntitlementRepository
     }
 
     @Override
+    public List<Long> findActiveGrantedNamespaceIdsForUser(String userId) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT namespace_id
+                  FROM organization_namespace_entitlement_grant
+                 WHERE user_id = :user
+                   AND status = 'ACTIVE'
+                 ORDER BY namespace_id
+                """, params().addValue("user", userId), Long.class);
+    }
+
+    @Override
     public boolean hasConfiguredMappingForNamespace(Long namespaceId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (

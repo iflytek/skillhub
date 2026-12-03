@@ -296,6 +296,11 @@ class MySkillManagementPostgresTest {
             }
 
             @Override
+            public java.util.List<Long> findActiveGrantedNamespaceIdsForUser(String userId) {
+                return java.util.List.of();
+            }
+
+            @Override
             public boolean hasConfiguredMappingForNamespace(Long namespaceId) {
                 return true;
             }

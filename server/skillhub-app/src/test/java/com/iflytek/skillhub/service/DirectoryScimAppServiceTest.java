@@ -14,6 +14,7 @@ import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
@@ -29,10 +30,12 @@ class DirectoryScimAppServiceTest {
     private final OrganizationMembershipRepository memberships = mock(OrganizationMembershipRepository.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
+    private final NamespaceMemberService namespaceMembers = mock(NamespaceMemberService.class);
     private final DirectoryScimAppService service = new DirectoryScimAppService(
             connections, memberships, audit, requestIds,
-            Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC),
-            new DirectoryProvisioningProperties(), new ObjectMapper(), mock(DirectoryGroupRepository.class));
+            Clock.fixed(Instant.parse("2026-11-26T00:00:02Z"), ZoneOffset.UTC),
+            new DirectoryProvisioningProperties(), new ObjectMapper(), mock(DirectoryGroupRepository.class),
+            namespaceMembers);
 
     private DirectoryConnection connection;
 
@@ -67,6 +70,7 @@ class DirectoryScimAppServiceTest {
         OrganizationMembership membership = OrganizationMembership.directoryProvisioned(
                 "org-1", connection.getId() + ":external-1", "alice", "Alice", "alice@example.com",
                 null, null, Instant.parse("2026-11-26T00:00:00Z"));
+        membership.activate("usr_alice", Instant.parse("2026-11-26T00:00:01Z"));
         when(memberships.findByOrganizationIdAndId("org-1", membership.getId()))
                 .thenReturn(Optional.of(membership));
         when(memberships.save(any(OrganizationMembership.class)))
@@ -75,6 +79,10 @@ class DirectoryScimAppServiceTest {
         service.delete("org-1", connection.getId(), membership.getId());
 
         assertThat(membership.getStatus().name()).isEqualTo("DEPROVISIONED");
+        verify(namespaceMembers).recordSourceAccessLossForUser(
+                "usr_alice", "scim:" + connection.getId(),
+                com.iflytek.skillhub.domain.namespace.NamespaceMemberService
+                        .REASON_ORGANIZATION_MEMBERSHIP_INACTIVE);
         verify(audit).recordOrganizationAdministration(
                 eq(null), eq("DIRECTORY_USER_DEPROVISIONED"), eq("org-1"), eq(membership.getId()),
                 eq("request-1"), eq("{\"actorType\":\"SCIM\",\"connectionId\":\"" + connection.getId() + "\"}"));

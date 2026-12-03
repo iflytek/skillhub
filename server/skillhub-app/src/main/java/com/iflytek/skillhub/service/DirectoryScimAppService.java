@@ -12,6 +12,7 @@ import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.dto.ScimListResponse;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.dto.ScimUserResource;
@@ -47,6 +48,7 @@ public class DirectoryScimAppService {
     private final DirectoryProvisioningProperties properties;
     private final ObjectMapper mapper;
     private final DirectoryGroupRepository groups;
+    private final NamespaceMemberService namespaceMembers;
 
     public DirectoryScimAppService(
             DirectoryConnectionAppService connections,
@@ -56,7 +58,8 @@ public class DirectoryScimAppService {
             Clock clock,
             DirectoryProvisioningProperties properties,
             ObjectMapper mapper,
-            DirectoryGroupRepository groups
+            DirectoryGroupRepository groups,
+            NamespaceMemberService namespaceMembers
     ) {
         this.connections = connections;
         this.memberships = memberships;
@@ -66,6 +69,7 @@ public class DirectoryScimAppService {
         this.properties = properties;
         this.mapper = mapper;
         this.groups = groups;
+        this.namespaceMembers = namespaceMembers;
     }
 
     @Transactional(readOnly = true)
@@ -129,6 +133,8 @@ public class DirectoryScimAppService {
         OrganizationMembership membership = memberships.findByOrganizationIdAndSource(
                         organizationId, MembershipSourceType.DIRECTORY, sourceId)
                 .orElse(null);
+        OrganizationMembershipStatus previousStatus =
+                membership == null ? null : membership.getStatus();
         Instant now = transitionNow();
         if (membership == null) {
             membership = OrganizationMembership.directoryProvisioned(
@@ -142,6 +148,7 @@ public class DirectoryScimAppService {
         }
         membership.applyDirectoryActive(profile.active(), now);
         OrganizationMembership saved = memberships.save(membership);
+        recordSourceAccessLossIfNeeded(previousStatus, saved);
         audit.recordOrganizationAdministration(
                 null, "DIRECTORY_USER_PROVISIONED", organizationId,
                 saved.getId(), requestIds.current(), machineActorDetail(connectionId));
@@ -167,12 +174,16 @@ public class DirectoryScimAppService {
         if (!sourceId(connectionId, profile.externalId()).equals(membership.getSourceId())) {
             throw conflict("externalId cannot change for an existing SCIM resource");
         }
+        OrganizationMembershipStatus previousStatus = membership.getStatus();
         Instant now = transitionNow();
         membership.updateDirectoryProfile(
                 profile.userName(), profile.displayName(), profile.email(),
                 profile.department(), profile.employeeNumber(), now);
         membership.applyDirectoryActive(profile.active(), now);
-        return resource(connection, memberships.save(membership));
+        OrganizationMembership saved = memberships.save(membership);
+        memberships.flush();
+        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        return resource(connection, saved);
     }
 
     @Transactional
@@ -232,9 +243,13 @@ public class DirectoryScimAppService {
             }
         }
         Instant now = transitionNow();
+        OrganizationMembershipStatus previousStatus = membership.getStatus();
         membership.updateDirectoryProfile(userName, displayName, email, department, employeeNumber, now);
         membership.applyDirectoryActive(active, now);
-        return resource(connection, memberships.save(membership));
+        OrganizationMembership saved = memberships.save(membership);
+        memberships.flush();
+        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        return resource(connection, saved);
     }
 
     @Transactional
@@ -257,12 +272,34 @@ public class DirectoryScimAppService {
         if (membership.getStatus() == OrganizationMembershipStatus.DEPROVISIONED) {
             return;
         }
+        OrganizationMembershipStatus previousStatus = membership.getStatus();
         membership.deprovision(transitionNow());
-        memberships.save(membership);
+        OrganizationMembership saved = memberships.save(membership);
+        memberships.flush();
+        recordSourceAccessLossIfNeeded(previousStatus, saved);
         groups.removeUserFromGroups(new DirectoryGroupRepository.Scope(organizationId, connectionId), membershipId);
         audit.recordOrganizationAdministration(
                 null, "DIRECTORY_USER_DEPROVISIONED", organizationId,
                 membershipId, requestIds.current(), machineActorDetail(connectionId));
+    }
+
+    private void recordSourceAccessLossIfNeeded(
+            OrganizationMembershipStatus previousStatus,
+            OrganizationMembership membership
+    ) {
+        if (previousStatus == OrganizationMembershipStatus.ACTIVE
+                && membership.getStatus() != OrganizationMembershipStatus.ACTIVE) {
+            namespaceMembers.recordSourceAccessLossForUser(
+                    membership.getUserId(),
+                    scimOperator(membership.getSourceId()),
+                    NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
+            );
+        }
+    }
+
+    private String scimOperator(String sourceId) {
+        String connectionId = sourceId == null ? "unknown" : sourceId.split(":", 2)[0];
+        return "scim:" + connectionId;
     }
 
     private DirectoryConnection requireConnection(String organizationId, String connectionId) {

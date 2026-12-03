@@ -124,4 +124,9 @@ public class JpaOrganizationMembershipRepositoryAdapter
     public OrganizationMembership save(OrganizationMembership membership) {
         return delegate.save(membership);
     }
+
+    @Override
+    public void flush() {
+        delegate.flush();
+    }
 }

@@ -30,6 +30,8 @@ class NamespaceMemberServiceTest {
     @Mock
     private NamespaceAccessService namespaceAccessService;
     @Mock
+    private NamespaceAccessGrantRepository namespaceAccessGrants;
+    @Mock
     private NamespaceService namespaceService;
     @Mock
     private NamespaceAccessPolicy namespaceAccessPolicy;
@@ -234,6 +236,30 @@ class NamespaceMemberServiceTest {
                 1L, "member", NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
         verify(conversionService).registerRemoval(
                 1L, "member", "admin", NamespaceMemberService.REASON_SOURCE_ACCESS_REVOKED);
+    }
+
+    @Test
+    void accountOrOrganizationLifecycleChecksEverySourceGrantedNamespace() {
+        Namespace first = new Namespace("first", "First", "owner");
+        Namespace second = new Namespace("second", "Second", "owner");
+        when(namespaceAccessGrants.findActiveGrantedNamespaceIdsForUser("member"))
+                .thenReturn(java.util.List.of(1L, 2L));
+        when(namespaceRepository.findLockedById(1L)).thenReturn(Optional.of(first));
+        when(namespaceRepository.findLockedById(2L)).thenReturn(Optional.of(second));
+        when(namespaceAccessService.isMember(1L, "member")).thenReturn(false);
+        when(namespaceAccessService.isMember(2L, "member")).thenReturn(true);
+
+        namespaceMemberService.recordSourceAccessLossForUser(
+                "member", "admin", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
+
+        verify(handoverService).invalidateForMembershipLoss(
+                1L, "member", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
+        verify(conversionService).registerRemoval(
+                1L, "member", "admin", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
+        verify(handoverService, never()).invalidateForMembershipLoss(
+                2L, "member", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
+        verify(conversionService, never()).registerRemoval(
+                2L, "member", "admin", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
     }
 
     @Test

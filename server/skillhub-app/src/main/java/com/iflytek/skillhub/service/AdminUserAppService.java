@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
@@ -55,6 +56,7 @@ public class AdminUserAppService {
     private final NotificationEmailCancellation emailCancellation;
     private final com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle;
     private final SkillHandoverService handoverService;
+    private final NamespaceMemberService namespaceMemberService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
@@ -65,7 +67,8 @@ public class AdminUserAppService {
             NotificationEmailPolicyProvider emailPolicy,
             NotificationEmailCancellation emailCancellation,
             com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle,
-            SkillHandoverService handoverService) {
+            SkillHandoverService handoverService,
+            NamespaceMemberService namespaceMemberService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
@@ -75,6 +78,7 @@ public class AdminUserAppService {
         this.emailCancellation = emailCancellation;
         this.emailLifecycle = emailLifecycle;
         this.handoverService = handoverService;
+        this.namespaceMemberService = namespaceMemberService;
     }
 
     @Transactional(readOnly = true)
@@ -127,7 +131,11 @@ public class AdminUserAppService {
     }
 
     @Transactional
-    public AdminUserMutationResponse updateUserStatus(String userId, String status) {
+    public AdminUserMutationResponse updateUserStatus(
+            String userId,
+            String status,
+            String actorUserId
+    ) {
         // Same lock order as email sending authorization, so disabling wins before authorization or follows it.
         emailPolicy.lockCurrent();
         UserAccount user = userAccountRepository.findLockedFreshById(userId)
@@ -137,8 +145,14 @@ public class AdminUserAppService {
         UserStatus previousStatus = user.getStatus();
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
-        if (nextStatus != UserStatus.ACTIVE) {
+        if (nextStatus != UserStatus.ACTIVE && previousStatus == UserStatus.ACTIVE) {
             handoverService.invalidateForAccountStatus(userId, "ACCOUNT_INACTIVE");
+            userAccountRepository.flush();
+            namespaceMemberService.recordSourceAccessLossForUser(
+                    userId,
+                    actorUserId,
+                    NamespaceMemberService.REASON_ACCOUNT_INACTIVE
+            );
         }
         if (nextStatus != UserStatus.ACTIVE) {
             emailCancellation.cancelCategories(userId, Set.of(NotificationCategory.values()));

@@ -18,4 +18,7 @@ public interface UserAccountRepository {
     Page<UserAccount> search(String keyword, UserStatus status, Pageable pageable);
     List<UserAccount> searchNonMembers(Long namespaceId, String keyword, Pageable pageable);
     UserAccount save(UserAccount user);
+
+    /** Makes the saved account state visible to same-transaction SQL projections. */
+    void flush();
 }

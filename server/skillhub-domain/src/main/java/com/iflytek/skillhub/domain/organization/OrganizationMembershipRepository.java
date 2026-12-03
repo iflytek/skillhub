@@ -56,4 +56,7 @@ public interface OrganizationMembershipRepository {
     );
 
     OrganizationMembership save(OrganizationMembership membership);
+
+    /** Makes the saved lifecycle state visible to same-transaction SQL projections. */
+    void flush();
 }
