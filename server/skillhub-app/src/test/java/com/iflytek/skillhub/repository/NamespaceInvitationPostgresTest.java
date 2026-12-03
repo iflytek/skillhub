@@ -57,7 +57,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers
-@Import({NamespaceInvitationService.class, NamespaceMemberService.class, NamespaceService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        NamespaceInvitationService.class, NamespaceMemberService.class, NamespaceService.class,
         AccountMergeService.class,
         NamespaceAccessPolicy.class, NamespaceGovernanceService.class, AuditLogService.class,
         ReviewAutoPublicationHandoff.class, NamespaceInvitationPostgresTest.ClockConfig.class})

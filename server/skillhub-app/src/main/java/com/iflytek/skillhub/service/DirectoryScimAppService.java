@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
@@ -43,6 +46,7 @@ public class DirectoryScimAppService {
     private final Clock clock;
     private final DirectoryProvisioningProperties properties;
     private final ObjectMapper mapper;
+    private final DirectoryGroupRepository groups;
 
     public DirectoryScimAppService(
             DirectoryConnectionAppService connections,
@@ -51,7 +55,8 @@ public class DirectoryScimAppService {
             RequestIdAccessor requestIds,
             Clock clock,
             DirectoryProvisioningProperties properties,
-            ObjectMapper mapper
+            ObjectMapper mapper,
+            DirectoryGroupRepository groups
     ) {
         this.connections = connections;
         this.memberships = memberships;
@@ -60,6 +65,7 @@ public class DirectoryScimAppService {
         this.clock = clock;
         this.properties = properties;
         this.mapper = mapper;
+        this.groups = groups;
     }
 
     @Transactional(readOnly = true)
@@ -238,7 +244,12 @@ public class DirectoryScimAppService {
 
     @Transactional
     public void delete(String organizationId, String connectionId, String membershipId, String ifMatch) {
-        DirectoryConnection connection = requireConnection(organizationId, connectionId);
+        DirectoryConnection connection;
+        try {
+            connection = connections.lockActiveScimConnection(organizationId, connectionId);
+        } catch (DomainConflictException | DomainNotFoundException failure) {
+            throw new ScimProtocolException(HttpStatus.FORBIDDEN, "Directory connection is unavailable");
+        }
         OrganizationMembership membership = memberships.findByOrganizationIdAndId(organizationId, membershipId)
                 .orElseThrow(() -> notFound(membershipId));
         requireOwnedByConnection(connection, membership);
@@ -248,6 +259,7 @@ public class DirectoryScimAppService {
         }
         membership.deprovision(transitionNow());
         memberships.save(membership);
+        groups.removeUserFromGroups(new DirectoryGroupRepository.Scope(organizationId, connectionId), membershipId);
         audit.recordOrganizationAdministration(
                 null, "DIRECTORY_USER_DEPROVISIONED", organizationId,
                 membershipId, requestIds.current(), machineActorDetail(connectionId));
@@ -379,10 +391,13 @@ public class DirectoryScimAppService {
     }
 
     private void requireVersion(OrganizationMembership membership, String ifMatch) {
+        requireVersion(membership.getUpdatedAt().toString(), ifMatch);
+    }
+
+    static void requireVersion(String current, String ifMatch) {
         if (ifMatch == null || ifMatch.isBlank() || "*".equals(ifMatch.trim())) {
             return;
         }
-        String current = membership.getUpdatedAt().toString();
         boolean matches = java.util.Arrays.stream(ifMatch.split(","))
                 .map(String::trim)
                 .map(value -> value.startsWith("W/") ? value.substring(2) : value)

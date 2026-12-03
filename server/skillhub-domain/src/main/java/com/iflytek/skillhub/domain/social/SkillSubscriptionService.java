@@ -21,7 +21,7 @@ public class SkillSubscriptionService {
     private final SkillRepository skillRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository memberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final UserAccountRepository accountRepository;
     private final SubscriptionMetadataAccessPolicy accessPolicy;
 
@@ -29,14 +29,14 @@ public class SkillSubscriptionService {
                                     SkillRepository skillRepository,
                                     ApplicationEventPublisher eventPublisher,
                                     NamespaceRepository namespaceRepository,
-                                    NamespaceMemberRepository memberRepository,
+                                    NamespaceAccessService namespaceAccessService,
                                     UserAccountRepository accountRepository,
                                     SubscriptionMetadataAccessPolicy accessPolicy) {
         this.subscriptionRepository = subscriptionRepository;
         this.skillRepository = skillRepository;
         this.eventPublisher = eventPublisher;
         this.namespaceRepository = namespaceRepository;
-        this.memberRepository = memberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.accountRepository = accountRepository;
         this.accessPolicy = accessPolicy;
     }
@@ -47,8 +47,7 @@ public class SkillSubscriptionService {
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", skillId));
         UserAccount account = accountRepository.findById(userId).orElse(null);
         Namespace namespace = namespaceRepository.findById(skill.getNamespaceId()).orElse(null);
-        var role = memberRepository.findByNamespaceIdAndUserId(skill.getNamespaceId(), userId)
-                .map(NamespaceMember::getRole);
+        var role = namespaceAccessService.findRole(skill.getNamespaceId(), userId);
         Map<Long, NamespaceRole> roles = role.map(value -> Map.of(skill.getNamespaceId(), value)).orElse(Map.of());
         if (!accessPolicy.canAccessCurrent(skill, namespace, account, roles)) {
             throw new DomainForbiddenException("error.skill.subscription.noPermission");

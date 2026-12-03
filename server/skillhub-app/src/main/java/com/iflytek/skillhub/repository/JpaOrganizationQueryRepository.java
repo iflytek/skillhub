@@ -136,19 +136,31 @@ public class JpaOrganizationQueryRepository implements OrganizationQueryReposito
     }
 
     @Override
-    public Set<String> findOrganizationsWithActiveOidcConnection(Collection<String> organizationIds) {
-        return Set.copyOf(entityManager.createQuery("""
-                        SELECT DISTINCT connection.organizationId
+    public List<OidcConnectionAvailability> findOidcConnectionAvailability(
+            String userId, Collection<String> organizationIds
+    ) {
+        return entityManager.createQuery("""
+                        SELECT DISTINCT connection.organizationId, connection.publicHandle, connection.displayName,
+                               CASE WHEN binding.status = ACTIVE THEN true ELSE false END,
+                               CASE WHEN binding.id IS NULL AND connection.status = :activeConnection
+                                      AND connection.activeRevisionId IS NOT NULL THEN true ELSE false END
                         FROM LoginConnection connection
+                        LEFT JOIN ExternalIdentity binding
+                               ON binding.organizationId = connection.organizationId
+                              AND binding.connectionId = connection.id
+                              AND binding.userId = :userId
                         WHERE connection.organizationId IN :organizationIds
-                          AND connection.status = :status
                           AND connection.adapterKey = :adapterKey
-                          AND connection.activeRevisionId IS NOT NULL
-                        """, String.class)
+                        ORDER BY connection.displayName
+                        """, Object[].class)
+                .setParameter("userId", userId)
                 .setParameter("organizationIds", organizationIds)
-                .setParameter("status", LoginConnectionStatus.ACTIVE)
+                .setParameter("activeConnection", LoginConnectionStatus.ACTIVE)
                 .setParameter("adapterKey", LoginConnection.OIDC_ADAPTER_KEY)
-                .getResultList());
+                .getResultList().stream()
+                .map(row -> new OidcConnectionAvailability((String) row[0], (String) row[1], (String) row[2],
+                        (Boolean) row[3], (Boolean) row[4]))
+                .toList();
     }
 
     @Override

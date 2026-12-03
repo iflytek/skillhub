@@ -66,7 +66,9 @@ class PromotionServiceTest {
     @BeforeEach
     void setUp() {
         promotionService = new PromotionService(ownerAccess, promotionRequestRepository, skillRepository, skillVersionRepository,
-                skillFileRepository, namespaceRepository, namespaceMemberRepository, permissionChecker,
+                skillFileRepository, namespaceRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(namespaceMemberRepository),
+                permissionChecker,
                 eventPublisher, governanceNotificationService, entityManager, CLOCK, new ObjectMapper());
         lenient().when(namespaceRepository.findById(5L)).thenReturn(Optional.of(createSourceNamespace()));
     }

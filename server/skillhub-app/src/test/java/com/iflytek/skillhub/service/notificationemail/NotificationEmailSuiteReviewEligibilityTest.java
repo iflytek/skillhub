@@ -8,6 +8,7 @@ import com.iflytek.skillhub.domain.namespace.*;
 import com.iflytek.skillhub.domain.review.*;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.suite.*;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -27,7 +28,7 @@ class NotificationEmailSuiteReviewEligibilityTest {
     RbacService rbac = mock(RbacService.class);
     ReviewPermissionChecker permissions = new ReviewPermissionChecker();
     NotificationEmailSuiteReviewEligibility eligibility = new NotificationEmailSuiteReviewEligibility(
-            reviews, suites, versions, namespaces, members, rbac, permissions);
+            reviews, suites, versions, namespaces, NamespaceAccessTestSupport.manual(members), rbac, permissions);
     Namespace namespace;
     SkillSuite suite;
     SkillSuiteVersion version;

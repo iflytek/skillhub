@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class DirectoryProvisioningProperties {
 
     private boolean enabled;
+    private boolean groupsEnabled;
     private Set<String> organizationAllowlist = Set.of();
     private int maxRequestBytes = 64 * 1024;
     private int maxFieldLength = 256;
@@ -16,6 +17,26 @@ public class DirectoryProvisioningProperties {
     private int maxPatchOperations = 32;
     private int maxPageCount = 100;
     private int maxStartIndex = 10_000;
+    private int maxGroupMembers = 1_000;
+
+    public boolean isGroupsEnabled() {
+        return groupsEnabled;
+    }
+
+    public void setGroupsEnabled(boolean groupsEnabled) {
+        this.groupsEnabled = groupsEnabled;
+    }
+
+    public int getMaxGroupMembers() {
+        return maxGroupMembers;
+    }
+
+    public void setMaxGroupMembers(int maxGroupMembers) {
+        if (maxGroupMembers < 1 || maxGroupMembers > 1_000) {
+            throw new IllegalArgumentException("maxGroupMembers must be between 1 and 1000");
+        }
+        this.maxGroupMembers = maxGroupMembers;
+    }
 
     public boolean isEnabled() {
         return enabled;

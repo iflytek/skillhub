@@ -27,7 +27,11 @@ class SkillResponsibilityResolverTest {
     private final NamespaceMemberRepository namespaceMemberRepository = mock(NamespaceMemberRepository.class);
     private final SkillOwnershipConversionService conversionService = mock(SkillOwnershipConversionService.class);
     private final SkillResponsibilityResolver resolver =
-            new SkillResponsibilityResolver(skillRepository, namespaceRepository, namespaceMemberRepository,
+            new SkillResponsibilityResolver(
+                    skillRepository,
+                    namespaceRepository,
+                    com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                            .manual(namespaceMemberRepository),
                     conversionService);
 
     @Test

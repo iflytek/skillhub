@@ -95,7 +95,9 @@ class SkillGovernanceServiceTest {
         var members = org.mockito.Mockito.mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
         var namespace = new com.iflytek.skillhub.domain.namespace.Namespace("team", "Team", "admin");
         org.mockito.Mockito.when(namespaces.findById(1L)).thenReturn(Optional.of(namespace));
-        var policy = new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(namespaces, members);
+        var policy = new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                namespaces,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(members));
         service = new SkillGovernanceService(policy, skillRepository, skillVersionRepository, skillFileRepository,
                 reviewTaskRepository, objectStorageService, auditLogService, eventPublisher, securityScanService,
                 compensationService, new ObjectMapper(), CLOCK);

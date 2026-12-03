@@ -61,8 +61,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ActiveProfiles("test")
 @Testcontainers
 @Import({SkillOwnershipConversionService.class, JpaSkillOwnershipConversionRepositoryAdapter.class,
-        com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff.class,
         JpaSkillRepositoryAdapter.class, AuditLogService.class,
+        ReviewAutoPublicationHandoff.class,
         SkillOwnershipConversionPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SkillOwnershipConversionPostgresTest {

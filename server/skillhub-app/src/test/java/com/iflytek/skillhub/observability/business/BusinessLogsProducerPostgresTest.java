@@ -60,7 +60,9 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @Testcontainers
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
-@Import({SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
         SkillReviewSubmitService.class, SkillGovernanceService.class, SkillVisibilityService.class,
         SkillDownloadService.class, SkillSlugResolutionService.class, ReviewService.class, PromotionService.class,
         ReviewPermissionChecker.class, BusinessLogsProducerPostgresTest.Configuration.class})

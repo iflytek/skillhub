@@ -648,6 +648,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update one explicit directory-group to Namespace entitlement mapping */
+        put: operations["updateOrganizationNamespaceEntitlement"];
+        post?: never;
+        /** Archive one Namespace entitlement mapping and revoke its source-owned grants */
+        delete: operations["removeOrganizationNamespaceEntitlement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users/{membershipId}": {
         parameters: {
             query?: never;
@@ -662,6 +680,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["patchUser"];
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGroup"];
+        put: operations["replaceGroup"];
+        post?: never;
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        patch: operations["patchGroup"];
         trace?: never;
     };
     "/api/v1/admin/users/{userId}/status": {
@@ -3475,6 +3509,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List explicit Organization directory-group to Namespace entitlement mappings */
+        get: operations["listOrganizationNamespaceEntitlements"];
+        put?: never;
+        /** Create an explicit directory-group to Namespace entitlement mapping */
+        post: operations["createOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend one Namespace entitlement mapping without deleting its grants or history */
+        post: operations["suspendOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs/{runId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply one current Namespace entitlement preview */
+        post: operations["applyOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume one suspended Namespace entitlement mapping */
+        post: operations["resumeOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the exact grant changes for one Namespace entitlement mapping */
+        post: operations["previewOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/members": {
         parameters: {
             query?: never;
@@ -3635,6 +3755,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuSources"];
+        put?: never;
+        post: operations["createFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suspendFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs/{runId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyFeishuReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewFeishuReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["activateFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections": {
         parameters: {
             query?: never;
@@ -3677,6 +3893,22 @@ export interface paths {
         get: operations["listUsers"];
         put?: never;
         post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGroups"];
+        put?: never;
+        post: operations["createGroup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7603,6 +7835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the preview, apply and conflict history for one entitlement mapping */
+        get: operations["listOrganizationNamespaceEntitlementRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}": {
         parameters: {
             query?: never;
@@ -7627,6 +7876,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getLoginConnectionManagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuReconciliations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9115,6 +9380,46 @@ export interface components {
             capabilities?: string[];
             legacyCompat?: boolean;
         };
+        EntitlementMappingUpdateRequest: {
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementMapping: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementMapping"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementMapping: {
+            id?: string;
+            connectionId?: string;
+            connectionProtocol?: string;
+            externalGroupId?: string;
+            groupDisplayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            namespaceSlug?: string;
+            namespaceDisplayName?: string;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status?: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            /** Format: int64 */
+            revision?: number;
+            latestRunStatus?: string;
+            manageable?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         ScimEmail: {
             value?: string;
             type?: string;
@@ -9155,6 +9460,29 @@ export interface components {
             active?: boolean;
             name?: components["schemas"]["ScimName"];
             emails?: components["schemas"]["ScimEmail"][];
+            meta?: components["schemas"]["ScimMeta"];
+        };
+        ScimGroupMemberRequest: {
+            $ref?: string;
+            value: string;
+            type?: string;
+        };
+        ScimGroupRequest: {
+            schemas?: string[];
+            externalId?: string;
+            displayName: string;
+            members?: components["schemas"]["ScimGroupMemberRequest"][];
+        };
+        ScimGroupMember: {
+            value?: string;
+            type?: string;
+        };
+        ScimGroupResource: {
+            schemas?: string[];
+            id?: string;
+            externalId?: string;
+            displayName?: string;
+            members?: components["schemas"]["ScimGroupMember"][];
             meta?: components["schemas"]["ScimMeta"];
         };
         AdminUserStatusUpdateRequest: {
@@ -9361,6 +9689,8 @@ export interface components {
             settings: components["schemas"]["SitePresentationSettings"];
             /** Format: int64 */
             version: number;
+            /** Format: int32 */
+            overviewMaxLength?: number | null;
         };
         NotificationEmailSettingsUpdateRequest: {
             enabled?: boolean;
@@ -10557,6 +10887,53 @@ export interface components {
         OrganizationOidcLinkStartResponse: {
             authorizationUrl: string;
         };
+        EntitlementMappingRequest: {
+            connectionId: string;
+            externalGroupId: string;
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementChange: {
+            /** @enum {string} */
+            action?: "ADD" | "UPDATE" | "REMOVE";
+            userId?: string;
+            displayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        EntitlementRun: {
+            id?: string;
+            mappingId?: string;
+            status?: string;
+            /** Format: int64 */
+            mappingRevision?: number;
+            sourceRevision?: string;
+            /** Format: int64 */
+            namespaceRevision?: number;
+            changes?: components["schemas"]["EntitlementChange"][];
+            errorCode?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            appliedAt?: string;
+        };
         OrganizationMemberRequest: {
             userId: string;
         };
@@ -10677,6 +11054,54 @@ export interface components {
         };
         LoginConnectionSecretRequest: {
             clientSecret: string;
+        };
+        FeishuDirectorySourceRequest: {
+            groupId: string;
+        };
+        ApiResponseFeishuDirectorySource: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectorySource"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectorySource: {
+            id?: string;
+            groupId?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+        };
+        ApiResponseFeishuDirectoryRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryRun"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectoryChange: {
+            /** @enum {string} */
+            action?: "ADD" | "UPDATE" | "REMOVE";
+            /** @enum {string} */
+            resource?: "GROUP" | "USER" | "MEMBERSHIP";
+            label?: string;
+        };
+        FeishuDirectoryRun: {
+            id?: string;
+            /** @enum {string} */
+            status?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
+            /** Format: date-time */
+            createdAt?: string;
+            groupName?: string;
+            changes?: components["schemas"]["FeishuDirectoryChange"][];
+            errorCode?: string;
         };
         ApiResponseDirectoryConnectionResponse: {
             /** Format: int32 */
@@ -11125,6 +11550,22 @@ export interface components {
             pendingFields?: {
                 [key: string]: string;
             };
+        };
+        ScimGroupPatchFields: {
+            displayName?: string;
+            externalId?: string;
+            members?: components["schemas"]["ScimGroupMemberRequest"][];
+        };
+        ScimGroupPatchOperation: {
+            /** @enum {string} */
+            op: "add" | "replace" | "remove";
+            path?: string;
+            /** @description Display name, member array, or attributes when path is omitted */
+            value?: (string | components["schemas"]["ScimGroupMemberRequest"][] | components["schemas"]["ScimGroupPatchFields"]) | null;
+        };
+        ScimGroupPatchRequest: {
+            Operations: components["schemas"]["ScimGroupPatchOperation"][];
+            schemas?: string[];
         };
         ApiResponseListSkillSuiteVersionSummaryResponse: {
             /** Format: int32 */
@@ -13346,6 +13787,7 @@ export interface components {
             canViewDirectoryConnections?: boolean;
             canManageDirectoryConnections?: boolean;
             canRotateDirectorySecrets?: boolean;
+            canManageNamespaceEntitlements?: boolean;
             canManageMembers?: boolean;
             canViewAudit?: boolean;
         };
@@ -13366,6 +13808,7 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
             canSelfLinkOidc?: boolean;
+            hasLinkedOidc?: boolean;
         };
         PageResponseOrganizationSummaryResponse: {
             items?: components["schemas"]["OrganizationSummaryResponse"][];
@@ -13423,6 +13866,56 @@ export interface components {
         };
         OrganizationOidcLinkOptionsResponse: {
             connections: components["schemas"]["Connection"][];
+        };
+        ApiResponseEntitlementIndex: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementIndex"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementConnection: {
+            id?: string;
+            protocol?: string;
+            groups?: components["schemas"]["EntitlementGroup"][];
+        };
+        EntitlementGroup: {
+            externalId?: string;
+            displayName?: string;
+            /** Format: int32 */
+            memberCount?: number;
+        };
+        EntitlementIndex: {
+            manageable?: boolean;
+            mappings?: components["schemas"]["EntitlementMapping"][];
+            connections?: components["schemas"]["EntitlementConnection"][];
+            namespaces?: components["schemas"]["EntitlementNamespace"][];
+            /** Format: int32 */
+            candidateLimit?: number;
+            groupCandidatesTruncated?: boolean;
+            namespaceCandidatesTruncated?: boolean;
+        };
+        EntitlementNamespace: {
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+            displayName?: string;
+            canGrantOwner?: boolean;
+        };
+        ApiResponseListEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponsePageResponseOrganizationMemberResponse: {
             /** Format: int32 */
@@ -13493,6 +13986,32 @@ export interface components {
         LoginConnectionManagementResponse: {
             enabled?: boolean;
         };
+        ApiResponseFeishuDirectoryIndex: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryIndex"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectoryIndex: {
+            enabled?: boolean;
+            sources?: components["schemas"]["FeishuDirectorySource"][];
+        };
+        ApiResponseListFeishuDirectoryRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryRun"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
         ApiResponseListDirectoryConnectionResponse: {
             /** Format: int32 */
             code?: number;
@@ -13508,6 +14027,16 @@ export interface components {
             Resources?: components["schemas"]["ScimUserResource"][];
             schemas?: string[];
             /** Format: int32 */
+            totalResults?: number;
+            /** Format: int32 */
+            startIndex?: number;
+            /** Format: int32 */
+            itemsPerPage?: number;
+        };
+        ScimGroupListResponse: {
+            Resources?: components["schemas"]["ScimGroupResource"][];
+            schemas?: string[];
+            /** Format: int64 */
             totalResults?: number;
             /** Format: int32 */
             startIndex?: number;
@@ -16235,6 +16764,56 @@ export interface operations {
             };
         };
     };
+    updateOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    removeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
     getUser: {
         parameters: {
             query?: never;
@@ -16341,6 +16920,118 @@ export interface operations {
                 };
                 content: {
                     "application/scim+json": components["schemas"]["ScimUserResource"];
+                };
+            };
+        };
+    };
+    getGroup: {
+        parameters: {
+            query?: {
+                excludedAttributes?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
+    replaceGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupRequest"];
+                "application/json": components["schemas"]["ScimGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patchGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupPatchRequest"];
+                "application/json": components["schemas"]["ScimGroupPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
                 };
             };
         };
@@ -21520,6 +22211,147 @@ export interface operations {
             };
         };
     };
+    listOrganizationNamespaceEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementIndex"];
+                };
+            };
+        };
+    };
+    createOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    suspendOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    applyOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
+                };
+            };
+        };
+    };
+    resumeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    previewOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
+                };
+            };
+        };
+    };
     listOrganizationMembers: {
         parameters: {
             query?: {
@@ -21838,6 +22670,170 @@ export interface operations {
             };
         };
     };
+    listFeishuSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryIndex"];
+                };
+            };
+        };
+    };
+    createFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeishuDirectorySourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    testFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    suspendFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    applyFeishuReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    previewFeishuReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    activateFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
     list_11: {
         parameters: {
             query?: never;
@@ -21956,6 +22952,71 @@ export interface operations {
                 };
                 content: {
                     "application/scim+json": components["schemas"]["ScimUserResource"];
+                };
+            };
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: {
+                startIndex?: number;
+                count?: number;
+                filter?: string;
+                excludedAttributes?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupListResponse"];
+                };
+            };
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupRequest"];
+                "application/json": components["schemas"]["ScimGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing group returned for a replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+            /** @description Group created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
                 };
             };
         };
@@ -28008,6 +29069,29 @@ export interface operations {
             };
         };
     };
+    listOrganizationNamespaceEntitlementRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEntitlementRun"];
+                };
+            };
+        };
+    };
     getLoginConnection: {
         parameters: {
             query?: never;
@@ -28053,6 +29137,29 @@ export interface operations {
             };
         };
     };
+    listFeishuReconciliations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
     serviceProviderConfig: {
         parameters: {
             query?: never;
@@ -28079,7 +29186,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -28101,7 +29211,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

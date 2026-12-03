@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component;
  * publication of a new Skill directly as {@code NAMESPACE_ONLY}, or a new version of a Skill that is
  * already {@code NAMESPACE_ONLY}. Any visibility change, including an upload whose target differs
  * from the Skill's current visibility, is out of scope. Specialized workflows never call this policy.
+ *
+ * <p>This capability deliberately reads the manual {@code namespace_member} row only. A Namespace
+ * grant projected from a directory group may authorize normal Namespace work, but it must not
+ * inherit or synthesize the manual review-bypass capability.
  */
 @Component
 public class TeamAutoPublicationPolicy {

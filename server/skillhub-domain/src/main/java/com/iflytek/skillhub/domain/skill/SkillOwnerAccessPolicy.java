@@ -1,6 +1,6 @@
 package com.iflytek.skillhub.domain.skill;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
@@ -16,11 +16,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class SkillOwnerAccessPolicy implements SkillOwnerAccess {
     private final NamespaceRepository namespaces;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
 
-    public SkillOwnerAccessPolicy(NamespaceRepository namespaces, NamespaceMemberRepository members) {
+    public SkillOwnerAccessPolicy(NamespaceRepository namespaces, NamespaceAccessService namespaceAccess) {
         this.namespaces = namespaces;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
     }
 
     @Override
@@ -89,7 +89,6 @@ public class SkillOwnerAccessPolicy implements SkillOwnerAccess {
 
     private boolean memberOf(Skill skill) {
         String userId = skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId();
-        return userId != null
-                && members.findByNamespaceIdAndUserId(skill.getNamespaceId(), userId).isPresent();
+        return userId != null && namespaceAccess.isMember(skill.getNamespaceId(), userId);
     }
 }

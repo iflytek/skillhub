@@ -47,7 +47,8 @@ class SkillTagServiceTest {
         skillSlugResolutionService = new SkillSlugResolutionService(skillRepository);
         service = new SkillTagService(
                 namespaceRepository,
-                namespaceMemberRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                        .manual(namespaceMemberRepository),
                 skillRepository,
                 skillVersionRepository,
                 skillTagRepository,

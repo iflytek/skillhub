@@ -29,6 +29,7 @@ import com.iflytek.skillhub.service.SkillSearchAppService;
 import com.iflytek.skillhub.search.SearchQuery;
 import com.iflytek.skillhub.search.SearchQueryService;
 import com.iflytek.skillhub.search.SearchResult;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -297,8 +298,10 @@ class CliSkillAppServiceTest {
                 ? java.util.Optional.of(new com.iflytek.skillhub.domain.namespace.NamespaceMember(7L, actor, NamespaceRole.MEMBER))
                 : java.util.Optional.empty());
         var deleteService = new SkillDeleteAppService(
-                new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(namespaceRepository, members),
-                skillRepository, namespaceRepository, members, hardDelete, searchIndex);
+                new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                        namespaceRepository, NamespaceAccessTestSupport.manual(members)),
+                skillRepository, namespaceRepository, NamespaceAccessTestSupport.manual(members),
+                hardDelete, searchIndex);
         var cli = new CliSkillAppService(skillSearchAppService, skillQueryService,
                 skillDownloadService, deleteService, skillPublishService);
         var controller = new com.iflytek.skillhub.controller.cli.CliSkillController(cli,

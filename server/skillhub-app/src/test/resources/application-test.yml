@@ -13,6 +13,10 @@ spring:
     hibernate:
       ddl-auto: create
     database-platform: org.hibernate.dialect.H2Dialect
+  sql:
+    init:
+      mode: embedded
+      schema-locations: classpath:schema-h2.sql
   flyway:
     enabled: false
   data:

@@ -111,7 +111,9 @@ class SkillPublishServiceTest {
         service = new SkillPublishService(ownerAccess,
                 conversionRestriction,
                 namespaceRepository,
-                namespaceMemberRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                        .manual(namespaceMemberRepository),
+
                 skillRepository,
                 skillVersionRepository,
                 skillFileRepository,

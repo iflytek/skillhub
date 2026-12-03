@@ -28,6 +28,9 @@ class NamespaceGovernanceServiceTest {
     private NamespaceMemberRepository namespaceMemberRepository;
 
     @Mock
+    private NamespaceAccessService namespaceAccessService;
+
+    @Mock
     private NamespaceAccessPolicy namespaceAccessPolicy;
 
     @Mock
@@ -49,8 +52,8 @@ class NamespaceGovernanceServiceTest {
         Namespace namespace = namespace(1L, "team-a", NamespaceType.TEAM, NamespaceStatus.ACTIVE);
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(namespaceRepository.findIdBySlug("team-a")).thenReturn(Optional.of(1L));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "admin-1"))
-                .thenReturn(Optional.of(new NamespaceMember(1L, "admin-1", NamespaceRole.ADMIN)));
+        when(namespaceAccessService.findRole(1L, "admin-1"))
+                .thenReturn(Optional.of(NamespaceRole.ADMIN));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canFreeze(namespace, NamespaceRole.ADMIN)).thenReturn(true);
         when(namespaceRepository.save(namespace)).thenReturn(namespace);
@@ -66,8 +69,8 @@ class NamespaceGovernanceServiceTest {
         Namespace namespace = namespace(1L, "team-a", NamespaceType.TEAM, NamespaceStatus.ACTIVE);
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(namespaceRepository.findIdBySlug("team-a")).thenReturn(Optional.of(1L));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "admin-1"))
-                .thenReturn(Optional.of(new NamespaceMember(1L, "admin-1", NamespaceRole.ADMIN)));
+        when(namespaceAccessService.findRole(1L, "admin-1"))
+                .thenReturn(Optional.of(NamespaceRole.ADMIN));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canArchive(namespace, NamespaceRole.ADMIN)).thenReturn(false);
 
@@ -80,8 +83,8 @@ class NamespaceGovernanceServiceTest {
         Namespace namespace = namespace(1L, "team-a", NamespaceType.TEAM, NamespaceStatus.ARCHIVED);
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(namespaceRepository.findIdBySlug("team-a")).thenReturn(Optional.of(1L));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "owner-1"))
-                .thenReturn(Optional.of(new NamespaceMember(1L, "owner-1", NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(1L, "owner-1"))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canRestore(namespace, NamespaceRole.OWNER)).thenReturn(true);
         when(namespaceRepository.save(namespace)).thenReturn(namespace);
@@ -107,8 +110,8 @@ class NamespaceGovernanceServiceTest {
         Namespace namespace = namespace(1L, "team-a", NamespaceType.TEAM, NamespaceStatus.ACTIVE);
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(namespaceRepository.findIdBySlug("team-a")).thenReturn(Optional.of(1L));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "owner-1"))
-                .thenReturn(Optional.of(new NamespaceMember(1L, "owner-1", NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(1L, "owner-1"))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
 
         assertThrows(DomainBadRequestException.class,

@@ -587,10 +587,26 @@ const dashboardOrganizationsRoute = createRoute({
   component: OrganizationsPage,
 })
 
+export type OrganizationDetailSearch = {
+  section?: 'members' | 'identity'
+  view?: 'login' | 'directory' | 'feishu-history'
+}
+
 const dashboardOrganizationMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations/$organizationId',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): OrganizationDetailSearch => {
+    const { section } = search
+    if (section === 'members') return { section }
+    if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
+    if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
+    if (section === 'identity') {
+      const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history'])
+      return view ? { section, view } : { section }
+    }
+    return {}
+  },
   component: OrganizationMembersPage,
 })
 

@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Organization-scoped inbound provisioning connection. */
+/** Organization-scoped connection for directory provisioning or reconciliation. */
 @Entity
 @Table(name = "directory_connection")
 public class DirectoryConnection {
@@ -34,13 +34,13 @@ public class DirectoryConnection {
     @Column(nullable = false, length = 32)
     private DirectoryConnectionStatus status;
 
-    @Column(name = "secret_hash", nullable = false, length = 64)
+    @Column(name = "secret_hash", length = 64)
     private String secretHash;
 
     @Column(name = "secret_version", nullable = false)
     private long secretVersion;
 
-    @Column(name = "token_hint", nullable = false, length = 16)
+    @Column(name = "token_hint", length = 16)
     private String tokenHint;
 
     @Column(name = "authority_version", nullable = false)
@@ -65,18 +65,14 @@ public class DirectoryConnection {
     private DirectoryConnection(
             String organizationId,
             String createdBy,
-            String secretHash,
-            String tokenHint,
+            DirectoryConnectionProtocol protocol,
             Instant createdAt
     ) {
         this.id = UUID.randomUUID().toString();
         this.organizationId = requireNonBlank(organizationId, "organizationId");
         this.createdBy = requireNonBlank(createdBy, "createdBy");
-        this.protocol = DirectoryConnectionProtocol.SCIM_2_0;
+        this.protocol = protocol;
         this.status = DirectoryConnectionStatus.DRAFT;
-        this.secretHash = requireNonBlank(secretHash, "secretHash");
-        this.secretVersion = 1;
-        this.tokenHint = requireNonBlank(tokenHint, "tokenHint");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.updatedAt = createdAt;
     }
@@ -88,7 +84,16 @@ public class DirectoryConnection {
             String tokenHint,
             Instant createdAt
     ) {
-        return new DirectoryConnection(organizationId, createdBy, secretHash, tokenHint, createdAt);
+        var connection = new DirectoryConnection(
+                organizationId, createdBy, DirectoryConnectionProtocol.SCIM_2_0, createdAt);
+        connection.secretHash = requireNonBlank(secretHash, "secretHash");
+        connection.tokenHint = requireNonBlank(tokenHint, "tokenHint");
+        connection.secretVersion = 1;
+        return connection;
+    }
+
+    public static DirectoryConnection createFeishu(String organizationId, String createdBy, Instant createdAt) {
+        return new DirectoryConnection(organizationId, createdBy, DirectoryConnectionProtocol.FEISHU, createdAt);
     }
 
     public void activate(Instant occurredAt) {
@@ -110,6 +115,9 @@ public class DirectoryConnection {
     }
 
     public void rotateSecret(String secretHash, String tokenHint, Instant occurredAt) {
+        if (protocol != DirectoryConnectionProtocol.SCIM_2_0) {
+            throw new IllegalStateException("Only SCIM directory connections can rotate a bearer secret");
+        }
         Instant at = requireCurrentOrLater(occurredAt);
         this.secretHash = requireNonBlank(secretHash, "secretHash");
         this.tokenHint = requireNonBlank(tokenHint, "tokenHint");
@@ -119,7 +127,8 @@ public class DirectoryConnection {
     }
 
     public boolean acceptsSecret(String candidateHash) {
-        return status == DirectoryConnectionStatus.ACTIVE
+        return protocol == DirectoryConnectionProtocol.SCIM_2_0
+                && status == DirectoryConnectionStatus.ACTIVE
                 && secretHash.equals(candidateHash);
     }
 
