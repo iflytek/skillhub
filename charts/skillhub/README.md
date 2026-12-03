@@ -368,6 +368,24 @@ standalone → replication、Redis standalone/replication → Sentinel 等切换
 Cluster，也不将其计入上述内置架构运行时验证范围。应用侧应另行验证 Spring
 Data、Spring Session 与 Redisson Stream 链路。
 
+### 交接与移除后的责任转换
+
+默认开启，与 `compose.release.yml` 和 `deploy/k8s/base` 保持一致：
+
+```yaml
+server:
+  handoverEnabled: true
+  ownershipConversionEnabled: true
+```
+
+- `handoverEnabled`：TEAM 命名空间内的技能交接。只允许浏览器会话，API Token 会被拒绝。
+- `ownershipConversionEnabled`：移除成员后，后台任务把登记的责任转换为命名空间所有。
+  关闭时移除仍会登记受影响技能并施加临时限制，只是不自动转换；之后重新打开会继续处理积压。
+
+批量与间隔沿用应用默认值（每批 50 项、间隔 60 秒、首批延迟 30 秒），需要调整时用
+`server.extraEnv` 设置 `SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE`
+`SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS` `SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS`。
+
 ### Skill Suite 审核滚动升级门禁
 
 Chart 默认将 `server.suiteReviewWritesEnabled` 设为 `false`，避免新旧 Server Pod 混跑时，

@@ -321,6 +321,13 @@ server:
   # Server instance supports typed review subjects; fresh non-rolling installs may enable it directly.
   suiteReviewWritesEnabled: false
 
+  # Skill handover between members of a TEAM namespace. Browser sessions only; API tokens are refused.
+  handoverEnabled: true
+
+  # Convert the responsibilities recorded when a member leaves. When false, removal still records them
+  # and the temporary restriction still applies, but nothing is converted until it is turned on.
+  ownershipConversionEnabled: true
+
   # Opt in with health,info,metrics,prometheus. No wildcard exposure.
   actuatorExposureInclude: health,info
 

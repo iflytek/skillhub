@@ -33,6 +33,12 @@ data:
   # S3/MinIO 模式启用 GitHub 同步前，按隔离暂存区容量预算填写正数字节数。
   github-sync-staging-capacity-limit-bytes: "0"
 
+  # 技能交接与移除后的责任转换
+  # 交接只允许浏览器会话；Token 永远不能发起或接受。
+  # 转换关闭时移除仍然登记受影响项并施加临时限制，只是不自动转换。
+  handover-enabled: "true"
+  ownership-conversion-enabled: "true"
+
   # 技能扫描器配置
   skill-scanner-enabled: "true"
   skill-scanner-url: http://skillhub-scanner:8000
