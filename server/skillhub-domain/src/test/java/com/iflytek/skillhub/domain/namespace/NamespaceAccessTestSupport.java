@@ -35,6 +35,14 @@ public final class NamespaceAccessTestSupport {
                 public boolean hasConfiguredMappingForNamespace(Long namespaceId) {
                     return false;
                 }
+
+                @Override
+                public org.springframework.data.domain.Page<EffectiveNamespaceMember> searchMembers(
+                        Long namespaceId, String excludedUserId, String keyword,
+                        org.springframework.data.domain.Pageable pageable
+                ) {
+                    return org.springframework.data.domain.Page.empty(pageable);
+                }
             };
 
     private NamespaceAccessTestSupport() {

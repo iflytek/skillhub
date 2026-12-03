@@ -296,6 +296,13 @@ class MySkillManagementPostgresTest {
             }
 
             @Override
+            public org.springframework.data.domain.Page<com.iflytek.skillhub.domain.namespace.EffectiveNamespaceMember>
+                    searchMembers(Long namespaceId, String excludedUserId, String keyword,
+                                  org.springframework.data.domain.Pageable pageable) {
+                return org.springframework.data.domain.Page.empty(pageable);
+            }
+
+            @Override
             public boolean hasConfiguredMappingForNamespace(Long namespaceId) {
                 return true;
             }

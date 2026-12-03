@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.infra.jpa;
 
+import com.iflytek.skillhub.domain.namespace.EffectiveNamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessGrantRepository;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementGrantStatus;
@@ -14,6 +15,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 /** Tenant-scoped SQL for entitlement policy, source-owned grants and immutable run snapshots. */
@@ -312,6 +316,69 @@ public class JdbcNamespaceEntitlementRepository
                         entry.getValue(),
                         (left, right) -> left.ordinal() <= right.ordinal() ? left : right));
         return Map.copyOf(result);
+    }
+
+    @Override
+    public Page<EffectiveNamespaceMember> searchMembers(Long namespaceId,
+                                                        String excludedUserId,
+                                                        String keyword,
+                                                        Pageable pageable) {
+        // Manual membership and active grants are one access model here: the union is paged in SQL
+        // so a Namespace with many directory-granted users stays bounded.
+        String effective = """
+                SELECT member.user_id AS user_id, member.role AS role
+                  FROM namespace_member member
+                 WHERE member.namespace_id = :namespace
+                   AND member.user_id <> :excluded
+                UNION ALL
+                SELECT grant_row.user_id AS user_id, grant_row.namespace_role AS role
+                  FROM organization_namespace_entitlement_grant grant_row
+                  JOIN organization_membership membership
+                    ON membership.organization_id = grant_row.organization_id
+                   AND membership.user_id = grant_row.user_id
+                   AND membership.status = 'ACTIVE'
+                  JOIN organization organization
+                    ON organization.id = grant_row.organization_id
+                   AND organization.status = 'ACTIVE'
+                 WHERE grant_row.namespace_id = :namespace
+                   AND grant_row.status = 'ACTIVE'
+                   AND grant_row.user_id <> :excluded
+                """;
+        String ranked = "SELECT effective.user_id, MAX(CASE effective.role "
+                + "WHEN 'OWNER' THEN 3 WHEN 'ADMIN' THEN 2 ELSE 1 END) AS role_rank "
+                + "FROM (" + effective + ") effective GROUP BY effective.user_id";
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String filter = " WHERE account.status = 'ACTIVE'"
+                + " AND account.system_account = false"
+                + " AND account.merged_to_user_id IS NULL"
+                + (hasKeyword ? " AND account.display_name ILIKE :like" : "");
+        MapSqlParameterSource params = params()
+                .addValue("namespace", namespaceId)
+                .addValue("excluded", excludedUserId == null ? "" : excludedUserId)
+                .addValue("limit", pageable.getPageSize())
+                .addValue("offset", pageable.getOffset());
+        if (hasKeyword) {
+            params.addValue("like", "%" + keyword.trim() + "%");
+        }
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) FROM (" + ranked + ") ranked "
+                        + "JOIN user_account account ON account.id = ranked.user_id " + filter,
+                params, Long.class);
+        java.util.List<EffectiveNamespaceMember> rows = jdbc.query(
+                "SELECT ranked.user_id, ranked.role_rank, account.display_name, account.avatar_url "
+                        + "FROM (" + ranked + ") ranked "
+                        + "JOIN user_account account ON account.id = ranked.user_id " + filter
+                        + " ORDER BY lower(account.display_name), ranked.user_id LIMIT :limit OFFSET :offset",
+                params, (row, index) -> new EffectiveNamespaceMember(
+                        row.getString("user_id"),
+                        row.getString("display_name"),
+                        row.getString("avatar_url"),
+                        switch (row.getInt("role_rank")) {
+                            case 3 -> NamespaceRole.OWNER;
+                            case 2 -> NamespaceRole.ADMIN;
+                            default -> NamespaceRole.MEMBER;
+                        }));
+        return new PageImpl<>(rows, pageable, total == null ? rows.size() : total);
     }
 
     @Override

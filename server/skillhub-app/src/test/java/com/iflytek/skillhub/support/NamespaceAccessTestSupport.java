@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.support;
 
+import com.iflytek.skillhub.domain.namespace.EffectiveNamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessGrantRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
@@ -38,6 +39,14 @@ public final class NamespaceAccessTestSupport {
                 @Override
                 public boolean hasConfiguredMappingForNamespace(Long namespaceId) {
                     return false;
+                }
+
+                @Override
+                public org.springframework.data.domain.Page<EffectiveNamespaceMember> searchMembers(
+                        Long namespaceId, String excludedUserId, String keyword,
+                        org.springframework.data.domain.Pageable pageable
+                ) {
+                    return org.springframework.data.domain.Page.empty(pageable);
                 }
             };
 

@@ -3,6 +3,8 @@ package com.iflytek.skillhub.domain.namespace;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Read-only projection of source-owned Namespace grants used for effective authorization.
@@ -23,4 +25,14 @@ public interface NamespaceAccessGrantRepository {
     Map<String, NamespaceRole> findActiveRoleGrantsForNamespace(Long namespaceId);
 
     boolean hasConfiguredMappingForNamespace(Long namespaceId);
+
+    /**
+     * Eligible users of one Namespace, newest access model included: manual members plus active
+     * source-owned grants, highest role per user, excluding one user and optionally filtering by
+     * display-name keyword (REQ-DEP-01). System, inactive and merged accounts are left out.
+     */
+    Page<EffectiveNamespaceMember> searchMembers(Long namespaceId,
+                                                 String excludedUserId,
+                                                 String keyword,
+                                                 Pageable pageable);
 }

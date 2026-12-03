@@ -17,7 +17,9 @@ import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
+import com.iflytek.skillhub.domain.namespace.EffectiveNamespaceMember;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -57,6 +59,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
@@ -98,6 +102,7 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
+    @Autowired NamespaceAccessService namespaceAccess;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
     @MockBean DirectoryProvisioningProperties directoryProvisioning;
@@ -370,6 +375,31 @@ class NamespaceEntitlementIntegrationTest {
         assertThat(updateAuditDetail.path("previousNamespaceRole").asText()).isEqualTo("MEMBER");
         assertThat(updateAuditDetail.path("namespaceId").asLong()).isEqualTo(fixture.namespaceId());
         assertThat(updateAuditDetail.path("namespaceRole").asText()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void effectiveMemberSearchUnionsManualMembersAndActiveGrants() throws Exception {
+        Fixture fixture = fixture();
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(),
+                createBody(fixture, fixture.namespaceId(), "ADMIN")));
+        applyNextPreview(fixture.base() + "/" + mapping.path("id").asText(), fixture.owner());
+
+        Page<EffectiveNamespaceMember> page = namespaceAccess.searchMembers(
+                fixture.namespaceId(), fixture.owner(), null, PageRequest.of(0, 20));
+        java.util.Map<String, NamespaceRole> roles = new java.util.HashMap<>();
+        page.getContent().forEach(member -> roles.put(member.userId(), member.role()));
+
+        // Grant-only member, manual member elevated by the grant, and a manual admin all resolve.
+        assertThat(roles).containsEntry(fixture.bob(), NamespaceRole.ADMIN);
+        assertThat(roles).containsEntry(fixture.alice(), NamespaceRole.ADMIN);
+        assertThat(roles).containsEntry(fixture.identityAdmin(), NamespaceRole.ADMIN);
+        // The excluded user is never a recipient.
+        assertThat(roles).doesNotContainKey(fixture.owner());
+
+        Page<EffectiveNamespaceMember> filtered = namespaceAccess.searchMembers(
+                fixture.namespaceId(), fixture.owner(), " Bo ", PageRequest.of(0, 20));
+        assertThat(filtered.getContent()).extracting(EffectiveNamespaceMember::userId)
+                .containsExactly(fixture.bob());
     }
 
     @Test

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -64,6 +66,14 @@ public class NamespaceAccessService {
     public boolean isAdminOrOwner(Long namespaceId, String userId) {
         NamespaceRole role = findRole(namespaceId, userId).orElse(null);
         return role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
+    }
+
+    /** Paged eligible members: manual membership unioned with active source-owned grants. */
+    public Page<EffectiveNamespaceMember> searchMembers(Long namespaceId,
+                                                        String excludedUserId,
+                                                        String keyword,
+                                                        Pageable pageable) {
+        return grants.searchMembers(namespaceId, excludedUserId, keyword, pageable);
     }
 
     public boolean hasConfiguredMapping(Long namespaceId) {
