@@ -66,11 +66,11 @@ export function HandoverDecisionDialog({ action, item, open, onOpenChange, onCon
       </p>
       <dl className="space-y-1.5">
         <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">{t('handover.fromLabel')}</dt>
+          <dt className="text-muted-foreground">{t('handover.fromPrefix')}</dt>
           <dd className="font-medium">{item.initiatedByName ?? item.initiatedBy ?? '—'}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">{t('handover.toLabel')}</dt>
+          <dt className="text-muted-foreground">{t('handover.toPrefix')}</dt>
           <dd className="font-medium">{item.toUserDisplayName ?? item.toUserId ?? '—'}</dd>
         </div>
       </dl>

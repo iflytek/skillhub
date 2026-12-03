@@ -468,10 +468,12 @@ public class SkillController extends BaseApiController {
             @org.springframework.web.bind.annotation.RequestParam(value = "skillId", required = false) Long skillId,
             HttpServletRequest request,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @RequestAttribute(value = "platformRoles", required = false) Set<String> platformRoles) {
 
         SkillDownloadService.DownloadResult result = skillDownloadService.downloadLatest(
-                namespace, slug, skillId, userId, userNsRoles != null ? userNsRoles : Map.of());
+                namespace, slug, skillId, userId, userNsRoles != null ? userNsRoles : Map.of(),
+                platformRoles != null ? platformRoles : Set.of());
 
         return buildDownloadResponse(request, result);
     }
@@ -495,10 +497,12 @@ public class SkillController extends BaseApiController {
             @org.springframework.web.bind.annotation.RequestParam(value = "skillId", required = false) Long skillId,
             HttpServletRequest request,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @RequestAttribute(value = "platformRoles", required = false) Set<String> platformRoles) {
 
         SkillDownloadService.DownloadResult result = skillDownloadService.downloadVersion(
-                namespace, slug, version, skillId, userId, userNsRoles != null ? userNsRoles : Map.of());
+                namespace, slug, version, skillId, userId, userNsRoles != null ? userNsRoles : Map.of(),
+                platformRoles != null ? platformRoles : Set.of());
         return buildDownloadResponse(request, result);
     }
 
@@ -511,10 +515,12 @@ public class SkillController extends BaseApiController {
             HttpServletRequest request,
             @RequestParam(value = "skillId", required = false) Long skillId,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @RequestAttribute(value = "platformRoles", required = false) Set<String> platformRoles) {
 
         SkillDownloadService.DownloadResult result = skillDownloadService.downloadByTag(
-                namespace, slug, tagName, skillId, userId, userNsRoles != null ? userNsRoles : Map.of());
+                namespace, slug, tagName, skillId, userId, userNsRoles != null ? userNsRoles : Map.of(),
+                platformRoles != null ? platformRoles : Set.of());
 
         return buildDownloadResponse(request, result);
     }

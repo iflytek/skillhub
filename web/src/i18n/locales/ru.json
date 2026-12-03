@@ -4970,6 +4970,8 @@
     "rejectNotePlaceholder": "Объясните инициатору, почему вы отклоняете…",
     "confirmCancelTitle": "Отменить запрос на передачу",
     "confirmCancelIntro": "После отмены запрос на передачу {{skill}} завершится, и получатель больше не увидит его как ожидающий.",
-    "confirmCancel": "Отменить запрос"
+    "confirmCancel": "Отменить запрос",
+    "fromPrefix": "От",
+    "toPrefix": "Кому"
   }
 }

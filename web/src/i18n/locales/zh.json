@@ -4958,6 +4958,8 @@
     "requestsFailed": "无法加载交接请求。",
     "unavailablePending": "该技能已有待处理的交接请求。",
     "unavailableNoPermission": "你当前无法为该技能发起交接。",
-    "viewAllRequests": "查看全部交接请求"
+    "viewAllRequests": "查看全部交接请求",
+    "fromPrefix": "来自",
+    "toPrefix": "交给"
   }
 }
