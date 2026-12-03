@@ -29,7 +29,7 @@ test.describe('Skill Handover (Real API)', () => {
       await inbox.getByRole('button', { name: 'Accept', exact: true }).click()
       // Confirming transfers responsibility, so the decision dialog stands between the list
       // button and the server call.
-      await inbox.locator('[data-analytics-id="handover.decision.confirm.accept"]').click()
+      await page.getByRole('dialog').locator('[data-analytics-id="handover.decision.confirm.accept"]').click()
       await expect(scenario.recipientPage.getByText('Handover accepted')).toBeVisible()
 
       // The recipient is now the maintainer and can open the detail page with the panel.
@@ -89,7 +89,7 @@ test.describe('Skill Handover (Real API)', () => {
         .filter({ hasText: coordinate(scenario.namespace.slug, scenario.skill.slug) })
       await expect(sent).toBeVisible()
       await sent.locator('[data-analytics-id="handover.request.cancel"]').click()
-      await sent.locator('[data-analytics-id="handover.decision.confirm.cancel"]').click()
+      await page.getByRole('dialog').locator('[data-analytics-id="handover.decision.confirm.cancel"]').click()
 
       await expect(page.getByText('Handover cancelled')).toBeVisible()
       await expect(sent).toContainText('Cancelled')
