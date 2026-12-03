@@ -94,6 +94,7 @@ import static org.mockito.Mockito.mock;
         JpaSkillHandoverRequestRepositoryAdapter.class, JpaSkillRepositoryAdapter.class,
         com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
         JpaSkillOwnershipConversionRepositoryAdapter.class,
+        com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff.class,
         com.iflytek.skillhub.domain.audit.AuditLogService.class,
         ReviewAutoPublicationHandoff.class,
         SkillHandoverReviewConcurrencyPostgresTest.Configuration.class})
