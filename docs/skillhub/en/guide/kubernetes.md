@@ -183,6 +183,8 @@ kubectl apply -k overlays/with-infra/  # or overlays/external/
 | redis-port | 6379 | Redis port |
 | storage-base-path | /var/lib/skillhub/storage | Skill storage path |
 | skillhub-storage-provider | local | Storage type (local/s3) |
+| handover-enabled | true | Skill handover inside a TEAM namespace; browser sessions only, API tokens refused |
+| ownership-conversion-enabled | true | Convert the responsibilities recorded when a member leaves |
 | skill-scanner-enabled | true | Enable scanner |
 | skill-scanner-url | http://skillhub-scanner:8000 | Scanner URL |
 | skill-scanner-mode | upload | Scan mode |
