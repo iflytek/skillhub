@@ -115,6 +115,7 @@ public class SkillOwnershipConversionService {
         if (skill == null) {
             item.markSkippedChanged(now);
             repository.saveItem(item);
+            closeEventIfFinished(item.getConversionId());
             return true;
         }
 
@@ -131,6 +132,7 @@ public class SkillOwnershipConversionService {
                             .put("recordedRevision", item.getOwnershipRevision())
                             .put("currentRevision", skill.getOwnershipRevision())
                             .build());
+            closeEventIfFinished(item.getConversionId());
             return true;
         }
 
@@ -154,6 +156,7 @@ public class SkillOwnershipConversionService {
         if (!changed) {
             item.markSkippedChanged(now);
             repository.saveItem(item);
+            closeEventIfFinished(item.getConversionId());
             return true;
         }
 
@@ -174,7 +177,25 @@ public class SkillOwnershipConversionService {
                         .put("toOwnershipRevision", skill.getOwnershipRevision())
                         .build());
         publishResponsibilityChanged(skill, now);
+        closeEventIfFinished(item.getConversionId());
         return true;
+    }
+
+    /**
+     * Marks the removal event finished once no item of it still needs work, so the progress screen
+     * stops listing conversions that are done (REQ-DEP-09). Runs inside the item's transaction, so
+     * the count sees this item's new status.
+     */
+    private void closeEventIfFinished(Long conversionId) {
+        if (repository.countPendingItems(conversionId) > 0) {
+            return;
+        }
+        repository.findById(conversionId)
+                .filter(event -> event.getStatus() == SkillConversionEventStatus.PENDING)
+                .ifPresent(event -> {
+                    event.setStatus(SkillConversionEventStatus.COMPLETED);
+                    repository.save(event);
+                });
     }
 
     /**

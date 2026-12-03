@@ -145,6 +145,7 @@ Status: contract reference with documented implementation exception
 - 被登记的 Skill 在事务提交时即失去该用户的内部访问权；公开已发布内容仍公开（REQ-DEP-01）。
 - 转换由后台批量任务在提交之后执行：加锁读取 Skill，比对登记时的 `ownership_revision`。一致则把用户拥有的技能转为命名空间所有且无维护者、或清空维护者；不一致则标记 `SKIPPED_CHANGED`，不动新的责任人（REQ-DEP-09）。
 - 未处理的转换项在 `ownership_revision` 未变化前持续限制登记的责任人。仅重新加入命名空间不解除限制；之后的有效交接或治理指派会推进 revision，从而结束限制并授予新的责任（REQ-DEP-09）。
+- 命名空间成员页的“责任转换进度”列出尚未完成的移除事件和各事件的待处理项数；事件的全部转换项到达终态后自动标记为 `COMPLETED`，不再出现在该列表（REQ-DEP-09）。
 - 开关 `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` 默认关闭。关闭时只登记不转换，限制仍然生效；开关与 `SKILLHUB_HANDOVER_ENABLED` 分开，便于先观察登记量。
 - “我的技能”列表在 SQL 里一并应用同一条限制（`OWNER_RETAINS_ACCESS`），不为每张卡片额外查询；因此重新加入的用户不会在列表里看到仍被登记的技能。
 - 升级不转换历史数据：所有者已不是成员的历史 Skill 保持用户所有，出现在命名空间管理的“责任待处理”列表中，由 OWNER/ADMIN 或 SUPER_ADMIN 显式处理并留审计（REQ-DEP-05）。

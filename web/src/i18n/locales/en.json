@@ -2599,7 +2599,12 @@
     "noMaintainerTitle": "Skills without a maintainer",
     "noMaintainerHint": "These Skills are namespace-owned and nobody maintains them. Assign a maintainer through handover before work continues.",
     "noMaintainerEmpty": "No Skill is missing a maintainer.",
-    "noMaintainerLoading": "Loading…"
+    "noMaintainerLoading": "Loading…",
+    "conversionsTitle": "Conversion progress",
+    "conversionsHint": "Skills of a removed member convert in the background. While an item is pending, the responsibility it recorded stays restricted.",
+    "conversionsLoading": "Loading conversion progress…",
+    "conversionsEmpty": "No conversion is in progress.",
+    "conversionsSummary": "{{removed}} left · {{pending}} of {{total}} items pending"
   },
   "namespaceEdit": {
     "editButton": "Edit",
