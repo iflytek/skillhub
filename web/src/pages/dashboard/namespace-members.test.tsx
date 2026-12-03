@@ -26,6 +26,7 @@ vi.mock('@/features/namespace/invitation-controls', () => ({ InvitationControls:
 vi.mock('@/features/namespace/invitation-history', () => ({ InvitationHistory: () => <span>Read-only invitation history</span> }))
 vi.mock('@/features/namespace/departed-skill-remediation', () => ({ DepartedSkillRemediation: () => <span>Departed remediation</span> }))
 vi.mock('@/features/namespace/skills-without-maintainer', () => ({ SkillsWithoutMaintainer: () => <span>Skills without maintainer</span> }))
+vi.mock('@/features/namespace/ownership-conversions', () => ({ OwnershipConversions: () => <span>Conversion progress</span> }))
 vi.mock('@/features/namespace/add-namespace-member-dialog', () => ({ AddNamespaceMemberDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/batch-import-members-dialog', () => ({ BatchImportMembersDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/transfer-ownership-dialog', () => ({ TransferOwnershipDialog: ({ children }: { children: ReactNode }) => children }))

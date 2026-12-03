@@ -355,6 +355,8 @@ if [ "${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:-false}" = "true" ]; then
   require_non_empty SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID
   require_non_empty SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET
 fi
+validate_boolean SKILLHUB_HANDOVER_ENABLED
+validate_boolean SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
 validate_boolean SKILLHUB_BUSINESS_LOGS_ENABLED
 case "${SKILLHUB_ACTUATOR_EXPOSURE_INCLUDE:-health,info}" in
   health,info|health,info,metrics,prometheus) ;;

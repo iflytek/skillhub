@@ -25,6 +25,7 @@ import com.iflytek.skillhub.infra.jpa.UserAccountJpaRepository;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -129,6 +130,29 @@ class SkillOwnershipConversionPostgresTest {
 
         assertThat(items.findByConversionIdOrderByIdAsc(eventId))
                 .allSatisfy(item -> assertThat(item.getStatus()).isEqualTo(SkillConversionItemStatus.DONE));
+
+        // A finished removal must stop showing up as an unfinished conversion (REQ-DEP-09).
+        assertThat(events.findById(eventId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionEventStatus.COMPLETED);
+        assertThat(events.findUnfinishedByNamespace(fixture.namespaceId(), PageRequest.of(0, 10)))
+                .isEmpty();
+    }
+
+    @Test
+    void eventStaysPendingUntilEveryItemIsProcessed() {
+        Fixture fixture = fixture("event-stays-pending");
+
+        Long eventId = inTransaction(() -> conversions.registerRemoval(
+                fixture.namespaceId(), fixture.leaverId(), fixture.adminId(), "MEMBER_REMOVED"));
+
+        // One item is converted while the other is still pending: the event is not finished yet.
+        assertThat(conversions.convertBatch(1)).isEqualTo(1);
+        assertThat(events.findById(eventId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionEventStatus.PENDING);
+        assertThat(items.countByConversionIdAndStatus(eventId, SkillConversionItemStatus.PENDING))
+                .isEqualTo(1);
+
+        assertThat(conversions.convertBatch(10)).isEqualTo(1);
         assertThat(events.findById(eventId).orElseThrow().getStatus())
                 .isEqualTo(SkillConversionEventStatus.COMPLETED);
     }

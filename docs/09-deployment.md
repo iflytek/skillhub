@@ -265,6 +265,7 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
 - `.env.release.example`
   - 运行时变量模板
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
+  - 交接与移除转换开关默认开启（`SKILLHUB_HANDOVER_ENABLED`、`SKILLHUB_OWNERSHIP_CONVERSION_ENABLED`），详见 8.4
 - `scripts/validate-release-config.sh`
   - 在启动前校验 `.env.release`
   - 可提前拦截占位值、URL 格式错误、缺失的 OSS 凭据、危险的明文默认值
@@ -688,17 +689,22 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 ### 8.4 Skill 交接与成员离开后的责任转换
 
-两个开关分开部署，默认都关闭：
+应用本身的两个开关仍默认 `false`（裸跑 jar 时行为不变），但**发布清单已经开启**：
+`compose.release.yml`（`${SKILLHUB_HANDOVER_ENABLED:-true}`）、Helm 的
+`server.handoverEnabled` / `server.ownershipConversionEnabled`（默认 `true`）、以及
+`deploy/k8s/base` 的 ConfigMap。需要保持旧行为时在对应清单里显式设为 `false`。
 
 | 环境变量 | 用途 |
 |---|---|
-| `SKILLHUB_HANDOVER_ENABLED` | 默认 `false`。开启后浏览器会话可以发起、接受、拒绝和撤销 Skill 交接。Token 始终不允许。 |
-| `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` | 默认 `false`。开启后后台任务才会把移除成员登记的责任真正转换。关闭时只登记不转换，登记产生的临时限制仍然生效。 |
+| `SKILLHUB_HANDOVER_ENABLED` | 应用默认 `false`，发布清单默认 `true`。开启后浏览器会话可以发起、接受、拒绝和撤销 Skill 交接。Token 始终不允许。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` | 应用默认 `false`，发布清单默认 `true`。开启后后台任务才会把移除成员登记的责任真正转换。关闭时只登记不转换，登记产生的临时限制仍然生效。 |
 | `SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE` | 默认 `50`。每轮处理的登记项上限。 |
 | `SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS` | 默认 `60000`。两轮之间的固定间隔。 |
 | `SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS` | 默认 `30000`。启动后首次执行前的延迟。 |
 
 升级不会转换任何历史 Skill：所有者已不是成员的历史记录保持用户所有，出现在命名空间管理的「责任待处理」列表里，由 OWNER/ADMIN 或 SUPER_ADMIN 显式处理并留审计。转换只处理移除事件登记时列出的记录，且只在 `ownership_revision` 未变化时生效。
+
+已有部署升级到带本节点的版本时，转换开关会在启动后约 30 秒开始处理积压的移除登记，每 60 秒一批、每批 50 项。升级前先看命名空间成员页的「责任转换进度」了解待处理量；不希望自动处理时，在升级前把 `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` 设为 `false`，观察完登记量再打开。
 
 **回滚边界**：只要还没有任何 `ownership_type = 'NAMESPACE'` 的 Skill，回退到旧版本二进制是安全的。一旦出现第一条命名空间所有的 Skill，旧二进制不再受支持（它假设 `owner_id` 永远非空）；此时受支持的回退方式是在当前二进制上关闭这两个开关，已转换的记录仍然可读。
 
@@ -718,6 +724,7 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
    - 按云厂商 OSS / S3 兼容参数填写 `SKILLHUB_STORAGE_S3_*`
    - 设置非默认的 `POSTGRES_PASSWORD`
    - 模板默认已开启首登管理员，务必将 `BOOTSTRAP_ADMIN_PASSWORD` 改为强密码
+   - 交接与移除转换默认开启；不需要时设置 `SKILLHUB_HANDOVER_ENABLED=false` / `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED=false`
 3. 启动前校验
    - 运行 `make validate-release-config`
    - 确认没有 `replace-me`、`change-this-*`、`ChangeMe!2026` 之类的占位值

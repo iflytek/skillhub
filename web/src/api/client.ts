@@ -1321,6 +1321,31 @@ export interface MemberRemovalImpact {
   maintainedSkills: number
   losesInternalAccessImmediately: boolean
 }
+
+/**
+ * One unfinished removal conversion and its item progress (REQ-DEP-09). While any item is pending,
+ * the responsibility it recorded stays restricted.
+ */
+export interface SkillConversionItem {
+  itemId: number
+  skillId: number
+  responsibility: string
+  status: string
+  recordedRevision: number
+  failureReason: string | null
+  processedAt: string | null
+}
+
+export interface SkillConversionProgress {
+  conversionId: number
+  removedUserId: string
+  operatorId: string
+  reason: string | null
+  status: string
+  createdAt: string
+  pendingItems: number
+  items: SkillConversionItem[]
+}
 export type OrganizationRole = components['schemas']['OrganizationRoleGrantRequest']['role']
 export type OrganizationRoleBinding = components['schemas']['OrganizationRoleBindingResponse']
 type ConnectionSummary = components['schemas']['LoginConnectionSummaryResponse']
@@ -1767,6 +1792,14 @@ export const namespaceApi = {
     const params = new URLSearchParams({ page: String(page), size: String(size) })
     return fetchJson<DepartedSkillPage>(
       `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/departed?${params}`,
+    )
+  },
+
+  /** Unfinished removal conversions with their item progress (REQ-DEP-09). */
+  async conversionProgress(slug: string, limit = 20): Promise<SkillConversionProgress[]> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    return fetchJson<SkillConversionProgress[]>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/conversions?${params}`,
     )
   },
 

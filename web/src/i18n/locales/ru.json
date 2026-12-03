@@ -2824,7 +2824,12 @@
     "noMaintainerTitle": "Skill без сопровождающего",
     "noMaintainerHint": "Эти Skill принадлежат пространству имён, но никто их не сопровождает. Назначьте сопровождающего через передачу.",
     "noMaintainerEmpty": "Нет Skill без сопровождающего.",
-    "noMaintainerLoading": "Загрузка…"
+    "noMaintainerLoading": "Загрузка…",
+    "conversionsTitle": "Ход конвертации",
+    "conversionsHint": "Навыки удалённого участника конвертируются в фоне. Пока элемент не обработан, записанная ответственность остаётся ограниченной.",
+    "conversionsLoading": "Загрузка хода конвертации…",
+    "conversionsEmpty": "Нет выполняющихся конвертаций.",
+    "conversionsSummary": "{{removed}} покинул(а) · ожидает {{pending}} из {{total}}"
   },
   "namespaceEdit": {
     "editButton": "Редактировать",

@@ -2754,7 +2754,12 @@
     "noMaintainerTitle": "无维护者的技能",
     "noMaintainerHint": "这些技能归命名空间所有但暂无维护者。通过交接指派维护者后才能继续维护。",
     "noMaintainerEmpty": "没有缺少维护者的技能。",
-    "noMaintainerLoading": "正在加载…"
+    "noMaintainerLoading": "正在加载…",
+    "conversionsTitle": "责任转换进度",
+    "conversionsHint": "被移除成员的技能在后台转换；待处理项存在时，其记录的责任仍然受限。",
+    "conversionsLoading": "正在加载转换进度…",
+    "conversionsEmpty": "当前没有进行中的责任转换。",
+    "conversionsSummary": "{{removed}} 已离开 · 待处理 {{pending}}/{{total}} 项"
   },
   "namespaceEdit": {
     "editButton": "编辑",
