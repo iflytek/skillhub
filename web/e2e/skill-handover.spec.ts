@@ -29,7 +29,7 @@ test.describe('Skill Handover (Real API)', () => {
       await inbox.getByRole('button', { name: 'Accept', exact: true }).click()
       // Confirming transfers responsibility, so the decision dialog stands between the list
       // button and the server call.
-      await page.getByRole('dialog').locator('[data-analytics-id="handover.decision.confirm.accept"]').click()
+      await scenario.recipientPage.getByRole('dialog').locator('[data-analytics-id="handover.decision.confirm.accept"]').click()
       await expect(scenario.recipientPage.getByText('Handover accepted')).toBeVisible()
 
       // The recipient is now the maintainer and can open the detail page with the panel.
