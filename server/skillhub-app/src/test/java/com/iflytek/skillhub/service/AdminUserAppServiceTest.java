@@ -39,14 +39,17 @@ class AdminUserAppServiceTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final com.iflytek.skillhub.notification.email.NotificationEmailPolicyProvider emailPolicy = mock(com.iflytek.skillhub.notification.email.NotificationEmailPolicyProvider.class);
     private final com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation emailCancellation = mock(com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation.class);
+    private final com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handoverService =
+            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class);
     private final AdminUserAppService service = new AdminUserAppService(
             adminUserSearchRepository,
             userAccountRepository,
             userRoleBindingRepository,
             roleRepository,
             eventPublisher, emailPolicy, emailCancellation, mock(com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle.class),
-            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class)
+            handoverService
     );
+
 
     @Test
     void listUsers_returnsPagedUsersFromRepository() {
@@ -167,6 +170,22 @@ class AdminUserAppServiceTest {
         verify(userAccountRepository).save(user);
         assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
         assertThat(response.status()).isEqualTo("DISABLED");
+    }
+
+    @Test
+    void disablingAnAccountOnlyInvalidatesPendingHandoversAndKeepsOwnership() {
+        // REQ-OWN-04: disabling keeps membership and ownership. This service has no conversion
+        // dependency, and the only skill-side effect is invalidating the user's pending requests.
+        UserAccount user = user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE);
+        when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
+        when(userAccountRepository.save(user)).thenReturn(user);
+
+        service.updateUserStatus("user-1", "DISABLED");
+
+        verify(userAccountRepository).save(user);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
+        verify(handoverService).invalidateForAccountStatus("user-1", "ACCOUNT_INACTIVE");
+        verifyNoMoreInteractions(handoverService);
     }
 
     @Test

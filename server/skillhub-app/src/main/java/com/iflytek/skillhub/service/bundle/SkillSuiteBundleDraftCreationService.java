@@ -33,6 +33,7 @@ public class SkillSuiteBundleDraftCreationService {
     private final SkillSuiteBundlePreviewSessionRepository previewRepository;
     private final SkillSuiteBundleActorContextService actorContextService;
     private final SkillSuiteDraftService draftService;
+    private final com.iflytek.skillhub.domain.skill.service.SkillQueryService skillQueryService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -42,6 +43,7 @@ public class SkillSuiteBundleDraftCreationService {
             SkillSuiteBundlePreviewSessionRepository previewRepository,
             SkillSuiteBundleActorContextService actorContextService,
             SkillSuiteDraftService draftService,
+            com.iflytek.skillhub.domain.skill.service.SkillQueryService skillQueryService,
             ObjectMapper objectMapper,
             Clock clock
     ) {
@@ -50,6 +52,7 @@ public class SkillSuiteBundleDraftCreationService {
         this.previewRepository = previewRepository;
         this.actorContextService = actorContextService;
         this.draftService = draftService;
+        this.skillQueryService = skillQueryService;
         this.objectMapper = objectMapper;
         this.clock = clock;
     }
@@ -100,10 +103,19 @@ public class SkillSuiteBundleDraftCreationService {
                 .map(SkillSuiteBundleMemberResult::getSkillVersionId)
                 .findFirst()
                 .orElseThrow(this::stateChanged);
+        // Completion time does not decide readability: re-resolve every member as the acting user
+        // so a responsibility change between completion and draft creation cannot write a binding
+        // that the same actor could not create directly (REQ-OWN-02, REQ-DEP-01).
         List<SkillSuiteMemberSelection> selections = members.stream()
-                .map(member -> new SkillSuiteMemberSelection(
-                        member.getSkillId(), member.getSkillVersionId(), member.getNamespaceSlug(),
-                        member.getSkillSlug(), member.getRequestedVersion(), member.getFingerprint()))
+                .map(member -> {
+                    com.iflytek.skillhub.domain.skill.service.SkillQueryService.ResolvedVersionDTO resolved =
+                            skillQueryService.resolveVersionById(
+                                    member.getSkillVersionId(), operation.getActorId(),
+                                    actor.namespaceRoles(), actor.platformRoles());
+                    return new SkillSuiteMemberSelection(
+                            resolved.skillId(), resolved.versionId(), resolved.namespace(), resolved.slug(),
+                            resolved.version(), resolved.fingerprint());
+                })
                 .toList();
         CreateSkillSuiteDraftCommand command = new CreateSkillSuiteDraftCommand(
                 operation.getNamespaceId(), operation.getTargetSuiteSlug(), plan.displayName(),

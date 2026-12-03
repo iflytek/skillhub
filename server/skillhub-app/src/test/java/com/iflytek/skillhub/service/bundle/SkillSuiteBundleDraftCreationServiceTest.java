@@ -46,6 +46,7 @@ class SkillSuiteBundleDraftCreationServiceTest {
     private SkillSuiteBundleMemberResultRepository memberRepository;
     private SkillSuiteBundlePreviewSessionRepository previewRepository;
     private SkillSuiteDraftService draftService;
+    private com.iflytek.skillhub.domain.skill.service.SkillQueryService skillQueryService;
     private ObjectMapper objectMapper;
     private SkillSuiteBundleDraftCreationService service;
 
@@ -56,12 +57,14 @@ class SkillSuiteBundleDraftCreationServiceTest {
         previewRepository = mock(SkillSuiteBundlePreviewSessionRepository.class);
         SkillSuiteBundleActorContextService actorContextService = mock(SkillSuiteBundleActorContextService.class);
         draftService = mock(SkillSuiteDraftService.class);
+        skillQueryService = mock(com.iflytek.skillhub.domain.skill.service.SkillQueryService.class);
         objectMapper = mock(ObjectMapper.class);
         when(actorContextService.requireCurrent("actor")).thenReturn(
                 new SkillSuiteBundleActorContextService.ActorContext(Map.of(), Set.of("SUPER_ADMIN")));
         service = new SkillSuiteBundleDraftCreationService(
                 operationRepository, memberRepository, previewRepository, actorContextService,
-                draftService, objectMapper, Clock.fixed(NOW, ZoneOffset.UTC));
+                draftService, skillQueryService,
+                objectMapper, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -95,6 +98,9 @@ class SkillSuiteBundleDraftCreationServiceTest {
         SkillSuiteVersion version = mock(SkillSuiteVersion.class);
         when(suite.getId()).thenReturn(21L);
         when(version.getId()).thenReturn(22L);
+        when(skillQueryService.resolveVersionById(any(), any(), any(), any())).thenReturn(
+                new com.iflytek.skillhub.domain.skill.service.SkillQueryService.ResolvedVersionDTO(
+                        1L, "ns", "slug", "1.0.0", 2L, "fp", null, "/download"));
         when(draftService.create(any(), any())).thenReturn(
                 new SkillSuiteDraftService.CreatedDraft(suite, version, List.of()));
 

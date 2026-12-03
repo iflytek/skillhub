@@ -2453,6 +2453,24 @@ class SkillPublishServiceTest {
     }
 
     @Test
+    void publishFromEntries_RejectsAResponsibilityThatHasEnded() throws Exception {
+        // A departed owner or a pending removal conversion leaves the historical owner id intact,
+        // so the write must be refused by responsibility rather than by that id.
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        own.setLatestVersionId(70L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
+        when(responsibilityResolver.isResponsible(own, "publisher")).thenReturn(false);
+
+        assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 7L));
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
     void publishFromEntries_RejectsSelectedRecordOfAnotherOwner() throws Exception {
         NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
         Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);

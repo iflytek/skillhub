@@ -917,7 +917,7 @@ class SkillQueryServiceTest {
                 userNsRoles
         );
 
-        assertEquals("/api/v1/skills/global/smoke-skill-two/versions/1.0.0%20beta/download", result.downloadUrl());
+        assertEquals("/api/v1/skills/global/smoke-skill-two/versions/1.0.0%20beta/download?skillId=3", result.downloadUrl());
     }
 
     @Test

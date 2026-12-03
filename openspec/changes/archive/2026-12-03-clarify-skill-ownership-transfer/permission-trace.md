@@ -21,7 +21,7 @@ here.
 | C2 | Portal/CLI `resolve`, space skill listing | `SkillController:429`, `CliSkillController:60`, `SkillQueryService:797` | 01,02,04,06 | Meets |
 | C3 | Latest/version/Tag download and file listing | `SkillController:305..505`, `SkillDownloadService:107..401` | 01,02,04,06 | Meets |
 | C4 | ClawHub compat resolve/download | `ClawHubCompatController:60..86` | 01,02,06 | Meets |
-| C5 | Install/upgrade plan `downloadUrl` loses exact skill id | `install-service.ts:169`, `SkillQueryService:803` | 01,02 | Deviation (download re-authorises; ambiguity only) |
+| C5 | Install/upgrade plan `downloadUrl` carries the exact skill id | `SkillQueryService:803`, `SkillQueryService:845` | 01,02 | Fixed in #1193 (URL appends `?skillId=`) |
 | C6 | Presigned link lifetime ignored configuration | `SkillDownloadService:227` | 02,04 | Fixed in #1193 (passes `null`) |
 | C7 | GitHub repository install plan | `GithubRepositoryInstallController:28` | 01,02,04,06 | Meets |
 | C8 | Download counts, plan records, local inventory | `SkillDownloadService:189`, `SkillSuiteAppService:210` | 01,02,03 | Meets |
@@ -43,19 +43,15 @@ here.
 | S8 | Bundle PACKAGE member over an existing skill | `SkillSuiteBundlePreviewPlanner:491` | 02,03,04,06 | Fixed in #1193 (responsibility) |
 | S9 | Bundle member wait / private confirm | `SkillSuiteBundleMemberProgressService:180` | 03,04,05,06 | Fixed in #1193 (responsibility) |
 | S10 | Bundle operations query/cancel/retry | `SkillSuiteBundleOperationAuthorizationPolicy:15` | 02,03,05,06 | Meets |
-| S11 | Bundle final draft creation binding | `SkillSuiteBundleDraftCreationService:96` | 02,03,06 | Residual: goes through the same draft validation as S5; not re-checked per member |
-| S12 | SUPER_ADMIN suite plan then member download | `SkillSuiteAppService:310`, `VisibilityChecker:21` | 06 | Residual: plan passes platform roles, download uses namespace roles only |
+| S11 | Bundle final draft creation binding | `SkillSuiteBundleDraftCreationService:96` | 02,03,06 | Fixed in #1193 (re-resolves every member as the acting user before creating the draft) |
+| S12 | SUPER_ADMIN suite plan then member download | `SkillSuiteAppService:310`, `SkillDownloadService:368` | 06 | Fixed in #1193 (download passes platform roles) |
 | S13 | Bundle staged cleanup / archive | `SkillSuiteBundleStagedCleanupService`, `SkillSuiteBundleArchiveService` | 02,03 | Meets |
 
 ## Totals
 
-Meets 18, fixed in #1193 6, residual 3 (C5 ambiguity, S11 worker re-check, S12 admin inconsistency).
+Meets 18, fixed in #1193 9, residual 0.
 
 ## Residual remediation
 
-- C5: carry the resolved `skillId` in the generated download URL and have the CLI send it on
-  download; changes the public URL shape and needs a compatibility window.
-- S11: re-resolve each member's visibility with the acting user before creating the draft; needs a
-  decision on what to do when a member became unreadable after completion (fail vs. drop).
-- S12: pass platform roles into the download visibility check so a SUPER_ADMIN plan and its
-  download agree.
+None. The previously recorded C5, S11 and S12 deviations were fixed together with the responsibility
+checks; see the PR that follows #1189 for the exact commits.

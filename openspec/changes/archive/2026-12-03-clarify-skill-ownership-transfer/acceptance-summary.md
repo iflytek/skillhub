@@ -22,9 +22,10 @@ PR #1193 on `fix/handover-dialog-labels`.
 - REQ-DEP-01..10: implemented. REQ-DEP-03 now cancels automatic eligibility inside the responsibility
   change transaction instead of relying only on a later revision comparison.
 - REQ-ADDR-01..08: implemented in 2a; inventory and compatibility matrix in `inventory-2a.md`.
-- REQ-OWN-01..07: permission trace in `permission-trace.md`. Six entry points fixed in #1193; three
-  residuals recorded (install URL ambiguity, bundle final-draft re-check, SUPER_ADMIN plan/download
-  asymmetry).
+- REQ-OWN-01..07: permission trace in `permission-trace.md`. Nine entry points fixed in #1193
+  (suite candidate and reference SQL, bundle preview and progress, publish responsibility,
+  presign expiry, install URL exact id, bundle final-draft re-check, SUPER_ADMIN download roles);
+  no residuals remain.
 
 ## Verification evidence
 
@@ -55,9 +56,7 @@ committed.
 - Same-slug handover cases (REQ-ADDR-04) are implemented but not exercised in the browser; they stay
   behind the 2a compatibility gate.
 - Removal conversion was verified through unit and PostgreSQL tests, not through the browser.
-- Three permission residuals listed in `permission-trace.md`.
-- Weak regression rows in `regression-matrix.md` (departed-owner write via a live token, disabled
-  owner conversion, cross-namespace write).
+- The three former weak regression rows now have direct assertions; see `regression-matrix.md`.
 
 ## Suggestions for #797 and #732
 
