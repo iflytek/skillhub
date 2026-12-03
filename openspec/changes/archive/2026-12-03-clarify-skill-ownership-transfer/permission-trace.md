@@ -26,7 +26,7 @@ here.
 | C7 | GitHub repository install plan | `GithubRepositoryInstallController:28` | 01,02,04,06 | Meets |
 | C8 | Download counts, plan records, local inventory | `SkillDownloadService:189`, `SkillSuiteAppService:210` | 01,02,03 | Meets |
 | C9 | Review attachment package | `ReviewController:245`, `ReviewPermissionChecker:52` | 02,05,06 | Meets |
-| C10 | CLI publish / sync push target selection | `SkillPublishService:1274`, `SkillResponsibilityResolver:50` | 03,04,05 | Fixed in #1193 (resolver also applies REQ-DEP-09) |
+| C10 | CLI publish / sync push target selection | `SkillPublishService:1282` | 03,04,05 | Fixed in #1193 (owner access policy plus the pending-conversion guard) |
 | C11 | GitHub conflict `bind-skill` | `GithubTeamSourceController:80` | 03,06 | Meets |
 
 ## Suite binding entries

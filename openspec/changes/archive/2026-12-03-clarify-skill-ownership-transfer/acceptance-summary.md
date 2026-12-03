@@ -23,8 +23,8 @@ PR #1193 on `fix/handover-dialog-labels`.
   change transaction instead of relying only on a later revision comparison.
 - REQ-ADDR-01..08: implemented in 2a; inventory and compatibility matrix in `inventory-2a.md`.
 - REQ-OWN-01..07: permission trace in `permission-trace.md`. Nine entry points fixed in #1193
-  (suite candidate and reference SQL, bundle preview and progress, publish responsibility,
-  presign expiry, install URL exact id, bundle final-draft re-check, SUPER_ADMIN download roles);
+  (suite candidate and reference SQL, bundle preview and progress, publish responsibility (owner access policy plus the pending
+  conversion guard), presign expiry, install URL exact id, bundle final-draft re-check, SUPER_ADMIN download roles);
   no residuals remain.
 
 ## Verification evidence
