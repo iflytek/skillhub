@@ -472,14 +472,20 @@ export function SkillDetailPage() {
       triggerBrowserDownload(
         buildApiUrl(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersionEntry.version)}/download${selection}`),
       )
-      incrementSkillDownloadCount(queryClient, { namespace, slug })
-      queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
     } catch (error) {
       toast.error(t(resolveSkillActionErrorTitle('download')), error instanceof Error ? error.message : '')
+      return
     }
+
+    try {
+      incrementSkillDownloadCount(queryClient, { namespace, slug })
+    } catch (error) {
+      console.error('Failed to update the cached download count', error)
+    }
+    void queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
   }
 
   const requireLogin = () => {
