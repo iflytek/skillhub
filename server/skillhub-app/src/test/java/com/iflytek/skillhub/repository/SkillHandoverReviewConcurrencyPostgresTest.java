@@ -32,6 +32,7 @@ import com.iflytek.skillhub.domain.skill.service.SkillGovernanceService;
 import com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.infra.jpa.AuditLogJpaRepository;
+import com.iflytek.skillhub.infra.jpa.JdbcNamespaceEffectiveMemberRepository;
 import com.iflytek.skillhub.infra.jpa.JpaSkillHandoverRequestRepositoryAdapter;
 import com.iflytek.skillhub.infra.jpa.JpaSkillOwnershipConversionRepositoryAdapter;
 import com.iflytek.skillhub.infra.jpa.JpaSkillRepositoryAdapter;
@@ -92,6 +93,7 @@ import static org.mockito.Mockito.mock;
 @Testcontainers
 @Import({SkillHandoverService.class, SkillResponsibilityResolver.class, SkillOwnerAccessPolicy.class,
         JpaSkillHandoverRequestRepositoryAdapter.class, JpaSkillRepositoryAdapter.class,
+        JdbcNamespaceEffectiveMemberRepository.class,
         com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
         JpaSkillOwnershipConversionRepositoryAdapter.class,
         com.iflytek.skillhub.domain.audit.AuditLogService.class,
