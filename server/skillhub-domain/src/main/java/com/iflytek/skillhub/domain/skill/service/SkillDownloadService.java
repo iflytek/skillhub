@@ -222,7 +222,9 @@ public class SkillDownloadService {
         if (objectStorageService.exists(storageKey)) {
             ObjectMetadata metadata = objectStorageService.getMetadata(storageKey);
             String filename = buildFilename(skill, version);
-            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, Duration.ofMinutes(10), filename);
+            // Pass no explicit expiry so the storage provider applies its configured lifetime
+            // (SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY); a hard-coded window ignores that setting.
+            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, null, filename);
             result = new DownloadResult(
                     () -> objectStorageService.getObject(storageKey),
                     filename,

@@ -85,6 +85,8 @@ class SkillPublishServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private SkillStorageDeletionCompensationService compensationService;
+    @Mock
+    private com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver responsibilityResolver;
 
     private SkillPublishService service;
     private ObjectMapper objectMapper;
@@ -92,7 +94,20 @@ class SkillPublishServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        service = new SkillPublishService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), namespaceRepository,
+        // Default responsibility mirrors the real policy for these fixtures; individual tests can
+        // still override it to model a departed owner or a pending conversion.
+        lenient().when(responsibilityResolver.isResponsible(
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> {
+                    com.iflytek.skillhub.domain.skill.Skill skill = invocation.getArgument(0);
+                    String user = invocation.getArgument(1);
+                    return user != null && (user.equals(skill.getOwnerId())
+                            || (skill.isNamespaceOwned() && user.equals(skill.getMaintainerId())));
+                });
+        service = new SkillPublishService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class),
+                responsibilityResolver,
+                namespaceRepository,
                 namespaceMemberRepository,
                 skillRepository,
                 skillVersionRepository,

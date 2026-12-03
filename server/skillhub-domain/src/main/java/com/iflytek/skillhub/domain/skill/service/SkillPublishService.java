@@ -77,6 +77,7 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class SkillPublishService {
     private final SkillOwnerAccessPolicy ownerAccess;
+    private final SkillResponsibilityResolver responsibilityResolver;
 
     private static final DateTimeFormatter AUTO_VERSION_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneId.systemDefault());
@@ -149,6 +150,7 @@ public class SkillPublishService {
 
     public SkillPublishService(
             SkillOwnerAccessPolicy ownerAccess,
+            SkillResponsibilityResolver responsibilityResolver,
             NamespaceRepository namespaceRepository,
             NamespaceMemberRepository namespaceMemberRepository,
             SkillRepository skillRepository,
@@ -165,6 +167,7 @@ public class SkillPublishService {
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.ownerAccess = ownerAccess;
+        this.responsibilityResolver = responsibilityResolver;
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.skillRepository = skillRepository;
@@ -1272,8 +1275,9 @@ public class SkillPublishService {
 
     /** The owner, or the maintainer of a namespace-owned record, may update it. */
     private boolean isResponsiblePublisher(Skill skill, String publisherId) {
-        return publisherId != null && (publisherId.equals(skill.getOwnerId())
-                || (skill.isNamespaceOwned() && publisherId.equals(skill.getMaintainerId())));
+        // Responsibility, not the historical owner id: this also ends at membership loss and stays
+        // ended while a removal conversion is pending, so a rejoin alone does not restore it.
+        return responsibilityResolver.isResponsible(skill, publisherId);
     }
 
     private String formatValidationMessages(List<String> warnings) {

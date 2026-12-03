@@ -488,7 +488,9 @@ public class SkillSuiteBundlePreviewPlanner {
         boolean namespaceAdmin = namespaceRole == NamespaceRole.OWNER || namespaceRole == NamespaceRole.ADMIN;
         boolean superAdmin = platformRoles.contains("SUPER_ADMIN");
         List<Skill> manageable = skills.stream()
-                .filter(skill -> Objects.equals(skill.getOwnerId(), actorId) || namespaceAdmin || superAdmin)
+                // Responsibility decides, not the historical owner id (REQ-OM-04).
+                .filter(skill -> Objects.equals(skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId(), actorId)
+                        || namespaceAdmin || superAdmin)
                 .toList();
         if (manageable.size() == 1) {
             return manageable.getFirst();
