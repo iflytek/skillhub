@@ -11,7 +11,7 @@ JDK_JAVA_OPTIONS=-XX:+EnableDynamicAgentLoading ./mvnw -pl skillhub-app -am \
 
 | 测试步骤 | 预期 |
 |---|---|
-| 在 V130 写入 P1 连接和 User，再迁移到 V135 | 数据保留，群组外部 ID 在连接内唯一，重复成员和跨组织边被拒绝 |
+| 在 V130 写入 P1 连接和 User，再迁移到 V136 | 数据保留，群组外部 ID 在连接内唯一，重复成员和跨组织边被拒绝 |
 | 开启 Groups，查询发现接口，再创建同名群组并分页读取 | 两个发现接口均提供 Group，同名群组有不同 ID，过滤分页返回正确总数 |
 | 改名后重放 POST，再带过期 ETag 删除 | POST 返回已改名的同一份资源，过期 ETag 返回 412，删除后的旧 POST 返回 409 |
 | 创建 P1 User，使用其 SCIM ID 增减直接成员 | 未关联平台账号的 User 可同步，重复添加保留版本，非法成员使整个 PATCH 失败 |
