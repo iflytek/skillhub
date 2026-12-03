@@ -86,7 +86,9 @@ class SkillPublishServiceTest {
     @Mock
     private SkillStorageDeletionCompensationService compensationService;
     @Mock
-    private com.iflytek.skillhub.domain.skill.service.SkillResponsibilityResolver responsibilityResolver;
+    private org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction;
+    private final com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess =
+            org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class);
 
     private SkillPublishService service;
     private ObjectMapper objectMapper;
@@ -96,7 +98,7 @@ class SkillPublishServiceTest {
         objectMapper = new ObjectMapper();
         // Default responsibility mirrors the real policy for these fixtures; individual tests can
         // still override it to model a departed owner or a pending conversion.
-        lenient().when(responsibilityResolver.isResponsible(
+        lenient().when(ownerAccess.isResponsible(
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(invocation -> {
@@ -105,8 +107,9 @@ class SkillPublishServiceTest {
                     return user != null && (user.equals(skill.getOwnerId())
                             || (skill.isNamespaceOwned() && user.equals(skill.getMaintainerId())));
                 });
-        service = new SkillPublishService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class),
-                responsibilityResolver,
+        lenient().when(conversionRestriction.getIfAvailable()).thenReturn(null);
+        service = new SkillPublishService(ownerAccess,
+                conversionRestriction,
                 namespaceRepository,
                 namespaceMemberRepository,
                 skillRepository,
@@ -2462,7 +2465,7 @@ class SkillPublishServiceTest {
         own.setLatestVersionId(70L);
         stubTeamPublish(member, own, "1.0.1");
         when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
-        when(responsibilityResolver.isResponsible(own, "publisher")).thenReturn(false);
+        when(ownerAccess.isResponsible(own, "publisher")).thenReturn(false);
 
         assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
                 "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
