@@ -273,6 +273,33 @@ class AccountMergeServiceTest {
     }
 
     @Test
+    void confirm_doesNotTouchAStaleCandidateAfterTakingTheSkillLock() throws Exception {
+        UserAccount primary = new UserAccount("usr_primary", "primary", "primary@example.com", null);
+        UserAccount secondary = new UserAccount("usr_secondary", "secondary", "", null);
+        AccountMergeRequest request = request("usr_primary", "usr_secondary", "encoded");
+        request.setStatus(AccountMergeRequest.STATUS_VERIFIED);
+        NamespaceMember secondaryMembership = new NamespaceMember(1L, "usr_secondary", NamespaceRole.ADMIN);
+        Skill staleCandidate = new Skill(1L, "stale", "usr_secondary", SkillVisibility.NAMESPACE_ONLY);
+        setId(staleCandidate, 10L);
+        staleCandidate.transferUserOwnershipTo("usr_other");
+
+        given(mergeRequestRepository.findByIdAndPrimaryUserId(7L, "usr_primary")).willReturn(Optional.of(request));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(mergeRequestRepository.save(any(AccountMergeRequest.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(namespaceMemberRepository.findByUserId("usr_secondary")).willReturn(List.of(secondaryMembership));
+        given(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "usr_primary")).willReturn(Optional.empty());
+        given(skillRepository.findByOwnerId("usr_secondary")).willReturn(List.of(staleCandidate));
+        given(skillRepository.findLockedById(10L)).willReturn(Optional.of(staleCandidate));
+
+        service.confirm("usr_primary", 7L);
+
+        assertThat(staleCandidate.getOwnerId()).isEqualTo("usr_other");
+        verify(skillRepository, never()).save(staleCandidate);
+        verify(skillRepository, never()).findByNamespaceIdAndSlug(any(), any());
+    }
+
+    @Test
     void confirm_rejectsOwnershipCollisionBeforeChangingSkill() throws Exception {
         UserAccount primary = new UserAccount("usr_primary", "primary", "primary@example.com", null);
         UserAccount secondary = new UserAccount("usr_secondary", "secondary", "", null);

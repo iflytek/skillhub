@@ -403,6 +403,8 @@ public class AccountMergeService {
             skillRepository.findLockedById(candidateId)
                     .filter(skill -> skill.getSourceSkillId() == null)
                     .filter(skill -> namespaceIds.contains(skill.getNamespaceId()))
+                    .filter(skill -> secondaryUserId.equals(skill.getOwnerId())
+                            || secondaryUserId.equals(skill.getMaintainerId()))
                     .ifPresent(skill -> lockedCandidates.put(candidateId, skill));
         }
         assertNoTransferredResponsibilityConflict(primaryUserId, lockedCandidates);

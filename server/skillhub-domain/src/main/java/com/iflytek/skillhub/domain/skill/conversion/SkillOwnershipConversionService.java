@@ -53,21 +53,15 @@ public class SkillOwnershipConversionService {
     }
 
     /**
-     * Records the removal event and every responsibility it takes away. Callers must hold the
-     * member's user lock and then the namespace row lock, and must call this inside the same
-     * transaction as the membership deletion (REQ-DEP-09).
+     * Records one removal event and every responsibility that loss takes away. Callers must hold
+     * the member's user lock and then the namespace row lock, which serializes concurrent lifecycle
+     * transitions, and must call this inside the same transaction as the membership deletion
+     * (REQ-DEP-09).
      *
      * @return the new event id
      */
     @Transactional
     public Long registerRemoval(Long namespaceId, String removedUserId, String operatorUserId, String reason) {
-        var pending = repository.findPendingByNamespaceAndRemovedUser(namespaceId, removedUserId);
-        if (pending.isPresent()) {
-            // The caller holds the user lock. A concurrent lifecycle transition therefore sees the
-            // committed pending event and extends it rather than creating a duplicate event.
-            repository.registerItems(pending.get().getId(), namespaceId, removedUserId);
-            return pending.get().getId();
-        }
         SkillOwnershipConversion conversion =
                 repository.save(new SkillOwnershipConversion(namespaceId, removedUserId, operatorUserId, reason));
         int items = repository.registerItems(conversion.getId(), namespaceId, removedUserId);
@@ -121,7 +115,7 @@ public class SkillOwnershipConversionService {
         Skill skill = skillRepository.findLockedById(item.getSkillId()).orElse(null);
         if (skill == null) {
             item.markSkippedChanged(now);
-            repository.saveItem(item);
+            finishItem(event, item);
             return true;
         }
 
@@ -129,7 +123,7 @@ public class SkillOwnershipConversionService {
         // no longer describes the current responsibility, so it must not clear it (REQ-DEP-09).
         if (skill.getOwnershipRevision() != item.getOwnershipRevision()) {
             item.markSkippedChanged(now);
-            repository.saveItem(item);
+            finishItem(event, item);
             auditLogService.record(operatorId, "SKILL_OWNERSHIP_CONVERSION_SKIPPED", "SKILL", skill.getId(),
                     null, null, null, AuditDetail.builder()
                             .put("conversionId", item.getConversionId())
@@ -160,13 +154,13 @@ public class SkillOwnershipConversionService {
 
         if (!changed) {
             item.markSkippedChanged(now);
-            repository.saveItem(item);
+            finishItem(event, item);
             return true;
         }
 
         skillRepository.save(skill);
         item.markDone(now);
-        repository.saveItem(item);
+        finishItem(event, item);
         // REQ-DEP-08: the audit names the operator who removed the member and the removal event.
         auditLogService.record(operatorId, "SKILL_OWNERSHIP_CONVERTED", "SKILL", skill.getId(), null, null, null,
                 AuditDetail.builder()
@@ -247,6 +241,14 @@ public class SkillOwnershipConversionService {
     private boolean isProcessable(SkillOwnershipConversionItem item) {
         return item.getStatus() == SkillConversionItemStatus.PENDING
                 || item.getStatus() == SkillConversionItemStatus.FAILED;
+    }
+
+    private void finishItem(SkillOwnershipConversion event, SkillOwnershipConversionItem item) {
+        repository.saveItem(item);
+        if (event != null && repository.countUnfinishedItems(event.getId()) == 0) {
+            event.setStatus(SkillConversionEventStatus.COMPLETED);
+            repository.save(event);
+        }
     }
 
     private void publishResponsibilityChanged(Skill skill, Instant now) {

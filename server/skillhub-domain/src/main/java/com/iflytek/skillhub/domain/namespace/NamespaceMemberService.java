@@ -175,6 +175,20 @@ public class NamespaceMemberService {
         return namespaceAccessGrants.findEffectiveGrantedNamespaceIdsForUser(userId);
     }
 
+    /**
+     * Locks the account before a lifecycle transition snapshots the Namespaces whose source grants
+     * will stop being effective. Callers then change the lifecycle state and record the loss under
+     * the same user lock, so concurrent transitions cannot register the same loss twice.
+     */
+    @Transactional
+    public List<Long> lockUserThenFindEffectiveSourceGrantedNamespaceIds(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return List.of();
+        }
+        userAccountRepository.findLockedById(userId);
+        return namespaceAccessGrants.findEffectiveGrantedNamespaceIdsForUser(userId);
+    }
+
     @Transactional
     public void recordSourceAccessLossForUser(
             String userId,

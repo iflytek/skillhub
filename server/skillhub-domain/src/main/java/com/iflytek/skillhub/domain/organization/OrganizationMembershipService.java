@@ -102,7 +102,7 @@ public class OrganizationMembershipService {
             return membership;
         }
         List<Long> effectiveNamespaces =
-                namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(membership.getUserId());
+                namespaceMemberService.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId());
         requireNoActiveOwnerRole(organizationId, membership);
         membership.suspend(occurredAt);
         OrganizationMembership saved = membershipRepository.save(membership);
@@ -144,7 +144,7 @@ public class OrganizationMembershipService {
             return membership;
         }
         List<Long> effectiveNamespaces =
-                namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(membership.getUserId());
+                namespaceMemberService.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId());
         requireNoActiveOwnerRole(organizationId, membership);
 
         List<OrganizationRoleBinding> bindings = membership.getUserId() == null

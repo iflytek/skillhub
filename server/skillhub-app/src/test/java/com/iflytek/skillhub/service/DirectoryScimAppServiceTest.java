@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.dto.ScimUserResource;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
@@ -83,7 +85,7 @@ class DirectoryScimAppServiceTest {
                 .thenReturn(Optional.of(membership));
         when(memberships.save(any(OrganizationMembership.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(namespaceMembers.findEffectiveSourceGrantedNamespaceIds("usr_alice"))
+        when(namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds("usr_alice"))
                 .thenReturn(java.util.List.of(7L));
 
         service.create("org-1", connection.getId(), inactive);
@@ -105,7 +107,7 @@ class DirectoryScimAppServiceTest {
                 .thenReturn(Optional.of(membership));
         when(memberships.save(any(OrganizationMembership.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(namespaceMembers.findEffectiveSourceGrantedNamespaceIds("usr_alice"))
+        when(namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds("usr_alice"))
                 .thenReturn(java.util.List.of(7L));
 
         service.delete("org-1", connection.getId(), membership.getId());
@@ -196,6 +198,30 @@ class DirectoryScimAppServiceTest {
         assertThat(membership.getStatus().name()).isEqualTo("DEPROVISIONED");
         org.mockito.Mockito.verify(memberships, org.mockito.Mockito.never())
                 .save(any(OrganizationMembership.class));
+    }
+
+    @Test
+    void databaseFailureWhileLockingTheConnectionIsNotMaskedAsForbidden() {
+        when(connections.lockActiveScimConnection("org-1", connection.getId()))
+                .thenThrow(new IllegalStateException("database unavailable"));
+
+        assertThatThrownBy(() -> service.create(
+                "org-1", connection.getId(), request("external-1", "alice")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database unavailable");
+    }
+
+    @Test
+    void missingConnectionStillMapsToScimForbidden() {
+        when(connections.lockActiveScimConnection("org-1", connection.getId()))
+                .thenThrow(new DomainNotFoundException("error.directory.connection.not-found"));
+
+        assertThatThrownBy(() -> service.create(
+                "org-1", connection.getId(), request("external-1", "alice")))
+                .isInstanceOf(com.iflytek.skillhub.exception.ScimProtocolException.class)
+                .satisfies(failure -> assertThat(
+                        ((com.iflytek.skillhub.exception.ScimProtocolException) failure).getStatus())
+                        .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
     }
 
     private com.iflytek.skillhub.dto.ScimUserRequest request(String externalId, String userName) {

@@ -17,13 +17,6 @@ public interface SkillOwnershipConversionRepository {
     Optional<SkillOwnershipConversion> findById(Long id);
 
     /**
-     * A still-pending removal event for the same user and Namespace. Callers hold the user lock,
-     * so concurrent lifecycle transitions can reuse this event instead of registering duplicates.
-     */
-    Optional<SkillOwnershipConversion> findPendingByNamespaceAndRemovedUser(
-            Long namespaceId, String removedUserId);
-
-    /**
      * Registers every responsibility the removed user held in the namespace as one item of the
      * given event, with a set-based insert and the revision seen at removal (REQ-DEP-08). Returns
      * how many items were created; a repeated call for the same event creates nothing.
@@ -41,7 +34,8 @@ public interface SkillOwnershipConversionRepository {
     /** Unfinished events of one namespace, newest first. */
     Page<SkillOwnershipConversion> findUnfinishedByNamespace(Long namespaceId, Pageable pageable);
 
-    long countPendingItems(Long conversionId);
+    /** Items that still need work, including failures that remain retryable. */
+    long countUnfinishedItems(Long conversionId);
 
     /** Writes back one item's new status. */
     SkillOwnershipConversionItem saveItem(SkillOwnershipConversionItem item);

@@ -39,14 +39,6 @@ public class JpaSkillOwnershipConversionRepositoryAdapter implements SkillOwners
     }
 
     @Override
-    public Optional<SkillOwnershipConversion> findPendingByNamespaceAndRemovedUser(
-            Long namespaceId, String removedUserId
-    ) {
-        return events.findPendingByNamespaceAndRemovedUser(
-                namespaceId, removedUserId, Pageable.ofSize(1)).stream().findFirst();
-    }
-
-    @Override
     public int registerItems(Long conversionId, Long namespaceId, String removedUserId) {
         return events.insertOwnedItems(conversionId, namespaceId, removedUserId)
                 + events.insertMaintainerItems(conversionId, namespaceId, removedUserId);
@@ -79,8 +71,8 @@ public class JpaSkillOwnershipConversionRepositoryAdapter implements SkillOwners
     }
 
     @Override
-    public long countPendingItems(Long conversionId) {
-        return items.countByConversionIdAndStatus(conversionId, SkillConversionItemStatus.PENDING);
+    public long countUnfinishedItems(Long conversionId) {
+        return items.countUnfinishedByConversionId(conversionId);
     }
 
     @Override

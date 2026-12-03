@@ -32,11 +32,11 @@ public interface SkillHandoverRequestJpaRepository extends JpaRepository<SkillHa
 
     Page<SkillHandoverRequest> findByInitiatedBy(String initiatedBy, Pageable pageable);
 
-    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and r.namespaceId = :namespaceId and (r.toUserId = :userId or r.initiatedBy = :userId)")
+    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and r.namespaceId = :namespaceId and (r.toUserId = :userId or r.initiatedBy = :userId or r.fromOwnerId = :userId or r.fromMaintainerId = :userId)")
     List<SkillHandoverRequest> findPendingByNamespaceAndUserInvolved(@Param("namespaceId") Long namespaceId,
                                                                      @Param("userId") String userId);
 
-    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and (r.toUserId = :userId or r.initiatedBy = :userId)")
+    @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and (r.toUserId = :userId or r.initiatedBy = :userId or r.fromOwnerId = :userId or r.fromMaintainerId = :userId)")
     List<SkillHandoverRequest> findPendingByUserInvolved(@Param("userId") String userId);
 
     @Query("select r from SkillHandoverRequest r where r.status = com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus.PENDING and r.expiresAt <= :now order by r.expiresAt asc")

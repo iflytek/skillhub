@@ -25,6 +25,7 @@ import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.infra.jpa.AuditLogJpaRepository;
 import com.iflytek.skillhub.infra.jpa.JpaSkillHandoverRequestRepositoryAdapter;
 import com.iflytek.skillhub.infra.jpa.JpaSkillRepositoryAdapter;
+import com.iflytek.skillhub.infra.jpa.JdbcNamespaceEffectiveMemberRepository;
 import com.iflytek.skillhub.infra.jpa.NamespaceJpaRepository;
 import com.iflytek.skillhub.infra.jpa.NamespaceMemberJpaRepository;
 import com.iflytek.skillhub.infra.jpa.SkillHandoverRequestJpaRepository;
@@ -75,6 +76,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @Import({SkillHandoverService.class, SkillResponsibilityResolver.class, SkillOwnerAccessPolicy.class,
         JpaSkillHandoverRequestRepositoryAdapter.class, JpaSkillRepositoryAdapter.class,
+        JdbcNamespaceEffectiveMemberRepository.class,
         AuditLogService.class, com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
         com.iflytek.skillhub.infra.jpa.JpaSkillOwnershipConversionRepositoryAdapter.class,
         com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff.class,
@@ -428,6 +430,34 @@ class SkillHandoverConcurrencyPostgresTest {
             assertThat(skill.getMaintainerId()).isNull();
             assertThat(skill.getOwnerId()).isEqualTo(fixture.ownerId());
         }
+    }
+
+    @Test
+    void involvedUserQueriesFindPendingRequestsByRecordedOwnerAndMaintainer() {
+        Fixture base = fixtureWithoutRequest("pending-involved");
+        String involvedId = "ho-involved-" + UUID.randomUUID();
+
+        List<Long> requestIds = inTransaction(() -> {
+            Skill second = skills.saveAndFlush(new Skill(
+                    base.namespaceId(), "second-involved", base.ownerId(), SkillVisibility.PRIVATE));
+            Instant now = Instant.now();
+            SkillHandoverRequest ownerRequest = requests.saveAndFlush(SkillHandoverRequest.start(
+                    base.skillId(), base.namespaceId(), SkillHandoverKind.VOLUNTARY,
+                    SkillOwnershipType.USER, involvedId, null, 0, base.recipientId(),
+                    base.ownerId(), "owner involvement", now, now.plusSeconds(3600)));
+            SkillHandoverRequest maintainerRequest = requests.saveAndFlush(SkillHandoverRequest.start(
+                    second.getId(), base.namespaceId(), SkillHandoverKind.RECOVERY,
+                    SkillOwnershipType.NAMESPACE, null, involvedId, 0, base.recipientId(),
+                    base.ownerId(), "maintainer involvement", now, now.plusSeconds(3600)));
+            return List.of(ownerRequest.getId(), maintainerRequest.getId());
+        });
+
+        assertThat(requests.findPendingByUserInvolved(involvedId))
+                .extracting(SkillHandoverRequest::getId)
+                .containsExactlyInAnyOrderElementsOf(requestIds);
+        assertThat(requests.findPendingByNamespaceAndUserInvolved(base.namespaceId(), involvedId))
+                .extracting(SkillHandoverRequest::getId)
+                .containsExactlyInAnyOrderElementsOf(requestIds);
     }
 
     private Void accept(Fixture fixture, CountDownLatch start, AtomicInteger succeeded, AtomicInteger conflicted) throws Exception {

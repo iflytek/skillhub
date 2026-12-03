@@ -11,6 +11,8 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.ScimListResponse;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.dto.ScimUserResource;
@@ -134,7 +136,7 @@ public class DirectoryScimAppService {
         OrganizationMembershipStatus previousStatus =
                 membership == null ? null : membership.getStatus();
         List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
-                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                ? namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId())
                 : List.of();
         Instant now = transitionNow();
         if (membership == null) {
@@ -178,7 +180,7 @@ public class DirectoryScimAppService {
         }
         OrganizationMembershipStatus previousStatus = membership.getStatus();
         List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
-                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                ? namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId())
                 : List.of();
         Instant now = transitionNow();
         membership.updateDirectoryProfile(
@@ -250,7 +252,7 @@ public class DirectoryScimAppService {
         Instant now = transitionNow();
         OrganizationMembershipStatus previousStatus = membership.getStatus();
         List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
-                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                ? namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId())
                 : List.of();
         membership.updateDirectoryProfile(userName, displayName, email, department, employeeNumber, now);
         membership.applyDirectoryActive(active, now);
@@ -277,7 +279,7 @@ public class DirectoryScimAppService {
         }
         OrganizationMembershipStatus previousStatus = membership.getStatus();
         List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
-                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                ? namespaceMembers.lockUserThenFindEffectiveSourceGrantedNamespaceIds(membership.getUserId())
                 : List.of();
         membership.deprovision(transitionNow());
         OrganizationMembership saved = memberships.save(membership);
@@ -321,7 +323,7 @@ public class DirectoryScimAppService {
     private DirectoryConnection lockWriteConnection(String organizationId, String connectionId) {
         try {
             return connections.lockActiveScimConnection(organizationId, connectionId);
-        } catch (RuntimeException failure) {
+        } catch (DomainConflictException | DomainNotFoundException failure) {
             throw new ScimProtocolException(HttpStatus.FORBIDDEN, "Directory connection is unavailable");
         }
     }

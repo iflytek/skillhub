@@ -9,6 +9,7 @@ import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillOwnershipType;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
+import com.iflytek.skillhub.domain.skill.conversion.SkillConversionEventStatus;
 import com.iflytek.skillhub.domain.skill.conversion.SkillConversionItemStatus;
 import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -128,6 +129,8 @@ class SkillOwnershipConversionPostgresTest {
 
         assertThat(items.findByConversionIdOrderByIdAsc(eventId))
                 .allSatisfy(item -> assertThat(item.getStatus()).isEqualTo(SkillConversionItemStatus.DONE));
+        assertThat(events.findById(eventId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionEventStatus.COMPLETED);
     }
 
     @Test
@@ -183,6 +186,32 @@ class SkillOwnershipConversionPostgresTest {
         Skill converted = reload(fixture.ownedSkillId());
         assertThat(converted.isNamespaceOwned()).isTrue();
         assertThat(conversions.isRestricted(converted, fixture.leaverId())).isFalse();
+    }
+
+    @Test
+    void rejoiningAndLosingAccessAgainRegistersANewEventEvenWhileTheFirstIsPending() {
+        Fixture fixture = fixture("repeat-access-loss");
+
+        Long firstEventId = inTransaction(() -> conversions.registerRemoval(
+                fixture.namespaceId(), fixture.leaverId(), fixture.adminId(), "ACCOUNT_INACTIVE"));
+        inTransaction(() -> {
+            members.deleteByNamespaceIdAndUserId(fixture.namespaceId(), fixture.leaverId());
+            members.flush();
+            return members.saveAndFlush(
+                    new NamespaceMember(fixture.namespaceId(), fixture.leaverId(), NamespaceRole.MEMBER));
+        });
+        Long secondEventId = inTransaction(() -> conversions.registerRemoval(
+                fixture.namespaceId(), fixture.leaverId(), fixture.adminId(), "MEMBER_REMOVED"));
+
+        assertThat(secondEventId).isNotEqualTo(firstEventId);
+        assertThat(events.findById(firstEventId).orElseThrow().getStatus())
+                .isEqualTo(SkillConversionEventStatus.PENDING);
+        assertThat(items.findByConversionIdOrderByIdAsc(firstEventId))
+                .extracting(item -> item.getSkillId() + ":" + item.getResponsibility())
+                .containsExactlyInAnyOrderElementsOf(
+                        items.findByConversionIdOrderByIdAsc(secondEventId).stream()
+                                .map(item -> item.getSkillId() + ":" + item.getResponsibility())
+                                .toList());
     }
 
     @Test

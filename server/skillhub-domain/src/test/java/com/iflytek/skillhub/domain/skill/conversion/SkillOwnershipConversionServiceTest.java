@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -84,20 +85,21 @@ class SkillOwnershipConversionServiceTest {
     }
 
     @Test
-    void overlappingRemovalReusesPendingEventInsteadOfRegisteringAnother() {
-        SkillOwnershipConversion pending =
-                new SkillOwnershipConversion(3L, "leaver", "first-admin", "ACCOUNT_INACTIVE");
-        setId(pending, 12L);
-        when(repository.findPendingByNamespaceAndRemovedUser(3L, "leaver"))
-                .thenReturn(Optional.of(pending));
+    void everyAccessLossRegistersItsOwnEventWithTheCurrentOperatorAndReason() {
+        service.registerRemoval(3L, "leaver", "first-admin", "ACCOUNT_INACTIVE");
+        service.registerRemoval(3L, "leaver", "second-admin", "MEMBER_REMOVED");
 
-        Long eventId = service.registerRemoval(3L, "leaver", "second-admin", "MEMBER_REMOVED");
-
-        assertEquals(12L, eventId);
-        verify(repository).registerItems(12L, 3L, "leaver");
-        verify(repository, never()).save(any(SkillOwnershipConversion.class));
-        verify(auditLogService, never()).record(
-                any(), any(), any(), any(), any(), any(), any(), any());
+        ArgumentCaptor<SkillOwnershipConversion> events =
+                ArgumentCaptor.forClass(SkillOwnershipConversion.class);
+        verify(repository, times(2)).save(events.capture());
+        assertEquals(List.of("first-admin", "second-admin"),
+                events.getAllValues().stream().map(SkillOwnershipConversion::getOperatorId).toList());
+        assertEquals(List.of("ACCOUNT_INACTIVE", "MEMBER_REMOVED"),
+                events.getAllValues().stream().map(SkillOwnershipConversion::getReason).toList());
+        verify(repository, times(2)).registerItems(11L, 3L, "leaver");
+        verify(auditLogService, times(2)).record(
+                any(), eq("SKILL_OWNERSHIP_CONVERSION_REGISTERED"),
+                eq("SKILL_OWNERSHIP_CONVERSION"), eq(11L), any(), any(), any(), any());
     }
 
     @Test
