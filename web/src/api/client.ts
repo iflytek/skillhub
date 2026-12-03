@@ -1514,6 +1514,107 @@ export const organizationDirectoryConnectionApi = {
   },
 }
 
+type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
+export type FeishuDirectorySource = components['schemas']['FeishuDirectorySource']
+export type FeishuDirectoryRun = components['schemas']['FeishuDirectoryRun']
+type FeishuDirectorySourceRequest = components['schemas']['FeishuDirectorySourceRequest']
+
+function directoryReconciliationPath(organizationId: string, connectionId?: string): string {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-reconciliation`
+  return connectionId ? `${base}/${encodeURIComponent(connectionId)}` : base
+}
+
+export const organizationDirectoryReconciliationApi = {
+  list(organizationId: string) {
+    return fetchJson<FeishuDirectoryIndex>(directoryReconciliationPath(organizationId))
+  },
+  create(organizationId: string, groupId: string) {
+    return postConnection<FeishuDirectorySource>(directoryReconciliationPath(organizationId), {
+      groupId,
+    } satisfies FeishuDirectorySourceRequest)
+  },
+  changeSource(organizationId: string, connectionId: string, action: 'test' | 'activate' | 'suspend') {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/${action}`)
+  },
+  runs(organizationId: string, connectionId: string) {
+    return fetchJson<FeishuDirectoryRun[]>(`${directoryReconciliationPath(organizationId, connectionId)}/runs`)
+  },
+  preview(organizationId: string, connectionId: string) {
+    return postConnection<FeishuDirectoryRun>(`${directoryReconciliationPath(organizationId, connectionId)}/preview`)
+  },
+  apply(organizationId: string, connectionId: string, runId: string) {
+    return postConnection<FeishuDirectoryRun>(
+      `${directoryReconciliationPath(organizationId, connectionId)}/runs/${encodeURIComponent(runId)}/apply`,
+    )
+  },
+}
+
+export type EntitlementIndex = components['schemas']['EntitlementIndex']
+export type EntitlementMapping = components['schemas']['EntitlementMapping']
+export type EntitlementRun = components['schemas']['EntitlementRun']
+type EntitlementMappingRequest = components['schemas']['EntitlementMappingRequest']
+type EntitlementMappingUpdateRequest = components['schemas']['EntitlementMappingUpdateRequest']
+
+function namespaceEntitlementsPath(organizationId: string, suffix = ''): string {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/namespace-entitlements${suffix}`
+}
+
+export const organizationNamespaceEntitlementApi = {
+  list(organizationId: string) {
+    return fetchJson<EntitlementIndex>(namespaceEntitlementsPath(organizationId))
+  },
+  create(organizationId: string, request: EntitlementMappingRequest) {
+    return postConnection<EntitlementMapping>(namespaceEntitlementsPath(organizationId), request)
+  },
+  async update(organizationId: string, mappingId: string, request: EntitlementMappingUpdateRequest) {
+    return fetchJson<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}`),
+      {
+        method: 'PUT',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(request),
+      },
+    )
+  },
+  suspend(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/suspend`),
+    )
+  },
+  async archive(organizationId: string, mappingId: string) {
+    return fetchJson<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}`),
+      {
+        method: 'DELETE',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+  resume(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/resume`),
+    )
+  },
+  preview(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementRun>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/preview`),
+    )
+  },
+  apply(organizationId: string, mappingId: string, runId: string) {
+    return postConnection<EntitlementRun>(
+      namespaceEntitlementsPath(
+        organizationId,
+        `/${encodeURIComponent(mappingId)}/runs/${encodeURIComponent(runId)}/apply`,
+      ),
+    )
+  },
+  history(organizationId: string, mappingId: string) {
+    return fetchJson<EntitlementRun[]>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/runs`),
+    )
+  },
+}
+
 export const namespaceApi = {
   async invitationHistory(slug: string, page = 0, size = 10): Promise<NamespaceInvitationHistoryPage> {
     const params = new URLSearchParams({ page: String(page), size: String(size) })

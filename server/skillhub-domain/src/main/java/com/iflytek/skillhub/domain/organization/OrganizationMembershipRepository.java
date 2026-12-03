@@ -13,6 +13,11 @@ public interface OrganizationMembershipRepository {
             String membershipId
     );
 
+    List<OrganizationMembership> findByOrganizationIdAndIdIn(
+            String organizationId,
+            List<String> membershipIds
+    );
+
     Optional<OrganizationMembership> findCurrentByOrganizationIdAndUserId(
             String organizationId,
             String userId

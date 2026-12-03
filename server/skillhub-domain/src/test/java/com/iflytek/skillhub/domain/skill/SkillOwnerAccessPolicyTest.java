@@ -11,7 +11,8 @@ import static org.mockito.Mockito.*;
 class SkillOwnerAccessPolicyTest {
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final NamespaceMemberRepository members = mock(NamespaceMemberRepository.class);
-    private final SkillOwnerAccessPolicy policy = new SkillOwnerAccessPolicy(namespaces, members);
+    private final SkillOwnerAccessPolicy policy =
+            new SkillOwnerAccessPolicy(namespaces, NamespaceAccessTestSupport.manual(members));
     private final Skill skill = new Skill(1L, "owned", "owner", SkillVisibility.PRIVATE);
 
     @Test

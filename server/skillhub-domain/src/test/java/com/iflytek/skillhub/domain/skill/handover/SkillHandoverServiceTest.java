@@ -1,7 +1,10 @@
 package com.iflytek.skillhub.domain.skill.handover;
 
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.namespace.EffectiveNamespaceMember;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessGrantRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
@@ -49,6 +52,8 @@ class SkillHandoverServiceTest {
     private SkillHandoverRequestRepository requestRepository;
     private NamespaceRepository namespaceRepository;
     private NamespaceMemberRepository memberRepository;
+    private NamespaceAccessGrantRepository grants;
+    private NamespaceAccessService namespaceAccessService;
     private UserAccountRepository userAccountRepository;
     private SkillResponsibilityResolver responsibilityResolver;
     private AuditLogService auditLogService;
@@ -65,6 +70,8 @@ class SkillHandoverServiceTest {
         requestRepository = mock(SkillHandoverRequestRepository.class);
         namespaceRepository = mock(NamespaceRepository.class);
         memberRepository = mock(NamespaceMemberRepository.class);
+        grants = mock(NamespaceAccessGrantRepository.class);
+        namespaceAccessService = new NamespaceAccessService(memberRepository, grants);
         userAccountRepository = mock(UserAccountRepository.class);
         responsibilityResolver = mock(SkillResponsibilityResolver.class);
         auditLogService = mock(AuditLogService.class);
@@ -72,7 +79,7 @@ class SkillHandoverServiceTest {
         autoPublicationHandoff = mock(ReviewAutoPublicationHandoff.class);
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
         service = new SkillHandoverService(skillRepository, requestRepository, namespaceRepository,
-                memberRepository, userAccountRepository, responsibilityResolver,
+                namespaceAccessService, userAccountRepository, responsibilityResolver,
                 auditLogService, eventPublisher, autoPublicationHandoff, clock);
 
         skill = new Skill(NAMESPACE_ID, "demo", OWNER, SkillVisibility.PUBLIC);
@@ -137,6 +144,28 @@ class SkillHandoverServiceTest {
         assertTrue(ownedByNamespace.isNamespaceOwned());
         assertEquals(OWNER, ownedByNamespace.getMaintainerId());
         assertEquals(2, ownedByNamespace.getOwnershipRevision());
+    }
+
+    @Test
+    void governanceStartAllowsAnAdminWhoOnlyHasAnActiveDirectoryGrant() {
+        Skill ownedByNamespace = Skill.namespaceOwned(NAMESPACE_ID, "demo", SkillVisibility.PUBLIC);
+        setId(ownedByNamespace, SKILL_ID);
+        ownedByNamespace.assignMaintainer("maintainer-1");
+        when(skillRepository.findById(SKILL_ID)).thenReturn(Optional.of(ownedByNamespace));
+        when(skillRepository.findLockedById(SKILL_ID)).thenReturn(Optional.of(ownedByNamespace));
+        when(responsibilityResolver.responsibleUser(ownedByNamespace)).thenReturn(Optional.of("maintainer-1"));
+        when(responsibilityResolver.isResponsible(ownedByNamespace, "member-admin")).thenReturn(false);
+        when(userAccountRepository.findById("maintainer-1")).thenReturn(Optional.of(user("maintainer-1")));
+        when(userAccountRepository.findById("member-admin")).thenReturn(Optional.of(user("member-admin")));
+        // No manual membership row: only an active source-owned grant makes this user an ADMIN.
+        when(grants.findActiveRoleGrant(NAMESPACE_ID, "member-admin"))
+                .thenReturn(Optional.of(NamespaceRole.ADMIN));
+
+        SkillHandoverRequest request = service.start(SKILL_ID, SkillHandoverKind.GOVERNANCE,
+                "member-admin", "member-admin", "directory admin takes over");
+
+        assertEquals(SkillHandoverStatus.ACCEPTED, request.getStatus());
+        assertEquals("member-admin", ownedByNamespace.getMaintainerId());
     }
 
     @Test
@@ -272,32 +301,30 @@ class SkillHandoverServiceTest {
     @Test
     void recipientsExcludeTheResponsibleUserAndCarryProfileData() {
         when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-        when(memberRepository.searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
-        when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
-                .thenReturn(List.of(user(RECIPIENT)));
+        when(grants.searchMembers(NAMESPACE_ID, OWNER, "   ", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(new EffectiveNamespaceMember(
+                        RECIPIENT, "Recipient Name", null, NamespaceRole.MEMBER))));
 
         Page<SkillHandoverRecipient> page = service.searchRecipients(
                 SKILL_ID, OWNER, "   ", PageRequest.of(0, 20));
 
         assertEquals(1, page.getTotalElements());
         assertEquals(RECIPIENT, page.getContent().get(0).userId());
-        assertEquals(RECIPIENT, page.getContent().get(0).displayName());
+        assertEquals("Recipient Name", page.getContent().get(0).displayName());
         assertEquals(NamespaceRole.MEMBER, page.getContent().get(0).role());
-        verify(memberRepository).searchEligibleMembers(NAMESPACE_ID, OWNER, PageRequest.of(0, 20));
+        verify(grants).searchMembers(NAMESPACE_ID, OWNER, "   ", PageRequest.of(0, 20));
     }
 
     @Test
     void recipientsAreSearchableByTrimmedKeyword() {
         when(namespaceRepository.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-        when(memberRepository.searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(member(RECIPIENT, NamespaceRole.MEMBER))));
-        when(userAccountRepository.findByIdIn(List.of(RECIPIENT)))
-                .thenReturn(List.of(user(RECIPIENT)));
+        when(grants.searchMembers(NAMESPACE_ID, OWNER, "  rec  ", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(new EffectiveNamespaceMember(
+                        RECIPIENT, "Recipient Name", null, NamespaceRole.MEMBER))));
 
         service.searchRecipients(SKILL_ID, OWNER, "  rec  ", PageRequest.of(0, 20));
 
-        verify(memberRepository).searchEligibleMembersByKeyword(NAMESPACE_ID, "rec", OWNER, PageRequest.of(0, 20));
+        verify(grants).searchMembers(NAMESPACE_ID, OWNER, "  rec  ", PageRequest.of(0, 20));
     }
 
     @Test

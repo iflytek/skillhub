@@ -76,6 +76,11 @@
 - **WHEN** the self-link rollout is disabled or the current member has no usable local password or active organization OIDC connection
 - **THEN** the organization list omits the self-link action. Existing organization sign-in continues to follow its own rollout.
 
+#### Scenario: The member returns after binding
+
+- **WHEN** a member views the organization list with a persisted active OIDC binding
+- **THEN** the organization shows a linked status after navigation and reload. The action for binding another account is shown only if another eligible connection is available, and already-linked connections are omitted from its choices.
+
 #### Scenario: Employee confirms a valid first link
 
 - **WHEN** 同一员工完成两项认证并从发起会话确认，且组织、成员、连接和生效版本保持有效

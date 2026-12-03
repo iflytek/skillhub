@@ -1,7 +1,7 @@
 package com.iflytek.skillhub.service.notificationemail;
 
 import com.iflytek.skillhub.auth.rbac.RbacService;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -24,18 +24,19 @@ public class NotificationEmailSuiteReviewEligibility {
     private final SkillSuiteRepository suites;
     private final SkillSuiteVersionRepository versions;
     private final NamespaceRepository namespaces;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final RbacService rbac;
     private final ReviewPermissionChecker permissions;
 
     public NotificationEmailSuiteReviewEligibility(ReviewTaskRepository reviews, SkillSuiteRepository suites,
-            SkillSuiteVersionRepository versions, NamespaceRepository namespaces, NamespaceMemberRepository members,
+            SkillSuiteVersionRepository versions, NamespaceRepository namespaces,
+            NamespaceAccessService namespaceAccess,
             RbacService rbac, ReviewPermissionChecker permissions) {
         this.reviews = reviews;
         this.suites = suites;
         this.versions = versions;
         this.namespaces = namespaces;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.rbac = rbac;
         this.permissions = permissions;
     }
@@ -65,8 +66,8 @@ public class NotificationEmailSuiteReviewEligibility {
         if (namespace == null || namespace.getStatus() != NamespaceStatus.ACTIVE) {
             return false;
         }
-        Map<Long, NamespaceRole> roles = members.findByNamespaceIdAndUserId(namespace.getId(), userId)
-                .map(member -> Map.of(namespace.getId(), member.getRole()))
+        Map<Long, NamespaceRole> roles = namespaceAccess.findRole(namespace.getId(), userId)
+                .map(role -> Map.of(namespace.getId(), role))
                 .orElse(Map.of());
         return permissions.canReview(task, userId, namespace.getType(), roles, rbac.getUserRoleCodes(userId));
     }
@@ -97,8 +98,8 @@ public class NotificationEmailSuiteReviewEligibility {
             return false;
         }
         // Result notifications belong to the submitter's own progress, not the reviewer queue.
-        Map<Long, NamespaceRole> roles = members.findByNamespaceIdAndUserId(namespace.getId(), userId)
-                .map(member -> Map.of(namespace.getId(), member.getRole()))
+        Map<Long, NamespaceRole> roles = namespaceAccess.findRole(namespace.getId(), userId)
+                .map(role -> Map.of(namespace.getId(), role))
                 .orElse(Map.of());
         return permissions.canReadReview(task, userId, namespace.getType(), roles, rbac.getUserRoleCodes(userId));
     }

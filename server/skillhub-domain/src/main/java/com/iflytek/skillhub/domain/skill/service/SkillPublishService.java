@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.event.ReviewSubmittedEvent;
 import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -134,7 +135,7 @@ public class SkillPublishService {
     ) {}
 
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillFileRepository skillFileRepository;
@@ -154,7 +155,7 @@ public class SkillPublishService {
             SkillOwnerAccessPolicy ownerAccess,
             org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction,
             NamespaceRepository namespaceRepository,
-            NamespaceMemberRepository namespaceMemberRepository,
+            NamespaceAccessService namespaceAccessService,
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             SkillFileRepository skillFileRepository,
@@ -171,7 +172,7 @@ public class SkillPublishService {
         this.ownerAccess = ownerAccess;
         this.conversionRestriction = conversionRestriction;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
@@ -233,8 +234,7 @@ public class SkillPublishService {
         // 2. Check membership
         boolean isSuperAdmin = platformRoles.contains("SUPER_ADMIN");
         if (!isSuperAdmin) {
-            var member = namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId);
-            if (member.isEmpty()) {
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
                 errors.add("Publisher is not a member of namespace: " + namespaceSlug);
             }
         }
@@ -651,8 +651,10 @@ public class SkillPublishService {
 
         // 2. Check publisher is member unless SUPER_ADMIN short-circuits permission checks
         if (!isSuperAdmin && !bypassMembershipCheck) {
-            namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId)
-                    .orElseThrow(() -> new DomainBadRequestException("error.skill.publish.publisher.notMember", namespaceSlug));
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
+                throw new DomainBadRequestException(
+                        "error.skill.publish.publisher.notMember", namespaceSlug);
+            }
         }
 
         // 3. Validate package

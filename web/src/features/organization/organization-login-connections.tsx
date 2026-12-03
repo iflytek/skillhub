@@ -164,9 +164,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const activeControls = suspend ?? resume
 
   return (
-    <Card className="divide-y divide-border/60">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-        <h2 ref={heading} tabIndex={-1} className="text-base font-semibold">{t('organizationConnections.title')}</h2>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
+        </div>
         {canOpen && canManage ? (
           <Button aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create' }, event.currentTarget)}>
             <Plus className="size-4" aria-hidden="true" />
@@ -174,95 +177,104 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           </Button>
         ) : null}
       </div>
-      {management.error && (canManage || canWriteSecret) ? (
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-          <p role="alert" className="text-sm text-destructive">{t('organizationConnections.managementUnavailable')}</p>
-          <Button size="sm" variant="outline" onClick={() => void management.refetch()}>{t('organizations.retry')}</Button>
-        </div>
-      ) : null}
-      {list.isPending ? <p role="status" className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('organizations.loading')}</p> : null}
-      {list.error ? (
-        <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-          <p role="alert" className="break-words text-sm text-destructive">{list.error.message}</p>
-          <Button size="sm" variant="outline" onClick={() => void list.refetch()}>{t('organizations.retry')}</Button>
-        </div>
-      ) : null}
-      {!list.isPending && !list.error && !items.length ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('organizationConnections.empty')}</p>
-      ) : null}
-      {items.length ? (
-        <ul className="divide-y divide-border/60">
-          {items.map((item) => (
-            <li key={item.id} className="space-y-4 px-4 py-3.5 sm:px-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <h3 className="break-words text-sm font-medium">{item.displayName || t('organizationConnections.unnamed')}</h3>
-                  {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
-                </div>
-                {canOpen && item.id ? (
-                  <Button size="sm" variant="outline" aria-expanded={item.id === selected}
-                    onClick={() => { probe.reset(); setSelected(item.id === selected ? undefined : item.id) }}>
-                    {t(item.id === selected ? 'organizationConnections.hideDetails' : 'organizationConnections.details')}
-                  </Button>
-                ) : null}
-              </div>
-              {canOpen && !!selected && item.id === selected ? (
-                <div className="space-y-4 rounded-lg border border-border/70 bg-muted/30 p-4">
-                  {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-                  {detail.error ? (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <p role="alert" className="break-words text-sm text-destructive">{detail.error.message}</p>
-                      <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
-                    </div>
+      <Card className="divide-y divide-border/60">
+        {management.error && (canManage || canWriteSecret) ? (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+            <p role="alert" className="text-sm text-destructive">{t('organizationConnections.managementUnavailable')}</p>
+            <Button size="sm" variant="outline" onClick={() => void management.refetch()}>{t('organizations.retry')}</Button>
+          </div>
+        ) : null}
+        {list.isPending ? <p role="status" className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('organizations.loading')}</p> : null}
+        {list.error ? (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+            <p role="alert" className="break-words text-sm text-destructive">{list.error.message}</p>
+            <Button size="sm" variant="outline" onClick={() => void list.refetch()}>{t('organizations.retry')}</Button>
+          </div>
+        ) : null}
+        {!list.isPending && !list.error && !items.length ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('organizationConnections.empty')}</p>
+        ) : null}
+        {items.length ? (
+          <ul className="divide-y divide-border/60">
+            {items.map((item) => (
+              <li key={item.id} className="space-y-4 px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="break-words text-sm font-medium">{item.displayName || t('organizationConnections.unnamed')}</h3>
+                    {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
+                  </div>
+                  {canOpen && item.id ? (
+                    <Button size="sm" variant="outline" aria-expanded={item.id === selected}
+                      onClick={() => { probe.reset(); setSelected(item.id === selected ? undefined : item.id) }}>
+                      {t(item.id === selected ? 'organizationConnections.hideDetails' : 'organizationConnections.details')}
+                    </Button>
                   ) : null}
-                  {connection && (draft || active) ? (
-                    <>
-                      <div className="flex justify-end">
-                        <Button size="sm" variant="ghost" disabled={detail.isFetching || probe.isPending}
-                          onClick={() => void detail.refetch()}>
-                          <RefreshCw className="size-3.5" aria-hidden="true" />
-                          {t('organizationConnections.refresh')}
-                        </Button>
+                </div>
+                {canOpen && !!selected && item.id === selected ? (
+                  <div className="space-y-4 rounded-lg border border-border/70 bg-muted/30 p-4">
+                    {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
+                    {detail.error ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p role="alert" className="break-words text-sm text-destructive">{detail.error.message}</p>
+                        <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
-                      <div className={active && draft && !activeIsLatest ? 'grid gap-3 xl:grid-cols-2' : undefined}>
-                        {active ? (
-                          <ConnectionRevisionDetails
-                            heading={t(connection.status === 'ACTIVE' ? 'organizationConnections.activeRevision' : 'organizationConnections.previousRevision', { revision: active.revision })}
-                            revision={active}
-                            probe={activeIsLatest ? latestProbe : undefined}
-                            controls={activeIsLatest && latestControls ? <>{latestControls}{activeControls}</> : activeControls}
-                          />
-                        ) : null}
-                        {draft && !activeIsLatest ? (
-                          <ConnectionRevisionDetails
-                            heading={t('organizationConnections.draftRevision', { revision: draft.revision })}
-                            revision={draft}
-                            probe={latestProbe}
-                            controls={latestControls}
-                          />
-                        ) : null}
+                    ) : null}
+                    {detail.isSuccess && !draft && !active ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p role="status" className="text-sm text-muted-foreground">{t('organizationConnections.revisionUnavailable')}</p>
+                        <Button size="sm" variant="outline" disabled={detail.isFetching}
+                          onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
-                      {canManage && connection.status !== 'DISABLED' ? (
-                        <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
-                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" aria-haspopup="dialog" disabled={probe.isPending}
-                            onClick={(event) => openConfirmation({ kind: 'disable', connectionId: selected, name: connectionName }, event.currentTarget)}>
-                            {t('organizationConnections.action.disable')}
+                    ) : null}
+                    {connection && (draft || active) ? (
+                      <>
+                        <div className="flex justify-end">
+                          <Button size="sm" variant="ghost" disabled={detail.isFetching || probe.isPending}
+                            onClick={() => void detail.refetch()}>
+                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                            {t('organizationConnections.refresh')}
                           </Button>
                         </div>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {totalPages > 1 ? (
-        <div className="px-4 py-3 sm:px-5">
-          <Pagination page={page} totalPages={totalPages} onPageChange={(next) => { setSelected(undefined); setPage(next) }} />
-        </div>
-      ) : null}
+                        <div className={active && draft && !activeIsLatest ? 'grid gap-3 xl:grid-cols-2' : undefined}>
+                          {active ? (
+                            <ConnectionRevisionDetails
+                              heading={t(connection.status === 'ACTIVE' ? 'organizationConnections.activeRevision' : 'organizationConnections.previousRevision', { revision: active.revision })}
+                              revision={active}
+                              probe={activeIsLatest ? latestProbe : undefined}
+                              controls={activeIsLatest && latestControls ? <>{latestControls}{activeControls}</> : activeControls}
+                            />
+                          ) : null}
+                          {draft && !activeIsLatest ? (
+                            <ConnectionRevisionDetails
+                              heading={t('organizationConnections.draftRevision', { revision: draft.revision })}
+                              revision={draft}
+                              probe={latestProbe}
+                              controls={latestControls}
+                            />
+                          ) : null}
+                        </div>
+                        {canManage && connection.status !== 'DISABLED' ? (
+                          <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
+                            <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" aria-haspopup="dialog" disabled={probe.isPending}
+                              onClick={(event) => openConfirmation({ kind: 'disable', connectionId: selected, name: connectionName }, event.currentTarget)}>
+                              {t('organizationConnections.action.disable')}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {totalPages > 1 ? (
+          <div className="px-4 py-3 sm:px-5">
+            <Pagination page={page} totalPages={totalPages} onPageChange={(next) => { setSelected(undefined); setPage(next) }} />
+          </div>
+        ) : null}
+      </Card>
       {visibleEditor ? (
         <ConnectionEditorDialog
           organizationId={organizationId}
@@ -299,7 +311,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           }}
         />
       ) : null}
-    </Card>
+    </section>
   )
 }
 

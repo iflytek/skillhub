@@ -21,6 +21,7 @@ import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.notification.domain.NotificationCategory;
 import com.iflytek.skillhub.notification.service.NotificationService;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,7 +67,8 @@ class SubscriberNotificationSinkTest {
     @BeforeEach
     void setUp() {
         SubscriptionRecipientEligibility eligibility = new SubscriptionRecipientEligibility(
-                accountRepository, memberRepository, new SubscriptionMetadataAccessPolicy(new com.iflytek.skillhub.domain.skill.VisibilityChecker(skill -> true)));
+                accountRepository, NamespaceAccessTestSupport.manual(memberRepository),
+                new SubscriptionMetadataAccessPolicy(new com.iflytek.skillhub.domain.skill.VisibilityChecker(skill -> true)));
         listener = new NotificationEventListener(skillRepository, skillVersionRepository, namespaceRepository,
                 recipientResolver, notificationService, subscriptionService, new ObjectMapper(), eligibility);
     }

@@ -30,6 +30,9 @@ class NamespaceServiceTest {
     private NamespaceMemberRepository namespaceMemberRepository;
 
     @Mock
+    private NamespaceAccessService namespaceAccessService;
+
+    @Mock
     private NamespaceAccessPolicy namespaceAccessPolicy;
 
     @Mock
@@ -100,8 +103,8 @@ class NamespaceServiceTest {
         String operatorUserId = "user-1";
         Namespace namespace = new Namespace("slug", "Old Name", "user-1");
         when(namespaceRepository.findById(namespaceId)).thenReturn(Optional.of(namespace));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canMutateSettings(namespace)).thenReturn(true);
         when(namespaceRepository.save(any(Namespace.class))).thenReturn(namespace);
@@ -132,8 +135,8 @@ class NamespaceServiceTest {
         String operatorUserId = "user-2";
         Namespace namespace = new Namespace("slug", "Old Name", "user-1");
         when(namespaceRepository.findById(namespaceId)).thenReturn(Optional.of(namespace));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.MEMBER)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.MEMBER));
 
         assertThrows(DomainForbiddenException.class, () ->
                 namespaceService.updateNamespace(namespaceId, "Name", "Desc", null, operatorUserId));
@@ -146,8 +149,8 @@ class NamespaceServiceTest {
         Namespace namespace = new Namespace("slug", "Old Name", "user-1");
         namespace.setStatus(NamespaceStatus.FROZEN);
         when(namespaceRepository.findById(namespaceId)).thenReturn(Optional.of(namespace));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canMutateSettings(namespace)).thenReturn(false);
 
@@ -181,7 +184,7 @@ class NamespaceServiceTest {
                 namespaceService.updateNamespace(namespaceId, "Name", "Desc", null, operatorUserId));
 
         assertEquals("error.namespace.system.immutable", exception.messageCode());
-        verify(namespaceMemberRepository, never()).findByNamespaceIdAndUserId(namespaceId, operatorUserId);
+        verify(namespaceAccessService, never()).findRole(namespaceId, operatorUserId);
     }
 
     @Test
@@ -208,8 +211,8 @@ class NamespaceServiceTest {
     void assertMember_shouldAllowExistingMember() {
         Long namespaceId = 1L;
         String userId = "user-1";
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, userId, NamespaceRole.MEMBER)));
+        when(namespaceAccessService.findRole(namespaceId, userId))
+                .thenReturn(Optional.of(NamespaceRole.MEMBER));
 
         assertDoesNotThrow(() -> namespaceService.assertMember(namespaceId, userId));
     }
@@ -218,8 +221,7 @@ class NamespaceServiceTest {
     void assertMember_shouldRejectNonMember() {
         Long namespaceId = 1L;
         String userId = "user-404";
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId))
-                .thenReturn(Optional.empty());
+        when(namespaceAccessService.findRole(namespaceId, userId)).thenReturn(Optional.empty());
 
         assertThrows(DomainForbiddenException.class, () ->
                 namespaceService.assertMember(namespaceId, userId));
@@ -233,8 +235,8 @@ class NamespaceServiceTest {
         when(namespaceRepository.findLockedById(namespaceId)).thenReturn(Optional.of(namespace));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canDelete(namespace, NamespaceRole.OWNER)).thenReturn(true);
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(skillRepository.existsByNamespaceId(namespaceId)).thenReturn(false);
         when(reviewTaskRepository.existsByNamespaceId(namespaceId)).thenReturn(false);
         when(promotionRequestRepository.existsByTargetNamespaceId(namespaceId)).thenReturn(false);
@@ -253,8 +255,8 @@ class NamespaceServiceTest {
         when(namespaceRepository.findLockedById(namespaceId)).thenReturn(Optional.of(namespace));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canDelete(namespace, NamespaceRole.ADMIN)).thenReturn(false);
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.ADMIN)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.ADMIN));
 
         DomainForbiddenException exception = assertThrows(DomainForbiddenException.class, () ->
                 namespaceService.deleteNamespace(namespaceId, operatorUserId));
@@ -271,8 +273,8 @@ class NamespaceServiceTest {
         when(namespaceRepository.findLockedById(namespaceId)).thenReturn(Optional.of(namespace));
         when(namespaceAccessPolicy.isImmutable(namespace)).thenReturn(false);
         when(namespaceAccessPolicy.canDelete(namespace, NamespaceRole.OWNER)).thenReturn(true);
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, operatorUserId))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, operatorUserId, NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(namespaceId, operatorUserId))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(skillRepository.existsByNamespaceId(namespaceId)).thenReturn(true);
 
         DomainBadRequestException exception = assertThrows(DomainBadRequestException.class, () ->
@@ -312,8 +314,8 @@ class NamespaceServiceTest {
         setField(namespace, "id", namespaceId);
         when(namespaceRepository.findLockedById(namespaceId)).thenReturn(Optional.of(namespace));
         when(namespaceAccessPolicy.canDelete(namespace, NamespaceRole.OWNER)).thenReturn(true);
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, owner))
-                .thenReturn(Optional.of(new NamespaceMember(namespaceId, owner, NamespaceRole.OWNER)));
+        when(namespaceAccessService.findRole(namespaceId, owner))
+                .thenReturn(Optional.of(NamespaceRole.OWNER));
         when(skillDraftRepository.existsByNamespaceId(namespaceId)).thenReturn(true);
 
         assertFalse(namespaceService.canDelete(namespace, NamespaceRole.OWNER));

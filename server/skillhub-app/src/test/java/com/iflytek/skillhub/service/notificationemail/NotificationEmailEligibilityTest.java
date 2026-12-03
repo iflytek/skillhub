@@ -13,6 +13,7 @@ import com.iflytek.skillhub.domain.user.*;
 import com.iflytek.skillhub.listener.RecipientResolver;
 import com.iflytek.skillhub.notification.domain.NotificationCategory;
 import com.iflytek.skillhub.notification.email.delivery.NotificationEmailItem;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -29,8 +30,11 @@ class NotificationEmailEligibilityTest {
     SkillSubscriptionRepository subscriptions = mock(SkillSubscriptionRepository.class);
     NotificationEmailSuiteReviewEligibility suiteReviews = mock(NotificationEmailSuiteReviewEligibility.class);
     // The actual recipient resolver and metadata policy are used; only authoritative storage facts are mocked.
-    NotificationEmailEligibility eligibility = new NotificationEmailEligibility(skills, namespaces, accounts, members,
-            subscriptions, new SubscriptionMetadataAccessPolicy(new com.iflytek.skillhub.domain.skill.VisibilityChecker(skill -> true)), new RecipientResolver(members, roles), suiteReviews);
+    NamespaceAccessService namespaceAccess = NamespaceAccessTestSupport.manual(members);
+    NotificationEmailEligibility eligibility = new NotificationEmailEligibility(skills, namespaces, accounts,
+            namespaceAccess, subscriptions,
+            new SubscriptionMetadataAccessPolicy(new com.iflytek.skillhub.domain.skill.VisibilityChecker(skill -> true)),
+            new RecipientResolver(namespaceAccess, roles), suiteReviews);
     NotificationEmailItem item(String type) {
         var now = Instant.parse("2026-10-22T00:00:00Z");
         return new NotificationEmailItem(

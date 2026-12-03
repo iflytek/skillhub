@@ -86,6 +86,11 @@ class MySkillAppServiceTest {
         // Owners in these tests are current members unless a test says otherwise.
         var ownerAccess = org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class);
         org.mockito.Mockito.lenient().when(ownerAccess.ownerRetainsAccess(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        var namespaceAccessService = org.mockito.Mockito.mock(
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class);
+        org.mockito.Mockito.lenient()
+                .when(namespaceAccessService.rolesForUser(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Map.of(101L, com.iflytek.skillhub.domain.namespace.NamespaceRole.MEMBER));
         service = new MySkillAppService(ownerAccess, skillRepository,
                 skillVersionRepository,
                 starredSkillQueryRepository,
@@ -93,7 +98,9 @@ class MySkillAppServiceTest {
                 mySkillQueryRepository,
                 hiddenSkillQueryRepository,
                 skillLifecycleProjectionService,
-                namespaceRepository
+                namespaceRepository,
+                namespaceAccessService,
+                null
         );
     }
 
@@ -142,7 +149,8 @@ class MySkillAppServiceTest {
         ReflectionTestUtils.setField(pendingVersion, "createdAt", Instant.parse("2026-03-15T09:30:00Z"));
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findOwnedReadableSkills("user-1", PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findOwnedReadableSkills(
+                        "user-1", Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillIdAndStatus(1L, SkillVersionStatus.PUBLISHED)).willReturn(List.of());
         given(skillVersionRepository.findBySkillId(1L)).willReturn(List.of(pendingVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(new Namespace("team-ai", "Team AI", "user-1")));
@@ -175,7 +183,8 @@ class MySkillAppServiceTest {
         ReflectionTestUtils.setField(namespace, "id", 101L);
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findOwnedReadableSkills("user-1", PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findOwnedReadableSkills(
+                        "user-1", Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillIdAndStatus(2L, SkillVersionStatus.PUBLISHED)).willReturn(List.of(publishedVersion));
         given(skillVersionRepository.findBySkillId(2L)).willReturn(List.of(publishedVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace));
@@ -206,7 +215,8 @@ class MySkillAppServiceTest {
         ReflectionTestUtils.setField(namespace, "id", 101L);
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findOwnedReadableSkills("user-1", PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findOwnedReadableSkills(
+                        "user-1", Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillIdAndStatus(2L, SkillVersionStatus.PUBLISHED)).willReturn(List.of(publishedVersion));
         given(skillVersionRepository.findBySkillId(2L)).willReturn(List.of(publishedVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace));
@@ -225,7 +235,8 @@ class MySkillAppServiceTest {
         SkillVersion pendingVersion = createVersion(1L, 11L, "1.0.0", SkillVersionStatus.PENDING_REVIEW, "2026-03-15T09:30:00Z");
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(pendingSkill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findPendingSkills("user-1", null, null, PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findPendingSkills(
+                        "user-1", null, null, Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillId(1L)).willReturn(List.of(pendingVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace(101L, "team-ai")));
 
@@ -287,7 +298,8 @@ class MySkillAppServiceTest {
         SkillVersion rejectedVersion = createVersion(5L, 55L, "1.1.0", SkillVersionStatus.REJECTED, "2026-03-15T09:30:00Z");
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findOwnedReadableSkills("user-1", PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findOwnedReadableSkills(
+                        "user-1", Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillId(5L)).willReturn(List.of(rejectedVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace(101L, "team-ai")));
 
@@ -306,7 +318,8 @@ class MySkillAppServiceTest {
         SkillVersion publishedVersion = createVersion(6L, 61L, "2.0.0", SkillVersionStatus.PUBLISHED, "2026-03-16T09:30:00Z");
 
         org.mockito.Mockito.doReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 10), 1))
-                .when(mySkillQueryRepository).findOwnedReadableSkills("user-1", PageRequest.of(0, 10));
+                .when(mySkillQueryRepository).findOwnedReadableSkills(
+                        "user-1", Set.of(101L), PageRequest.of(0, 10));
         given(skillVersionRepository.findBySkillIdAndStatus(6L, SkillVersionStatus.PUBLISHED)).willReturn(List.of(publishedVersion));
         given(skillVersionRepository.findBySkillId(6L)).willReturn(List.of(rejectedVersion, publishedVersion));
         given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace(101L, "team-ai")));

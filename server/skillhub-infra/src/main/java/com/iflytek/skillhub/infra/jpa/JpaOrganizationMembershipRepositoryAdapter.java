@@ -32,6 +32,17 @@ public class JpaOrganizationMembershipRepositoryAdapter
     }
 
     @Override
+    public List<OrganizationMembership> findByOrganizationIdAndIdIn(
+            String organizationId,
+            List<String> membershipIds
+    ) {
+        if (membershipIds.isEmpty()) {
+            return List.of();
+        }
+        return delegate.findByOrganizationIdAndIdIn(organizationId, membershipIds);
+    }
+
+    @Override
     public Optional<OrganizationMembership> findCurrentByOrganizationIdAndUserId(
             String organizationId,
             String userId

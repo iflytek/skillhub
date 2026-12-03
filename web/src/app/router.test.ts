@@ -91,6 +91,16 @@ describe('router', () => {
     expect(validate({ oidcLink: ['linked'], error: 'internal details' })).toEqual({ oidcLink: undefined })
   })
 
+  it.each([
+    { section: 'login', view: 'login' },
+    { section: 'directory', view: 'directory' },
+    { section: 'runs', view: 'feishu-history' },
+  ])('preserves legacy organization links to $section', ({ section, view }) => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    expect(validateSearch({ section })).toEqual({ section: 'identity', view })
+  })
+
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string

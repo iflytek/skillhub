@@ -15,6 +15,7 @@ import com.iflytek.skillhub.infra.jpa.*;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.repository.GovernanceQueryRepository;
 import com.iflytek.skillhub.support.PostgresTestImage;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
@@ -91,7 +92,8 @@ class BatchReviewPostgresTest {
                 new AuditLogService(auditLogs, Clock.systemUTC()), mock(RequestIdAccessor.class),
                 mock(com.iflytek.skillhub.domain.suite.SkillSuiteLifecycleService.class),
                 mock(com.iflytek.skillhub.repository.ReviewQueueQueryRepository.class), new ReviewPermissionChecker()));
-        batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,members,
+        batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,
+                NamespaceAccessTestSupport.manual(members),
                 new ReviewPermissionChecker(),rbac,em,new StaticMessageSource(),manager);
     }
     record Fixture(long reviewId, long versionId, long skillId) {}
@@ -164,5 +166,68 @@ class BatchReviewPostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE target_id=? AND action='REVIEW_APPROVE'",Integer.class,fixture.reviewId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_notification WHERE entity_id=? AND entity_type='REVIEW_TASK'",Integer.class,fixture.reviewId())).isEqualTo(1);
         assertThat(batch.process(request(fixture),actor,null,false).items().getFirst().outcome()).isEqualTo("SKIPPED");
+    }
+
+    @Test
+    void roleDowngradeWhileWaitingForSkillLockIsRejectedAfterRefresh() throws Exception {
+        var fixture = fixture();
+        var task = ((ReviewTaskRepository) reviews).findById(fixture.reviewId()).orElseThrow();
+        jdbc.update("""
+                INSERT INTO namespace_member (namespace_id, user_id, role, created_at, updated_at)
+                VALUES (?, ?, 'ADMIN', now(), now())
+                """, task.getNamespaceId(), actor);
+        when(rbac.getUserRoleCodes(actor)).thenReturn(Set.of("USER"));
+
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var holder = executor.submit(() -> new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                jdbc.queryForObject(
+                        "SELECT id FROM skill WHERE id = ? FOR UPDATE", Long.class, fixture.skillId());
+                locked.countDown();
+                try {
+                    assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+            var decision = executor.submit(
+                    () -> batch.process(request(fixture), actor, null, false));
+            awaitDatabaseLockWaiter();
+
+            jdbc.update("""
+                    UPDATE namespace_member SET role = 'MEMBER'
+                     WHERE namespace_id = ? AND user_id = ?
+                    """, task.getNamespaceId(), actor);
+            release.countDown();
+
+            holder.get(10, TimeUnit.SECONDS);
+            var item = decision.get(20, TimeUnit.SECONDS).items().getFirst();
+            assertThat(item.outcome()).isEqualTo("SKIPPED");
+            assertThat(item.reason()).isEqualTo("review.no_permission");
+        }
+
+        assertThat(status("review_task", fixture.reviewId())).isEqualTo("PENDING");
+        assertThat(status("skill_version", fixture.versionId())).isEqualTo("PENDING_REVIEW");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM audit_log WHERE target_id = ? AND action = 'REVIEW_APPROVE'
+                """, Integer.class, fixture.reviewId())).isZero();
+    }
+
+    private void awaitDatabaseLockWaiter() throws InterruptedException {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                     WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(25);
+        }
+        fail("Timed out waiting for PostgreSQL lock contention");
     }
 }
