@@ -11,6 +11,7 @@ import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.skill.conversion.SkillConversionEventStatus;
 import com.iflytek.skillhub.domain.skill.conversion.SkillConversionItemStatus;
+import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionItem;
 import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.infra.jpa.AuditLogJpaRepository;
@@ -146,13 +147,17 @@ class SkillOwnershipConversionPostgresTest {
                 fixture.namespaceId(), fixture.leaverId(), fixture.adminId(), "MEMBER_REMOVED"));
 
         // One item is converted while the other is still pending: the event is not finished yet.
-        assertThat(conversions.convertBatch(1)).isEqualTo(1);
+        // Convert a known item directly so the assertion does not depend on unrelated pending
+        // items left behind by other tests in the shared container.
+        List<SkillOwnershipConversionItem> registered = items.findByConversionIdOrderByIdAsc(eventId);
+        assertThat(registered).hasSize(2);
+        assertThat(conversions.convertItem(registered.get(0).getId())).isTrue();
         assertThat(events.findById(eventId).orElseThrow().getStatus())
                 .isEqualTo(SkillConversionEventStatus.PENDING);
         assertThat(items.countByConversionIdAndStatus(eventId, SkillConversionItemStatus.PENDING))
                 .isEqualTo(1);
 
-        assertThat(conversions.convertBatch(10)).isEqualTo(1);
+        assertThat(conversions.convertItem(registered.get(1).getId())).isTrue();
         assertThat(events.findById(eventId).orElseThrow().getStatus())
                 .isEqualTo(SkillConversionEventStatus.COMPLETED);
     }

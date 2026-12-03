@@ -23,7 +23,7 @@ class NamespaceEntitlementMigrationTest {
     void constrainsMappingsGrantsAndRunsToTheirOwningTenant() {
         var dataSource = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        migrate(dataSource, "136");
+        migrate(dataSource, "137");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('user-a', 'A'), ('user-b', 'B')");
         jdbc.update("""
@@ -40,7 +40,7 @@ class NamespaceEntitlementMigrationTest {
                 VALUES ('team-a', 'Team A', 'TEAM'), ('team-b', 'Team B', 'TEAM')
                 """);
 
-        migrate(dataSource, "137");
+        migrate(dataSource, "138");
 
         jdbc.update("""
                 INSERT INTO organization_namespace_entitlement_mapping
