@@ -101,12 +101,15 @@ public class OrganizationMembershipService {
         if (membership.getStatus() == OrganizationMembershipStatus.SUSPENDED) {
             return membership;
         }
+        List<Long> effectiveNamespaces =
+                namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(membership.getUserId());
         requireNoActiveOwnerRole(organizationId, membership);
         membership.suspend(occurredAt);
         OrganizationMembership saved = membershipRepository.save(membership);
         membershipRepository.flush();
         namespaceMemberService.recordSourceAccessLossForUser(
                 saved.getUserId(),
+                effectiveNamespaces,
                 actorUserId,
                 NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
         );
@@ -140,6 +143,8 @@ public class OrganizationMembershipService {
         if (membership.getStatus() == OrganizationMembershipStatus.DEPROVISIONED) {
             return membership;
         }
+        List<Long> effectiveNamespaces =
+                namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(membership.getUserId());
         requireNoActiveOwnerRole(organizationId, membership);
 
         List<OrganizationRoleBinding> bindings = membership.getUserId() == null
@@ -162,6 +167,7 @@ public class OrganizationMembershipService {
         membershipRepository.flush();
         namespaceMemberService.recordSourceAccessLossForUser(
                 saved.getUserId(),
+                effectiveNamespaces,
                 actorUserId,
                 NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
         );

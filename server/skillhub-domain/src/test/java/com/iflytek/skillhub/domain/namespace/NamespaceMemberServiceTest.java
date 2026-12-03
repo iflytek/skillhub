@@ -242,16 +242,19 @@ class NamespaceMemberServiceTest {
     void accountOrOrganizationLifecycleChecksEverySourceGrantedNamespace() {
         Namespace first = new Namespace("first", "First", "owner");
         Namespace second = new Namespace("second", "Second", "owner");
-        when(namespaceAccessGrants.findActiveGrantedNamespaceIdsForUser("member"))
-                .thenReturn(java.util.List.of(1L, 2L));
         when(namespaceRepository.findLockedById(1L)).thenReturn(Optional.of(first));
         when(namespaceRepository.findLockedById(2L)).thenReturn(Optional.of(second));
         when(namespaceAccessService.isMember(1L, "member")).thenReturn(false);
         when(namespaceAccessService.isMember(2L, "member")).thenReturn(true);
 
         namespaceMemberService.recordSourceAccessLossForUser(
-                "member", "admin", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
+                "member", java.util.List.of(2L, 1L),
+                "admin", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
 
+        var lockOrder = inOrder(userAccountRepository, namespaceRepository);
+        lockOrder.verify(userAccountRepository).findLockedById("member");
+        lockOrder.verify(namespaceRepository).findLockedById(1L);
+        lockOrder.verify(namespaceRepository).findLockedById(2L);
         verify(handoverService).invalidateForMembershipLoss(
                 1L, "member", NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
         verify(conversionService).registerRemoval(

@@ -737,19 +737,28 @@ class NamespaceEntitlementIntegrationTest {
                 fixture.organization(), fixture.bobMembership(), fixture.owner(), Instant.now());
         mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isEmpty());
+                .andExpect(jsonPath(
+                        "$.data[?(@.slug == '" + fixture.namespaceSlug() + "')]").isEmpty());
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM skill_ownership_conversion
                  WHERE namespace_id = ? AND removed_user_id = ?
                    AND reason = 'ORGANIZATION_MEMBERSHIP_INACTIVE'
                 """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
 
+        adminUsers.updateUserStatus(fixture.bob(), "DISABLED", fixture.owner());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM skill_ownership_conversion
+                 WHERE namespace_id = ? AND removed_user_id = ?
+                """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
+
+        adminUsers.updateUserStatus(fixture.bob(), "ACTIVE", fixture.owner());
         organizationMemberships.reactivate(
                 fixture.organization(), fixture.bobMembership(), fixture.owner(), Instant.now());
         adminUsers.updateUserStatus(fixture.bob(), "DISABLED", fixture.owner());
         mvc.perform(get("/api/v1/me/namespaces").with(authentication(auth(fixture.bob()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isEmpty());
+                .andExpect(jsonPath(
+                        "$.data[?(@.slug == '" + fixture.namespaceSlug() + "')]").isEmpty());
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM skill_ownership_conversion
                  WHERE namespace_id = ? AND removed_user_id = ?

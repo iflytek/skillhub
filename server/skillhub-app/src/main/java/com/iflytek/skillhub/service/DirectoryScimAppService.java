@@ -135,6 +135,9 @@ public class DirectoryScimAppService {
                 .orElse(null);
         OrganizationMembershipStatus previousStatus =
                 membership == null ? null : membership.getStatus();
+        List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
+                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                : List.of();
         Instant now = transitionNow();
         if (membership == null) {
             membership = OrganizationMembership.directoryProvisioned(
@@ -148,7 +151,8 @@ public class DirectoryScimAppService {
         }
         membership.applyDirectoryActive(profile.active(), now);
         OrganizationMembership saved = memberships.save(membership);
-        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        memberships.flush();
+        recordSourceAccessLossIfNeeded(previousStatus, saved, effectiveNamespaces);
         audit.recordOrganizationAdministration(
                 null, "DIRECTORY_USER_PROVISIONED", organizationId,
                 saved.getId(), requestIds.current(), machineActorDetail(connectionId));
@@ -175,6 +179,9 @@ public class DirectoryScimAppService {
             throw conflict("externalId cannot change for an existing SCIM resource");
         }
         OrganizationMembershipStatus previousStatus = membership.getStatus();
+        List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
+                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                : List.of();
         Instant now = transitionNow();
         membership.updateDirectoryProfile(
                 profile.userName(), profile.displayName(), profile.email(),
@@ -182,7 +189,7 @@ public class DirectoryScimAppService {
         membership.applyDirectoryActive(profile.active(), now);
         OrganizationMembership saved = memberships.save(membership);
         memberships.flush();
-        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        recordSourceAccessLossIfNeeded(previousStatus, saved, effectiveNamespaces);
         return resource(connection, saved);
     }
 
@@ -244,11 +251,14 @@ public class DirectoryScimAppService {
         }
         Instant now = transitionNow();
         OrganizationMembershipStatus previousStatus = membership.getStatus();
+        List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
+                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                : List.of();
         membership.updateDirectoryProfile(userName, displayName, email, department, employeeNumber, now);
         membership.applyDirectoryActive(active, now);
         OrganizationMembership saved = memberships.save(membership);
         memberships.flush();
-        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        recordSourceAccessLossIfNeeded(previousStatus, saved, effectiveNamespaces);
         return resource(connection, saved);
     }
 
@@ -273,10 +283,13 @@ public class DirectoryScimAppService {
             return;
         }
         OrganizationMembershipStatus previousStatus = membership.getStatus();
+        List<Long> effectiveNamespaces = previousStatus == OrganizationMembershipStatus.ACTIVE
+                ? namespaceMembers.findEffectiveSourceGrantedNamespaceIds(membership.getUserId())
+                : List.of();
         membership.deprovision(transitionNow());
         OrganizationMembership saved = memberships.save(membership);
         memberships.flush();
-        recordSourceAccessLossIfNeeded(previousStatus, saved);
+        recordSourceAccessLossIfNeeded(previousStatus, saved, effectiveNamespaces);
         groups.removeUserFromGroups(new DirectoryGroupRepository.Scope(organizationId, connectionId), membershipId);
         audit.recordOrganizationAdministration(
                 null, "DIRECTORY_USER_DEPROVISIONED", organizationId,
@@ -285,12 +298,14 @@ public class DirectoryScimAppService {
 
     private void recordSourceAccessLossIfNeeded(
             OrganizationMembershipStatus previousStatus,
-            OrganizationMembership membership
+            OrganizationMembership membership,
+            List<Long> effectiveNamespaces
     ) {
         if (previousStatus == OrganizationMembershipStatus.ACTIVE
                 && membership.getStatus() != OrganizationMembershipStatus.ACTIVE) {
             namespaceMembers.recordSourceAccessLossForUser(
                     membership.getUserId(),
+                    effectiveNamespaces,
                     scimOperator(membership.getSourceId()),
                     NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE
             );

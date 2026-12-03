@@ -180,6 +180,8 @@ class AdminUserAppServiceTest {
         UserAccount user = user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE);
         when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
         when(userAccountRepository.save(user)).thenReturn(user);
+        when(namespaceMemberService.findEffectiveSourceGrantedNamespaceIds("user-1"))
+                .thenReturn(List.of(7L));
 
         service.updateUserStatus("user-1", "DISABLED", "admin-1");
 
@@ -187,7 +189,7 @@ class AdminUserAppServiceTest {
         assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
         verify(handoverService).invalidateForAccountStatus("user-1", "ACCOUNT_INACTIVE");
         verify(namespaceMemberService).recordSourceAccessLossForUser(
-                "user-1", "admin-1",
+                "user-1", List.of(7L), "admin-1",
                 com.iflytek.skillhub.domain.namespace.NamespaceMemberService.REASON_ACCOUNT_INACTIVE);
         verifyNoMoreInteractions(handoverService);
     }
@@ -201,7 +203,7 @@ class AdminUserAppServiceTest {
         service.updateUserStatus("user-1", "DISABLED", "admin-1");
 
         verify(namespaceMemberService, never()).recordSourceAccessLossForUser(
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     @Test

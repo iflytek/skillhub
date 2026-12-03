@@ -143,6 +143,10 @@ public class AdminUserAppService {
         rejectSystemAccountMutation(user);
         UserStatus nextStatus = parseManageableStatus(status);
         UserStatus previousStatus = user.getStatus();
+        List<Long> effectiveNamespaces = nextStatus != UserStatus.ACTIVE
+                && previousStatus == UserStatus.ACTIVE
+                ? namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(userId)
+                : List.of();
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
         if (nextStatus != UserStatus.ACTIVE && previousStatus == UserStatus.ACTIVE) {
@@ -150,6 +154,7 @@ public class AdminUserAppService {
             userAccountRepository.flush();
             namespaceMemberService.recordSourceAccessLossForUser(
                     userId,
+                    effectiveNamespaces,
                     actorUserId,
                     NamespaceMemberService.REASON_ACCOUNT_INACTIVE
             );

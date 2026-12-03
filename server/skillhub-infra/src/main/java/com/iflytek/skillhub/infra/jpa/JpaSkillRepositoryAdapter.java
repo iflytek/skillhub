@@ -93,6 +93,11 @@ public class JpaSkillRepositoryAdapter implements SkillRepository {
     }
 
     @Override
+    public List<Skill> findByMaintainerId(String maintainerId) {
+        return delegate.findByMaintainerId(maintainerId);
+    }
+
+    @Override
     public void incrementDownloadCount(Long skillId) {
         delegate.incrementDownloadCount(skillId);
     }

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.List;
+import java.util.TreeSet;
 import java.util.UUID;
 
 /**
@@ -165,16 +167,27 @@ public class NamespaceMemberService {
      * membership transition made that grant ineffective. Namespace rows are locked in stable ID
      * order before the effective-access check so this composes with grant and membership changes.
      */
+    @Transactional(readOnly = true)
+    public List<Long> findEffectiveSourceGrantedNamespaceIds(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return List.of();
+        }
+        return namespaceAccessGrants.findEffectiveGrantedNamespaceIdsForUser(userId);
+    }
+
     @Transactional
     public void recordSourceAccessLossForUser(
             String userId,
+            List<Long> namespaceIds,
             String operatorUserId,
             String reason
     ) {
-        if (userId == null || userId.isBlank()) {
+        if (userId == null || userId.isBlank() || namespaceIds == null || namespaceIds.isEmpty()) {
             return;
         }
-        for (Long namespaceId : namespaceAccessGrants.findActiveGrantedNamespaceIdsForUser(userId)) {
+        // REQ-DEP-09 lock contract: user first, then Namespace rows in stable ID order.
+        userAccountRepository.findLockedById(userId);
+        for (Long namespaceId : new TreeSet<>(namespaceIds)) {
             if (namespaceRepository.findLockedById(namespaceId).isEmpty()) {
                 continue;
             }

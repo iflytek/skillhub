@@ -317,6 +317,21 @@ public class Skill {
         return maintainerId;
     }
 
+    /**
+     * Moves user ownership to another account while preserving the Skill identity, content,
+     * visibility and status. Used only for the explicitly confirmed account-merge workflow.
+     */
+    public void transferUserOwnershipTo(String newOwnerId) {
+        if (ownershipType != SkillOwnershipType.USER) {
+            throw new IllegalStateException("Only user-owned Skills transfer user ownership");
+        }
+        if (newOwnerId == null || newOwnerId.isBlank() || newOwnerId.equals(ownerId)) {
+            return;
+        }
+        ownerId = newOwnerId;
+        ownershipRevision++;
+    }
+
     public int getOwnershipRevision() {
         return ownershipRevision;
     }

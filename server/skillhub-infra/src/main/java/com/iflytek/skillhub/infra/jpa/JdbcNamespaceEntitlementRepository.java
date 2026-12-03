@@ -315,13 +315,24 @@ public class JdbcNamespaceEntitlementRepository
     }
 
     @Override
-    public List<Long> findActiveGrantedNamespaceIdsForUser(String userId) {
+    public List<Long> findEffectiveGrantedNamespaceIdsForUser(String userId) {
         return jdbc.queryForList("""
-                SELECT DISTINCT namespace_id
-                  FROM organization_namespace_entitlement_grant
-                 WHERE user_id = :user
-                   AND status = 'ACTIVE'
-                 ORDER BY namespace_id
+                SELECT DISTINCT grant_row.namespace_id
+                  FROM organization_namespace_entitlement_grant grant_row
+                  JOIN organization_membership membership
+                    ON membership.organization_id = grant_row.organization_id
+                   AND membership.user_id = grant_row.user_id
+                   AND membership.status = 'ACTIVE'
+                  JOIN organization
+                    ON organization.id = grant_row.organization_id
+                   AND organization.status = 'ACTIVE'
+                  JOIN user_account account
+                    ON account.id = grant_row.user_id
+                   AND account.status = 'ACTIVE'
+                   AND account.merged_to_user_id IS NULL
+                 WHERE grant_row.user_id = :user
+                   AND grant_row.status = 'ACTIVE'
+                 ORDER BY grant_row.namespace_id
                 """, params().addValue("user", userId), Long.class);
     }
 

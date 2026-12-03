@@ -32,7 +32,7 @@ public final class NamespaceAccessTestSupport {
                 }
 
                 @Override
-                public java.util.List<Long> findActiveGrantedNamespaceIdsForUser(String userId) {
+                public java.util.List<Long> findEffectiveGrantedNamespaceIdsForUser(String userId) {
                     return java.util.List.of();
                 }
 

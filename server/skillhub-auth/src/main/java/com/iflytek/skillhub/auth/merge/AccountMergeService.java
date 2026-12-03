@@ -15,6 +15,8 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
@@ -25,8 +27,11 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +58,7 @@ public class AccountMergeService {
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberService namespaceMemberService;
+    private final SkillRepository skillRepository;
     private final Clock clock;
 
     public AccountMergeService(AccountMergeRequestRepository mergeRequestRepository,
@@ -64,6 +70,7 @@ public class AccountMergeService {
                                NamespaceMemberRepository namespaceMemberRepository,
                                NamespaceRepository namespaceRepository,
                                NamespaceMemberService namespaceMemberService,
+                               SkillRepository skillRepository,
                                Clock clock) {
         this.mergeRequestRepository = mergeRequestRepository;
         this.userAccountRepository = userAccountRepository;
@@ -74,6 +81,7 @@ public class AccountMergeService {
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberService = namespaceMemberService;
+        this.skillRepository = skillRepository;
         this.clock = clock;
     }
 
@@ -179,10 +187,22 @@ public class AccountMergeService {
         }
         validateMergePair(primaryUser, secondaryUser);
 
+        List<NamespaceMember> secondaryMemberships = namespaceMemberRepository.findByUserId(secondaryUser.getId());
+        Set<Long> manualNamespaceIds = new TreeSet<>();
+        secondaryMemberships.stream()
+                .map(NamespaceMember::getNamespaceId)
+                .forEach(manualNamespaceIds::add);
+        List<Long> effectiveSourceNamespaces =
+                namespaceMemberService.findEffectiveSourceGrantedNamespaceIds(secondaryUser.getId());
+        Set<Long> affectedNamespaceIds = new TreeSet<>(manualNamespaceIds);
+        affectedNamespaceIds.addAll(effectiveSourceNamespaces);
+        affectedNamespaceIds.forEach(namespaceRepository::findLockedById);
+
         migrateIdentityBindings(primaryUser.getId(), secondaryUser.getId());
         revokeSecondaryApiTokens(secondaryUser.getId());
         migrateUserRoles(primaryUser.getId(), secondaryUser.getId());
-        migrateNamespaceMemberships(primaryUser.getId(), secondaryUser.getId());
+        migrateNamespaceMemberships(primaryUser.getId(), secondaryMemberships);
+        migrateSkillOwnership(primaryUser.getId(), secondaryUser.getId(), manualNamespaceIds);
         migrateLocalCredential(primaryUser.getId(), secondaryUser.getId());
 
         if ((primaryUser.getEmail() == null || primaryUser.getEmail().isBlank())
@@ -197,6 +217,9 @@ public class AccountMergeService {
         userAccountRepository.flush();
         namespaceMemberService.recordSourceAccessLossForUser(
                 secondaryUser.getId(),
+                effectiveSourceNamespaces.stream()
+                        .filter(namespaceId -> !manualNamespaceIds.contains(namespaceId))
+                        .toList(),
                 primaryUser.getId(),
                 NamespaceMemberService.REASON_ACCOUNT_MERGED
         );
@@ -299,11 +322,12 @@ public class AccountMergeService {
         userRoleBindingRepository.deleteAll(secondaryBindings);
     }
 
-    private void migrateNamespaceMemberships(String primaryUserId, String secondaryUserId) {
-        List<NamespaceMember> secondaryMemberships = namespaceMemberRepository.findByUserId(secondaryUserId);
-        secondaryMemberships.stream().map(NamespaceMember::getNamespaceId).distinct().sorted()
-            .forEach(namespaceRepository::findLockedById);
+    private void migrateNamespaceMemberships(
+            String primaryUserId,
+            List<NamespaceMember> secondaryMemberships
+    ) {
         for (NamespaceMember secondaryMembership : secondaryMemberships) {
+            String secondaryUserId = secondaryMembership.getUserId();
             Optional<NamespaceMember> existingPrimaryMembership = namespaceMemberRepository
                 .findByNamespaceIdAndUserId(secondaryMembership.getNamespaceId(), primaryUserId);
             // A grant identifies one member's accepted submissions; it never follows a merged account.
@@ -328,6 +352,52 @@ public class AccountMergeService {
                 namespaceMemberRepository.save(secondaryMembership);
             }
         }
+    }
+
+    private void migrateSkillOwnership(
+            String primaryUserId,
+            String secondaryUserId,
+            Set<Long> namespaceIds
+    ) {
+        if (namespaceIds.isEmpty()) {
+            return;
+        }
+        Map<Long, Skill> candidates = new TreeMap<>();
+        skillRepository.findByOwnerId(secondaryUserId).stream()
+                .filter(skill -> skill.getId() != null)
+                .filter(skill -> skill.getSourceSkillId() == null)
+                .filter(skill -> namespaceIds.contains(skill.getNamespaceId()))
+                .forEach(skill -> candidates.put(skill.getId(), skill));
+        skillRepository.findByMaintainerId(secondaryUserId).stream()
+                .filter(skill -> skill.getId() != null)
+                .filter(skill -> skill.getSourceSkillId() == null)
+                .filter(skill -> namespaceIds.contains(skill.getNamespaceId()))
+                .forEach(skill -> candidates.put(skill.getId(), skill));
+
+        for (Map.Entry<Long, Skill> candidate : candidates.entrySet()) {
+            Skill skill = skillRepository.findLockedById(candidate.getKey()).orElse(null);
+            if (skill == null
+                    || skill.getSourceSkillId() != null
+                    || !namespaceIds.contains(skill.getNamespaceId())) {
+                continue;
+            }
+            if (secondaryUserId.equals(skill.getOwnerId())) {
+                Optional<Skill> collision = skillRepository.findByNamespaceIdAndSlugAndOwnerId(
+                        skill.getNamespaceId(), skill.getSlug(), primaryUserId);
+                if (collision.isPresent() && !collision.get().getId().equals(skill.getId())) {
+                    throw new AuthFlowException(
+                            HttpStatus.CONFLICT,
+                            "error.auth.merge.skillOwnershipConflict"
+                    );
+                }
+                skill.transferUserOwnershipTo(primaryUserId);
+            }
+            if (secondaryUserId.equals(skill.getMaintainerId())) {
+                skill.assignMaintainer(primaryUserId);
+            }
+            skillRepository.save(skill);
+        }
+        skillRepository.flush();
     }
 
     private void migrateLocalCredential(String primaryUserId, String secondaryUserId) {

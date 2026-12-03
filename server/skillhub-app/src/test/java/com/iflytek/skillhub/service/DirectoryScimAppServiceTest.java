@@ -15,6 +15,8 @@ import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
+import com.iflytek.skillhub.dto.ScimUserRequest;
+import com.iflytek.skillhub.dto.ScimUserResource;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
@@ -66,6 +68,33 @@ class DirectoryScimAppServiceTest {
     }
 
     @Test
+    void createUpsertFromActiveToInactiveFlushesBeforeSourceAccessRecheck() {
+        OrganizationMembership membership = OrganizationMembership.directoryProvisioned(
+                "org-1", connection.getId() + ":external-1", "alice", "Alice", "alice@example.com",
+                null, null, Instant.parse("2026-11-26T00:00:00Z"));
+        membership.activate("usr_alice", Instant.parse("2026-11-26T00:00:01Z"));
+        ScimUserRequest inactive = new ScimUserRequest(
+                null, "external-1", "alice", "Alice", false, null,
+                java.util.List.of(new ScimUserResource.ScimEmail(
+                        "alice@example.com", "work", true)), null);
+        when(memberships.findByOrganizationIdAndSource(
+                eq("org-1"), eq(MembershipSourceType.DIRECTORY), any(String.class)))
+                .thenReturn(Optional.of(membership));
+        when(memberships.save(any(OrganizationMembership.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(namespaceMembers.findEffectiveSourceGrantedNamespaceIds("usr_alice"))
+                .thenReturn(java.util.List.of(7L));
+
+        service.create("org-1", connection.getId(), inactive);
+
+        var order = org.mockito.Mockito.inOrder(memberships, namespaceMembers);
+        order.verify(memberships).flush();
+        order.verify(namespaceMembers).recordSourceAccessLossForUser(
+                "usr_alice", java.util.List.of(7L), "scim:" + connection.getId(),
+                NamespaceMemberService.REASON_ORGANIZATION_MEMBERSHIP_INACTIVE);
+    }
+
+    @Test
     void deleteDeprovisionsDirectoryMembership() {
         OrganizationMembership membership = OrganizationMembership.directoryProvisioned(
                 "org-1", connection.getId() + ":external-1", "alice", "Alice", "alice@example.com",
@@ -75,12 +104,14 @@ class DirectoryScimAppServiceTest {
                 .thenReturn(Optional.of(membership));
         when(memberships.save(any(OrganizationMembership.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(namespaceMembers.findEffectiveSourceGrantedNamespaceIds("usr_alice"))
+                .thenReturn(java.util.List.of(7L));
 
         service.delete("org-1", connection.getId(), membership.getId());
 
         assertThat(membership.getStatus().name()).isEqualTo("DEPROVISIONED");
         verify(namespaceMembers).recordSourceAccessLossForUser(
-                "usr_alice", "scim:" + connection.getId(),
+                "usr_alice", java.util.List.of(7L), "scim:" + connection.getId(),
                 com.iflytek.skillhub.domain.namespace.NamespaceMemberService
                         .REASON_ORGANIZATION_MEMBERSHIP_INACTIVE);
         verify(audit).recordOrganizationAdministration(
