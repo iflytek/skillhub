@@ -3,6 +3,8 @@ package com.iflytek.skillhub.auth.merge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -18,6 +20,7 @@ import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
 import com.iflytek.skillhub.auth.repository.ApiTokenRepository;
 import com.iflytek.skillhub.auth.repository.IdentityBindingRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
@@ -26,6 +29,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import java.lang.reflect.Field;
@@ -63,6 +67,10 @@ class AccountMergeServiceTest {
     private NamespaceMemberService namespaceMemberService;
     @Mock
     private SkillRepository skillRepository;
+    @Mock
+    private SkillHandoverService handoverService;
+    @Mock
+    private AuditLogService auditLogService;
     private AccountMergeService service;
     private Clock clock;
 
@@ -80,6 +88,8 @@ class AccountMergeServiceTest {
             namespaceRepository,
             namespaceMemberService,
             skillRepository,
+            handoverService,
+            auditLogService,
             clock
         );
     }
@@ -213,6 +223,11 @@ class AccountMergeServiceTest {
         assertThat(secondary.getMergedToUserId()).isEqualTo("usr_primary");
         verify(namespaceMemberService).recordSourceAccessLossForUser(
             "usr_secondary", List.of(), "usr_primary", NamespaceMemberService.REASON_ACCOUNT_MERGED);
+        verify(handoverService).invalidateForAccountStatus(
+            "usr_secondary", NamespaceMemberService.REASON_ACCOUNT_MERGED);
+        verify(auditLogService).record(
+            eq("usr_primary"), eq("ACCOUNT_MERGED"), eq("ACCOUNT_MERGE_REQUEST"), eq(7L),
+            isNull(), isNull(), isNull(), any(String.class));
         assertThat(request.getStatus()).isEqualTo(AccountMergeRequest.STATUS_COMPLETED);
         assertThat(request.getCompletedAt()).isEqualTo(Instant.parse("2026-03-18T00:00:00Z"));
         assertThat(request.getVerificationToken()).isNull();
@@ -245,8 +260,6 @@ class AccountMergeServiceTest {
         given(skillRepository.findByMaintainerId("usr_secondary")).willReturn(List.of(maintained));
         given(skillRepository.findLockedById(10L)).willReturn(Optional.of(owned));
         given(skillRepository.findLockedById(11L)).willReturn(Optional.of(maintained));
-        given(skillRepository.findByNamespaceIdAndSlugAndOwnerId(1L, "owned", "usr_primary"))
-                .willReturn(Optional.empty());
 
         service.confirm("usr_primary", 7L);
 
@@ -278,8 +291,8 @@ class AccountMergeServiceTest {
         given(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "usr_primary")).willReturn(Optional.empty());
         given(skillRepository.findByOwnerId("usr_secondary")).willReturn(List.of(owned));
         given(skillRepository.findLockedById(10L)).willReturn(Optional.of(owned));
-        given(skillRepository.findByNamespaceIdAndSlugAndOwnerId(1L, "same-slug", "usr_primary"))
-                .willReturn(Optional.of(primaryOwned));
+        given(skillRepository.findByNamespaceIdAndSlug(1L, "same-slug"))
+                .willReturn(List.of(owned, primaryOwned));
 
         assertThatThrownBy(() -> service.confirm("usr_primary", 7L))
                 .isInstanceOf(AuthFlowException.class)
@@ -287,6 +300,68 @@ class AccountMergeServiceTest {
 
         assertThat(owned.getOwnerId()).isEqualTo("usr_secondary");
         verify(skillRepository, never()).save(owned);
+    }
+
+    @Test
+    void confirm_rejectsMixedOwnershipCollisionBeforeChangingSkills() throws Exception {
+        UserAccount primary = new UserAccount("usr_primary", "primary", "primary@example.com", null);
+        UserAccount secondary = new UserAccount("usr_secondary", "secondary", "", null);
+        AccountMergeRequest request = request("usr_primary", "usr_secondary", "encoded");
+        request.setStatus(AccountMergeRequest.STATUS_VERIFIED);
+        NamespaceMember secondaryMembership = new NamespaceMember(1L, "usr_secondary", NamespaceRole.MEMBER);
+        Skill secondaryOwned = new Skill(1L, "same-slug", "usr_secondary", SkillVisibility.PUBLIC);
+        setId(secondaryOwned, 10L);
+        Skill primaryMaintained = Skill.namespaceOwned(1L, "same-slug", SkillVisibility.PUBLIC);
+        primaryMaintained.assignMaintainer("usr_primary");
+        setId(primaryMaintained, 11L);
+
+        given(mergeRequestRepository.findByIdAndPrimaryUserId(7L, "usr_primary")).willReturn(Optional.of(request));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(namespaceMemberRepository.findByUserId("usr_secondary")).willReturn(List.of(secondaryMembership));
+        given(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "usr_primary")).willReturn(Optional.empty());
+        given(skillRepository.findByOwnerId("usr_secondary")).willReturn(List.of(secondaryOwned));
+        given(skillRepository.findLockedById(10L)).willReturn(Optional.of(secondaryOwned));
+        given(skillRepository.findByNamespaceIdAndSlug(1L, "same-slug"))
+                .willReturn(List.of(secondaryOwned, primaryMaintained));
+
+        assertThatThrownBy(() -> service.confirm("usr_primary", 7L))
+                .isInstanceOf(AuthFlowException.class)
+                .hasMessageContaining("error.auth.merge.skillOwnershipConflict");
+
+        assertThat(secondaryOwned.getOwnerId()).isEqualTo("usr_secondary");
+        verify(skillRepository, never()).save(secondaryOwned);
+    }
+
+    @Test
+    void confirm_rejectsMaintainedNamespaceOwnedCollisionWithPrimarySkill() throws Exception {
+        UserAccount primary = new UserAccount("usr_primary", "primary", "primary@example.com", null);
+        UserAccount secondary = new UserAccount("usr_secondary", "secondary", "", null);
+        AccountMergeRequest request = request("usr_primary", "usr_secondary", "encoded");
+        request.setStatus(AccountMergeRequest.STATUS_VERIFIED);
+        NamespaceMember secondaryMembership = new NamespaceMember(1L, "usr_secondary", NamespaceRole.MEMBER);
+        Skill secondaryMaintained = Skill.namespaceOwned(1L, "same-slug", SkillVisibility.PUBLIC);
+        secondaryMaintained.assignMaintainer("usr_secondary");
+        setId(secondaryMaintained, 10L);
+        Skill primaryOwned = new Skill(1L, "same-slug", "usr_primary", SkillVisibility.PUBLIC);
+        setId(primaryOwned, 11L);
+
+        given(mergeRequestRepository.findByIdAndPrimaryUserId(7L, "usr_primary")).willReturn(Optional.of(request));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(namespaceMemberRepository.findByUserId("usr_secondary")).willReturn(List.of(secondaryMembership));
+        given(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "usr_primary")).willReturn(Optional.empty());
+        given(skillRepository.findByMaintainerId("usr_secondary")).willReturn(List.of(secondaryMaintained));
+        given(skillRepository.findLockedById(10L)).willReturn(Optional.of(secondaryMaintained));
+        given(skillRepository.findByNamespaceIdAndSlug(1L, "same-slug"))
+                .willReturn(List.of(secondaryMaintained, primaryOwned));
+
+        assertThatThrownBy(() -> service.confirm("usr_primary", 7L))
+                .isInstanceOf(AuthFlowException.class)
+                .hasMessageContaining("error.auth.merge.skillOwnershipConflict");
+
+        assertThat(secondaryMaintained.getMaintainerId()).isEqualTo("usr_secondary");
+        verify(skillRepository, never()).save(secondaryMaintained);
     }
 
     @Test

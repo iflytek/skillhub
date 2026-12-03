@@ -31,6 +31,16 @@ public interface SkillOwnershipConversionJpaRepository
             + "and c.status = com.iflytek.skillhub.domain.skill.conversion.SkillConversionEventStatus.PENDING")
     boolean existsUnfinishedByNamespace(@Param("namespaceId") Long namespaceId);
 
+    @Query("select c from SkillOwnershipConversion c "
+            + "where c.namespaceId = :namespaceId "
+            + "and c.removedUserId = :removedUserId "
+            + "and c.status = com.iflytek.skillhub.domain.skill.conversion.SkillConversionEventStatus.PENDING "
+            + "order by c.id desc")
+    List<SkillOwnershipConversion> findPendingByNamespaceAndRemovedUser(
+            @Param("namespaceId") Long namespaceId,
+            @Param("removedUserId") String removedUserId,
+            Pageable pageable);
+
     /**
      * One item per user-owned Skill the removed user owns in the namespace. Global copies follow
      * their source, so they are excluded here (REQ-OM-05).

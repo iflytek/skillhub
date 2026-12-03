@@ -6,8 +6,6 @@ import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
-import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
-import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
@@ -127,7 +125,7 @@ public class DirectoryScimAppService {
 
     @Transactional
     public ScimUserResource create(String organizationId, String connectionId, ScimUserRequest request) {
-        DirectoryConnection connection = requireConnection(organizationId, connectionId);
+        DirectoryConnection connection = lockWriteConnection(organizationId, connectionId);
         Profile profile = profile(request, true);
         String sourceId = sourceId(connectionId, profile.externalId());
         OrganizationMembership membership = memberships.findByOrganizationIdAndSource(
@@ -171,7 +169,7 @@ public class DirectoryScimAppService {
             String organizationId, String connectionId, String membershipId,
             ScimUserRequest request, String ifMatch
     ) {
-        DirectoryConnection connection = requireConnection(organizationId, connectionId);
+        DirectoryConnection connection = lockWriteConnection(organizationId, connectionId);
         OrganizationMembership membership = ownedMembership(organizationId, connection, membershipId);
         requireVersion(membership, ifMatch);
         Profile profile = profile(request, true);
@@ -205,7 +203,7 @@ public class DirectoryScimAppService {
             String organizationId, String connectionId, String membershipId,
             JsonNode body, String ifMatch
     ) {
-        DirectoryConnection connection = requireConnection(organizationId, connectionId);
+        DirectoryConnection connection = lockWriteConnection(organizationId, connectionId);
         OrganizationMembership membership = ownedMembership(organizationId, connection, membershipId);
         requireVersion(membership, ifMatch);
         JsonNode operations = body == null ? null : body.get("Operations");
@@ -269,12 +267,7 @@ public class DirectoryScimAppService {
 
     @Transactional
     public void delete(String organizationId, String connectionId, String membershipId, String ifMatch) {
-        DirectoryConnection connection;
-        try {
-            connection = connections.lockActiveScimConnection(organizationId, connectionId);
-        } catch (DomainConflictException | DomainNotFoundException failure) {
-            throw new ScimProtocolException(HttpStatus.FORBIDDEN, "Directory connection is unavailable");
-        }
+        DirectoryConnection connection = lockWriteConnection(organizationId, connectionId);
         OrganizationMembership membership = memberships.findByOrganizationIdAndId(organizationId, membershipId)
                 .orElseThrow(() -> notFound(membershipId));
         requireOwnedByConnection(connection, membership);
@@ -320,6 +313,14 @@ public class DirectoryScimAppService {
     private DirectoryConnection requireConnection(String organizationId, String connectionId) {
         try {
             return connections.requireActiveScimConnection(organizationId, connectionId);
+        } catch (RuntimeException failure) {
+            throw new ScimProtocolException(HttpStatus.FORBIDDEN, "Directory connection is unavailable");
+        }
+    }
+
+    private DirectoryConnection lockWriteConnection(String organizationId, String connectionId) {
+        try {
+            return connections.lockActiveScimConnection(organizationId, connectionId);
         } catch (RuntimeException failure) {
             throw new ScimProtocolException(HttpStatus.FORBIDDEN, "Directory connection is unavailable");
         }

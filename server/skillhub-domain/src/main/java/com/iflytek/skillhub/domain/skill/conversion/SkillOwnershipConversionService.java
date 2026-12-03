@@ -61,6 +61,13 @@ public class SkillOwnershipConversionService {
      */
     @Transactional
     public Long registerRemoval(Long namespaceId, String removedUserId, String operatorUserId, String reason) {
+        var pending = repository.findPendingByNamespaceAndRemovedUser(namespaceId, removedUserId);
+        if (pending.isPresent()) {
+            // The caller holds the user lock. A concurrent lifecycle transition therefore sees the
+            // committed pending event and extends it rather than creating a duplicate event.
+            repository.registerItems(pending.get().getId(), namespaceId, removedUserId);
+            return pending.get().getId();
+        }
         SkillOwnershipConversion conversion =
                 repository.save(new SkillOwnershipConversion(namespaceId, removedUserId, operatorUserId, reason));
         int items = repository.registerItems(conversion.getId(), namespaceId, removedUserId);

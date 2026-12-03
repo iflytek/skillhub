@@ -84,6 +84,23 @@ class SkillOwnershipConversionServiceTest {
     }
 
     @Test
+    void overlappingRemovalReusesPendingEventInsteadOfRegisteringAnother() {
+        SkillOwnershipConversion pending =
+                new SkillOwnershipConversion(3L, "leaver", "first-admin", "ACCOUNT_INACTIVE");
+        setId(pending, 12L);
+        when(repository.findPendingByNamespaceAndRemovedUser(3L, "leaver"))
+                .thenReturn(Optional.of(pending));
+
+        Long eventId = service.registerRemoval(3L, "leaver", "second-admin", "MEMBER_REMOVED");
+
+        assertEquals(12L, eventId);
+        verify(repository).registerItems(12L, 3L, "leaver");
+        verify(repository, never()).save(any(SkillOwnershipConversion.class));
+        verify(auditLogService, never()).record(
+                any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void ownerItemConvertsTheSkillToNamespaceOwnershipWithoutAMaintainer() {
         Skill skill = userOwned(7L, "leaver", 3L);
         SkillOwnershipConversionItem item = item(21L, 7L, SkillConversionResponsibility.OWNER, 0);

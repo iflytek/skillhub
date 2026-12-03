@@ -64,6 +64,7 @@ class DirectoryScimAppServiceTest {
 
         assertThat(first.externalId()).isEqualTo("external-1");
         assertThat(first.userName()).isEqualTo("alice");
+        verify(connections).lockActiveScimConnection("org-1", connection.getId());
         verify(memberships).save(any(OrganizationMembership.class));
     }
 
@@ -110,6 +111,7 @@ class DirectoryScimAppServiceTest {
         service.delete("org-1", connection.getId(), membership.getId());
 
         assertThat(membership.getStatus().name()).isEqualTo("DEPROVISIONED");
+        verify(connections).lockActiveScimConnection("org-1", connection.getId());
         verify(namespaceMembers).recordSourceAccessLossForUser(
                 "usr_alice", java.util.List.of(7L), "scim:" + connection.getId(),
                 com.iflytek.skillhub.domain.namespace.NamespaceMemberService
@@ -133,6 +135,27 @@ class DirectoryScimAppServiceTest {
                         "\"stale-version\""));
         org.mockito.Mockito.verify(memberships, org.mockito.Mockito.never())
                 .save(any(OrganizationMembership.class));
+        verify(connections).lockActiveScimConnection("org-1", connection.getId());
+    }
+
+    @Test
+    void patchLocksTheSourceConnectionBeforeMutation() throws Exception {
+        OrganizationMembership membership = OrganizationMembership.directoryProvisioned(
+                "org-1", connection.getId() + ":external-1", "alice", "Alice", "alice@example.com",
+                null, null, Instant.parse("2026-11-26T00:00:00Z"));
+        membership.activate("usr_alice", Instant.parse("2026-11-26T00:00:01Z"));
+        when(memberships.findByOrganizationIdAndId("org-1", membership.getId()))
+                .thenReturn(Optional.of(membership));
+        when(memberships.save(any(OrganizationMembership.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var body = new ObjectMapper().readTree("""
+                {"Operations":[{"op":"replace","path":"active","value":false}]}
+                """);
+
+        service.patch("org-1", connection.getId(), membership.getId(), body);
+
+        assertThat(membership.getStatus().name()).isEqualTo("SUSPENDED");
+        verify(connections).lockActiveScimConnection("org-1", connection.getId());
     }
 
     @Test

@@ -762,7 +762,6 @@ class NamespaceEntitlementIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM skill_ownership_conversion
                  WHERE namespace_id = ? AND removed_user_id = ?
-                   AND reason = 'ACCOUNT_INACTIVE'
                 """, Long.class, fixture.namespaceId(), fixture.bob())).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM organization_namespace_entitlement_grant
