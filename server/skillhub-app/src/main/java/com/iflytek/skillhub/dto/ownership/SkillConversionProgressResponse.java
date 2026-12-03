@@ -20,9 +20,9 @@ public record SkillConversionProgressResponse(
         String status,
         Instant createdAt,
         long pendingItems,
-        List<Item> items) {
+        List<ConversionItem> items) {
 
-    public record Item(
+    public record ConversionItem(
             Long itemId,
             Long skillId,
             String responsibility,
@@ -31,8 +31,8 @@ public record SkillConversionProgressResponse(
             String failureReason,
             Instant processedAt) {
 
-        public static Item from(SkillOwnershipConversionItem item) {
-            return new Item(item.getId(), item.getSkillId(), item.getResponsibility().name(),
+        public static ConversionItem from(SkillOwnershipConversionItem item) {
+            return new ConversionItem(item.getId(), item.getSkillId(), item.getResponsibility().name(),
                     item.getStatus().name(), item.getOwnershipRevision(), item.getFailureReason(),
                     item.getProcessedAt());
         }
@@ -49,6 +49,6 @@ public record SkillConversionProgressResponse(
                 conversion.getStatus().name(),
                 conversion.getCreatedAt(),
                 pendingItems,
-                items.stream().map(Item::from).toList());
+                items.stream().map(ConversionItem::from).toList());
     }
 }
