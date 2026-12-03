@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
@@ -58,6 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ActiveProfiles("test")
 @Testcontainers
 @Import({SkillOwnershipConversionService.class, JpaSkillOwnershipConversionRepositoryAdapter.class,
+        com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff.class,
         JpaSkillRepositoryAdapter.class, AuditLogService.class,
         SkillOwnershipConversionPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

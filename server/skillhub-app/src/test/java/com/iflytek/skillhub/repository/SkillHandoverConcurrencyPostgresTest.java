@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
@@ -73,6 +74,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         JpaSkillHandoverRequestRepositoryAdapter.class, JpaSkillRepositoryAdapter.class,
         AuditLogService.class, com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService.class,
         com.iflytek.skillhub.infra.jpa.JpaSkillOwnershipConversionRepositoryAdapter.class,
+        com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff.class,
         SkillHandoverConcurrencyPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SkillHandoverConcurrencyPostgresTest {
