@@ -229,6 +229,8 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | redis-client-name | 未设置 | Redis 客户端名称 |
 | storage-base-path | /var/lib/skillhub/storage | 技能存储路径 |
 | skillhub-storage-provider | local | 存储类型（local/s3） |
+| handover-enabled | true | TEAM 命名空间技能交接；仅浏览器会话，Token 不允许 |
+| ownership-conversion-enabled | true | 移除成员后是否自动转换其登记的责任；关闭时只登记并保持临时限制 |
 | skill-scanner-enabled | true | 是否启用扫描器 |
 | skill-scanner-url | http://skillhub-scanner:8000 | 扫描器地址 |
 | skill-scanner-mode | upload | 扫描模式 |

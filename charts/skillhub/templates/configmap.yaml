@@ -30,6 +30,10 @@ data:
   s3-presign-expiry: {{ .Values.s3.presignExpiry | quote }}
   {{- end }}
 
+  # 交接与移除后的责任转换
+  handover-enabled: {{ .Values.server.handoverEnabled | quote }}
+  ownership-conversion-enabled: {{ .Values.server.ownershipConversionEnabled | quote }}
+
   # 技能扫描器
   skill-scanner-enabled: {{ .Values.scanner.enabled | quote }}
   skill-scanner-url: {{ printf "http://%s-scanner:%v" (include "skillhub.fullname" .) .Values.scanner.service.port | quote }}

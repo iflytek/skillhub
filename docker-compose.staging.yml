@@ -52,6 +52,8 @@ services:
       SKILLHUB_SECURITY_SCANNER_MODE: upload
       # Local staging needs typed Suite review writes so public Suite market fixtures can be submitted and approved.
       SKILLHUB_SUITE_REVIEW_WRITES_ENABLED: "true"
+      SKILLHUB_HANDOVER_ENABLED: "true"
+      SKILLHUB_OWNERSHIP_CONVERSION_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy

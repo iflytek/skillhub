@@ -347,6 +347,8 @@ validate_boolean SESSION_COOKIE_SECURE
 validate_boolean BOOTSTRAP_ADMIN_ENABLED
 validate_boolean SKILLHUB_TRUST_FORWARDED_PROTO
 validate_boolean SKILLHUB_BUILTIN_SKILLS_ENABLED
+validate_boolean SKILLHUB_HANDOVER_ENABLED
+validate_boolean SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
 validate_boolean SKILLHUB_BUSINESS_LOGS_ENABLED
 case "${SKILLHUB_ACTUATOR_EXPOSURE_INCLUDE:-health,info}" in
   health,info|health,info,metrics,prometheus) ;;

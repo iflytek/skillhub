@@ -295,6 +295,18 @@ spec:
                   optional: true
             {{- end }}
 
+            # Handover and post-removal ownership conversion
+            - name: SKILLHUB_HANDOVER_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "skillhub.fullname" . }}-config
+                  key: handover-enabled
+            - name: SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "skillhub.fullname" . }}-config
+                  key: ownership-conversion-enabled
+
             # Scanner
             - name: SKILLHUB_SECURITY_SCANNER_ENABLED
               valueFrom:
