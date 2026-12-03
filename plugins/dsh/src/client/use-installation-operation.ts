@@ -2,9 +2,12 @@ import { useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { NativeOperation } from '../host/types.js';
 import type { InstallationServices } from './install-control.js';
+import { useT } from './use-t.js';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
+import { zhT } from './strings.js';
 
 export class OperationQueryError extends Error {
-  constructor(readonly retryable: boolean) { super('安装状态暂时无法确认。'); }
+  constructor(readonly retryable: boolean, t: Translate = zhT) { super(t('skillhub.ui.installationStatusUnconfirmed')); }
 }
 
 /** Only transient read failures retry; writes and identity/ownership failures never do. */
@@ -24,6 +27,7 @@ export const shouldRefreshInstallation = (previous: NativeOperation | null | und
   settled(next) && previous?.phase !== next?.phase;
 
 export function useInstallationOperation(services: Pick<InstallationServices, 'sessionId' | 'operation'>, host: string, operationId?: string) {
+  const t = useT();
   const client = useQueryClient();
   const isVisible = useSyncExternalStore(watchVisibility, visible, () => true);
   return useQuery({ queryKey: ['skillhub-operation', services.sessionId, host, operationId], retry: retryOperationQuery, retryDelay: attempt => 500 * (attempt + 1),
@@ -34,7 +38,7 @@ export function useInstallationOperation(services: Pick<InstallationServices, 's
       if (!response.ok) {
         const details = response.error.details;
         throw new OperationQueryError(response.error.code === 'skillhub/installation-unavailable'
-          && !!details && typeof details === 'object' && Reflect.get(details, 'retryable') === true);
+          && !!details && typeof details === 'object' && Reflect.get(details, 'retryable') === true, t);
       }
       if (shouldRefreshInstallation(previous, response.value)) {
         // One shared operation query refreshes local projections for both page and tool consumers.

@@ -9,6 +9,7 @@ import { readableDate } from './skill-presentation.js';
 import { ConversationStyles } from './conversation-styles.js';
 import { parseSearchResult } from './search-result.js';
 import { InstallationStatus } from './installation-status.js';
+import { useT } from './use-t.js';
 
 /** Only the original call's validated metadata is rendered; opening a transcript makes no requests. */
 export function SearchToolView(props: ToolCallViewProps & { services: SearchViewServices }) {
@@ -19,47 +20,48 @@ export function SearchToolView(props: ToolCallViewProps & { services: SearchView
 }
 
 function SearchToolViewContent(props: ToolCallViewProps & { services: SearchViewServices }) {
+  const t = useT();
   const [selection, setSelection] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [navigationError, setNavigationError] = useState('');
-  if (props.phase === 'preparing') return <p role="status">正在准备 SkillHub 搜索…</p>;
-  if (props.phase === 'start') return <p role="status">正在搜索 SkillHub…</p>;
-  if (props.block.isError) return <section aria-label="SkillHub 搜索失败">
-    <p role="alert">本次技能搜索未完成。</p>
-    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>查看调用详情</Button>}
+  if (props.phase === 'preparing') return <p role="status">{t('skillhub.ui.preparingSearch')}</p>;
+  if (props.phase === 'start') return <p role="status">{t('skillhub.ui.searching')}</p>;
+  if (props.block.isError) return <section aria-label={t('skillhub.ui.searchFailed')}>
+    <p role="alert">{t('skillhub.ui.searchIncomplete')}</p>
+    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>{t('skillhub.ui.viewCallDetails')}</Button>}
   </section>;
   const result = parseSearchResult(props.block.meta);
-  if (!result) return <section aria-label="SkillHub 搜索记录">
-    <p>这条记录缺少可识别的搜索结果，暂时无法展示卡片。</p>
-    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>查看调用详情</Button>}
+  if (!result) return <section aria-label={t('skillhub.ui.searchRecord')}>
+    <p>{t('skillhub.ui.searchRecordUnrecognized')}</p>
+    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>{t('skillhub.ui.viewCallDetails')}</Button>}
   </section>;
-  return <section aria-label="SkillHub 搜索结果" className="astron-sh-conversation-result">
+  return <section aria-label={t('skillhub.ui.searchResults')} className="astron-sh-conversation-result">
     {selection && <ConversationDetail reference={selection} callId={props.callId} originalSource={result.sourceLabel} services={props.services} close={() => setSelection(null)} browseVersions={() => {
       setOpening(true); setNavigationError('');
       void props.services.openCatalog(result).then(() => setSelection(null))
-        .catch(() => setNavigationError('无法打开原来源的技能广场，请确认来源设置、会话及广场入口仍可用。'))
+        .catch(() => setNavigationError(t('skillhub.ui.cannotOpenMarketplace')))
         .finally(() => setOpening(false));
     }} />}
-    <header className="astron-sh-conversation-heading"><span className="astron-sh-conversation-mark"><Icon name="search" /></span><h3>{result.query || '最近技能'}</h3><span>SkillHub</span></header>
-    <p className="astron-sh-conversation-caption">共匹配 {result.total} 项，显示 {result.returned} 项 · 查看详情，或回复序号安装</p>
-    {result.items.some(item => item.installation) && <p className="astron-sh-conversation-caption">安装状态为查询时快照 · <time dateTime={result.createdAt}>{readableDate(result.createdAt, true)}</time></p>}
-    {result.items.length === 0 ? <p>没有匹配的技能，可换个关键词再搜索。</p> : <div className="astron-sh-conversation-list">
+    <header className="astron-sh-conversation-heading"><span className="astron-sh-conversation-mark"><Icon name="search" /></span><h3>{result.query || t('skillhub.ui.recentSkills')}</h3><span>SkillHub</span></header>
+    <p className="astron-sh-conversation-caption">{t('skillhub.ui.matchCount', { total: result.total, returned: result.returned })}</p>
+    {result.items.some(item => item.installation) && <p className="astron-sh-conversation-caption">{t('skillhub.ui.installStatusSnapshot')}<time dateTime={result.createdAt}>{readableDate(result.createdAt, true)}</time></p>}
+    {result.items.length === 0 ? <p>{t('skillhub.ui.noMatchingSkills')}</p> : <div className="astron-sh-conversation-list">
       {result.items.map(item => <Card key={item.selectionRef} className="astron-sh-conversation-skill">
         <div className="astron-sh-conversation-identity"><SkillAvatar slug={item.slug} namespace={item.namespace} /><div><h4>{item.slug}</h4><p title={`@${item.namespace}/${item.slug}`}>@{item.namespace}/{item.slug}<span> · v{item.latestVersion}</span></p></div></div>
-        <div className="astron-sh-conversation-summary"><p id={`skillhub-candidate-${item.selectionRef}`} title={item.summary}>{item.summary || '暂无摘要'}</p>
+        <div className="astron-sh-conversation-summary"><p id={`skillhub-candidate-${item.selectionRef}`} title={item.summary}>{item.summary || t('skillhub.ui.noSummary')}</p>
           <InstallationStatus installation={item.installation} snapshot /></div>
-        <Button variant="outline" className="astron-sh-conversation-detail-action" aria-label="查看技能详情" aria-describedby={`skillhub-candidate-${item.selectionRef}`} onClick={() => setSelection(item.selectionRef)}>查看详情<Icon name="arrow" /></Button>
+        <Button variant="outline" className="astron-sh-conversation-detail-action" aria-label={t('skillhub.ui.viewSkillDetail')} aria-describedby={`skillhub-candidate-${item.selectionRef}`} onClick={() => setSelection(item.selectionRef)}>{t('skillhub.ui.viewDetails')}<Icon name="arrow" /></Button>
       </Card>)}
     </div>}
     <div className="astron-sh-conversation-actions"><Button variant="outline" disabled={opening} onClick={() => {
       setOpening(true); setNavigationError('');
       void props.services.openCatalog(result)
-        .catch(() => setNavigationError('无法打开原来源的技能广场，请确认来源设置、会话及广场入口仍可用。'))
+        .catch(() => setNavigationError(t('skillhub.ui.cannotOpenMarketplace')))
         .finally(() => setOpening(false));
-    }}>{opening ? '正在打开技能广场…' : '打开技能广场'}</Button>
-    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>查看调用详情</Button>}
+    }}>{opening ? t('skillhub.ui.openingMarketplace') : t('skillhub.ui.openMarketplace')}</Button>
+    {props.inspect && <Button variant="ghost" size="sm" onClick={props.inspect}>{t('skillhub.ui.viewCallDetails')}</Button>}
     </div>
     {navigationError && <p role="alert">{navigationError}</p>}
-    <details className="astron-sh-conversation-provenance"><summary>搜索记录</summary><p>{result.sourceLabel}</p><p>搜索于 <time dateTime={result.createdAt}>{readableDate(result.createdAt, true)}</time> · 本次仅搜索，未安装或运行技能。</p></details>
+    <details className="astron-sh-conversation-provenance"><summary>{t('skillhub.ui.searchLog')}</summary><p>{result.sourceLabel}</p><p>{t('skillhub.ui.searchedAt')} <time dateTime={result.createdAt}>{readableDate(result.createdAt, true)}</time> · {t('skillhub.ui.searchOnlyNotice')}</p></details>
   </section>;
 }

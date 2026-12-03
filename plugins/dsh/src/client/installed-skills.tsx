@@ -9,12 +9,14 @@ import { useFavorites } from './use-favorites.js';
 import { favoriteIdentity } from './favorites.js';
 import { sameRegistry } from './registry-config.js';
 import { groupManagementItems, InstallationManagement, type ManagementViewServices } from './management-tool-view.js';
-import { SkillPrimaryActions, skillInstallationSummary } from './skill-primary-actions.js';
+import { SkillPrimaryActions } from './skill-primary-actions.js';
 import type { SkillUseServices } from './use-skill.js';
 import { CardSkeletons } from './loading-layout.js';
+import { useT } from './use-t.js';
 import { useState, useRef, useLayoutEffect, useSyncExternalStore, type RefObject } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { RemoteResult, TypertRemoteNamespaceMap } from '@deepseek-ai/dsh-typert-protocol';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
 import type { InstalledSkillList, InstalledSkillDetail, InstalledUpdateCheck, SkillHubConfig } from '../host/types.js';
 import { UpgradeHistory, type UpgradeServices } from './upgrade-control.js';
 import { readCacheOptions } from './read-cache.js';
@@ -24,6 +26,7 @@ import { InstalledStyles } from './installed-styles.js';
 import type { InstalledNavigation } from './installed-navigation.js';
 import { Badge, Button, Card, CardHeader, CardTitle } from './ui.js';
 import { Icon, SkillAvatar } from './skill-card.js';
+import { zhT } from './strings.js';
 
 export interface InstalledServices extends UpgradeServices, RemovalServices {
   management?: ManagementViewServices;
@@ -39,17 +42,25 @@ export interface InstalledServices extends UpgradeServices, RemovalServices {
   checkUpdate(sourceRevision: string, itemKey: string, signal: AbortSignal): Promise<RemoteResult<InstalledUpdateCheck>>;
 }
 type Item = InstalledSkillList['items'][number];
-export function installedCardBadges(items: Item[], results: Record<string, UpdateResult>, verified: boolean) {
-  const badges: { label: string; tone: 'neutral' | 'warning' | 'info' }[] = [];
-  if (items[0]?.sourceKind === 'local-import') badges.push({ label: '本地导入', tone: 'info' });
-  else if (items[0]?.currentSource === false) badges.push({ label: '其他来源', tone: 'info' });
-  const summary = verified ? skillInstallationSummary(items) : '安装待核验';
-  if (summary !== '已安装') badges.push({ label: summary, tone: summary === '已停用' ? 'neutral' : 'warning' });
-  if (items.some(item => updateFailed(results[item.itemKey]))) badges.push({ label: '检查失败', tone: 'warning' });
-  else if (items.some(item => results[item.itemKey]?.state === 'blocked')) badges.push({ label: '更新需处理', tone: 'warning' });
+type InstallationSummary = 'not-installed' | 'pending' | 'disabled' | 'installed';
+function installationSummaryState(items: Item[]): InstallationSummary {
+  if (!items.length) return 'not-installed';
+  if (items.some(item => item.state !== 'present')) return 'pending';
+  if (items.every(item => item.installationState === 'disabled')) return 'disabled';
+  return 'installed';
+}
+export function installedCardBadges(items: Item[], results: Record<string, UpdateResult>, verified: boolean, t: Translate = zhT) {
+  const badges: { label: string; tone: 'neutral' | 'warning' | 'info'; kind?: 'local-import' | 'other-source' }[] = [];
+  if (items[0]?.sourceKind === 'local-import') badges.push({ label: t('skillhub.install.localImport'), tone: 'info', kind: 'local-import' });
+  else if (items[0]?.currentSource === false) badges.push({ label: t('skillhub.install.otherSource'), tone: 'info', kind: 'other-source' });
+  const summary = verified ? installationSummaryState(items) : 'pending';
+  if (summary !== 'installed') badges.push({ label: summary === 'disabled' ? t('skillhub.install.disabled') : summary === 'pending' ? t('skillhub.install.pendingVerification') : t('skillhub.install.notInstalled'), tone: summary === 'disabled' ? 'neutral' : 'warning' });
+  if (items.some(item => updateFailed(results[item.itemKey]))) badges.push({ label: t('skillhub.install.checkFailed'), tone: 'warning' });
+  else if (items.some(item => results[item.itemKey]?.state === 'blocked')) badges.push({ label: t('skillhub.install.updateNeedsAttention'), tone: 'warning' });
   else if (items.some(item => results[item.itemKey]?.state === 'upgradable')) {
     const result = results[items[0]!.itemKey];
-    badges.push({ label: items.length > 1 ? '可更新' : `可更新至 ${result && 'candidateVersion' in result ? result.candidateVersion ?? '新版本' : '新版本'}`, tone: 'info' });
+    const candidate = result && 'candidateVersion' in result ? result.candidateVersion : undefined;
+    badges.push({ label: items.length > 1 ? t('skillhub.install.updatable') : t('skillhub.install.updatableToVersion', { version: candidate ?? t('skillhub.install.newVersion') }), tone: 'info' });
   }
   return badges;
 }
@@ -83,6 +94,7 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
   scrollContainer: RefObject<HTMLElement>; navigation: InstalledNavigation; onInstall?(item: Item): void; onRemove?(item: Item): void; onUpgrade?(item: Item): void;
 }) {
   const client = useQueryClient();
+  const t = useT();
   const context = services.context ?? noContext;
   const generation = useSyncExternalStore(context.subscribe, context.getSnapshot, context.getSnapshot);
   const contextKey = JSON.stringify([services.sessionId, sourceRevision, generation]);
@@ -113,13 +125,13 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
   const query = useQuery({ queryKey: ['skillhub-installed', services.sessionId, sourceRevision, ...(services.context ? [generation] : [])], retry: false,
     queryFn: async ({ signal }) => {
       const response = await services.list(sourceRevision, signal);
-      if (!response.ok) throw new Error('会话或来源已变化，请重新读取已安装技能。');
+      if (!response.ok) throw new Error(t('skillhub.install.sessionOrSourceChanged'));
       return response.value;
     } });
   const detail = useQuery({ ...readCacheOptions, queryKey: ['skillhub-installed-detail', services.sessionId, sourceRevision, selected?.itemKey, ...(services.context ? [generation] : [])],
     enabled: !!selected, retry: false, queryFn: async ({ signal }) => {
       const response = await services.detail(sourceRevision, selected!.itemKey, signal);
-      if (!response.ok) throw new Error('安装记录已变化或暂时无法读取，请返回列表刷新。');
+      if (!response.ok) throw new Error(t('skillhub.install.installRecordChangedUnreadable'));
       return response.value;
     } });
   useLayoutEffect(() => {
@@ -204,9 +216,9 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
     const current = () => mounted.current && activeDetail.current.selected === selected && activeDetail.current.changeIntent === changeIntent && resultContext.current === contextKey && context.getSnapshot() === generation;
     const snapshot = await query.refetch();
     if (!current()) return false;
-    if (snapshot.isError || !snapshot.data) throw new Error('升级已完成，安装记录暂未刷新，请重试返回详情。');
+    if (snapshot.isError || !snapshot.data) throw new Error(t('skillhub.install.upgradeDoneRecordStale'));
     const updated = upgradedInstallation(snapshot.data, selected, version);
-    if (!updated) throw new Error('升级已完成，尚未确认更新后的安装记录，请重试返回详情。');
+    if (!updated) throw new Error(t('skillhub.install.upgradeDoneRecordUnconfirmed'));
     if (!await refreshUpgradedCaches(client, services.sessionId, sourceRevision, selected, snapshot.data, current)) return false;
     if (!current()) return false;
     setChangeIntent(undefined); setSelected(updated);
@@ -217,50 +229,50 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
   const selectedFavorite = selected && { namespace: selected.namespace, slug: selected.slug, displayName: selected.displayName, summary: selected.summary };
   const favoritePressed = !!selectedFavorite && favorites.items.some(item => favoriteIdentity(item) === favoriteIdentity(selectedFavorite));
   const detailVerified = !!detail.data && !detail.isError && !detail.isFetching;
-  if (selected) return <section className="skillhub-installed skillhub-controls astron-sh-detail-surface" aria-label="已安装技能详情">
+  if (selected) return <section className="skillhub-installed skillhub-controls astron-sh-detail-surface" aria-label={t('skillhub.install.installedSkillDetails')}>
     <InstalledStyles />
-    <Button className="astron-sh-detail-back" variant="ghost" onClick={() => { setChangeIntent(undefined); setSelected(null); }}><Icon name="arrow-left" />返回已安装</Button>
-    <div className="astron-sh-detail-heading"><SkillAvatar name={selected.displayName} slug={selected.slug} namespace={selected.namespace} /><div className="astron-sh-detail-identity"><h2 ref={heading} tabIndex={-1}>{selected.displayName || selected.slug}</h2><p>{selected.sourceKind === 'local-import' ? '本地导入' : `@${selected.namespace}/${selected.slug} · v${selected.version}`}</p></div><div className="astron-sh-detail-actions">{!changeIntent && detail.data?.content.state === 'ready' && <Button size="sm" variant="ghost" className="astron-sh-manage-installations" onClick={() => detailContent.current?.showManagement()}><Icon name="folder-open" />管理安装</Button>}{selectedFavorite && favoriteAllowed && <FavoriteButton showLabel item={selectedFavorite} pressed={favoritePressed} disabled={!favorites.ready} busy={favorites.loading || favorites.saving} onToggle={() => { void favorites.save(selectedFavorite, !favoritePressed); }} />}{!changeIntent && actions(records(selected), '使用技能')}</div></div>
-    {favoriteAllowed && favorites.error && <p role="alert">{favorites.error}<Button size="sm" variant="ghost" onClick={favorites.retry}>重新读取收藏</Button></p>}
+    <Button className="astron-sh-detail-back" variant="ghost" onClick={() => { setChangeIntent(undefined); setSelected(null); }}><Icon name="arrow-left" />{t('skillhub.install.backToInstalled')}</Button>
+    <div className="astron-sh-detail-heading"><SkillAvatar name={selected.displayName} slug={selected.slug} namespace={selected.namespace} /><div className="astron-sh-detail-identity"><h2 ref={heading} tabIndex={-1}>{selected.displayName || selected.slug}</h2><p>{selected.sourceKind === 'local-import' ? t('skillhub.install.localImport') : `@${selected.namespace}/${selected.slug} · v${selected.version}`}</p></div><div className="astron-sh-detail-actions">{!changeIntent && detail.data?.content.state === 'ready' && <Button size="sm" variant="ghost" className="astron-sh-manage-installations" onClick={() => detailContent.current?.showManagement()}><Icon name="folder-open" />{t('skillhub.install.manageInstallation')}</Button>}{selectedFavorite && favoriteAllowed && <FavoriteButton showLabel item={selectedFavorite} pressed={favoritePressed} disabled={!favorites.ready} busy={favorites.loading || favorites.saving} onToggle={() => { void favorites.save(selectedFavorite, !favoritePressed); }} />}{!changeIntent && actions(records(selected), t('skillhub.install.useSkill'))}</div></div>
+    {favoriteAllowed && favorites.error && <p role="alert">{favorites.error}<Button size="sm" variant="ghost" onClick={favorites.retry}>{t('skillhub.install.rereadFavorites')}</Button></p>}
     {selected.summary && <p className="astron-sh-detail-summary">{selected.summary}</p>}
     <DetailMeta detail={detail.data?.content.state === 'ready' ? detail.data.content.detail : undefined} websiteEnabled={detailVerified && detail.data?.content.state === 'ready' && detail.data.content.detail.namespace === selected.namespace && detail.data.content.detail.slug === selected.slug} />
     <div className="astron-sh-detail-layout"><article className="astron-sh-detail-main astron-sh-documentation">{changeIntent && services.changes ? <ChangePreview key={`${contextKey}:${selected.itemKey}:${changeIntent.upgrade}`} services={{ ...services, changes: services.changes }} revision={sourceRevision} itemKey={selected.itemKey} installationKey={JSON.stringify([selected.registry, selected.namespace, selected.slug, selected.scope])} upgrade={changeIntent.upgrade} targetVersion={changeIntent.version} onCompleted={showUpgradedDetail} onClose={() => { setChangeIntent(undefined); void query.refetch(); void detail.refetch(); void services.management?.client.invalidateQueries({ queryKey: ['skillhub-local-summary', services.sessionId, sourceRevision] }); }} /> : <>
-      {detail.isPending ? <p role="status">正在读取技能说明…</p>
+      {detail.isPending ? <p role="status">{t('skillhub.install.readingSkillDescription')}</p>
       : detail.isError ? <p role="alert">{detail.error.message}</p>
-        : detail.data.content.state === 'local-only' ? <p role="status">{selected.sourceKind === 'local-import' ? '本地技能文件暂不可读取，请核对安装状态。' : selected.currentSource === false ? '此技能来自其他来源，可在右侧管理本地安装。' : '远端说明暂不可用，可在管理安装中查看本地状态。'}</p>
+        : detail.data.content.state === 'local-only' ? <p role="status">{selected.sourceKind === 'local-import' ? t('skillhub.install.localSkillFileUnreadable') : selected.currentSource === false ? t('skillhub.install.skillFromOtherSource') : t('skillhub.install.remoteDescriptionUnavailable')}</p>
           : <DetailContent ref={detailContent} managementTarget={managementTarget} localPackage={selected.sourceKind === 'local-import'} detail={detail.data.content.detail} modes={modes} remote={remote} retry={() => { void detail.refetch(); }} cacheIdentity={JSON.stringify([services.sessionId, sourceRevision, selected.namespace, selected.slug, detail.data.content.detail.version])} onContextStale={() => { void detail.refetch(); }} />}</>}
-    </article><aside ref={managementTarget} tabIndex={-1} aria-label="安装位置管理" className="astron-sh-detail-aside">{selected.currentSource !== false && <div className="astron-sh-detail-update-check"><Button size="sm" variant="ghost" disabled={progress.running || query.isFetching || query.isError} onClick={() => startCheck(false, records(selected))}><Icon name="refresh" />检查更新</Button></div>}{progress.total > 0 && <div className="skillhub-installed-summary"><p role="status">{progress.running ? '检查中' : progress.done < progress.total ? '已停止' : '已检查'} {progress.done}/{progress.total}{failures ? ` · ${failures} 处检查失败` : ''}{upgradable ? ` · ${upgradable} 个技能可更新` : ''}</p>{progress.running && <Button size="sm" variant="ghost" onClick={() => { scan.current?.abort(); scan.current = null; setProgress(previous => ({ ...previous, running: false })); }}>取消检查</Button>}{failures > 0 && !progress.running && <Button size="sm" variant="outline" onClick={() => startCheck(true, records(selected))}>重试失败项</Button>}</div>}{management && <InstallationManagement identity={selected} revision={sourceRevision} services={management} updateChecks={Object.fromEntries(Object.entries(results).filter((entry): entry is [string, InstalledUpdateCheck] => entry[1].state !== 'failed'))} useSkill={services.skillUse} onInstall={onInstall && selected.currentSource !== false ? () => onInstall(selected) : undefined} />}</aside></div>
+    </article><aside ref={managementTarget} tabIndex={-1} aria-label={t('skillhub.install.installLocationManagement')} className="astron-sh-detail-aside">{selected.currentSource !== false && <div className="astron-sh-detail-update-check"><Button size="sm" variant="ghost" disabled={progress.running || query.isFetching || query.isError} onClick={() => startCheck(false, records(selected))}><Icon name="refresh" />{t('skillhub.install.checkUpdates')}</Button></div>}{progress.total > 0 && <div className="skillhub-installed-summary"><p role="status">{progress.running ? t('skillhub.install.checking') : progress.done < progress.total ? t('skillhub.install.stopped') : t('skillhub.install.checked')} {progress.done}/{progress.total}{failures ? ` · ${t('skillhub.install.checkFailedCount', { count: failures })}` : ''}{upgradable ? ` · ${t('skillhub.install.updatableCount', { count: upgradable })}` : ''}</p>{progress.running && <Button size="sm" variant="ghost" onClick={() => { scan.current?.abort(); scan.current = null; setProgress(previous => ({ ...previous, running: false })); }}>{t('skillhub.install.cancelCheck')}</Button>}{failures > 0 && !progress.running && <Button size="sm" variant="outline" onClick={() => startCheck(true, records(selected))}>{t('skillhub.install.retryFailedItems')}</Button>}</div>}{management && <InstallationManagement identity={selected} revision={sourceRevision} services={management} updateChecks={Object.fromEntries(Object.entries(results).filter((entry): entry is [string, InstalledUpdateCheck] => entry[1].state !== 'failed'))} useSkill={services.skillUse} onInstall={onInstall && selected.currentSource !== false ? () => onInstall(selected) : undefined} />}</aside></div>
   </section>;
   const term = keyword.trim().toLocaleLowerCase();
-  const groups = allGroups.filter(items => filter === 'all' || (filter === 'disabled' ? verified && skillInstallationSummary(items) === '已停用' : filter === 'local' ? items[0]?.sourceKind === 'local-import' : items.some(item => filter === 'updates' ? results[item.itemKey]?.state === 'upgradable' : updateFailed(results[item.itemKey])))).filter(items => !term || items.some(item => `@${item.namespace}/${item.slug} ${item.displayName ?? ''} ${item.version}`.toLocaleLowerCase().includes(term)));
-  return <section className="skillhub-installed skillhub-controls" aria-label="已安装技能">
+  const groups = allGroups.filter(items => filter === 'all' || (filter === 'disabled' ? verified && installationSummaryState(items) === 'disabled' : filter === 'local' ? items[0]?.sourceKind === 'local-import' : items.some(item => filter === 'updates' ? results[item.itemKey]?.state === 'upgradable' : updateFailed(results[item.itemKey])))).filter(items => !term || items.some(item => `@${item.namespace}/${item.slug} ${item.displayName ?? ''} ${item.version}`.toLocaleLowerCase().includes(term)));
+  return <section className="skillhub-installed skillhub-controls" aria-label={t('skillhub.install.installedSkills')}>
     <InstalledStyles />
-    <div className="astron-sh-workbench-heading"><div><h1>我的技能</h1><p>查看和使用已安装技能，按需管理本地安装。</p></div></div>
+    <div className="astron-sh-workbench-heading"><div><h1>{t('skillhub.install.mySkills')}</h1><p>{t('skillhub.install.mySkillsDescription')}</p></div></div>
     <div className="skillhub-installed-toolbar"><label className="skillhub-installed-search">
-      <input type="search" aria-label="过滤已安装技能" placeholder="搜索已安装技能" value={keyword} onChange={event => setKeyword(event.target.value)} />
-    </label>{services.packages && <PackageImport transfer={services.packages} revision={sourceRevision} contextKey={contextKey} services={services} onCompleted={() => { void query.refetch(); }} />}<Button ref={refreshButton} onClick={() => { void query.refetch(); }} disabled={query.isFetching}><Icon name="refresh" />刷新已安装</Button>
-      {keyword && <Button variant="ghost" onClick={() => setKeyword('')}>清空过滤</Button>}
-      <Button onClick={() => startCheck()} disabled={progress.running || query.isFetching || query.isError || !query.data?.items.some(item => item.currentSource !== false)}>检查更新</Button>
-      {progress.running && <Button variant="ghost" onClick={() => { scan.current?.abort(); scan.current = null; setProgress(previous => ({ ...previous, running: false })); }}>取消检查</Button>}
-      {failures > 0 && <Button onClick={() => startCheck(true)} disabled={progress.running || query.isFetching}>重试失败项</Button>}
+      <input type="search" aria-label={t('skillhub.install.filterInstalledSkills')} placeholder={t('skillhub.install.searchInstalledSkills')} value={keyword} onChange={event => setKeyword(event.target.value)} />
+    </label>{services.packages && <PackageImport transfer={services.packages} revision={sourceRevision} contextKey={contextKey} services={services} onCompleted={() => { void query.refetch(); }} />}<Button ref={refreshButton} onClick={() => { void query.refetch(); }} disabled={query.isFetching}><Icon name="refresh" />{t('skillhub.install.refreshInstalled')}</Button>
+      {keyword && <Button variant="ghost" onClick={() => setKeyword('')}>{t('skillhub.install.clearFilter')}</Button>}
+      <Button onClick={() => startCheck()} disabled={progress.running || query.isFetching || query.isError || !query.data?.items.some(item => item.currentSource !== false)}>{t('skillhub.install.checkUpdates')}</Button>
+      {progress.running && <Button variant="ghost" onClick={() => { scan.current?.abort(); scan.current = null; setProgress(previous => ({ ...previous, running: false })); }}>{t('skillhub.install.cancelCheck')}</Button>}
+      {failures > 0 && <Button onClick={() => startCheck(true)} disabled={progress.running || query.isFetching}>{t('skillhub.install.retryFailedItems')}</Button>}
     </div>
     <div className="skillhub-installed-summary">
-      <div className="skillhub-installed-filters" role="group" aria-label="更新筛选">
-        {([['all', '全部'], ['updates', '可更新'], ['disabled', '已停用'], ['local', '本地导入'], ['failed', '检查失败']] as const).map(([value, label]) => <Button key={value} size="sm" variant={filter === value ? 'outline' : 'ghost'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
+      <div className="skillhub-installed-filters" role="group" aria-label={t('skillhub.install.updateFilter')}>
+        {([['all', t('skillhub.install.all')], ['updates', t('skillhub.install.updatable')], ['disabled', t('skillhub.install.disabled')], ['local', t('skillhub.install.localImport')], ['failed', t('skillhub.install.checkFailed')]] as const).map(([value, label]) => <Button key={value} size="sm" variant={filter === value ? 'outline' : 'ghost'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
       </div>
-      <p role="status">{progress.total > 0 ? `${progress.running ? '检查中' : progress.done < progress.total ? '已停止' : '已检查'} ${progress.done}/${progress.total}${upgradable ? ` · ${upgradable} 个技能可更新` : ''}${failures ? ` · ${failures} 处检查失败` : ''}` : query.data && !query.data.items.some(item => item.currentSource !== false) ? '当前来源暂无可检查的技能' : `${groups.length} 个技能`}</p>
+      <p role="status">{progress.total > 0 ? `${progress.running ? t('skillhub.install.checking') : progress.done < progress.total ? t('skillhub.install.stopped') : t('skillhub.install.checked')} ${progress.done}/${progress.total}${upgradable ? ` · ${t('skillhub.install.updatableCount', { count: upgradable })}` : ''}${failures ? ` · ${t('skillhub.install.checkFailedCount', { count: failures })}` : ''}` : query.data && !query.data.items.some(item => item.currentSource !== false) ? t('skillhub.install.noSkillsToCheck') : t('skillhub.install.skillCount', { count: groups.length })}</p>
     </div>
-    {query.isPending ? <CardSkeletons message="正在读取已安装技能…" /> : query.isError ? <p role="alert">{query.error.message}</p> : <>
-      {(!query.data.complete || query.data.unavailable.length > 0) && <p role="alert">部分安装记录无法读取，列表可能不完整。</p>}
-      {!groups.length ? <p className="skillhub-installed-empty">{term || filter !== 'all' ? '没有匹配的技能。' : verified ? '暂无受管的已安装技能。' : '暂未读取到安装记录。'}</p>
-        : <div className="astron-sh-card-grid" aria-label="已安装技能列表">{groups.map(items => {
+    {query.isPending ? <CardSkeletons message={t('skillhub.install.readingInstalledSkills')} /> : query.isError ? <p role="alert">{query.error.message}</p> : <>
+      {(!query.data.complete || query.data.unavailable.length > 0) && <p role="alert">{t('skillhub.install.partialRecordsUnreadable')}</p>}
+      {!groups.length ? <p className="skillhub-installed-empty">{term || filter !== 'all' ? t('skillhub.install.noMatchingSkills') : verified ? t('skillhub.install.noManagedInstalledSkills') : t('skillhub.install.noInstallRecordsYet')}</p>
+        : <div className="astron-sh-card-grid" aria-label={t('skillhub.install.installedSkillsList')}>{groups.map(items => {
           const identity = items[0]!;
           const key = JSON.stringify([identity.registry, identity.namespace, identity.slug]);
           const presentation = items.find(item => item.summary) ?? identity;
           const displayName = presentation.displayName || identity.slug;
           const usable = verified && services.management?.selectSkillUse && items.some(item => item.state === 'present' && item.installationState !== 'disabled');
           return <Card className="astron-sh-installed-card" key={key}>
-            <button type="button" className="astron-sh-card-open" aria-label={`查看 ${displayName} @${identity.namespace}/${identity.slug} 详情`}
+            <button type="button" className="astron-sh-card-open" aria-label={t('skillhub.install.viewDetailsFor', { name: displayName, identity: `@${identity.namespace}/${identity.slug}` })}
               ref={node => { if (triggerKey.current === key) trigger.current = node; }} onClick={event => {
                 // This record selects documentation only; use resolves the actual winner on the Host.
                 listScroll.current = scrollContainer.current?.scrollTop ?? 0;
@@ -269,16 +281,16 @@ export function InstalledSkills({ services, sourceRevision, source, remote, mode
             <div className="skillhub-installed-card-heading"><SkillAvatar name={displayName} slug={identity.slug} namespace={identity.namespace} />
             <CardHeader className="skillhub-installed-identity">
               <CardTitle title={displayName}>{displayName}</CardTitle>
-              <p className="skillhub-installed-namespace" title={identity.sourceKind === 'local-import' ? '本地导入' : `@${identity.namespace}/${identity.slug}`}>{identity.sourceKind === 'local-import' ? '本地导入' : `@${identity.namespace}/${identity.slug}`}</p>
+              <p className="skillhub-installed-namespace" title={identity.sourceKind === 'local-import' ? t('skillhub.install.localImport') : `@${identity.namespace}/${identity.slug}`}>{identity.sourceKind === 'local-import' ? t('skillhub.install.localImport') : `@${identity.namespace}/${identity.slug}`}</p>
             </CardHeader></div>
-            <p className="skillhub-installed-description" title={presentation.summary}>{presentation.summary || '暂无摘要'}</p>
-            <div className="skillhub-installed-badges">{installedCardBadges(items, results, verified).filter(badge => badge.label !== '本地导入').map(badge => <Badge key={badge.label} variant={badge.tone}>{badge.label}</Badge>)}</div>
+            <p className="skillhub-installed-description" title={presentation.summary}>{presentation.summary || t('skillhub.install.noSummary')}</p>
+            <div className="skillhub-installed-badges">{installedCardBadges(items, results, verified, t).filter(badge => badge.kind !== 'local-import').map(badge => <Badge key={badge.label} variant={badge.tone}>{badge.label}</Badge>)}</div>
             <div className="skillhub-installed-footer"><InstalledCardMetadata items={items} compact />
               <div className="skillhub-installed-actions astron-sh-card-actions">
-                {usable ? actions(items, '使用') : <Button size="sm" variant="outline" onClick={event => {
+                {usable ? actions(items, t('skillhub.catalog.use')) : <Button size="sm" variant="outline" onClick={event => {
                   listScroll.current = scrollContainer.current?.scrollTop ?? 0;
                   triggerKey.current = key; trigger.current = event.currentTarget; setSelected(identity);
-                }}>查看详情</Button>}
+                }}>{t('skillhub.install.viewDetails')}</Button>}
               </div>
             </div>
           </Card>;

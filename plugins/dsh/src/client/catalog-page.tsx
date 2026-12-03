@@ -17,10 +17,12 @@ import { catalogError } from './catalog-error.js';
 import { FavoriteButton } from './favorite-button.js';
 import { favoriteIdentity, favoriteSnapshot, filterFavorites, resolvedFavoriteItem } from './favorites.js';
 import { useFavorites } from './use-favorites.js';
+import { useT } from './use-t.js';
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { TypertRemoteNamespaceMap } from '@deepseek-ai/dsh-typert-protocol';
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
 import { installedNavigationFor, type InstalledNavigation } from './installed-navigation.js';
 import { InstalledSkills } from './installed-skills.js';
 import type { InstalledServices } from './installed-skills.js';
@@ -31,12 +33,13 @@ import { Icon, SkillAvatar, SkillCard } from './skill-card.js';
 import type { InfiniteData } from '@tanstack/react-query';
 import type { CatalogPageResult, SkillList, InstalledSkillList, FavoriteSkill } from '../host/types.js';
 import '../../lib/typert.remote-client.js';
+import { zhT } from './strings.js';
 
 type Item = SkillList['items'][number] & { skillId?: number; versionId?: number };
-async function boundDetail(remote: Remote, revision: string, item: Item, signal: AbortSignal) {
-  const detail = unwrap(await remote.getSkillDetail(revision, item.namespace, item.slug, item.latestVersion, signal));
+async function boundDetail(remote: Remote, revision: string, item: Item, signal: AbortSignal, t: Translate = zhT) {
+  const detail = unwrap(await remote.getSkillDetail(revision, item.namespace, item.slug, item.latestVersion, signal), t);
   if ((item.skillId !== undefined && detail.skillId !== item.skillId)
-    || (item.versionId !== undefined && detail.versionId !== item.versionId)) throw new Error('技能标识已变化，请返回空间刷新。');
+    || (item.versionId !== undefined && detail.versionId !== item.versionId)) throw new Error(t('skillhub.catalog.skillIdentityChanged'));
   return detail;
 }
 type Remote = TypertRemoteNamespaceMap['skillhub'];
@@ -54,9 +57,9 @@ export interface CatalogNavigation {
 export const createCatalogNavigation = (): CatalogNavigation => ({
   tab: 'browse', query: '', draft: '', selected: null, sourceRevision: null, scrollTop: 0,
 });
-function unwrap<T>(result: { ok: true; value: T } | { ok: false; error: { code: string; details?: unknown } }): T {
+function unwrap<T>(result: { ok: true; value: T } | { ok: false; error: { code: string; details?: unknown } }, t: Translate = zhT): T {
   if (result.ok) return result.value;
-  throw catalogError(result.error);
+  throw catalogError(result.error, t);
 }
 export function CatalogPage({ remote, navigation, client, onReturn, onSettings, installation, installed, availability }: {
   remote: Remote; navigation: CatalogNavigation; client: QueryClient; onReturn: () => void; onSettings?: () => void; installation?: InstallationServices; installed?: InstalledServices; availability: UiAvailability;
@@ -66,6 +69,7 @@ export function CatalogPage({ remote, navigation, client, onReturn, onSettings, 
 function Catalog({ remote, navigation, onReturn, onSettings, installation, installed, availability }: {
   remote: Remote; navigation: CatalogNavigation; onReturn: () => void; onSettings?: () => void; installation?: InstallationServices; installed?: InstalledServices; availability: UiAvailability;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const entries = useSyncExternalStore(availability.subscribe, availability.getSnapshot);
   const [accountPage, setAccountPage] = useState<AccountPageName>(navigation.accountPage ?? null);
@@ -121,8 +125,8 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
   const previousFavoriteOnly = useRef(favoriteOnly);
   const favoriteRequest = useRef<AbortController | null>(null);
   // This is local Host state, including sign-out cleanup while the browser is offline.
-  const context = useQuery({ queryKey: ['skillhub-context'], queryFn: async () => unwrap(await remote.getContext()), retry: false, networkMode: 'always', refetchOnReconnect: true });
-  const compatibility = useQuery({ queryKey: ['skillhub-compatibility'], queryFn: async () => unwrap(await remote.getCompatibility()), retry: false });
+  const context = useQuery({ queryKey: ['skillhub-context'], queryFn: async () => unwrap(await remote.getContext(), t), retry: false, networkMode: 'always', refetchOnReconnect: true });
+  const compatibility = useQuery({ queryKey: ['skillhub-compatibility'], queryFn: async () => unwrap(await remote.getCompatibility(), t), retry: false });
   const revision = context.data?.sourceRevision;
   const latestRevision = useRef(revision); latestRevision.current = revision;
   useLayoutEffect(() => {
@@ -163,10 +167,10 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
   // Share the installed tab's cache and settled-operation invalidation, without blocking market reads.
   const inventory = useQuery({ queryKey: ['skillhub-installed', installed?.sessionId, revision],
     enabled: !!installed && !!revision && !!context.data?.configured && tab === 'browse', retry: false,
-    queryFn: async ({ signal }) => unwrap(await installed!.list(revision!, signal)) });
+    queryFn: async ({ signal }) => unwrap(await installed!.list(revision!, signal), t) });
   const label = labelSelection && labelSelection.sourceRevision === revision ? labelSelection.slug : '';
   const labels = useQuery({ ...readCacheOptions, queryKey: ['skillhub-labels', revision], enabled: !!context.data?.configured && !favoriteOnly && tab === 'browse', retry: false,
-    queryFn: async ({ signal }) => unwrap(await remote.listLabels(revision!, signal)) });
+    queryFn: async ({ signal }) => unwrap(await remote.listLabels(revision!, signal), t) });
   useLayoutEffect(() => {
     if (revision && labelSelection && labelSelection.sourceRevision !== revision) {
       navigation.labelSelection = undefined; setLabelSelection(undefined);
@@ -180,7 +184,7 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
     queryKey: ['skillhub-catalog', revision, query, sort, label], enabled: !!context.data?.configured && tab === 'browse' && !favoriteOnly,
     initialPageParam: 0, retry: false,
     queryFn: async ({ signal, pageParam }) => unwrap(await (label ? remote.listCatalogByLabel(revision!, query, pageParam, sort, label, signal)
-      : remote.listCatalog(revision!, query, pageParam, sort, signal))),
+      : remote.listCatalog(revision!, query, pageParam, sort, signal)), t),
     getNextPageParam: last => last.mode === 'paged' && last.hasMore ? last.page + 1 : undefined,
   });
   const pages = listing.data?.pages;
@@ -191,7 +195,7 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
     ...readCacheOptions,
     queryKey: ['skillhub-detail', revision, selected?.namespace, selected?.slug, selected?.latestVersion, selected?.skillId, selected?.versionId],
     enabled: !!selected && !!context.data?.configured && sourceMatches,
-    queryFn: async ({ signal }) => boundDetail(remote, revision!, selected!, signal), retry: false,
+    queryFn: async ({ signal }) => boundDetail(remote, revision!, selected!, signal, t), retry: false,
   });
   const browseReady = favoriteOnly ? favorites.ready && !favorites.loading : !!pages;
   // Radix Presence mounts the tab body in a later commit than the route change.
@@ -241,15 +245,15 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
     const controller = new AbortController(); favoriteRequest.current = controller;
     setFavoriteOpening({ revision: captured, key: favoriteIdentity(item) });
     try {
-      const resolved = unwrap(await remote.resolveFavoriteVersion(captured, item.namespace, item.slug, controller.signal));
+      const resolved = unwrap(await remote.resolveFavoriteVersion(captured, item.namespace, item.slug, controller.signal), t);
       if (controller.signal.aborted || favoriteRequest.current !== controller || latestRevision.current !== captured) return;
       if (!favoriteItems.current.some(saved => favoriteIdentity(saved) === favoriteIdentity(item))) return;
-      const current = resolvedFavoriteItem(item, resolved);
+      const current = resolvedFavoriteItem(item, resolved, t);
       if (intent === 'install') setInstallCandidate({ item: current, revision: captured });
       else openSkill(current, button);
     } catch (failure) {
       if (!controller.signal.aborted && favoriteRequest.current === controller && latestRevision.current === captured) {
-        setFavoriteOpenError({ revision: captured, item, intent, message: failure instanceof Error ? failure.message : '技能暂时无法读取，请重试。' });
+        setFavoriteOpenError({ revision: captured, item, intent, message: failure instanceof Error ? failure.message : t('skillhub.catalog.skillUnreadable') });
       }
     } finally {
       if (favoriteRequest.current === controller) { favoriteRequest.current = null; setFavoriteOpening(null); }
@@ -316,7 +320,7 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
     setInstalledView(value => value + 1);
   }
   function error(message: string, retry: () => void) {
-    return <div role="alert" className="astron-sh-error"><p>{message}</p><Button onClick={retry}>重试</Button></div>;
+    return <div role="alert" className="astron-sh-error"><p>{message}</p><Button onClick={retry}>{t('skillhub.catalog.retry')}</Button></div>;
   }
   function changeTab(value: string) {
     cancelFavoriteOpen();
@@ -350,12 +354,12 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
     cancelFavoriteOpen(); rememberScroll();
     navigation.favoriteOnly = !favoriteOnly; setFavoriteOnly(!favoriteOnly);
   }
-  return <section ref={scroller} className="skillhub-controls astron-sh-catalog" aria-label="SkillHub 技能广场">
+  return <section ref={scroller} className="skillhub-controls astron-sh-catalog" aria-label={t('skillhub.catalog.plazaAria')}>
     <NativeControlStyles /><WorkbenchStyles /><UiAvailabilityNotice availability={availability} />
-    {favoriteUndo && favoriteUndo.revision === revision && tab === 'browse' && createPortal(<aside className="skillhub-controls astron-sh-management-notice" aria-label={`收藏通知：${favoriteUndo.item.displayName || favoriteUndo.item.slug}`}>
-      <div role="status"><strong>已取消收藏</strong> <Button size="sm" variant="ghost" disabled={!favorites.ready} aria-disabled={favorites.saving || undefined} aria-busy={favorites.saving || undefined} onClick={() => { void undoFavorite(); }}>撤销</Button>
+    {favoriteUndo && favoriteUndo.revision === revision && tab === 'browse' && createPortal(<aside className="skillhub-controls astron-sh-management-notice" aria-label={t('skillhub.catalog.favoriteNotice', { name: favoriteUndo.item.displayName || favoriteUndo.item.slug })}>
+      <div role="status"><strong>{t('skillhub.catalog.favoriteRemoved')}</strong> <Button size="sm" variant="ghost" disabled={!favorites.ready} aria-disabled={favorites.saving || undefined} aria-busy={favorites.saving || undefined} onClick={() => { void undoFavorite(); }}>{t('skillhub.catalog.undo')}</Button>
         <p className="astron-sh-favorite-undo-name" title={`@${favoriteUndo.item.namespace}/${favoriteUndo.item.slug}`}>{favoriteUndo.item.displayName || favoriteUndo.item.slug}</p></div>
-      <Button size="icon" variant="ghost" aria-label="关闭收藏通知" onClick={() => { const focused = document.activeElement; setFavoriteUndo(null); returnFavoriteNoticeFocus(focused, favoriteFeedbackGeneration.current); }}>×</Button>
+      <Button size="icon" variant="ghost" aria-label={t('skillhub.catalog.closeFavoriteNotice')} onClick={() => { const focused = document.activeElement; setFavoriteUndo(null); returnFavoriteNoticeFocus(focused, favoriteFeedbackGeneration.current); }}>×</Button>
     </aside>, scroller.current?.closest('dialog') ?? document.body)}
     {upgradeCandidate && installed && <UpgradeControl key={`${installed.sessionId}:${upgradeCandidate.revision}:${upgradeCandidate.item.itemKey}`} presentation="dialog" eligible
       services={installed} sourceRevision={upgradeCandidate.revision} source={upgradeCandidate.source} item={upgradeCandidate.item} onClosed={() => setUpgradeCandidate(null)} />}
@@ -364,97 +368,97 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
       eligible={['present', 'missing'].includes(removalCandidate.item.state)} onClosed={() => setRemovalCandidate(null)} />}
     {installCandidate && installation && <SkillInstallDialog client={queryClient} identity={JSON.stringify([installCandidate.revision, installCandidate.item.namespace, installCandidate.item.slug, installCandidate.item.latestVersion])}
       services={installation} initiatedFrom="plaza" close={() => setInstallCandidate(null)} onManage={item => { setInstallCandidate(null); manageSkill(item, 'remove'); }} load={async signal => {
-        const source = unwrap(await remote.getContext());
-        if (source.sourceRevision !== installCandidate.revision) throw new Error('来源已变化，请重新选择。');
-        const detail = await boundDetail(remote, installCandidate.revision, installCandidate.item, signal);
+        const source = unwrap(await remote.getContext(), t);
+        if (source.sourceRevision !== installCandidate.revision) throw new Error(t('skillhub.catalog.sourceChangedReselect'));
+        const detail = await boundDetail(remote, installCandidate.revision, installCandidate.item, signal, t);
         return { detail, sourceRevision: source.sourceRevision };
       }} />}
 
     <Tabs value={tab} onValueChange={value => { navigateAccount(null); changeTab(value); }}>
-    <header className="astron-sh-catalog-header"><div className="astron-sh-location"><Icon name="library" /><strong>SkillHub</strong><span>技能工作台</span></div>
-      <TabsList className="astron-sh-directory-tabs" aria-label="技能目录"><TabsTrigger value="browse" onClick={() => { navigation.detailSpace = undefined; navigateAccount(null); if (selected) back(); }}>发现技能</TabsTrigger><TabsTrigger value="installed" onClick={() => {
+    <header className="astron-sh-catalog-header"><div className="astron-sh-location"><Icon name="library" /><strong>SkillHub</strong><span>{t('skillhub.catalog.workbench')}</span></div>
+      <TabsList className="astron-sh-directory-tabs" aria-label={t('skillhub.catalog.directory')}><TabsTrigger value="browse" onClick={() => { navigation.detailSpace = undefined; navigateAccount(null); if (selected) back(); }}>{t('skillhub.catalog.discoverSkills')}</TabsTrigger><TabsTrigger value="installed" onClick={() => {
         navigation.detailSpace = undefined; navigateAccount(null);
         navigation.installedOrigin = undefined; setInstalledOrigin(undefined);
         if (installedNavigation?.selected) {
           installedNavigation.selected = null; installedNavigation.intent = 'detail'; installedNavigation.changeVersion = undefined;
           setInstalledView(value => value + 1);
         }
-      }}>已安装技能</TabsTrigger></TabsList>
-      <div className="astron-sh-toolbar-actions"><AppearanceToggle /><span ref={setAccountToolbar} />{onSettings && <Button variant="ghost" size="sm" aria-label="SkillHub 设置" title="SkillHub 设置" onClick={() => { favoriteFeedbackGeneration.current++; setFavoriteUndo(null); cancelFavoriteOpen(); if (!selected && tab === 'browse') rememberScroll(); onSettings(); }}><Icon name="settings" />设置</Button>}<Button variant="ghost" className="astron-sh-icon-button" aria-label="查看当前来源" title={context.data?.registryUrl || '尚未配置来源'} onClick={() => setSourceOpen(value => !value)}><Icon name="info" /></Button>
-      {(installation || installed) && <Button variant="ghost" className="astron-sh-icon-button" aria-label="返回会话" title="关闭 SkillHub，返回会话" onClick={leaveCatalog}><Icon name="close" /></Button>}</div>
+      }}>{t('skillhub.catalog.installedSkills')}</TabsTrigger></TabsList>
+      <div className="astron-sh-toolbar-actions"><AppearanceToggle /><span ref={setAccountToolbar} />{onSettings && <Button variant="ghost" size="sm" aria-label={t('skillhub.catalog.settings')} title={t('skillhub.catalog.settings')} onClick={() => { favoriteFeedbackGeneration.current++; setFavoriteUndo(null); cancelFavoriteOpen(); if (!selected && tab === 'browse') rememberScroll(); onSettings(); }}><Icon name="settings" />{t('skillhub.catalog.settingsShort')}</Button>}<Button variant="ghost" className="astron-sh-icon-button" aria-label={t('skillhub.catalog.viewCurrentSource')} title={context.data?.registryUrl || t('skillhub.catalog.sourceNotConfigured')} onClick={() => setSourceOpen(value => !value)}><Icon name="info" /></Button>
+      {(installation || installed) && <Button variant="ghost" className="astron-sh-icon-button" aria-label={t('skillhub.catalog.backToSession')} title={t('skillhub.catalog.closeAndReturn')} onClick={leaveCatalog}><Icon name="close" /></Button>}</div>
     </header>
     {revision && context.data?.configured && <AccountWorkspace key={revision} remote={remote} source={context.data.registryUrl} revision={revision}
       toolbar={accountToolbar} primary={uploadSlot} screen={accountPage} navigate={navigateAccount} settings={onSettings} clearFailed={context.data.accountClearFailed}
       open={(namespace, slug, version, skillId, versionId) => { navigation.detailSpace = accountPage; navigateAccount(null); changeTab('browse'); openSkill({ namespace, slug, skillId, versionId, latestVersion: version, summary: '' }); }} />}
     <div className="astron-sh-workbench-frame" hidden={!!accountPage}>
-    {sourceOpen && <p className="astron-sh-source-info" role="status">当前来源：{context.data?.registryUrl || '尚未配置来源'}</p>}
+    {sourceOpen && <p className="astron-sh-source-info" role="status">{t('skillhub.catalog.currentSourcePrefix')}{context.data?.registryUrl || t('skillhub.catalog.sourceNotConfigured')}</p>}
     {(compatibility.isError || compatibility.data?.dependencyBaseline === 'unverified') && <div role="alert" className="astron-sh-error">
-      <p>{compatibility.isError ? '无法读取 DSH 依赖版本核验结果。' : `当前 DSH 依赖组合未通过核验，安装、升级、卸载和恢复写入已禁用。请使用 ${compatibility.data?.candidateDshVersion} 对应的完整发行依赖。`}</p>
-      <Button onClick={() => { void compatibility.refetch(); }}>重新核验版本</Button></div>}
+      <p>{compatibility.isError ? t('skillhub.catalog.compatCheckUnavailable') : t('skillhub.catalog.compatBaselineUnverified', { version: compatibility.data?.candidateDshVersion })}</p>
+      <Button onClick={() => { void compatibility.refetch(); }}>{t('skillhub.catalog.reverifyVersion')}</Button></div>}
     {context.isPending ? <CatalogSkeleton tab={tab} draft={draft} /> : context.isError ? error(context.error.message, () => { void context.refetch(); })
       : selected && context.data.configured ? <div className="astron-sh-detail-surface">
-          <Button className="astron-sh-detail-back" variant="ghost" onClick={back}><Icon name="arrow-left" />返回技能广场</Button>
+          <Button className="astron-sh-detail-back" variant="ghost" onClick={back}><Icon name="arrow-left" />{t('skillhub.catalog.backToPlaza')}</Button>
           <div className="astron-sh-detail-heading"><SkillAvatar name={sourceMatches ? detail.data?.title || selected.displayName : selected.displayName} slug={selected.slug} namespace={selected.namespace} />
             <div className="astron-sh-detail-identity"><h2 ref={heading} tabIndex={-1}>{sourceMatches ? detail.data?.title || selected.displayName || selected.slug : selected.displayName || selected.slug}</h2>
               <p>@{selected.namespace}/{selected.slug} · {selected.latestVersion}</p></div>
-            <div className="astron-sh-detail-actions">{sourceMatches && detail.data && !detail.isError && <Button size="sm" variant="ghost" className="astron-sh-manage-installations" onClick={() => detailContent.current?.showManagement()}><Icon name="folder-open" />管理安装</Button>}{sourceMatches && favoriteAction({ ...selected, displayName: detail.data?.title || selected.displayName, summary: detail.data?.summary ?? selected.summary }, true)}{sourceMatches && installation && <MarketCardActions label="使用技能" records={inventory.data?.items.filter(item => sameRegistry(item.registry, context.data.registryUrl) && item.namespace === selected.namespace && item.slug === selected.slug) ?? []}
+            <div className="astron-sh-detail-actions">{sourceMatches && detail.data && !detail.isError && <Button size="sm" variant="ghost" className="astron-sh-manage-installations" onClick={() => detailContent.current?.showManagement()}><Icon name="folder-open" />{t('skillhub.catalog.manageInstallations')}</Button>}{sourceMatches && favoriteAction({ ...selected, displayName: detail.data?.title || selected.displayName, summary: detail.data?.summary ?? selected.summary }, true)}{sourceMatches && installation && <MarketCardActions label={t('skillhub.catalog.useSkill')} records={inventory.data?.items.filter(item => sameRegistry(item.registry, context.data.registryUrl) && item.namespace === selected.namespace && item.slug === selected.slug) ?? []}
               sourceRevision={revision!} services={installed} verified={!!inventory.data && !inventory.isError && inventory.data.complete && !inventory.data.unavailable.length}
               onInstall={() => setInstallCandidate({ item: selected, revision: revision! })} />}</div></div>
-          {favorites.error && <div role="alert" className="astron-sh-favorite-feedback"><p>{favorites.error}</p><Button size="sm" variant="ghost" disabled={favorites.fetching || favorites.saving} onClick={favorites.retry}>重新读取收藏</Button></div>}
+          {favorites.error && <div role="alert" className="astron-sh-favorite-feedback"><p>{favorites.error}</p><Button size="sm" variant="ghost" disabled={favorites.fetching || favorites.saving} onClick={favorites.retry}>{t('skillhub.catalog.reloadFavorites')}</Button></div>}
           <p className="astron-sh-detail-summary">{sourceMatches ? detail.data?.summary ?? selected.summary : selected.summary}</p>
-          {!sourceMatches ? error('来源已变化，请返回技能广场重新选择。', back)
+          {!sourceMatches ? error(t('skillhub.catalog.sourceChangedBackToPlaza'), back)
             : detail.isPending ? <DetailSkeleton />
               : detail.isError ? error(detail.error.message, () => { void detail.refetch(); })
                  : <><DetailMeta detail={detail.data} websiteEnabled={sourceMatches && !detail.isError} />
-                  <div className="astron-sh-detail-layout"><article className="astron-sh-detail-main astron-sh-documentation" aria-label="技能说明">
+                  <div className="astron-sh-detail-layout"><article className="astron-sh-detail-main astron-sh-documentation" aria-label={t('skillhub.catalog.skillDocumentation')}>
                   <DetailContent ref={detailContent} managementTarget={managementTarget} detail={detail.data} modes={context.data.detailTabs} remote={remote} retry={() => { void detail.refetch(); }}
                     cacheIdentity={JSON.stringify([installation?.sessionId ?? installed?.sessionId, revision, selected.namespace, selected.slug, selected.latestVersion])}
                     onContextStale={() => { void detail.refetch(); }}
                     onSelectVersion={version => { const next = { ...selected, skillId: detail.data?.skillId, versionId: undefined, latestVersion: version }; navigation.selected = next; setSelected(next); }} />
-                </article><aside ref={managementTarget} tabIndex={-1} aria-label="安装位置管理" className="astron-sh-detail-aside">
+                </article><aside ref={managementTarget} tabIndex={-1} aria-label={t('skillhub.catalog.installationManagement')} className="astron-sh-detail-aside">
                   {installed?.management ? <InstallationManagement identity={{ ...selected, registry: context.data.registryUrl }} revision={revision!} services={{ ...installed.management, openChanges: openInstalledChanges }} useSkill={installed.skillUse}
                     onInstall={inventory.data?.items.some(item => sameRegistry(item.registry, context.data.registryUrl) && item.namespace === selected.namespace && item.slug === selected.slug) ? () => setInstallCandidate({ item: selected, revision: revision! }) : undefined} />
-                    : <div className="astron-sh-empty"><p>请先打开一个 DSH 会话。</p><Button onClick={onReturn}>前往会话</Button></div>}
+                    : <div className="astron-sh-empty"><p>{t('skillhub.catalog.openSessionFirst')}</p><Button onClick={onReturn}>{t('skillhub.catalog.goToSession')}</Button></div>}
 
                 </aside></div></>}
         </div> : <>
           <TabsContent value="installed">{installedOrigin && (installedOrigin.sessionId !== installed?.sessionId || installedOrigin.sourceRevision !== revision)
-            ? <p role="alert">会话或来源已变化，请点击“已安装技能”查看当前上下文的记录。</p>
+            ? <p role="alert">{t('skillhub.catalog.sessionOrSourceChanged')}</p>
             : installed ? <InstalledSkills key={`${installed.sessionId}:${revision}:${installedView}`} services={installed} onInstall={item => setInstallCandidate({ item: { namespace: item.namespace, slug: item.slug, latestVersion: item.version, summary: '' }, revision: revision! })} onRemove={item => manageSkill(item, 'remove')} onUpgrade={item => manageSkill(item, 'upgrade')} navigation={installedNavigation!} source={context.data.registryUrl} sourceRevision={revision!} remote={remote} modes={context.data.detailTabs} scrollContainer={scroller} />
-              : <div className="astron-sh-empty"><p>请先打开一个 DSH 会话，再查看该用户和项目的安装记录。</p><Button onClick={onReturn}>前往会话</Button></div>
+              : <div className="astron-sh-empty"><p>{t('skillhub.catalog.openSessionForRecords')}</p><Button onClick={onReturn}>{t('skillhub.catalog.goToSession')}</Button></div>
             }</TabsContent><TabsContent value="browse"><div ref={restoreBrowse} className="astron-sh-browse-view">
-              <div className="astron-sh-workbench-heading"><div><h1>发现技能</h1><p>从日常办公到专业开发，找到适合当前工作的技能。</p></div><span className="astron-sh-upload-slot" ref={setUploadSlot} />{context.data.configured && <span className="astron-sh-catalog-source-label" title={context.data.registryUrl}><Icon name="library" />{sourceHost(context.data.registryUrl)}</span>}</div>
-              {!context.data.configured ? <div className="astron-sh-empty"><h2>连接 SkillHub</h2><p>{entries.configuration ? '在 DSH 插件页面的 SkillHub 设置中配置技能来源。' : '来源配置暂不可用，已安装技能仍可管理。'}</p><Button onClick={() => { void context.refetch(); }}>刷新连接</Button></div> : <>
+              <div className="astron-sh-workbench-heading"><div><h1>{t('skillhub.catalog.discoverSkills')}</h1><p>{t('skillhub.catalog.browseTagline')}</p></div><span className="astron-sh-upload-slot" ref={setUploadSlot} />{context.data.configured && <span className="astron-sh-catalog-source-label" title={context.data.registryUrl}><Icon name="library" />{sourceHost(context.data.registryUrl, t)}</span>}</div>
+              {!context.data.configured ? <div className="astron-sh-empty"><h2>{t('skillhub.catalog.connectSkillHub')}</h2><p>{entries.configuration ? t('skillhub.catalog.configureSource') : t('skillhub.catalog.configurationUnavailable')}</p><Button onClick={() => { void context.refetch(); }}>{t('skillhub.catalog.refreshConnection')}</Button></div> : <>
               <form className="astron-sh-search-form" onSubmit={event => { event.preventDefault(); if (favoriteOnly) searchFavorites(favoriteDraft.trim()); else search(draft.trim()); }}>
-                <div className="astron-sh-search-field"><Button type="submit" variant="ghost" size="icon" className="astron-sh-search-submit" aria-label="搜索"><Icon name="search" /></Button><Input aria-label={favoriteOnly ? '搜索本机收藏' : '搜索技能'} placeholder={favoriteOnly ? '搜索收藏的技能' : '搜索技能名称或用途'} value={favoriteOnly ? favoriteDraft : draft} onChange={event => {
+                <div className="astron-sh-search-field"><Button type="submit" variant="ghost" size="icon" className="astron-sh-search-submit" aria-label={t('skillhub.catalog.search')}><Icon name="search" /></Button><Input aria-label={favoriteOnly ? t('skillhub.catalog.searchLocalFavorites') : t('skillhub.catalog.searchSkills')} placeholder={favoriteOnly ? t('skillhub.catalog.searchFavoritesPlaceholder') : t('skillhub.catalog.searchPlaceholder')} value={favoriteOnly ? favoriteDraft : draft} onChange={event => {
                   if (favoriteOnly) { navigation.favoriteDraft = event.target.value; setFavoriteDraft(event.target.value); }
                   else { navigation.draft = event.target.value; setDraft(event.target.value); }
                 }} /></div>
                 {(favoriteOnly ? favoriteDraft || favoriteQuery : draft || query) && <Button variant="ghost" onClick={() => {
                   if (favoriteOnly) { navigation.favoriteDraft = ''; setFavoriteDraft(''); searchFavorites(''); }
                   else { navigation.draft = ''; setDraft(''); search(''); }
-                }}>清空</Button>}
-                {!favoriteOnly && !limited && <label><SelectField label="技能排序" value={sort} onValueChange={next => { const value = next as Sort; resetListing(query, value); navigation.sort = value; setSort(value); }} options={[{ value: 'newest', label: '最新' }, { value: 'downloads', label: '下载量' }, { value: 'rating', label: '评分' }]} /></label>}
+                }}>{t('skillhub.catalog.clear')}</Button>}
+                {!favoriteOnly && !limited && <label><SelectField label={t('skillhub.catalog.sortBy')} value={sort} onValueChange={next => { const value = next as Sort; resetListing(query, value); navigation.sort = value; setSort(value); }} options={[{ value: 'newest', label: t('skillhub.catalog.sortNewest') }, { value: 'downloads', label: t('skillhub.catalog.sortDownloads') }, { value: 'rating', label: t('skillhub.catalog.sortRating') }]} /></label>}
               </form>
-              <div className="astron-sh-catalog-filter-row">{!favoriteOnly && (label || !!labels.data?.items.length) && <div className="astron-sh-label-filter" role="group" aria-label="技能标签">
-                <Button size="sm" variant="ghost" aria-pressed={!label} onClick={() => changeLabel('')}>全部</Button>
-                {labels.data?.items.map(item => <Button key={item.slug} size="sm" variant="ghost" aria-pressed={label === item.slug} onClick={() => changeLabel(item.slug)}>{catalogLabel(item)}</Button>)}
-                {label && !labels.data?.items.some(item => item.slug === label) && <Button size="sm" variant="ghost" aria-pressed="true" onClick={() => changeLabel('')}>{label} · 清除</Button>}
+              <div className="astron-sh-catalog-filter-row">{!favoriteOnly && (label || !!labels.data?.items.length) && <div className="astron-sh-label-filter" role="group" aria-label={t('skillhub.catalog.skillLabels')}>
+                <Button size="sm" variant="ghost" aria-pressed={!label} onClick={() => changeLabel('')}>{t('skillhub.catalog.all')}</Button>
+                {labels.data?.items.map(item => <Button key={item.slug} size="sm" variant="ghost" aria-pressed={label === item.slug} onClick={() => changeLabel(item.slug)}>{catalogLabel(item, t)}</Button>)}
+                {label && !labels.data?.items.some(item => item.slug === label) && <Button size="sm" variant="ghost" aria-pressed="true" onClick={() => changeLabel('')}>{t('skillhub.catalog.clearLabel', { label })}</Button>}
               </div>}
-              <Button ref={favoriteFilter} size="sm" variant={favoriteOnly ? 'outline' : 'ghost'} className="astron-sh-favorite-filter" aria-pressed={favoriteOnly} onClick={toggleFavorites}><Icon name="heart" />仅看收藏</Button></div>
-              {!favoriteOnly && labels.isError && <p className="astron-sh-label-note" role="status">标签暂时无法读取。<Button size="sm" variant="ghost" disabled={labels.isFetching} onClick={() => { void labels.refetch(); }}>重试标签</Button>{label && <Button size="sm" variant="ghost" onClick={() => changeLabel('')}>清除标签筛选</Button>}</p>}
+              <Button ref={favoriteFilter} size="sm" variant={favoriteOnly ? 'outline' : 'ghost'} className="astron-sh-favorite-filter" aria-pressed={favoriteOnly} onClick={toggleFavorites}><Icon name="heart" />{t('skillhub.catalog.favoritesOnly')}</Button></div>
+              {!favoriteOnly && labels.isError && <p className="astron-sh-label-note" role="status">{t('skillhub.catalog.labelsUnavailable')}<Button size="sm" variant="ghost" disabled={labels.isFetching} onClick={() => { void labels.refetch(); }}>{t('skillhub.catalog.retryLabels')}</Button>{label && <Button size="sm" variant="ghost" onClick={() => changeLabel('')}>{t('skillhub.catalog.clearLabelFilter')}</Button>}</p>}
               <div className="astron-sh-result-bar"><div className="astron-sh-result-summary">
-                <p role="status">{favoriteOnly ? favorites.ready ? `${visibleFavorites.length} 项收藏` : favorites.loading ? '正在读取收藏…' : '本机收藏' : pages ? <><strong>全部技能</strong><span>{pages[0]!.total} 项</span></> : '技能目录'}</p></div>
+                <p role="status">{favoriteOnly ? favorites.ready ? t('skillhub.catalog.favoritesCount', { count: visibleFavorites.length }) : favorites.loading ? t('skillhub.catalog.loadingFavorites') : t('skillhub.catalog.localFavorites') : pages ? <><strong>{t('skillhub.catalog.allSkills')}</strong><span>{t('skillhub.catalog.itemCount', { count: pages[0]!.total })}</span></> : t('skillhub.catalog.skillDirectory')}</p></div>
 
               </div>
-              {favorites.error && <div role="alert" className="astron-sh-favorite-feedback"><p>{favorites.error}</p><Button size="sm" variant="ghost" disabled={favorites.fetching || favorites.saving} onClick={favorites.retry}>重新读取收藏</Button></div>}
-              {favoriteOpening?.revision === revision && <p role="status" className="astron-sh-label-note">正在读取所选技能…</p>}
-              {favoriteOpenError && favoriteOpenError.revision === revision && <div role="alert" className="astron-sh-favorite-feedback"><p>{favoriteOpenError.message}</p><Button size="sm" variant="ghost" onClick={() => { void openFavorite(favoriteOpenError.item, favoriteOpenError.intent); }}>重试</Button><Button size="sm" variant="ghost" onClick={() => setFavoriteOpenError(null)}>关闭</Button></div>}
-              {installed && inventory.isPending && !inventory.data && <p className="astron-sh-label-note" role="status">正在核对本地安装状态，完成后可安装或管理技能。</p>}
-              {installed && !inventory.isFetching && (inventory.isError || !inventory.data || !inventory.data.complete || inventory.data.unavailable.length > 0) && <p className="astron-sh-label-note" role="status">部分本地安装状态暂时无法核实，安装和管理操作暂不可用。<Button size="sm" variant="ghost" onClick={() => { void inventory.refetch(); }}>重新核对</Button></p>}
-              {!favoriteOnly && limited && <p role="status" className="astron-sh-source">当前来源仅支持首批搜索，不支持分页与排序。可输入更具体的关键词缩小范围。</p>}
+              {favorites.error && <div role="alert" className="astron-sh-favorite-feedback"><p>{favorites.error}</p><Button size="sm" variant="ghost" disabled={favorites.fetching || favorites.saving} onClick={favorites.retry}>{t('skillhub.catalog.reloadFavorites')}</Button></div>}
+              {favoriteOpening?.revision === revision && <p role="status" className="astron-sh-label-note">{t('skillhub.catalog.loadingSelectedSkill')}</p>}
+              {favoriteOpenError && favoriteOpenError.revision === revision && <div role="alert" className="astron-sh-favorite-feedback"><p>{favoriteOpenError.message}</p><Button size="sm" variant="ghost" onClick={() => { void openFavorite(favoriteOpenError.item, favoriteOpenError.intent); }}>{t('skillhub.catalog.retry')}</Button><Button size="sm" variant="ghost" onClick={() => setFavoriteOpenError(null)}>{t('skillhub.catalog.close')}</Button></div>}
+              {installed && inventory.isPending && !inventory.data && <p className="astron-sh-label-note" role="status">{t('skillhub.catalog.verifyingLocalInstall')}</p>}
+              {installed && !inventory.isFetching && (inventory.isError || !inventory.data || !inventory.data.complete || inventory.data.unavailable.length > 0) && <p className="astron-sh-label-note" role="status">{t('skillhub.catalog.partialInstallUnverified')}<Button size="sm" variant="ghost" onClick={() => { void inventory.refetch(); }}>{t('skillhub.catalog.reverify')}</Button></p>}
+              {!favoriteOnly && limited && <p role="status" className="astron-sh-source">{t('skillhub.catalog.limitedSearch')}</p>}
               {favoriteOnly ? favorites.loading ? <CardSkeletons /> : !favorites.ready ? null : visibleFavorites.length === 0
-                ? <div className="astron-sh-empty"><p>{favorites.items.length ? '没有匹配的收藏。' : '当前来源还没有收藏。'}</p>{favorites.items.length ? <Button variant="outline" onClick={() => { navigation.favoriteDraft = ''; setFavoriteDraft(''); searchFavorites(''); }}>清空搜索</Button> : <Button variant="outline" onClick={toggleFavorites}>浏览技能</Button>}</div>
+                ? <div className="astron-sh-empty"><p>{favorites.items.length ? t('skillhub.catalog.noMatchingFavorites') : t('skillhub.catalog.noFavoritesYet')}</p>{favorites.items.length ? <Button variant="outline" onClick={() => { navigation.favoriteDraft = ''; setFavoriteDraft(''); searchFavorites(''); }}>{t('skillhub.catalog.clearSearch')}</Button> : <Button variant="outline" onClick={toggleFavorites}>{t('skillhub.catalog.browseSkills')}</Button>}</div>
                 : <div className="astron-sh-card-grid">{visibleFavorites.map(item => <SkillCard key={favoriteIdentity(item)} item={item} favoriteAction={favoriteAction(item)}
 
                   actions={<MarketCardActions presentation="status" records={inventory.data?.items.filter(record => sameRegistry(record.registry, context.data.registryUrl) && record.namespace === item.namespace && record.slug === item.slug) ?? []}
@@ -463,7 +467,7 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
                   ref={node => { if (lastSelected.current?.namespace === item.namespace && lastSelected.current?.slug === item.slug) lastCard.current = node; }}
                   onOpen={event => { void openFavorite(item, 'detail', event.currentTarget); }} />)}</div>
               : listing.isPending ? <CardSkeletons /> : listing.isError && !pages ? error(listing.error.message, () => { void listing.refetch(); }) : <>
-                {items.length === 0 ? <p className="astron-sh-empty">{listing.hasNextPage ? '此批没有可展示的已发布技能，可继续加载。' : '没有找到匹配的技能，请尝试其他关键词。'}</p>
+                {items.length === 0 ? <p className="astron-sh-empty">{listing.hasNextPage ? t('skillhub.catalog.noPublishedInBatch') : t('skillhub.catalog.noMatchingSkills')}</p>
                   : <div className="astron-sh-card-grid">{items.map(item => <SkillCard key={`${item.namespace}/${item.slug}`} item={item} version={item.latestVersion}
 
                     actions={<MarketCardActions presentation="status" records={inventory.data?.items.filter(record => sameRegistry(record.registry, context.data.registryUrl) && record.namespace === item.namespace && record.slug === item.slug) ?? []}
@@ -472,9 +476,9 @@ function Catalog({ remote, navigation, onReturn, onSettings, installation, insta
                       onInstall={() => revision && setInstallCandidate({ item, revision })} onManage={() => openSkill(item)} />}
                     ref={node => { if (lastSelected.current?.namespace === item.namespace && lastSelected.current?.slug === item.slug) lastCard.current = node; }}
                     onOpen={event => openSkill(item, event.currentTarget)} />)}</div>}
-                {listing.isRefetchError && <div role="alert" className="astron-sh-error"><p>刷新失败，当前保留上次加载的结果，尚未确认是否为最新内容。{listing.error.message}</p><Button disabled={listing.isFetching} onClick={() => { void listing.refetch(); }}>重新刷新</Button></div>}
-                {listing.isFetchNextPageError && <p role="alert">下一批暂时无法读取，已加载的技能保留。请重试。</p>}
-                {pages && <div className="astron-sh-load-more"><span>已显示 {items.length} / {pages[0]!.total} 项</span>{listing.hasNextPage && <Button variant="ghost" disabled={listing.isFetching} onClick={() => { void listing.fetchNextPage(); }}><Icon name="arrow-right" />{listing.isFetchingNextPage ? '正在加载…' : listing.isFetchNextPageError ? '重新加载下一批' : '加载更多'}</Button>}</div>}
+                {listing.isRefetchError && <div role="alert" className="astron-sh-error"><p>{t('skillhub.catalog.refreshFailed')}{listing.error.message}</p><Button disabled={listing.isFetching} onClick={() => { void listing.refetch(); }}>{t('skillhub.catalog.refreshAgain')}</Button></div>}
+                {listing.isFetchNextPageError && <p role="alert">{t('skillhub.catalog.nextBatchUnavailable')}</p>}
+                {pages && <div className="astron-sh-load-more"><span>{t('skillhub.catalog.shownItems', { shown: items.length, total: pages[0]!.total })}</span>{listing.hasNextPage && <Button variant="ghost" disabled={listing.isFetching} onClick={() => { void listing.fetchNextPage(); }}><Icon name="arrow-right" />{listing.isFetchingNextPage ? t('skillhub.catalog.loadingMore') : listing.isFetchNextPageError ? t('skillhub.catalog.reloadNextBatch') : t('skillhub.catalog.loadMore')}</Button>}</div>}
               </>}
             </>}</div></TabsContent>
         </>}
