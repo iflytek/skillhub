@@ -75,7 +75,16 @@ describe('incrementSkillDownloadCount', () => {
     queryClient.setQueryData(['skills', 'stars'], searchPage.items)
     queryClient.setQueryData(['skills', 'search', { q: '', sort: 'downloads', page: 0, size: 12, starredOnly: false }], searchPage)
 
+    const infiniteKey = ['skills', 'search', 'infinite', null, 'zh', { size: 12 }]
+    const pages = [{ ...searchPage, items: [] }, { ...searchPage, page: 1 }]
+    queryClient.setQueryData(infiniteKey, { pages, pageParams: [0, 1] })
+
     incrementSkillDownloadCount(queryClient, { namespace: '@team', slug: 'demo-skill' })
+
+    expect(queryClient.getQueryData(infiniteKey)).toEqual({
+      pageParams: [0, 1],
+      pages: [pages[0], { ...pages[1], items: [createSkillSummary({ downloadCount: 11 }), searchPage.items[1]] }],
+    })
 
     expect(queryClient.getQueryData<SkillDetail>(['skills', '@team', 'demo-skill'])?.downloadCount).toBe(11)
     expect(queryClient.getQueryData<SkillSummary[]>(['skills', 'my'])?.[0]?.downloadCount).toBe(11)
