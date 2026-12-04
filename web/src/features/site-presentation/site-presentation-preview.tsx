@@ -17,7 +17,7 @@ export function SitePresentationPreview({ settings, locale }: { settings: SitePr
   const previewI18n = useMemo(() => {
     // A fresh instance shares translation data, not the browser detector or language cache.
     const instance = createInstance()
-    void instance.init({ ...i18n.options, lng: locale, resources: i18n.services.resourceStore.data, initImmediate: false })
+    void instance.init({ ...i18n.options, lng: locale, resources: i18n.services.resourceStore.data, initAsync: false })
     return instance
   }, [i18n, locale])
   return <QueryClientProvider client={previewClient}><I18nextProvider i18n={previewI18n}><SitePresentationPreviewContext.Provider value={settings}>
