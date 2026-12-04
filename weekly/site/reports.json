@@ -1,6 +1,13 @@
 {
-  "latest": "2026-W48",
+  "latest": "2026-W49",
   "reports": [
+    {
+      "week": "2026-W49",
+      "title": "SkillHub 开源周报｜2026 年第 49 周",
+      "period": "2026-11-27—2026-12-03",
+      "snapshot": "2026-12-03 23:38 Asia/Shanghai",
+      "path": "reports/2026-W49/"
+    },
     {
       "week": "2026-W48",
       "title": "SkillHub 开源周报｜2026 年第 48 周",
