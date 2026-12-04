@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useId, useRef, useState } from 'react'
 import type { ClipboardEvent, DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -51,7 +52,7 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
   return (
     <section aria-labelledby={titleId} className="space-y-3 pt-4">
       <div className="space-y-1">
-        <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-semibold">{t(`${labels}.title`)}</h2>
+        <h2 ref={heading} id={titleId} data-organization-first-login-heading tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">{t(`${labels}.title`)}</h2>
         <p className="text-sm text-muted-foreground">{t(`${labels}.description`)}</p>
       </div>
       {notice ? <p role="status" className="text-sm">{notice}</p> : null}
@@ -151,6 +152,7 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: candidateKey(scope) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(scope.viewerId, scope.organizationId) }),
   })
   // A single-line input silently removes line breaks during a paste or drop.
   function checkTransferredSubject(event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>) {

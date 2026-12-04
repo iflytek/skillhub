@@ -1,4 +1,5 @@
 import { History, Pause, Play, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -168,28 +169,31 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
     refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   })
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: key }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+  ])
   const mutation = useMutation({
-    mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: async () => {
-      await refresh()
+    mutationFn: ({ action }: { action: () => Promise<unknown>; readOnly?: boolean }) => action(),
+    onSuccess: async (_, { readOnly }) => {
+      if (readOnly) await queryClient.invalidateQueries({ queryKey: key })
+      else await refresh()
     },
   })
   const data = index.data
 
   const runAction = (action: () => Promise<unknown>, successKey: string) => {
-    mutation.mutate(action, {
+    mutation.mutate({ action }, {
       onSuccess: () => toast.success(t(successKey)),
     })
   }
 
   const previewMapping = (mapping: MappingView) => {
     mutation.mutate(
-      () => organizationNamespaceEntitlementApi.preview(organizationId, mapping.id),
+      { action: () => organizationNamespaceEntitlementApi.preview(organizationId, mapping.id) },
       {
         onSuccess: (run) => {
           setPreview({ mapping, run: normalizeRun(run as Awaited<ReturnType<typeof organizationNamespaceEntitlementApi.preview>>) })
-          void refresh()
         },
       },
     )
@@ -197,7 +201,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
 
   const openHistory = (mapping: MappingView) => {
     mutation.mutate(
-      () => organizationNamespaceEntitlementApi.history(organizationId, mapping.id),
+      { action: () => organizationNamespaceEntitlementApi.history(organizationId, mapping.id), readOnly: true },
       {
         onSuccess: (runs) => setHistory({
           mapping,
@@ -212,7 +216,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
     <section className="space-y-4 border-t pt-6" aria-labelledby="namespace-entitlements-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 id="namespace-entitlements-heading" className="flex items-center gap-2 text-base font-semibold">
+          <h3 id="namespace-entitlements-heading" tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 text-base font-semibold">
             <ShieldCheck className="size-4" aria-hidden="true" />
             {t('namespaceEntitlements.title')}
           </h3>
@@ -420,7 +424,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
           onConfirm={async () => {
             try {
               await mutation.mutateAsync(
-                () => organizationNamespaceEntitlementApi.archive(organizationId, archiveTarget.id),
+                { action: () => organizationNamespaceEntitlementApi.archive(organizationId, archiveTarget.id) },
               )
               toast.success(t('namespaceEntitlements.removed'))
               setArchiveTarget(undefined)

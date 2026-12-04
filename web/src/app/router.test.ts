@@ -101,6 +101,13 @@ describe('router', () => {
     expect(validateSearch({ section })).toEqual({ section: 'identity', view })
   })
 
+  it.each(['first-login', 'entitlements'])('preserves a structured %s focus target on the identity section', (view) => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    expect(validateSearch({ section: 'identity', view })).toEqual({ section: 'identity', view })
+    expect(validateSearch({ section: 'members', view })).toEqual({ section: 'members' })
+  })
+
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string

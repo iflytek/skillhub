@@ -1,4 +1,5 @@
 import { KeyRound } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -67,7 +68,10 @@ export function updateScimConnection(queryClient: ReturnType<typeof useQueryClie
     }
     return [...items, connection]
   })
-  return queryClient.invalidateQueries({ queryKey: key, exact: true })
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: key, exact: true }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+  ])
 }
 
 export function OrganizationDirectoryConnections({ viewerId, organizationId, canManage, canRotateSecret, items }: Scope & {

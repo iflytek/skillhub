@@ -1,4 +1,5 @@
 import { KeyRound, Plus, UsersRound } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -90,7 +91,10 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
       queryClient.setQueryData(feishuKey, { enabled: true, sources: [source] })
       setStep(undefined)
       setGroupId('')
-      await queryClient.invalidateQueries({ queryKey: feishuKey })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: feishuKey }),
+        queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+      ])
     },
   })
   const createScim = useMutation({

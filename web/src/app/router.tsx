@@ -589,7 +589,7 @@ const dashboardOrganizationsRoute = createRoute({
 
 export type OrganizationDetailSearch = {
   section?: 'members' | 'identity'
-  view?: 'login' | 'directory' | 'feishu-history'
+  view?: 'login' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
 }
 
 const dashboardOrganizationMembersRoute = createRoute({
@@ -602,7 +602,7 @@ const dashboardOrganizationMembersRoute = createRoute({
     if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
     if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
     if (section === 'identity') {
-      const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history'])
+      const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history', 'first-login', 'entitlements'])
       return view ? { section, view } : { section }
     }
     return {}

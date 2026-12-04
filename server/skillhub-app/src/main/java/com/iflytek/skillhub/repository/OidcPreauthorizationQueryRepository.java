@@ -52,6 +52,17 @@ public class OidcPreauthorizationQueryRepository {
         return new PageResponse<>(rows, total, page, size);
     }
 
+    public Counts count(String organizationId, boolean registrationEnabled) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FILTER (WHERE c.first_login_only) AS pending,
+                       COUNT(*) FILTER (WHERE c.id IS NULL AND %s) AS eligible
+                """.formatted(ELIGIBLE) + VISIBLE,
+                (row, index) -> new Counts(row.getLong("eligible"), row.getLong("pending")),
+                organizationId, registrationEnabled);
+    }
+
+    public record Counts(long eligible, long pending) {}
+
     public Optional<OidcPreauthorizationCandidateResponse> lockCandidate(String organizationId, String membershipId) {
         return jdbc.query(PROJECTION + MEMBERS_WITH_CLAIMS + " AND " + ELIGIBLE + " AND m.id = ? FOR UPDATE OF m",
                         CANDIDATE, organizationId, membershipId)

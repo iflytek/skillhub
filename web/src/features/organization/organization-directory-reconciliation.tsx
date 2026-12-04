@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { ListChecks, UsersRound } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -71,7 +72,10 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   const canPreview = canManage && source.status === 'ACTIVE'
   const ready = canPreview && latest?.status === 'READY' && !!latest.id && !!latest.changes?.length && !rejectedReason
   const currentRunId = ready && latest.id === pendingRunId ? pendingRunId : undefined
-  const refresh = () => queryClient.invalidateQueries({ queryKey })
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+  ])
   const cacheRun = (run: FeishuDirectoryRun) => queryClient.setQueryData<FeishuDirectoryRun[]>(runsKey,
     (current) => [run, ...(current ?? []).filter((entry) => entry.id !== run.id)])
 

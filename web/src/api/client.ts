@@ -1284,6 +1284,7 @@ type DirectoryOrganizationPermissions = {
 export type OrganizationDetail = components['schemas']['OrganizationDetailResponse'] & {
   permissions?: components['schemas']['OrganizationPermissionsResponse'] & DirectoryOrganizationPermissions
 }
+export type OrganizationOnboardingOverviewResponse = components['schemas']['OrganizationOnboardingOverviewResponse']
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
 
 /**
@@ -1395,6 +1396,11 @@ export const organizationApi = {
   },
   get(id: string) {
     return fetchJson<OrganizationDetail>(`/api/v1/organizations/${encodeURIComponent(id)}`)
+  },
+  onboardingOverview(id: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationOnboardingOverviewResponse>(
+      `/api/v1/organizations/${encodeURIComponent(id)}/onboarding-overview`, { signal },
+    )
   },
   members(id: string, page = 0, size = 20) {
     return fetchJson<PagedResponse<OrganizationMember>>(

@@ -9,6 +9,7 @@ import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
+import { OrganizationOnboardingOverview } from '@/features/organization/organization-onboarding-overview'
 import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
@@ -161,21 +162,30 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
   const canViewLogin = permissions?.canViewLoginConnections === true
   const canViewDirectory = permissions?.canViewDirectoryConnections === true
   const canViewIdentity = canViewLogin || canViewDirectory
+  const canPreauthorize = canViewDirectory && permissions?.canManageLoginConnections === true
   const visibleSections = organizationSections.filter((item) => item.value === 'identity'
     ? canViewIdentity
     : permissions?.canViewMembers === true)
   const showFeishuHistory = view === 'feishu-history'
   const canViewSection = section === 'identity'
-    ? view === 'login' ? canViewLogin : view ? canViewDirectory : canViewIdentity
+    ? view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize : view ? canViewDirectory : canViewIdentity
     : visibleSections.some((item) => item.value === section)
   const loginConnections = useRef<HTMLDivElement>(null)
   const directorySources = useRef<HTMLDivElement>(null)
+  const overviewTab = useRef<HTMLAnchorElement>(null)
+  const previousSection = useRef(section)
 
   useEffect(() => {
-    if (section !== 'identity' || !canViewSection) return
-    const target = view === 'login' ? loginConnections.current : view === 'directory' ? directorySources.current : null
-    target?.querySelector('h2')?.focus({ preventScroll: true })
-    target?.scrollIntoView?.({ block: 'start' })
+    if (!section && previousSection.current) overviewTab.current?.focus({ preventScroll: true })
+    previousSection.current = section
+    if (section !== 'identity' || !view || !canViewSection) return
+    const target = view === 'login' ? loginConnections.current : directorySources.current
+    const selector = view === 'first-login' ? '[data-organization-first-login-heading]'
+      : view === 'entitlements' ? '#namespace-entitlements-heading' : 'h2'
+    const heading = target?.querySelector<HTMLElement>(selector)
+    const scrollTarget = view === 'first-login' || view === 'entitlements' ? heading : target
+    scrollTarget?.scrollIntoView?.({ block: 'start' })
+    heading?.focus({ preventScroll: true })
   }, [section, view, canViewSection])
 
   const navClass = 'inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground'
@@ -202,7 +212,7 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
       {organization ? (
         <>
           <nav aria-label={t('organizations.sectionNavigation')} className="flex flex-wrap gap-1 border-b border-border pb-2">
-            <Link to={organizationRoute} params={{ organizationId }} search={{}}
+            <Link ref={overviewTab} to={organizationRoute} params={{ organizationId }} search={{}}
               activeOptions={{ exact: true }} aria-current={section === undefined ? 'page' : undefined} className={navClass}>
               {t('organizations.overview')}
             </Link>
@@ -216,6 +226,9 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
           </nav>
           {section && !canViewSection ? (
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
+          ) : null}
+          {!section && canViewIdentity ? (
+            <OrganizationOnboardingOverview viewerId={viewerId} organizationId={organizationId} permissions={permissions} />
           ) : null}
           {!section && visibleSections.length > 0 ? (
             <Card>
@@ -252,7 +265,7 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
                 <div ref={directorySources} className="scroll-mt-24">
                   <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
                     canManage={permissions?.canManageDirectoryConnections === true}
-                    canPreauthorize={permissions?.canManageLoginConnections === true}
+                    canPreauthorize={canPreauthorize}
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}
                     view={showFeishuHistory ? 'runs' : 'sources'}
                     historyLink={

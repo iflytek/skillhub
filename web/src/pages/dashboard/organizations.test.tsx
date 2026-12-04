@@ -53,6 +53,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
 }))
+vi.mock('@/features/organization/organization-onboarding-overview', () => ({ OrganizationOnboardingOverview: () => null }))
 vi.mock('@/features/auth/use-auth', () => ({
   useAuth: () => ({ user: { userId: state.viewerId } }),
 }))
@@ -193,6 +194,19 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.queryByText('Alice')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Directory sources' })).toBeNull()
     expect(state.query).toHaveBeenCalledExactlyOnceWith(['organizations', 'viewer-a', 'detail', 'org-a'])
+  })
+
+  it('requires login-management authority to open first-login registrations', () => {
+    state.section = 'identity'
+    state.view = 'first-login'
+    state.canViewDirectoryConnections = true
+    const { rerender } = render(<OrganizationMembersPage />)
+    expect(screen.getByText('organizations.noSectionAccess')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Directory sources' })).toBeNull()
+
+    state.canManageLoginConnections = true
+    rerender(<OrganizationMembersPage />)
+    expect(screen.getByRole('region', { name: 'Directory sources' }).textContent).toContain('Register subject')
   })
 
   it.each(['directory', 'feishu-history'] as const)('gates the %s direct link and scopes management and secret access separately', (view) => {
