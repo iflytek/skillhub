@@ -1,5 +1,7 @@
 # Phase 2: 命名空间 + Skill 核心链路 Implementation Plan
 
+> 状态：历史记录，已完成或已被后续实现取代。当前行为以代码与正式文档为准。
+
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 Phase 1 工程骨架和认证体系基础上，实现命名空间管理、对象存储、技能发布/查询/下载完整链路、标签管理、PostgreSQL 全文搜索、异步事件和应用层精细限流。

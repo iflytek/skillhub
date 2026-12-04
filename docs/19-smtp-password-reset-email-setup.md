@@ -23,7 +23,7 @@
 | 变量名 | 说明 | 示例 |
 |---|---|---|
 | `SPRING_MAIL_HOST` | SMTP 服务器地址 | `smtp.example.com` |
-| `SPRING_MAIL_PORT` | SMTP 端口 | `465` |
+| `SPRING_MAIL_PORT` | SMTP 端口（应用默认 `25`；生产按提供商选择 465/SSL 或 587/STARTTLS） | `465` |
 | `SPRING_MAIL_USERNAME` | SMTP 用户名 | `noreply@example.com` |
 | `SPRING_MAIL_PASSWORD` | SMTP 密码/授权码 | `xxxxxx` |
 | `SPRING_MAIL_SMTP_AUTH` | 是否启用 SMTP AUTH | `true` |
@@ -35,7 +35,7 @@
 | `SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME` | 发件人名称 | `SkillHub` |
 
 说明：
-- 当前文档统一按 `465 + SSL` 配置，不再展开 `587 + STARTTLS` 方案。
+- 本页示例统一按 `465 + SSL` 配置；`587 + STARTTLS` 也可用，二者按提供商要求选择。应用在没有覆盖时默认 `SPRING_MAIL_PORT=25`、`STARTTLS=false`、`SSL_ENABLE=false`，仅供本地联调，生产必须显式配置。
 - 使用 `465` 时配置：`STARTTLS=false`、`SSL_ENABLE=true`。
 - 若出现 `PKIX path building failed` / `SSLHandshakeException`，先检查 SMTP 证书链与 JVM 信任库；不要直接关闭 TLS 或绕过证书校验。
 - 默认不得配置 `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST`，以使用 JVM 证书信任库。旧 `.env.release` 若包含 `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST=` 空行配置，必须删除该配置行后重建后端；空字符串会导致 `Server is not trusted`，不能用它表示“使用默认信任库”。只有经过部署方确认的证书信任例外才填写明确主机名，不得填写 `*`。

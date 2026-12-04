@@ -151,6 +151,117 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/StorageUnavailable'
+  /api/cli/v1/skills/{namespace}/publish/validate:
+    post:
+      tags: [CLI Skills]
+      summary: Validate a skill package without creating a version
+      operationId: cliValidateSkillPackage
+      description: Requires an authenticated identity with publish capability for the namespace. Parses the package, applies package and metadata rules, and resolves the target slug and version. Nothing is persisted.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Namespace'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Skill ZIP package.
+                visibility:
+                  type: string
+                  enum: [PUBLIC, NAMESPACE_ONLY, PRIVATE]
+                  default: PUBLIC
+      responses:
+        '200':
+          description: 'Validation result. A package that fails validation returns valid=false with errors.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CliDryRunEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/cli/v1/skills/{namespace}/publish:
+    post:
+      tags: [CLI Skills]
+      summary: Publish a skill package
+      operationId: cliPublishSkill
+      description: Requires an authenticated identity with publish capability for the namespace. Without `skillId`, resolves or creates the caller's own skill at the package slug. With `skillId`, publishes a version to that exact target when the caller is responsible for it. Results depend on visibility, scanning and review.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Namespace'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Skill ZIP package.
+                visibility:
+                  type: string
+                  enum: [PUBLIC, NAMESPACE_ONLY, PRIVATE]
+                  default: PUBLIC
+                changelog:
+                  type: string
+                  description: Optional changelog stored with the version.
+                skillId:
+                  type: string
+                  description: Exact target skill id. Required when updating a skill the caller does not own but maintains.
+      responses:
+        '200':
+          description: Publish result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CliPublishEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/cli/v1/skills/{namespace}/{slug}:
+    delete:
+      tags: [CLI Skills]
+      summary: Delete a skill through the CLI
+      operationId: cliDeleteSkill
+      description: Requires an authenticated identity with delete capability for the resolved skill. Returns the scope and action actually executed; authorization and lifecycle rules still apply.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Delete result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CliDeleteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -286,6 +397,58 @@ components:
         slug: {type: string, example: pdf-parser}
         latestVersion: {type: string, example: 1.2.0}
         summary: {type: string, nullable: true, example: Parse PDF files}
+    CliDryRunEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CliDryRunResult'
+    CliDryRunResult:
+      type: object
+      required: [valid, errors, warnings, resolvedSlug, resolvedVersion]
+      properties:
+        valid: {type: boolean, example: true}
+        errors:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+        resolvedSlug: {type: string, example: pdf-parser}
+        resolvedVersion: {type: string, example: 1.2.0}
+    CliPublishEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CliPublishResult'
+    CliPublishResult:
+      type: object
+      required: [namespace, slug, version, visibility, status]
+      properties:
+        namespace: {type: string, example: global}
+        slug: {type: string, example: pdf-parser}
+        version: {type: string, example: 1.2.0}
+        visibility: {type: string, enum: [PUBLIC, NAMESPACE_ONLY, PRIVATE]}
+        status: {type: string, example: PENDING_REVIEW}
+    CliDeleteEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CliDeleteResult'
+    CliDeleteResult:
+      type: object
+      required: [ok, scope, action, namespace, slug]
+      properties:
+        ok: {type: boolean, example: true}
+        scope: {type: string, example: skill}
+        action: {type: string, example: deleted}
+        namespace: {type: string, example: global}
+        slug: {type: string, example: pdf-parser}
     CliResolveEnvelope:
       allOf:
         - $ref: '#/components/schemas/Envelope'
