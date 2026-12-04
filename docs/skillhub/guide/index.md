@@ -4,6 +4,7 @@
 
 ## 开始使用
 
+- [用本地 Spark 做带原文证据的提取](./source-grounded-extraction.html)：从参赛作品复用技能、逐项校验并处理失败样例。
 - [账号与访问令牌](./account-access.html)：网页登录、CLI 授权、Token 到期和密码找回。
 - [项目简介](../introduction.html)：了解注册中心解决什么问题。
 - [快速开始](../quickstart.html)：搜索、安装，在 Agent 中使用。
