@@ -263,7 +263,7 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
   - Web 和后端都支持运行时环境变量注入，不需要为每个环境重建镜像；S3/OSS 的
     `SKILLHUB_STORAGE_S3_*` 变量会透传到 server
 - `.env.release.example`
-  - 运行时变量模板
+  - 运行时变量模板（`API_PORT` 默认 8080、`WEB_PORT` 默认 80，均可按主机端口规划覆盖）
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
   - 交接与移除转换开关默认开启（`SKILLHUB_HANDOVER_ENABLED`、`SKILLHUB_OWNERSHIP_CONVERSION_ENABLED`），详见 8.4
 - `scripts/validate-release-config.sh`

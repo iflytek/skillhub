@@ -1,5 +1,7 @@
 # Phase 1: 工程骨架 + 认证打通 Implementation Plan
 
+> 状态：历史记录，已完成或已被后续实现取代。当前行为以代码与正式文档为准。
+
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 建立可运行的前后端工程骨架，完成 GitHub OAuth 登录和 API Token 认证，满足 Phase 1 验收标准
