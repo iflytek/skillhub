@@ -42,6 +42,7 @@ export default defineConfig({
             text: '使用技能',
             items: [
               { text: '搜索与安装技能', link: '/guide/skill-discovery' },
+              { text: '本地 Spark 证据提取实践', link: '/guide/source-grounded-extraction' },
               { text: '管理技能套装', link: '/guide/skill-suites' },
               { text: 'CLI 使用参考', link: '/guide/cli' },
               { text: '收藏、评分与通知', link: '/guide/social' },
@@ -120,6 +121,7 @@ export default defineConfig({
             text: 'Use skills',
             items: [
               { text: 'Find and install skills', link: '/en/guide/skill-discovery' },
+              { text: 'Source-grounded extraction with local Spark', link: '/en/guide/source-grounded-extraction' },
               { text: 'Manage skill suites', link: '/en/guide/skill-suites' },
               { text: 'CLI reference', link: '/en/guide/cli' },
               { text: 'Stars, ratings and notifications', link: '/en/guide/social' },
