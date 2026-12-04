@@ -296,6 +296,12 @@ class NamespaceEntitlementIntegrationTest {
 
         jdbc.update("UPDATE directory_connection SET status = 'SUSPENDED' WHERE id = ?",
                 fixture.connection());
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
         submit(mappingPath + "/runs/" + preview.path("id").asText() + "/apply",
                 fixture.owner(), null).andExpect(status().isConflict());
 
@@ -367,6 +373,13 @@ class NamespaceEntitlementIntegrationTest {
         JsonNode history = data(mvc.perform(get(mappingPath + "/runs")
                 .with(authentication(auth(fixture.owner())))));
         assertThat(history.get(0).path("status").asText()).isEqualTo("APPLIED");
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunId").value(history.get(0).path("id").asText()))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].lastAppliedAt").exists())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").value("REVOKED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist());
         assertThat(history.get(0).path("changes")).hasSize(2);
         assertThat(history.get(0).path("changes").get(0).path("action").asText())
                 .isEqualTo("REMOVE");
@@ -875,6 +888,8 @@ class NamespaceEntitlementIntegrationTest {
 
         employeeAccess(fixture, fixture.owner())
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunId").value(preview.path("id").asText()))
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(true))
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").doesNotExist());
@@ -888,6 +903,32 @@ class NamespaceEntitlementIntegrationTest {
                 fixture.owner(), null).andExpect(status().isConflict());
         assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isZero();
         assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(1);
+    }
+
+    @Test
+    void employeeAccessShowsFreshPreviewToReviewerAndOnlyHistoryForSuspendedMapping() throws Exception {
+        Fixture fixture = fixture();
+        transaction.executeWithoutResult(ignored -> entities.persist(
+                new NamespaceMember(fixture.namespaceId(), fixture.auditor(), NamespaceRole.MEMBER)));
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        data(submit(mappingPath + "/preview", fixture.owner(), null));
+
+        employeeAccess(fixture, fixture.auditor())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("ADD"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(false))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
+
+        submit(mappingPath + "/suspend", fixture.owner(), null).andExpect(status().isOk());
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].mappingStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
     }
 
     @Test
@@ -937,6 +978,7 @@ class NamespaceEntitlementIntegrationTest {
         // The removal is stale even when the stored group revision did not advance.
         employeeAccess(fixture, fixture.owner())
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(true))
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist());
 

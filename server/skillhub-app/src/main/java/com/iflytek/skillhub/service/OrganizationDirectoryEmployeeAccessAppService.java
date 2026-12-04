@@ -113,20 +113,19 @@ public class OrganizationDirectoryEmployeeAccessAppService {
         boolean previewed = "PREVIEWED".equals(evidence.latestRunStatus());
         boolean canManageTarget = canManageMappings
                 && entitlements.canManageTargetRole(evidence.role(), actorRole, superAdmin);
-        boolean projectionAvailable = (previewed || canManageTarget)
+        boolean projectionAvailable = (previewed || evidence.runRevisionChanged() || canManageTarget)
                 && row.activeTeam() && evidence.groupExists()
                 && evidence.mappingStatus() == NamespaceEntitlementMappingStatus.ACTIVE
                 && availableSources.computeIfAbsent(evidence.connectionId(),
                         connectionId -> entitlements.canProjectFrom(organizationId, connectionId));
-        EmployeePreview preview = null;
-        if (previewed) {
-            preview = projectionAvailable
-                    ? entitlements.employeePreview(organizationId, evidence.mappingId(), evidence.latestRunId(), member.userId())
-                    : new EmployeePreview(null, true);
-        }
+        EmployeePreview preview = previewed && projectionAvailable
+                ? entitlements.employeePreview(organizationId, evidence.mappingId(), evidence.latestRunId(), member.userId())
+                : null;
+        boolean pendingApply = projectionAvailable
+                && (evidence.runRevisionChanged() || (preview != null && preview.stale()));
         return new DirectoryAccess(evidence.mappingId(), evidence.groupDisplayName(), evidence.mappingStatus(),
                 evidence.role(), evidence.grantStatus(), evidence.grantedRole(), evidence.currentGroupMember(),
-                evidence.latestRunId(), evidence.latestRunStatus(), evidence.lastAppliedAt(),
+                evidence.latestRunId(), pendingApply ? "PENDING_APPLY" : evidence.latestRunStatus(), evidence.lastAppliedAt(),
                 preview == null ? null : preview.pendingAction(),
                 preview == null ? null : preview.stale(), canManageTarget && projectionAvailable);
     }

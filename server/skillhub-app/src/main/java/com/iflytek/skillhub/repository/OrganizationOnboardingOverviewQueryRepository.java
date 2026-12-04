@@ -32,7 +32,10 @@ public class OrganizationOnboardingOverviewQueryRepository {
 
     public List<Connection> loginConnections(String organizationId) {
         return jdbc.query("""
-                SELECT c.id, c.display_name, c.status, evidence.authenticated_at,
+                SELECT c.id, c.display_name, c.status,
+                       (SELECT s.authenticated_at FROM identity_session_origin s
+                        WHERE s.organization_id = c.organization_id AND s.login_connection_id = c.id
+                        ORDER BY s.authenticated_at DESC LIMIT 1) AS authenticated_at,
                        EXISTS (
                            SELECT 1 FROM identity_operation p
                            WHERE p.id = 'oidc-test-' || c.active_revision_id
@@ -42,11 +45,6 @@ public class OrganizationOnboardingOverviewQueryRepository {
                              AND p.source_type = 'LOGIN_CONNECTION_REVISION' AND p.status = 'SUCCEEDED'
                        ) AS active_revision_tested
                 FROM login_connection c
-                LEFT JOIN (
-                    SELECT login_connection_id, MAX(authenticated_at) AS authenticated_at
-                    FROM identity_session_origin WHERE organization_id = :organizationId
-                    GROUP BY login_connection_id
-                ) evidence ON evidence.login_connection_id = c.id
                 WHERE c.organization_id = :organizationId AND c.adapter_key = :adapterKey
                 ORDER BY c.display_name, c.id
                 """, Map.of("organizationId", organizationId, "adapterKey", LoginConnection.OIDC_ADAPTER_KEY),
@@ -131,9 +129,15 @@ public class OrganizationOnboardingOverviewQueryRepository {
                 LEFT JOIN directory_reconciliation_source f ON f.organization_id = m.organization_id
                      AND f.directory_connection_id = m.directory_connection_id AND d.protocol = 'FEISHU'
                 LEFT JOIN LATERAL (
-                    SELECT status FROM organization_namespace_entitlement_run
-                    WHERE organization_id = m.organization_id AND mapping_id = m.id
-                    ORDER BY created_at DESC, id DESC LIMIT 1
+                    SELECT CASE
+                               WHEN m.status <> 'ACTIVE' THEN r.status
+                               WHEN r.mapping_revision = m.revision
+                                    AND (r.status <> 'PREVIEWED' OR r.expires_at > CURRENT_TIMESTAMP) THEN r.status
+                               ELSE 'PENDING_APPLY'
+                           END AS status
+                    FROM organization_namespace_entitlement_run r
+                    WHERE r.organization_id = m.organization_id AND r.mapping_id = m.id
+                    ORDER BY r.created_at DESC, r.id DESC LIMIT 1
                 ) latest ON TRUE
                 LEFT JOIN LATERAL (
                     SELECT MAX(applied_at) AS applied_at FROM organization_namespace_entitlement_run

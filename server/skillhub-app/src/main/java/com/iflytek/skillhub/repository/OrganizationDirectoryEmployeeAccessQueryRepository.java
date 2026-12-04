@@ -25,7 +25,8 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                                     boolean groupExists, boolean currentGroupMember,
                                     NamespaceEntitlementMappingStatus mappingStatus, NamespaceRole role,
                                     NamespaceEntitlementGrantStatus grantStatus, NamespaceRole grantedRole,
-                                    String latestRunId, String latestRunStatus, Instant lastAppliedAt) {}
+                                    String latestRunId, String latestRunStatus, boolean runRevisionChanged,
+                                    Instant lastAppliedAt) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -57,13 +58,13 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
         return jdbc.query("""
                 WITH scoped_mappings AS (
                     SELECT m.id, m.directory_connection_id, m.external_group_id, m.namespace_id,
-                           m.status, m.namespace_role
+                           m.status, m.namespace_role, m.revision
                       FROM organization_namespace_entitlement_mapping m
                      WHERE m.organization_id = :organizationId
                 """ + readableTargets + """
                 ), employee_mappings AS (
                     SELECT m.id AS mapping_id, m.directory_connection_id, m.namespace_id,
-                           m.status AS mapping_status, m.namespace_role AS mapped_role,
+                           m.status AS mapping_status, m.namespace_role AS mapped_role, m.revision,
                            g.display_name AS group_display_name, g.id IS NOT NULL AS group_exists,
                            gm.membership_id IS NOT NULL AS current_group_member,
                            grant_row.status AS grant_status, grant_row.namespace_role AS granted_role
@@ -89,13 +90,14 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                 )
                 SELECT n.id, n.slug, n.display_name, n.status = 'ACTIVE' AND n.type = 'TEAM' AS active_team,
                        manual.role AS manual_role, m.*, latest.id AS latest_run_id,
-                       latest.status AS latest_run_status, successful.last_applied_at
+                       latest.status AS latest_run_status, latest.mapping_revision <> m.revision AS run_revision_changed,
+                       successful.last_applied_at
                   FROM employee_namespaces target
                   JOIN namespace n ON n.id = target.namespace_id
                   LEFT JOIN manual_roles manual ON manual.namespace_id = target.namespace_id
                   LEFT JOIN employee_mappings m ON m.namespace_id = target.namespace_id
                   LEFT JOIN LATERAL (
-                      SELECT id, status FROM organization_namespace_entitlement_run
+                      SELECT id, status, mapping_revision FROM organization_namespace_entitlement_run
                        WHERE organization_id = :organizationId AND mapping_id = m.mapping_id
                        ORDER BY created_at DESC, id DESC LIMIT 1
                   ) latest ON TRUE
@@ -130,7 +132,7 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                 enumValue(row, "mapped_role", NamespaceRole.class),
                 enumValue(row, "grant_status", NamespaceEntitlementGrantStatus.class),
                 enumValue(row, "granted_role", NamespaceRole.class),
-                row.getString("latest_run_id"), row.getString("latest_run_status"),
+                row.getString("latest_run_id"), row.getString("latest_run_status"), row.getBoolean("run_revision_changed"),
                 appliedAt == null ? null : appliedAt.toInstant());
     }
 

@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +49,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -59,6 +61,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -337,18 +340,24 @@ class OrganizationOnboardingOverviewIntegrationTest {
         String noTargetAuthority = mapping(tenant, source, ownerOnly, "MEMBER", "ACTIVE");
         String elevated = mapping(tenant, source, target, "OWNER", "ACTIVE");
         String wrongApp = mapping(tenant, feishuSource, target, "MEMBER", "ACTIVE");
-        String archived = mapping(tenant, source, target, "MEMBER", "ARCHIVED");
+        String archived = mapping(tenant, source, target, "MEMBER", "ACTIVE");
         String foreign = mapping(other, source(other, false), foreignTarget, "MEMBER", "ACTIVE");
-        mappingRun(tenant, applied, "APPLIED", HISTORY, HISTORY.plusSeconds(30), 0);
-        mappingRun(tenant, applied, "PREVIEWED", HISTORY.plusSeconds(60), null, 1);
-        mappingRun(tenant, archived, "APPLIED", HISTORY, HISTORY.plusSeconds(15), 0);
+        Instant start = clock.instant().truncatedTo(ChronoUnit.SECONDS).minusSeconds(120);
+        mappingRun(tenant, applied, "APPLIED", start, start.plusSeconds(30), null);
+        Instant previewAt = start.plusSeconds(60);
+        mappingRun(tenant, applied, "PREVIEWED", previewAt, null, previewAt.plus(15, ChronoUnit.MINUTES));
+        mappingRun(tenant, archived, "APPLIED", start, start.plusSeconds(15), null);
+        jdbc.update("""
+                UPDATE organization_namespace_entitlement_mapping SET status = 'ARCHIVED', revision = revision + 1
+                WHERE id = ?
+                """, archived);
 
         JsonNode entitlements = data(request(tenant, tenant.admin())).path("entitlements");
         assertThat(entitlements.path("canManage").asBoolean()).isTrue();
         JsonNode rows = entitlements.path("mappings");
         JsonNode preview = row(rows, applied);
         assertThat(preview.path("latestRunStatus").asText()).isEqualTo("PREVIEWED");
-        assertThat(preview.path("lastAppliedAt").asText()).isEqualTo(HISTORY.plusSeconds(30).toString());
+        assertThat(preview.path("lastAppliedAt").asText()).isEqualTo(start.plusSeconds(30).toString());
         assertThat(preview.path("manageable").asBoolean()).isTrue();
         assertThat(preview.path("groupDisplayName").asText()).isEqualTo("Engineering Directory");
         assertThat(preview.path("namespaceDisplayName").asText()).isEqualTo("Team Namespace");
@@ -356,23 +365,53 @@ class OrganizationOnboardingOverviewIntegrationTest {
         assertThat(row(rows, elevated).path("manageable").asBoolean()).isFalse();
         assertThat(row(rows, wrongApp).path("manageable").asBoolean()).isFalse();
         assertThat(row(rows, archived).path("status").asText()).isEqualTo("ARCHIVED");
-        assertThat(row(rows, archived).path("lastAppliedAt").asText()).isEqualTo(HISTORY.plusSeconds(15).toString());
+        assertThat(row(rows, archived).path("latestRunStatus").asText()).isEqualTo("APPLIED");
+        assertThat(row(rows, archived).path("lastAppliedAt").asText()).isEqualTo(start.plusSeconds(15).toString());
         assertThat(rows.toString()).doesNotContain(foreign, "provider detail", "externalGroupId", "changes", "namespaceRole");
         assertThat(row(data(request(tenant, tenant.owner())).path("entitlements").path("mappings"), elevated)
                 .path("manageable").asBoolean()).isTrue();
         assertThat(row(data(request(tenant, tenant.auditor())).path("entitlements").path("mappings"), applied)
                 .path("manageable").asBoolean()).isFalse();
 
-        mappingRun(tenant, applied, "NO_CHANGES", HISTORY.plusSeconds(90), HISTORY.plusSeconds(90), 1);
+        jdbc.update("""
+                UPDATE organization_namespace_entitlement_run SET expires_at = CURRENT_TIMESTAMP
+                WHERE mapping_id = ? AND status = 'PREVIEWED'
+                """, applied);
+        JsonNode expired = row(data(request(tenant, tenant.admin())).path("entitlements").path("mappings"), applied);
+        assertThat(expired.path("latestRunStatus").asText()).isEqualTo("PENDING_APPLY");
+        assertThat(expired.path("lastAppliedAt").asText()).isEqualTo(start.plusSeconds(30).toString());
+
+        mappingRun(tenant, applied, "NO_CHANGES", start.plusSeconds(90), start.plusSeconds(90), null);
         JsonNode noChanges = row(data(request(tenant, tenant.admin())).path("entitlements").path("mappings"), applied);
         assertThat(noChanges.path("latestRunStatus").asText()).isEqualTo("NO_CHANGES");
-        assertThat(noChanges.path("lastAppliedAt").asText()).isEqualTo(HISTORY.plusSeconds(30).toString());
-        mappingRun(tenant, applied, "CONFLICT", HISTORY.plusSeconds(120), null, 1);
+        assertThat(noChanges.path("lastAppliedAt").asText()).isEqualTo(start.plusSeconds(30).toString());
+        mappingRun(tenant, applied, "CONFLICT", start.plusSeconds(120), null, null);
         directory.setGroupsEnabled(false);
         JsonNode conflict = row(data(request(tenant, tenant.admin())).path("entitlements").path("mappings"), applied);
         assertThat(conflict.path("latestRunStatus").asText()).isEqualTo("CONFLICT");
-        assertThat(conflict.path("lastAppliedAt").asText()).isEqualTo(HISTORY.plusSeconds(30).toString());
+        assertThat(conflict.path("lastAppliedAt").asText()).isEqualTo(start.plusSeconds(30).toString());
         assertThat(conflict.path("manageable").asBoolean()).isFalse();
+    }
+
+    @Test
+    void changedMappingRoleNeedsApplicationAndRetainsLastSuccessfulApply() throws Exception {
+        Tenant tenant = tenant();
+        enableRollouts(tenant);
+        long target = namespace(tenant, NamespaceRole.ADMIN);
+        String mapping = mapping(tenant, source(tenant, false), target, "MEMBER", "ACTIVE");
+        mappingRun(tenant, mapping, "APPLIED", HISTORY.minusSeconds(30), HISTORY, null);
+        JsonNode applied = row(data(request(tenant, tenant.owner())).path("entitlements").path("mappings"), mapping);
+        assertThat(applied.path("latestRunStatus").asText()).isEqualTo("APPLIED");
+
+        mvc.perform(put("/api/v1/organizations/{org}/namespace-entitlements/{mapping}", tenant.id(), mapping)
+                        .with(authentication(auth(tenant.owner(), Set.of()))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(Map.of("namespaceId", target, "namespaceRole", "ADMIN"))))
+                .andExpect(status().isOk());
+
+        JsonNode edited = row(data(request(tenant, tenant.owner())).path("entitlements").path("mappings"), mapping);
+        assertThat(edited.path("latestRunStatus").asText()).isEqualTo("PENDING_APPLY");
+        assertThat(edited.path("lastAppliedAt").asText()).isEqualTo(HISTORY.toString());
     }
 
     @Test
@@ -606,13 +645,14 @@ class OrganizationOnboardingOverviewIntegrationTest {
         return mapping;
     }
 
-    private void mappingRun(Tenant tenant, String mapping, String status, Instant created, Instant applied, long revision) {
+    private void mappingRun(Tenant tenant, String mapping, String status, Instant created, Instant applied, Instant expires) {
         jdbc.update("""
                 INSERT INTO organization_namespace_entitlement_run (id, organization_id, mapping_id, status, mapping_revision,
-                    source_revision, namespace_revision, changes, created_by, created_at, applied_at)
-                VALUES (?, ?, ?, ?, ?, 'fixture-revision', 0, '[]'::jsonb, ?, ?, ?)
-                """, id(), tenant.id(), mapping, status, revision, tenant.owner(), Timestamp.from(created),
-                applied == null ? null : Timestamp.from(applied));
+                    source_revision, namespace_revision, changes, created_by, created_at, applied_at, expires_at)
+                SELECT ?, organization_id, id, ?, revision, 'fixture-revision', 0, '[]'::jsonb, ?, ?, ?, ?
+                FROM organization_namespace_entitlement_mapping WHERE organization_id = ? AND id = ?
+                """, id(), status, tenant.owner(), Timestamp.from(created), applied == null ? null : Timestamp.from(applied),
+                expires == null ? null : Timestamp.from(expires), tenant.id(), mapping);
     }
 
     private ResultActions request(Tenant tenant, String actor) throws Exception {

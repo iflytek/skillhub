@@ -191,6 +191,17 @@ describe('Enterprise onboarding overview', () => {
     expect(overview().queryByText('Next step')).toBeNull()
   })
 
+  it.each([undefined, date])('guides an administrator to re-preview a pending mapping with last application %s', async (lastAppliedAt) => {
+    readOverview.mockResolvedValue({
+      entitlements: { ...entitlements, mappings: [{ ...mapping, latestRunStatus: 'PENDING_APPLY', lastAppliedAt }] },
+    })
+    await setup()
+    const next = await screen.findByRole('link', { name: en.organizationOnboardingOverview.reviewMappings })
+    expect(next.getAttribute('href')).toBe('/dashboard/organizations/alpha?section=identity&view=entitlements')
+    expect(overview().getByText('Latest run: Changes pending preview')).toBeTruthy()
+    expect(overview().queryByText(/Last successful application/)?.querySelector('time')?.dateTime).toBe(lastAppliedAt)
+  })
+
   it('separates a secret administrator from an auditor and does not guide either to writes they cannot perform', async () => {
     readDetail.mockResolvedValueOnce({ id: 'alpha', permissions: { canViewLoginConnections: true, canRotateLoginSecrets: true } })
       .mockResolvedValue({ id: 'beta', permissions: { canViewLoginConnections: true, canViewDirectoryConnections: true } })
