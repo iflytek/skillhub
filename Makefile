@@ -73,7 +73,7 @@ dev-all: ## 一键启动本地开发环境（依赖 + scanner + 后端 + 前端�
 	@echo "Waiting for backend on $(DEV_API_URL) ..."
 	@backend_ready=0; \
 	for attempt in 1 2; do \
-		for i in $$(seq 1 30); do \
+		for i in $$(seq 1 60); do \
 			if curl -sf $(DEV_API_URL)/actuator/health >/dev/null; then \
 				echo "Backend ready."; \
 				backend_ready=1; \
