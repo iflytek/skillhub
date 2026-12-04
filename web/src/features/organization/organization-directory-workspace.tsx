@@ -23,11 +23,13 @@ import {
   safeDirectoryMessage,
 } from './organization-directory-reconciliation'
 import { OrganizationNamespaceEntitlements } from './organization-namespace-entitlements'
+import { OrganizationOidcPreauthorizations } from './organization-oidc-preauthorizations'
 
 type Props = {
   viewerId: string
   organizationId: string
   canManage: boolean
+  canPreauthorize: boolean
   canRotateSecret: boolean
   view: 'sources' | 'runs'
   historyLink: ReactNode
@@ -46,7 +48,7 @@ export function OrganizationDirectoryWorkspace(props: Props) {
   ])} {...props} />
 }
 
-function DirectoryWorkspace({ viewerId, organizationId, canManage, canRotateSecret, view, historyLink, backToSourcesLink }: Props) {
+function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthorize, canRotateSecret, view, historyLink, backToSourcesLink }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -201,6 +203,7 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canRotateSecr
           {!enabled ? <p>{t(`${labels}.feishuUnavailable`)}</p> : null}
         </Card>
       ) : null}
+      {canPreauthorize ? <OrganizationOidcPreauthorizations viewerId={viewerId} organizationId={organizationId} /> : null}
       <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} />
 
       <Dialog open={setupOpen} onOpenChange={(open) => { if (!open && !busy) closeSetup() }}>

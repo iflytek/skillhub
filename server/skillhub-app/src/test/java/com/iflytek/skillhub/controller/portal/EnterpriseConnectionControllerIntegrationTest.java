@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,8 +22,19 @@ import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionProbe;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
+import com.iflytek.skillhub.auth.federation.association.ExternalIdentity;
+import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
+import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
+import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
+import com.iflytek.skillhub.auth.federation.core.SubjectRef;
+import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.organization.DirectoryConnection;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
@@ -32,14 +44,18 @@ import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.search.SearchRebuildService;
+import com.iflytek.skillhub.service.OidcPreauthorizationService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -70,6 +86,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "skillhub.builtin-skills.enabled=false",
         "skillhub.bootstrap.admin.enabled=false",
         "skillhub.enterprise.oidc.enabled=true",
+        "skillhub.enterprise.oidc-login-enabled=true",
+        "skillhub.identity.core.mode=ACTIVE",
+        "skillhub.identity.directory.enabled=true",
         "skillhub.enterprise.secret-envelope.active-key-id=fixture"
 })
 @AutoConfigureMockMvc
@@ -108,10 +127,201 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired OrganizationMembershipRepository memberships;
     @Autowired LoginConnectionRepository connections;
     @Autowired EnterpriseOidcProperties settings;
+    @Autowired DirectoryProvisioningProperties directory;
+    @Autowired EnterpriseIdentityRolloutProperties rollout;
+    @Autowired EnterpriseIdentityAssociationService associations;
+    @Autowired OidcPreauthorizationService preauthorizations;
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
     @MockBean OidcConnectionProbe probe;
     @SpyBean AuditLogService audit;
+
+    @Test
+    void registersAndRevokesOnlyEligibleScimMembersWithoutExposingTheSubject() throws Exception {
+        Tenant tenant = tenant();
+        Tenant other = tenant();
+        enablePreauthorization(tenant, other);
+        String member = directoryMember(tenant, "employee", true);
+        String second = directoryMember(tenant, "second", true);
+        String feishu = directoryMember(tenant, "other-source", false);
+        String foreign = directoryMember(other, "foreign", true);
+        String base = preauthorizationPath(tenant);
+        String connectionId = activeConnectionWithNewerDraft(tenant);
+        String subject = " Opaque.Employee-42 ";
+        String body = registration(member, connectionId, subject);
+
+        mvc.perform(get(base + "/candidates").with(authentication(auth(tenant.owner()))))
+                .andExpect(status().isForbidden());
+        submit(tenant.secrets(), base, body).andExpect(status().isForbidden());
+        submit(other.identity(), base, body).andExpect(status().isForbidden());
+        submit(tenant.identity(), base, registration(foreign, connectionId, subject)).andExpect(status().isNotFound());
+        submit(tenant.identity(), base, registration(feishu, connectionId, subject)).andExpect(status().isNotFound());
+        submit(other.identity(), preauthorizationPath(other), registration(foreign, connectionId, subject))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(base + "/candidates?size=101").with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(base + "/candidates?page=1&size=1").with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].membershipId").value(second));
+
+        String claimId = data(submit(tenant.identity(), base, body)).path("claimId").asText();
+        var retry = data(submit(tenant.identity(), base, body));
+        assertThat(retry.path("claimId").asText()).isEqualTo(claimId);
+        assertThat(retry.toString()).doesNotContain(subject, "subject");
+        assertThat(jdbc.queryForMap("SELECT issuer, subject_value FROM preprovisioned_login_subject WHERE id = ?", claimId))
+                .containsEntry("issuer", "https://idp.example.com").containsEntry("subject_value", subject);
+        submit(tenant.identity(), base, registration(second, connectionId, subject)).andExpect(status().isConflict());
+        submit(tenant.identity(), base, registration(member, connectionId, subject.strip())).andExpect(status().isConflict());
+        var page = data(mvc.perform(get(base + "/candidates").with(authentication(auth(tenant.identity())))));
+        assertThat(page.path("items").get(0).path("claimId").asText()).isEqualTo(claimId);
+        assertThat(page.toString()).doesNotContain(subject, "subject");
+        removeClaim(other, claimId).andExpect(status().isNotFound());
+        removeClaim(tenant, claimId).andExpect(status().isOk());
+        removeClaim(tenant, claimId).andExpect(status().isOk());
+        submit(tenant.identity(), base, registration(second, connectionId, subject)).andExpect(status().isConflict());
+        assertThatThrownBy(() -> associations.associate(assertion(tenant, connectionId, subject)))
+                .isInstanceOf(EnterpriseIdentityAssociationException.class);
+        assertThat(jdbc.queryForList("""
+                SELECT detail_json::text FROM audit_log WHERE organization_id = ? AND action LIKE 'OIDC_PREAUTHORIZATION_%'
+                """, String.class, tenant.id())).hasSize(2).allSatisfy(detail ->
+                assertThat(detail).contains(claimId, member).doesNotContain(subject, "subject"));
+
+        directory.setOrganizationAllowlist(Set.of(other.id()));
+        mvc.perform(get(base + "/candidates").with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isNotFound());
+        submit(tenant.identity(), base, registration(second, connectionId, "disabled")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void confirmationAndRevocationSerializeAndConsumedSubjectCannotBeReassigned() throws Exception {
+        Tenant tenant = tenant();
+        enablePreauthorization(tenant);
+        String member = directoryMember(tenant, "employee", true);
+        String second = directoryMember(tenant, "another", true);
+        String connection = activeConnectionWithNewerDraft(tenant);
+        String subject = "Case-sensitive subject ";
+        String claimId = data(submit(tenant.identity(), preauthorizationPath(tenant), registration(member, connection, subject)))
+                .path("claimId").asText();
+        assertThatThrownBy(() -> associations.associate(assertion(tenant, connection, subject.strip())))
+                .isInstanceOf(EnterpriseIdentityAssociationException.class);
+        var verified = assertion(tenant, connection, subject);
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var callback = Executors.newSingleThreadExecutor()) {
+            var confirmation = callback.submit(() -> associations.associateWithAuthorityCheck(verified,
+                    IdentityCorrelationPolicySettings.disabled(), () -> {
+                        organizations.findByIdForUpdate(tenant.id()).orElseThrow();
+                        connections.findByOrganizationIdAndIdForRead(tenant.id(), connection).orElseThrow();
+                        locked.countDown();
+                        try {
+                            assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+                        } catch (InterruptedException interrupted) {
+                            throw new IllegalStateException(interrupted);
+                        }
+                    }));
+            try {
+                assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> {
+                    jdbc.execute("SET LOCAL lock_timeout = '500ms'");
+                    preauthorizations.revoke(tenant.id(), tenant.identity(), claimId);
+                })).rootCause().isInstanceOfSatisfying(SQLException.class,
+                        failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
+            } finally {
+                release.countDown();
+            }
+            var first = confirmation.get(5, TimeUnit.SECONDS);
+            assertThat(first.membershipId()).isEqualTo(member);
+            assertThat(first.accountCreated()).isTrue();
+            var again = associations.associate(verified);
+            assertThat(again.userId()).isEqualTo(first.userId());
+            assertThat(again.externalIdentityId()).isEqualTo(first.externalIdentityId());
+        }
+        removeClaim(tenant, claimId).andExpect(status().isConflict());
+        submit(tenant.identity(), preauthorizationPath(tenant), registration(second, connection, subject))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT status FROM preprovisioned_login_subject WHERE id = ?", String.class, claimId))
+                .isEqualTo("CONSUMED");
+        var page = data(mvc.perform(get(preauthorizationPath(tenant) + "/candidates").with(authentication(auth(tenant.identity())))));
+        assertThat(page.path("total").asInt()).isOne();
+        assertThat(page.path("items").get(0).path("membershipId").asText()).isEqualTo(second);
+    }
+
+    @Test
+    void rejectsKnownBindingsAndRollsBackRegistrationWhenAuditFails() throws Exception {
+        Tenant tenant = tenant();
+        enablePreauthorization(tenant);
+        String member = directoryMember(tenant, "employee", true);
+        String connection = activeConnectionWithNewerDraft(tenant);
+        String base = preauthorizationPath(tenant);
+        var existing = assertion(tenant, connection, "existing");
+        transaction.executeWithoutResult(tx -> entities.persist(ExternalIdentity.bind(
+                ExternalIdentityCoordinate.from(existing), tenant.owner(), Instant.now())));
+        submit(tenant.identity(), base, registration(member, connection, "existing")).andExpect(status().isConflict());
+        String body = registration(member, connection, "new subject");
+        submit(tenant.identity(), tenant.base() + "/" + connection + "/suspend", "{\"confirmed\":true}")
+                .andExpect(status().isOk());
+        submit(tenant.identity(), base, body).andExpect(status().isConflict());
+
+        String another = activeConnectionWithNewerDraft(tenant);
+        doThrow(new RuntimeException("audit unavailable")).when(audit).recordOrganizationLoginConnection(
+                eq(tenant.identity()), eq("OIDC_PREAUTHORIZATION_CREATED"), eq(tenant.id()), eq(another),
+                any(), anyBoolean(), anyString());
+        submit(tenant.identity(), base, registration(member, another, "new subject")).andExpect(status().isInternalServerError());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM preprovisioned_login_subject WHERE organization_id = ?",
+                Long.class, tenant.id())).isZero();
+    }
+
+    private void enablePreauthorization(Tenant... tenants) {
+        var ids = java.util.Arrays.stream(tenants).map(Tenant::id).collect(java.util.stream.Collectors.toSet());
+        directory.setOrganizationAllowlist(ids);
+        rollout.setOrganizationAllowlist(ids);
+    }
+
+    private String directoryMember(Tenant tenant, String name, boolean scim) {
+        return transaction.execute(tx -> {
+            Instant now = Instant.now();
+            var source = scim ? DirectoryConnection.create(tenant.id(), tenant.owner(), "0".repeat(64), "fixture", now)
+                    : DirectoryConnection.createFeishu(tenant.id(), tenant.owner(), now);
+            source.activate(now);
+            entities.persist(source);
+            var member = OrganizationMembership.directoryProvisioned(tenant.id(), source.getId() + ":" + name, name,
+                    "Employee " + name, name + "@example.com", null, null, now);
+            entities.persist(member);
+            return member.getId();
+        });
+    }
+
+    private String activeConnectionWithNewerDraft(Tenant tenant) throws Exception {
+        var draft = data(submit(tenant.identity(), tenant.base(), CONNECTION_CONFIG));
+        String id = draft.path("id").asText();
+        String path = tenant.base() + "/" + id;
+        String revisionId = latestId(data(submit(tenant.secrets(), revision(path, latestId(draft)) + "/secret", secretBody())));
+        submit(tenant.identity(), revision(path, revisionId) + "/test", null).andExpect(status().isOk());
+        submit(tenant.identity(), revision(path, revisionId) + "/activate", "{\"confirmed\":true}").andExpect(status().isOk());
+        submit(tenant.identity(), path + "/revisions", revisionBody(revisionId, "https://draft.example.com"))
+                .andExpect(status().isOk());
+        return id;
+    }
+
+    private String registration(String membershipId, String connectionId, String subject) {
+        return mapper.createObjectNode().put("membershipId", membershipId).put("loginConnectionId", connectionId)
+                .put("subject", subject).toString();
+    }
+
+    private static String preauthorizationPath(Tenant tenant) {
+        return "/api/v1/organizations/" + tenant.id() + "/oidc-preauthorizations";
+    }
+
+    private ResultActions removeClaim(Tenant tenant, String claimId) throws Exception {
+        return mvc.perform(delete(preauthorizationPath(tenant) + "/" + claimId)
+                .with(authentication(auth(tenant.identity()))).with(csrf()));
+    }
+
+    private IdentityAssertion assertion(Tenant tenant, String connectionId, String subject) {
+        return new IdentityAssertion(Optional.of(tenant.id()), connectionId, URI.create("https://idp.example.com"),
+                new SubjectRef(SubjectType.OIDC, subject), Optional.empty(), Optional.empty(), Optional.of("Employee"),
+                Optional.empty(), Set.of(), Instant.now(), Map.of());
+    }
 
     @Test
     void separateAdminsConfigureProbeAndActivateWithoutDisclosingCredential() throws Exception {

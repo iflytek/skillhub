@@ -1442,6 +1442,29 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
   })
 }
 
+export type OidcPreauthorizationCandidate = components['schemas']['OidcPreauthorizationCandidateResponse']
+type OidcPreauthorizationRequest = components['schemas']['OidcPreauthorizationRequest']
+
+function oidcPreauthorizationsPath(organizationId: string) {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-preauthorizations`
+}
+
+export const organizationOidcPreauthorizationApi = {
+  candidates(organizationId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<PagedResponse<OidcPreauthorizationCandidate>>(
+      `${oidcPreauthorizationsPath(organizationId)}/candidates?page=${page}&size=${size}`, { cache: 'no-store', signal },
+    )
+  },
+  register(organizationId: string, request: OidcPreauthorizationRequest) {
+    return postConnection<OidcPreauthorizationCandidate>(oidcPreauthorizationsPath(organizationId), request)
+  },
+  async withdraw(organizationId: string, claimId: string) {
+    return fetchJson<void>(`${oidcPreauthorizationsPath(organizationId)}/${encodeURIComponent(claimId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
 export const organizationConnectionApi = {
   list(organizationId: string, page: number, size: number) {
     return fetchJson<PagedResponse<ConnectionSummary>>(`${connectionPath(organizationId)}?page=${page}&size=${size}`)

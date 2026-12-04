@@ -147,6 +147,29 @@ class EnterpriseOidcSelfLinkTest {
     }
 
     @Test
+    void aFirstLoginGrantCannotAttachToAMemberThatAcquiredAnAccountElsewhere() {
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, membership.getId(), coordinate, NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, membership.getId())).thenReturn(Optional.of(membership));
+
+        assertRejected(() -> service.associate(assertion), EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+        assertRejected(this::link, EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void aConsumedGrantOnlyAllowsRetryOfTheActorsExistingBinding() {
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, membership.getId(), coordinate, NOW);
+        claim.consume(NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        assertRejected(this::link, EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+        when(bindings.findByCoordinate(coordinate)).thenReturn(Optional.of(ExternalIdentity.bind(coordinate, ACTOR, NOW)));
+        link();
+        verify(bindings, never()).saveAndFlush(any());
+        verifyNoInteractions(events);
+    }
+
+    @Test
     void rejectsReplacedMembershipOrStaleAuthority() {
         assertRejected(() -> service.linkVerifiedActor(
                         assertion, ACTOR, "old-member", membership.getAuthorityVersion(), PROOF_EXPIRY, authority),

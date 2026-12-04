@@ -32,6 +32,11 @@ public class JpaPreProvisionedLoginSubjectRepositoryAdapter
     }
 
     @Override
+    public Optional<PreProvisionedLoginSubject> findByOrganizationIdAndId(String organizationId, String id) {
+        return delegate.findByOrganizationIdAndId(organizationId, id);
+    }
+
+    @Override
     public Optional<PreProvisionedLoginSubject> findByCoordinate(
             ExternalIdentityCoordinate coordinate
     ) {

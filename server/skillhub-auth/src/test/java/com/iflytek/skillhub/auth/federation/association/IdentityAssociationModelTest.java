@@ -57,4 +57,17 @@ class IdentityAssociationModelTest {
         assertThat(claim.getRevokedAt()).isEqualTo(NOW.plusSeconds(1));
         assertThat(claim.getUpdatedAt()).isEqualTo(NOW.plusSeconds(1));
     }
+
+    @Test
+    void consumingADirectoryClaimPreventsLaterRevocationOrReuse() {
+        var coordinate = new ExternalIdentityCoordinate(Optional.of("org"), "connection", URI.create("https://idp.example"),
+                new SubjectRef(SubjectType.OIDC, " Member "));
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin("org", "member", coordinate, NOW);
+        claim.consume(NOW.plusSeconds(1));
+
+        assertThat(claim.isActive()).isFalse();
+        assertThat(claim.isConsumed()).isTrue();
+        org.assertj.core.api.Assertions.assertThatIllegalStateException().isThrownBy(() -> claim.revoke(NOW.plusSeconds(2)));
+        assertThat(claim.getRevokedAt()).isNull();
+    }
 }

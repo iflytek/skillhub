@@ -37,6 +37,16 @@
 
 系统 SHALL 基于同一组织、连接、issuer 和不可变 subject 的有效绑定或预授权记录决定企业身份；在 Session 提交前及后续企业资源访问重新检查相关授权状态。
 
+#### Scenario: An identity administrator pre-authorizes a directory member
+
+- **WHEN** 本组织身份管理员选择未绑定的有效 SCIM 预配成员及启用的 OIDC 连接，登记身份源为该客户端签发的精确 subject
+- **THEN** 系统按所选连接的有效 issuer 保存预授权，审计操作且不回显原始 subject。该员工确认首登后激活同一成员记录，现有目录群组关系可参与 Namespace 授权预览与应用。
+
+#### Scenario: An unused registration is withdrawn
+
+- **WHEN** 身份管理员在员工完成首次登录前撤销登记
+- **THEN** 该登记失效并留下审计记录。使用已失效登记的身份不能据此完成首登，撤销操作也不能解除已建立的账号绑定。
+
 #### Scenario: Pre-authorized employee signs in repeatedly
 
 - **WHEN** 员工使用符合预授权坐标的企业账号首登，随后再次登录

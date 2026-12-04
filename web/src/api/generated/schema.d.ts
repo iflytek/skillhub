@@ -3493,6 +3493,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createOidcPreauthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/oidc-link/start": {
         parameters: {
             query?: never;
@@ -7819,6 +7835,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOidcPreauthorizationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/oidc-link/options": {
         parameters: {
             query?: never;
@@ -8893,6 +8925,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeOrganizationRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeOidcPreauthorization"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10867,6 +10915,29 @@ export interface components {
         };
         ClawHubDeleteResponse: {
             ok?: boolean;
+        };
+        OidcPreauthorizationRequest: {
+            membershipId: string;
+            loginConnectionId: string;
+            subject: string;
+        };
+        ApiResponseOidcPreauthorizationCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OidcPreauthorizationCandidateResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OidcPreauthorizationCandidateResponse: {
+            membershipId?: string;
+            displayName?: string;
+            userName?: string;
+            claimId?: string;
+            loginConnectionId?: string;
         };
         OrganizationOidcLinkStartRequest: {
             publicHandle: string;
@@ -13848,6 +13919,26 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
+        };
+        ApiResponsePageResponseOidcPreauthorizationCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseOidcPreauthorizationCandidateResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseOidcPreauthorizationCandidateResponse: {
+            items?: components["schemas"]["OidcPreauthorizationCandidateResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
         };
         ApiResponseOrganizationOidcLinkOptionsResponse: {
             /** Format: int32 */
@@ -22185,6 +22276,32 @@ export interface operations {
             };
         };
     };
+    createOidcPreauthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcPreauthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOidcPreauthorizationCandidateResponse"];
+                };
+            };
+        };
+    };
     startOrganizationOidcLink: {
         parameters: {
             query?: never;
@@ -29047,6 +29164,31 @@ export interface operations {
             };
         };
     };
+    listOidcPreauthorizationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseOidcPreauthorizationCandidateResponse"];
+                };
+            };
+        };
+    };
     getOrganizationOidcLinkOptions: {
         parameters: {
             query?: never;
@@ -30578,6 +30720,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationRoleBindingResponse"];
+                };
+            };
+        };
+    };
+    revokeOidcPreauthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };

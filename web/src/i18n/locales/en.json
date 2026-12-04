@@ -1514,6 +1514,33 @@
       "DISABLED": "Disabled"
     }
   },
+  "oidcPreauthorizations": {
+    "title": "OIDC first sign-in",
+    "description": "Register an OIDC subject for a SCIM employee who has yet to sign in.",
+    "empty": "No SCIM employees are awaiting their first sign-in.",
+    "listFailed": "Could not load employees awaiting their first sign-in.",
+    "registered": "Registered · Connection {{connection}}",
+    "unregistered": "No subject registered",
+    "register": "Register subject",
+    "withdraw": "Withdraw registration",
+    "registerFor": "Choose the connection and enter the subject issued for {{employee}}.",
+    "withdrawFor": "Withdraw the unused registration for {{employee}}? This permanently prevents registering the same subject on this connection again, even for this employee.",
+    "invalidSubject": "Enter the exact subject on one line, up to 1,024 characters.",
+    "unavailable": "OIDC first sign-in registration is unavailable for this organization.",
+    "connection": "OIDC connection",
+    "chooseConnection": "Choose an active connection",
+    "connectionsFailed": "Could not load login connections.",
+    "moreConnections": "Load more connections",
+    "noConnections": "This organization has no active OIDC connections.",
+    "subject": "OIDC subject",
+    "subjectHint": "Copy the exact sub claim from the identity provider. Case and spaces matter.",
+    "saved": "Subject registered for {{employee}}.",
+    "withdrawn": "Registration withdrawn for {{employee}}.",
+    "conflict": "The registration conflicts with an existing identity or registration. Check the employee, connection and subject.",
+    "changed": "This employee’s registration has changed. Close this dialog to see its current status.",
+    "registerFailed": "Could not register this subject. Check the connection and subject, then try again.",
+    "withdrawFailed": "Could not withdraw this registration. Check its current status and try again."
+  },
   "organizationDirectoryWorkspace": {
     "backToSources": "Choose another source",
     "sourcesTitle": "Directory sources",

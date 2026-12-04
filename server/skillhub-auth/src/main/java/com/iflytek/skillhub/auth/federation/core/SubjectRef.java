@@ -16,8 +16,9 @@ public record SubjectRef(SubjectType type, String value) {
         if (value.length() > MAX_VALUE_LENGTH) {
             throw new IllegalArgumentException("subject value exceeds " + MAX_VALUE_LENGTH + " characters");
         }
-        if (value.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("subject value must not contain control characters");
+        if (value.codePoints().anyMatch(codePoint -> Character.isISOControl(codePoint)
+                || Character.getType(codePoint) == Character.SURROGATE)) {
+            throw new IllegalArgumentException("subject value contains an invalid character");
         }
     }
 }

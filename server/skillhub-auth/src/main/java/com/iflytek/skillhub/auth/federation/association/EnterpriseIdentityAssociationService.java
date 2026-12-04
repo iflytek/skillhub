@@ -210,13 +210,15 @@ public class EnterpriseIdentityAssociationService {
                     EnterpriseIdentityAssociationFailure.ACCOUNT_REAUTHENTICATION_REQUIRED);
         }
 
+        Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
         preProvisionedSubjects.findByCoordinate(coordinate).ifPresent(claim -> {
-            if (!claim.isActive() || !membershipId.equals(claim.getMembershipId())) {
+            boolean alreadyLinked = claim.isConsumed() && existing.isPresent();
+            if ((!claim.isActive() && !alreadyLinked) || !membershipId.equals(claim.getMembershipId())
+                    || (claim.isFirstLoginOnly() && !alreadyLinked)) {
                 throw new EnterpriseIdentityAssociationException(
                         EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
             }
         });
-        Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
         if (existing.isPresent()) {
             ExternalIdentity identity = existing.orElseThrow();
             if (!actorUserId.equals(identity.getUserId())) {
@@ -331,7 +333,7 @@ public class EnterpriseIdentityAssociationService {
                 ));
 
         preProvisionedSubjects.findByCoordinate(coordinate)
-                .filter(PreProvisionedLoginSubject::isActive)
+                .filter(claim -> claim.isActive() || claim.isConsumed())
                 .ifPresent(claim -> {
                     if (!claim.getMembershipId().equals(membership.getId())) {
                         throw new EnterpriseIdentityAssociationException(
@@ -358,7 +360,6 @@ public class EnterpriseIdentityAssociationService {
     ) {
         String organizationId = coordinate.organizationId().orElseThrow();
         PreProvisionedLoginSubject claim = preProvisionedSubjects.findByCoordinate(coordinate)
-                .filter(PreProvisionedLoginSubject::isActive)
                 .orElseThrow(() -> new EnterpriseIdentityAssociationException(
                         EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE
                 ));
@@ -373,16 +374,26 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE
                 ));
 
+        // A concurrent confirmation can commit between the initial exact lookup and this member read.
+        if (claim.isFirstLoginOnly() && membership.getUserId() != null && (claim.isActive() || claim.isConsumed())
+                && externalIdentities.findByCoordinate(coordinate)
+                        .filter(identity -> membership.getUserId().equals(identity.getUserId())).isPresent()) {
+            return useExactBinding(coordinate);
+        }
+        if (!claim.isActive()) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+        }
+
         Instant now = clock.instant();
         boolean accountCreated;
         UserAccount account;
-        if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED) {
+        if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null) {
             account = createAccount(assertion, membership);
             membership.activate(account.getId(), now);
             memberships.save(membership);
             accountCreated = true;
         } else if (membership.getStatus() == OrganizationMembershipStatus.ACTIVE
-                && membership.getUserId() != null) {
+                && membership.getUserId() != null && !claim.isFirstLoginOnly()) {
             account = requireUsableAccount(membership.getUserId());
             accountCreated = false;
         } else {
@@ -393,6 +404,10 @@ public class EnterpriseIdentityAssociationService {
 
         ExternalIdentity identity = ExternalIdentity.bind(coordinate, account.getId(), now);
         identity = externalIdentities.saveAndFlush(identity);
+        if (claim.isFirstLoginOnly()) {
+            claim.consume(now);
+            preProvisionedSubjects.saveAndFlush(claim);
+        }
         if (accountCreated) {
             globalMemberships.ensureMember(account.getId());
             events.publishEvent(new UserActivatedEvent(
