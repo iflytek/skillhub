@@ -155,6 +155,26 @@ assert server[prefix + "APP_SECRET"] == ("fixture-secret" if enabled else "")
 CHECK
 done
 
+# Keep existing installs on the default and forward overrides from .env.release.
+overview_env="$tmp/overview.env"
+write_env "$overview_env" "release-download-secret-32-bytes-minimum"
+for overview_limit in 20000 1280; do
+  if [[ "$overview_limit" != 20000 ]]; then
+    printf 'SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH=%s\n' "$overview_limit" >>"$overview_env"
+  fi
+  env -u SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH \
+    docker compose --env-file "$overview_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+    >"$tmp/compose-overview.json"
+  python3 - "$tmp/compose-overview.json" "$overview_limit" <<'CHECK'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as config:
+    server = json.load(config)["services"]["server"]["environment"]
+assert server.get("SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH") == sys.argv[2], server.get("SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH")
+CHECK
+done
+
 compose_default_redirect="$tmp/compose-default-redirect.txt"
 SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
 SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
