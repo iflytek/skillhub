@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 public record OidcPreauthorizationRequest(
         @NotBlank @Size(max = 64) String membershipId,
         @NotBlank @Size(max = 64) String loginConnectionId,
+        @NotBlank @Size(max = 64) String expectedActiveRevisionId,
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotBlank @Size(max = 1024) String subject
 ) {
     @JsonAnySetter

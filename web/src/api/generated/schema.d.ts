@@ -10919,6 +10919,7 @@ export interface components {
         OidcPreauthorizationRequest: {
             membershipId: string;
             loginConnectionId: string;
+            expectedActiveRevisionId: string;
             subject: string;
         };
         ApiResponseOidcPreauthorizationCandidateResponse: {

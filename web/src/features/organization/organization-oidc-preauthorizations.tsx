@@ -40,7 +40,7 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
   const candidates = useQuery({
     queryKey: [...candidateKey(scope), page],
     queryFn: ({ signal }) => api.candidates(scope.organizationId, page, PAGE_SIZE, signal),
-    meta: localErrors, retry: false, refetchOnWindowFocus: true,
+    meta: localErrors, retry: false, staleTime: 0, refetchOnWindowFocus: true,
   })
   const items = candidates.error ? [] : candidates.data?.items ?? []
   const totalPages = Math.ceil((candidates.data?.total ?? 0) / PAGE_SIZE)
@@ -99,6 +99,7 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [connectionId, setConnectionId] = useState('')
+  const [review, setReview] = useState<{ revisionId: string; stale: boolean }>()
   const [subject, setSubject] = useState('')
   const [multilineSubject, setMultilineSubject] = useState(false)
   const formId = useId()
@@ -110,18 +111,44 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
     queryFn: ({ pageParam }) => organizationConnectionApi.list(organizationId, pageParam, PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (last, _pages, page) => (page + 1) * PAGE_SIZE < last.total ? page + 1 : undefined,
-    enabled: !claimId, retry: false, refetchOnWindowFocus: true, meta: localErrors,
+    enabled: !claimId, retry: false, staleTime: 0, refetchOnWindowFocus: true, meta: localErrors,
   })
   const options = connections.data?.pages.flatMap((result) => result.items.filter((item) =>
     item.id && item.status === 'ACTIVE' && item.adapterKey === 'oidc-standard' && item.activeRevisionId)) ?? []
+  const selected = options.find((item) => item.id === connectionId)
+  const detail = useQuery({
+    queryKey: ['organizations', viewerId, 'detail', organizationId, 'login-connections', 'connection', connectionId],
+    queryFn: () => organizationConnectionApi.get(organizationId, connectionId),
+    enabled: !!selected, staleTime: 0, retry: false, refetchOnWindowFocus: true, meta: localErrors,
+  })
+  const connection = detail.error || connections.error ? undefined : detail.data
+  const revision = connection?.activeRevision
+  const active = selected && connection && connection.id === selected.id && connection.status === 'ACTIVE'
+    && revision?.id && revision.id === connection.activeRevisionId && revision.id === selected.activeRevisionId
+    && revision.issuer && revision.clientId ? revision : undefined
+  const revisionId = active?.id
+  if (review && !review.stale && review.revisionId !== active?.id) {
+    setReview({ ...review, stale: true })
+  }
+  const reviewed = review && !review.stale && review.revisionId === revisionId
+  const readingConnection = connections.isFetching || detail.isFetching
+  function refreshConnection() {
+    void connections.refetch()
+    if (selected) void detail.refetch()
+  }
   const save = useMutation({
-    mutationFn: async () => {
-      if (claimId) await api.withdraw(organizationId, claimId)
-      else await api.register(organizationId, { membershipId, loginConnectionId: connectionId, subject })
+    mutationFn: async (target: { claimId: string } | { revisionId: string }) => {
+      if ('claimId' in target) await api.withdraw(organizationId, target.claimId)
+      else await api.register(organizationId, {
+        membershipId, loginConnectionId: connectionId, expectedActiveRevisionId: target.revisionId, subject,
+      })
     },
     gcTime: 0, retry: false, meta: localErrors,
     onError: (error) => {
-      if (!claimId && error instanceof ApiError && error.status === 409) void connections.refetch()
+      if (!claimId && error instanceof ApiError && error.status === 409) {
+        setReview((previous) => previous && { ...previous, stale: true })
+        refreshConnection()
+      }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: candidateKey(scope) }),
   })
@@ -133,9 +160,9 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
     setMultilineSubject(multiline)
   }
   const invalidSubject = multilineSubject || subject.length > 1024
-  const canSubmit = current && !save.isPending && (claimId || (
-    !connections.error && !invalidSubject && subject.length > 0 && options.some((item) => item.id === connectionId)
-  ))
+  const target = claimId ? { claimId } : reviewed && !readingConnection && !invalidSubject && subject.length > 0
+    ? { revisionId: review.revisionId } : undefined
+  const canSubmit = current && !save.isPending && !!target
   const action = claimId ? `${labels}.withdraw` : `${labels}.register`
   const error = save.error instanceof ApiError && save.error.status === 403 ? 'apiError.forbidden'
     : save.error instanceof ApiError && save.error.status === 409 ? `${labels}.conflict`
@@ -154,13 +181,13 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
         {!claimId ? <div className="space-y-2">
           <Label htmlFor={`${formId}-connection`}>{t(`${labels}.connection`)}</Label>
           <Select value={connectionId} disabled={save.isPending || !current || !options.length || !!connections.error}
-            onValueChange={(value) => { setConnectionId(value); save.reset() }}>
+            onValueChange={(value) => { setConnectionId(value); setReview(undefined); save.reset() }}>
             <SelectTrigger id={`${formId}-connection`}><SelectValue placeholder={t(`${labels}.chooseConnection`)} /></SelectTrigger>
             <SelectContent>{options.map((item) => item.id ? <SelectItem key={item.id} value={item.id}>
               {item.displayName || item.publicHandle || item.id}
             </SelectItem> : null)}</SelectContent>
           </Select>
-          {connections.isFetching ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+          {readingConnection ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
           {connections.error ? <DirectoryReadFailure label={t(`${labels}.connectionsFailed`)} retry={() => {
             if (connections.isFetchNextPageError) void connections.fetchNextPage()
             else void connections.refetch()
@@ -172,10 +199,26 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
           {connections.isSuccess && !connections.hasNextPage && !options.length ? (
             <p className="text-sm text-muted-foreground">{t(`${labels}.noConnections`)}</p>
           ) : null}
+          {connectionId && !connections.error && !readingConnection && !active ? (
+            <DirectoryReadFailure label={t(`${labels}.revisionUnavailable`)} retry={refreshConnection} />
+          ) : null}
+          {active && revisionId ? <div className="space-y-2">
+            <dl className="grid gap-1 text-sm">
+              <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
+              <dd className="break-all">{active.issuer}</dd>
+              <dt className="text-muted-foreground">{t('organizationConnections.clientId')}</dt>
+              <dd className="break-all">{active.clientId}</dd>
+            </dl>
+            {review?.stale ? <p role="status" className="text-sm">{t(`${labels}.reviewAgain`)}</p> : null}
+            <Button type="button" size="sm" variant="outline" disabled={!current || readingConnection || save.isPending || reviewed}
+              onClick={() => { setReview({ revisionId, stale: false }); save.reset() }}>
+              {t(reviewed ? `${labels}.reviewed` : `${labels}.confirmRevision`)}
+            </Button>
+          </div> : null}
         </div> : null}
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault()
-          if (canSubmit) save.mutate(undefined, { onSuccess: onSaved })
+          if (canSubmit && target) save.mutate(target, { onSuccess: onSaved })
         }}>
           {!claimId ? <div className="space-y-2">
             <Label htmlFor={`${formId}-subject`}>{t(`${labels}.subject`)}</Label>

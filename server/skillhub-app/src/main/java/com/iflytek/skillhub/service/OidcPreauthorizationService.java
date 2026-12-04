@@ -82,18 +82,21 @@ public class OidcPreauthorizationService {
     @Transactional(readOnly = true)
     public PageResponse<OidcPreauthorizationCandidateResponse> candidates(String organizationId, String actorId,
             int page, int size) {
-        requireAuthority(organizationId, actorId);
+        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new DomainBadRequestException("error.pagination.invalid", MAX_PAGE_SIZE);
         }
-        return candidates.candidates(organizationId, page, size);
+        return candidates.candidates(organizationId, registrationEnabled(organizationId), page, size);
     }
 
     @Transactional
     public OidcPreauthorizationCandidateResponse create(String organizationId, String actorId,
             OidcPreauthorizationRequest request) {
         lockAuthority(organizationId, actorId);
-        var coordinate = activeCoordinate(organizationId, request.loginConnectionId(), request.subject());
+        if (!registrationEnabled(organizationId)) {
+            throw new DomainNotFoundException("error.oidcPreauthorization.disabled");
+        }
+        var coordinate = activeCoordinate(organizationId, request);
         var member = candidates.lockCandidate(organizationId, request.membershipId())
                 .orElseThrow(() -> new DomainNotFoundException("error.oidcPreauthorization.memberUnavailable"));
         if (identities.findByCoordinate(coordinate).isPresent()) {
@@ -102,7 +105,7 @@ public class OidcPreauthorizationService {
         var existing = claims.findByCoordinate(coordinate);
         if (existing.isPresent()) {
             var claim = existing.orElseThrow();
-            if (claim.isActive() && claim.getId().equals(member.claimId())) {
+            if (claim.isFirstLoginOnly() && claim.isActive() && claim.getId().equals(member.claimId())) {
                 return member;
             }
             throw conflict();
@@ -121,6 +124,7 @@ public class OidcPreauthorizationService {
     public void revoke(String organizationId, String actorId, String claimId) {
         lockAuthority(organizationId, actorId);
         var claim = claims.findByOrganizationIdAndId(organizationId, claimId)
+                .filter(PreProvisionedLoginSubject::isFirstLoginOnly)
                 .filter(item -> SubjectType.OIDC.value().equals(item.getSubjectType()))
                 .filter(item -> candidates.isScimMember(organizationId, item.getMembershipId()))
                 .orElseThrow(() -> new DomainNotFoundException("error.oidcPreauthorization.notFound"));
@@ -134,24 +138,28 @@ public class OidcPreauthorizationService {
         }
     }
 
-    private ExternalIdentityCoordinate activeCoordinate(String organizationId, String connectionId, String subject) {
+    private ExternalIdentityCoordinate activeCoordinate(String organizationId, OidcPreauthorizationRequest request) {
+        String connectionId = request.loginConnectionId();
         var connection = connections.lockByOrganizationIdAndId(organizationId, connectionId)
                 .filter(item -> LoginConnection.OIDC_ADAPTER_KEY.equals(item.getAdapterKey()))
                 .orElseThrow(() -> new DomainNotFoundException("error.loginConnection.notFound"));
         if (connection.getStatus() != LoginConnectionStatus.ACTIVE || connection.getActiveRevisionId() == null) {
             throw new DomainConflictException("error.oidcPreauthorization.connectionInactive");
         }
+        if (!connection.getActiveRevisionId().equals(request.expectedActiveRevisionId())) {
+            throw new DomainConflictException("error.oidcPreauthorization.revisionChanged");
+        }
         var revision = revisions.findByConnectionIdAndId(connectionId, connection.getActiveRevisionId())
                 .orElseThrow(() -> new DomainConflictException("error.oidcPreauthorization.connectionInactive"));
         return new ExternalIdentityCoordinate(Optional.of(organizationId), connectionId,
-                URI.create(revision.getConfiguration().issuer()), new SubjectRef(SubjectType.OIDC, subject));
+                URI.create(revision.getConfiguration().issuer()), new SubjectRef(SubjectType.OIDC, request.subject()));
     }
 
     private void lockAuthority(String organizationId, String actorId) {
         // Callback confirmation holds a shared lock here. Role and connection writers also lock the organization first.
         organizations.findByIdForWrite(organizationId)
                 .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
-        requireAuthority(organizationId, actorId);
+        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
         // SCIM can suspend an identity administrator without taking the organization lock.
         memberships.findCurrentByOrganizationIdAndUserId(organizationId, actorId)
                 .filter(member -> memberships.lockActiveAuthorityForRead(
@@ -159,12 +167,9 @@ public class OidcPreauthorizationService {
                 .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
     }
 
-    private void requireAuthority(String organizationId, String actorId) {
-        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
-        if (!directory.allows(organizationId) || !oidc.isEnabled() || !rollout.isOidcLoginEnabled()
-                || core.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE) {
-            throw new DomainNotFoundException("error.oidcPreauthorization.disabled");
-        }
+    private boolean registrationEnabled(String organizationId) {
+        return directory.allows(organizationId) && oidc.isEnabled() && rollout.isOidcLoginEnabled()
+                && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE;
     }
 
     private void recordAudit(String actorId, String action, PreProvisionedLoginSubject claim) {
