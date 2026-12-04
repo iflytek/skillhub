@@ -74,7 +74,8 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   const refresh = () => { void query.refetch() }
 
   const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' = 'ghost') => (
-    <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'identity', view }}
+    <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={view === 'first-login'
+      ? { section: 'employees' } : { section: 'identity', view }}
       className={buttonVariants({ variant, size: 'sm', className: 'h-auto min-h-8 max-w-full whitespace-normal text-left' })}>
       {label}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
     </Link>

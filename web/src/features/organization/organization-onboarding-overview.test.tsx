@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, organizationApi, type OrganizationDetail, type OrganizationOnboardingOverviewResponse } from '@/api/client'
+import { ApiError, organizationApi, organizationDirectoryEmployeeApi, type OrganizationDetail, type OrganizationOnboardingOverviewResponse } from '@/api/client'
 import type { OrganizationDetailSearch } from '@/app/router'
 import en from '@/i18n/locales/en.json'
 import { OrganizationMembersPage } from '@/pages/dashboard/organizations'
@@ -29,6 +29,7 @@ vi.mock('./organization-directory-workspace', () => ({
 
 const readOverview = vi.spyOn(organizationApi, 'onboardingOverview')
 const readDetail = vi.spyOn(organizationApi, 'get')
+const readEmployees = vi.spyOn(organizationDirectoryEmployeeApi, 'list')
 const admin: OrganizationDetail['permissions'] = {
   canViewLoginConnections: true,
   canViewDirectoryConnections: true,
@@ -81,6 +82,7 @@ async function setup(organizationId = 'alpha') {
 
 beforeEach(() => {
   readOverview.mockReset()
+  readEmployees.mockReset().mockResolvedValue({ items: [], total: 0, page: 0, size: 20 })
   readDetail.mockReset().mockImplementation(async (id) => ({ id, displayName: `Organization ${id}`, permissions: admin }))
 })
 
@@ -132,11 +134,11 @@ describe('Enterprise onboarding overview', () => {
     for (const [label, view, title] of [
       ['View directory sources', 'directory', 'Directory source management'],
       [en.organizations.directoryRuns, 'feishu-history', 'Feishu run history'],
-      ['Manage first-login registrations', 'first-login', 'First-login management'],
+      ['Manage first-login registrations', 'employees', 'Directory employees'],
       ['View entitlement mappings', 'entitlements', 'Namespace mapping management'],
     ]) {
       const link = overview().getByRole('link', { name: label })
-      expect(link.getAttribute('href')).toBe(`/dashboard/organizations/alpha?section=identity&view=${view}`)
+      expect(link.getAttribute('href')).toBe(`/dashboard/organizations/alpha?${view === 'employees' ? 'section=employees' : `section=identity&view=${view}`}`)
       fireEvent.click(link)
       const destination = await screen.findByRole('heading', { name: title })
       await waitFor(() => expect(document.activeElement).toBe(destination))

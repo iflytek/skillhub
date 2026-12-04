@@ -70,6 +70,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -514,6 +515,36 @@ public class NamespaceEntitlementAppService {
         return entitlements.listRuns(organizationId, mappingId).stream().map(this::runView).toList();
     }
 
+    public boolean canProjectFrom(String organizationId, String connectionId) {
+        return connections.findByOrganizationIdAndId(organizationId, connectionId)
+                .filter(connection -> connection.getStatus() == DirectoryConnectionStatus.ACTIVE)
+                .filter(this::supportsGroupProjection)
+                .isPresent();
+    }
+
+    public record EmployeePreview(ChangeAction pendingAction, boolean stale) {}
+
+    /** Evaluates an already-authorized employee's preview without locking or changing the mapping. */
+    public EmployeePreview employeePreview(String organizationId, String mappingId, String runId, String userId) {
+        Mapping mapping = entitlements.findMapping(organizationId, mappingId).orElse(null);
+        Run run = entitlements.findRun(organizationId, mappingId, runId).orElse(null);
+        if (mapping == null || run == null || !"PREVIEWED".equals(run.status())) {
+            return new EmployeePreview(null, true);
+        }
+        List<EntitlementChange> changes;
+        try {
+            requireActiveMapping(mapping);
+            DirectoryConnection connection = requireActiveConnection(organizationId, mapping.connectionId());
+            changes = requireCurrentPreview(mapping, run, () -> snapshot(mapping, connection));
+        } catch (StaleRunException | DomainConflictException | DomainNotFoundException rejected) {
+            return new EmployeePreview(null, true);
+        }
+        return new EmployeePreview(changes.stream()
+                .filter(change -> change.userId().equals(userId))
+                .map(EntitlementChange::action)
+                .findFirst().orElse(null), false);
+    }
+
     private EntitlementRun applyLocked(
             String organizationId,
             String mappingId,
@@ -564,21 +595,7 @@ public class NamespaceEntitlementAppService {
         if (!"PREVIEWED".equals(run.status())) {
             throw new DomainConflictException("error.namespace.entitlement.run.not-applicable");
         }
-        if (run.expiresAt() == null || !clock.instant().isBefore(run.expiresAt())) {
-            throw new StaleRunException("error.namespace.entitlement.run.expired");
-        }
-        if (mapping.revision() != run.mappingRevision()) {
-            throw new StaleRunException("error.namespace.entitlement.stale");
-        }
-        Snapshot snapshot = snapshot(mapping);
-        if (!snapshot.sourceRevision().equals(run.sourceRevision())
-                || snapshot.namespaceRevision() != run.namespaceRevision()) {
-            throw new StaleRunException("error.namespace.entitlement.stale");
-        }
-        List<EntitlementChange> expected = diff(mapping, snapshot);
-        if (!expected.equals(runView(run).changes())) {
-            throw new StaleRunException("error.namespace.entitlement.stale");
-        }
+        List<EntitlementChange> expected = requireCurrentPreview(mapping, run, () -> snapshot(mapping));
         for (EntitlementChange change : expected) {
             if (change.action() == ChangeAction.REMOVE) {
                 entitlements.revokeGrant(mappingId, change.userId(), clock.instant());
@@ -599,6 +616,25 @@ public class NamespaceEntitlementAppService {
         record(actor, "NAMESPACE_ENTITLEMENT_APPLIED", organizationId, runId, runDetail(mapping, expected.size()));
         entityManager.flush();
         return runView(entitlements.findRun(organizationId, mappingId, runId).orElseThrow());
+    }
+
+    private List<EntitlementChange> requireCurrentPreview(Mapping mapping, Run run, Supplier<Snapshot> source) {
+        if (run.expiresAt() == null || !clock.instant().isBefore(run.expiresAt())) {
+            throw new StaleRunException("error.namespace.entitlement.run.expired");
+        }
+        if (mapping.revision() != run.mappingRevision()) {
+            throw new StaleRunException("error.namespace.entitlement.stale");
+        }
+        Snapshot snapshot = source.get();
+        if (!snapshot.sourceRevision().equals(run.sourceRevision())
+                || snapshot.namespaceRevision() != run.namespaceRevision()) {
+            throw new StaleRunException("error.namespace.entitlement.stale");
+        }
+        List<EntitlementChange> expected = diff(mapping, snapshot);
+        if (!expected.equals(decodeChanges(run.changes()))) {
+            throw new StaleRunException("error.namespace.entitlement.stale");
+        }
+        return expected;
     }
 
     private void recordConflict(
@@ -640,8 +676,10 @@ public class NamespaceEntitlementAppService {
     }
 
     private Snapshot snapshot(Mapping mapping) {
-        DirectoryConnection connection = lockActiveConnection(
-                mapping.organizationId(), mapping.connectionId());
+        return snapshot(mapping, lockActiveConnection(mapping.organizationId(), mapping.connectionId()));
+    }
+
+    private Snapshot snapshot(Mapping mapping, DirectoryConnection connection) {
         DirectoryGroup group = groups.findByExternalId(
                         new Scope(mapping.organizationId(), connection.getId()), mapping.externalGroupId())
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.entitlement.group.not-found"));
@@ -780,14 +818,15 @@ public class NamespaceEntitlementAppService {
             Map<Long, NamespaceRole> actorNamespaceRoles,
             Set<String> platformRoles
     ) {
-        if (isSuperAdmin(platformRoles)) {
-            return true;
-        }
         NamespaceRole actorRole = actorNamespaceRoles == null
                 ? null
                 : actorNamespaceRoles.get(mapping.namespaceId());
-        return isNamespaceAdmin(actorRole)
-                && (mapping.namespaceRole() != NamespaceRole.OWNER || actorRole == NamespaceRole.OWNER);
+        return canManageTargetRole(mapping.namespaceRole(), actorRole, isSuperAdmin(platformRoles));
+    }
+
+    public boolean canManageTargetRole(NamespaceRole requestedRole, NamespaceRole actorRole, boolean superAdmin) {
+        return superAdmin || (isNamespaceAdmin(actorRole)
+                && (requestedRole != NamespaceRole.OWNER || actorRole == NamespaceRole.OWNER));
     }
 
     private CandidateConnections candidateConnections(String organizationId) {

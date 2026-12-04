@@ -588,8 +588,25 @@ const dashboardOrganizationsRoute = createRoute({
 })
 
 export type OrganizationDetailSearch = {
-  section?: 'members' | 'identity'
+  section?: 'members' | 'identity' | 'employees'
   view?: 'login' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
+  membershipId?: string
+  mappingId?: string
+  runId?: string
+  sourceId?: string
+  q?: string
+  page?: number
+  memberPage?: number
+  fromMembers?: true
+  fromList?: true
+}
+
+function organizationListPage(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2_147_483_647 ? value : undefined
+}
+
+function organizationResourceId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : undefined
 }
 
 const dashboardOrganizationMembersRoute = createRoute({
@@ -598,12 +615,28 @@ const dashboardOrganizationMembersRoute = createRoute({
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): OrganizationDetailSearch => {
     const { section } = search
-    if (section === 'members') return { section }
+    if (section === 'members') {
+      const page = organizationListPage(search.page)
+      return page ? { section, page } : { section }
+    }
+    const mappingId = section === 'identity' && search.view === 'entitlements' ? organizationResourceId(search.mappingId) : undefined
+    if (section === 'employees' || (section === 'identity' && mappingId)) {
+      const membershipId = organizationResourceId(search.membershipId)
+      const runId = mappingId ? organizationResourceId(search.runId) : undefined
+      const q = typeof search.q === 'string' ? search.q.trim().slice(0, 100) : undefined
+      const page = organizationListPage(search.page)
+      const fromMembers = search.fromMembers === true
+      const memberPage = fromMembers ? organizationListPage(search.memberPage) : undefined
+      const fromList = !!membershipId && search.fromList === true
+      return { section, ...(mappingId && { view: 'entitlements', mappingId }), ...(membershipId && { membershipId }), ...(runId && { runId }),
+        ...(q && { q }), ...(page && { page }), ...(fromMembers && { fromMembers }), ...(memberPage && { memberPage }), ...(fromList && { fromList }) }
+    }
     if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
     if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
     if (section === 'identity') {
       const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history', 'first-login', 'entitlements'])
-      return view ? { section, view } : { section }
+      const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
+      return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
     }
     return {}
   },
@@ -614,6 +647,9 @@ const dashboardNamespaceMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/namespaces/$slug/members',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { view?: 'ownership-remediation' } => (
+    search.view === 'ownership-remediation' ? { view: search.view } : {}
+  ),
   component: NamespaceMembersPage,
 })
 

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, type OrganizationDirectoryEmployeeAccess } from '@/api/client'
+import { directoryEmployeeAccessKey } from './organization-directory-employee-queries'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -15,15 +18,17 @@ const api = vi.hoisted(() => ({
   apply: vi.fn(),
   history: vi.fn(),
 }))
+const employeeAccess = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   organizationNamespaceEntitlementApi: api,
+  organizationDirectoryEmployeeApi: { access: employeeAccess },
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string, values?: { action?: string }) => values?.action ? `${key} ${values.action}` : key, i18n: { language: 'en' } }),
 }))
 
 Element.prototype.scrollIntoView = vi.fn()
@@ -74,14 +79,23 @@ const preview = {
     namespaceRole: 'MEMBER',
   }],
   createdAt: '2026-12-02T00:00:00Z',
+  expiresAt: new Date(Date.now() + 600_000).toISOString(),
 }
+
+const employeeProjection = {
+  groups: [], groupsUnavailable: false, namespacesUnavailable: false,
+  namespaces: [{ namespaceSlug: 'team-a', canManageOwnership: false, directory: [{
+    mappingId: 'mapping-a', mappingStatus: 'ACTIVE', role: 'MEMBER', currentGroupMember: false,
+    latestRunId: 'run-a', latestRunStatus: 'PREVIEWED', pendingAction: 'REMOVE', canManage: true,
+  }] }],
+} satisfies OrganizationDirectoryEmployeeAccess
 
 let queryClient: QueryClient
 
-function renderSection() {
+function renderSection(options?: { targetMappingId?: string; employeeMembershipId?: string; targetRunId?: string }) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <OrganizationNamespaceEntitlements viewerId="viewer-a" organizationId="org-a" />
+      <OrganizationNamespaceEntitlements viewerId="viewer-a" organizationId="org-a" {...options} />
     </QueryClientProvider>,
   )
 }
@@ -95,9 +109,13 @@ beforeEach(() => {
   api.suspend.mockResolvedValue({ ...mapping, status: 'SUSPENDED' })
   api.archive.mockResolvedValue({ ...mapping, status: 'ARCHIVED' })
   api.history.mockResolvedValue([preview])
+  employeeAccess.mockResolvedValue(employeeProjection)
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  queryClient.clear()
+})
 
 describe('OrganizationNamespaceEntitlements', () => {
   it('does not call a loading read read-only', async () => {
@@ -108,12 +126,16 @@ describe('OrganizationNamespaceEntitlements', () => {
     expect(screen.queryByText('namespaceEntitlements.readOnly')).toBeNull()
   })
 
-  it('does not call a failed read read-only', async () => {
-    api.list.mockRejectedValue(new Error('fixture read failure'))
+  it('shows a localized read failure and recovers through Retry', async () => {
+    api.list.mockRejectedValueOnce(new Error('fixture read failure'))
     renderSection()
 
-    expect(await screen.findByText('fixture read failure')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('namespaceEntitlements.loadFailed')
+    expect(screen.queryByText('fixture read failure')).toBeNull()
     expect(screen.queryByText('namespaceEntitlements.readOnly')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'organizations.retry' }))
+    expect(await screen.findByText('Fixture Group')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('hides mutation controls for read-only viewers', async () => {
@@ -189,6 +211,58 @@ describe('OrganizationNamespaceEntitlements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'namespaceEntitlements.apply' }))
 
     await waitFor(() => expect(api.apply).toHaveBeenCalledWith('org-a', 'mapping-a', 'run-a'))
+  })
+
+  it('shows the employee-specific impact of the exact run while confirming the full mapping', async () => {
+    const scope = { viewerId: 'viewer-a', organizationId: 'org-a' }
+    const otherEmployee = [...directoryEmployeeAccessKey(scope), 'member-b']
+    const unrelatedEmployee = [...directoryEmployeeAccessKey(scope), 'member-c']
+    const otherOrg = [...directoryEmployeeAccessKey({ ...scope, organizationId: 'org-b' }), 'member-a']
+    const summary = onboardingOverviewKey(scope.viewerId, scope.organizationId)
+    queryClient.setQueryData(otherEmployee, employeeProjection)
+    queryClient.setQueryData(unrelatedEmployee, { ...employeeProjection, namespaces: [] })
+    queryClient.setQueryData(otherOrg, employeeProjection)
+    queryClient.setQueryData(summary, { entitlements: {} })
+    api.preview.mockResolvedValue({ ...preview, changes: [...preview.changes, { ...preview.changes[0], userId: 'user-b', displayName: 'Bob' }] })
+    renderSection({ targetMappingId: 'mapping-a', employeeMembershipId: 'member-a' })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'namespaceEntitlements.preview' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('organizationDirectoryEmployees.employeeImpact namespaceEntitlements.change.REMOVE')).toBeTruthy()
+    expect(dialog.getByText('Alice')).toBeTruthy()
+    expect(dialog.getByText('Bob')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('button', { name: 'namespaceEntitlements.apply' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.apply).toHaveBeenCalledExactlyOnceWith('org-a', 'mapping-a', 'run-a')
+    expect(queryClient.getQueryState(summary)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(otherEmployee)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(unrelatedEmployee)?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(otherOrg)?.isInvalidated).toBe(false)
+  })
+
+  it('requires a new preview after expiration or conflict', async () => {
+    api.preview.mockResolvedValueOnce({ ...preview, expiresAt: '2020-01-01T00:00:00Z' })
+    api.apply.mockRejectedValueOnce(new ApiError('revision changed', 409))
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'namespaceEntitlements.preview' }))
+    expect(await screen.findByText('organizationDirectoryEmployees.previewExpired')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'namespaceEntitlements.apply' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'dialog.cancel' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'namespaceEntitlements.preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'namespaceEntitlements.apply' }))
+    expect(await screen.findByText('organizationDirectoryEmployees.previewExpired')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'namespaceEntitlements.apply' })).toBeNull()
+    expect(api.apply).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the persisted run selected by a directory employee history link', async () => {
+    api.history.mockResolvedValue([{ ...preview, id: 'newer-run' }, { ...preview, status: 'APPLIED', appliedAt: preview.createdAt }])
+    renderSection({ targetMappingId: 'mapping-a', employeeMembershipId: 'member-a', targetRunId: 'run-a' })
+    const selected = await screen.findByText('organizationDirectoryEmployees.selectedRun')
+    const run = selected.closest('li')
+    expect(run?.textContent).toContain('namespaceEntitlements.runStatus.APPLIED')
+    expect(run?.querySelectorAll(`time[datetime="${preview.createdAt}"]`)).toHaveLength(2)
+    expect(api.history).toHaveBeenCalledExactlyOnceWith('org-a', 'mapping-a', expect.any(AbortSignal))
   })
 
   it('opens the create mapping dialog and suspends an active mapping', async () => {

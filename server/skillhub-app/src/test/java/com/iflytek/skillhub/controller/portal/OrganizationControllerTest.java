@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -17,6 +18,7 @@ import com.iflytek.skillhub.auth.device.DeviceAuthService;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.audit.AuditLog;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.organization.DirectoryConnection;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
@@ -228,6 +230,31 @@ class OrganizationControllerTest {
         mockMvc.perform(get(MEMBERS, organization.id()).param("page", "2147483647")
                         .param("size", "100").with(authentication(auth("member-list-owner"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void memberListMarksOnlyExactDirectorySourceCoordinates() throws Exception {
+        String owner = "directory-member-list-owner";
+        var organization = createOrganization("directory-member-list", "Directory Member List", owner);
+        createRole(organization.id(), owner, OrganizationRole.ORG_OWNER);
+        var connection = DirectoryConnection.create(organization.id(), owner, "0".repeat(64), "fixture", T0);
+        entityManager.persist(connection);
+        var connected = OrganizationMembership.directoryProvisioned(organization.id(), connection.getId() + ":upstream:employee",
+                "connected", "Connected employee", null, null, null, T0);
+        var missingDelimiter = OrganizationMembership.directoryProvisioned(organization.id(), connection.getId(),
+                "missing-delimiter", "Missing delimiter", null, null, null, T0);
+        var loosePrefix = OrganizationMembership.directoryProvisioned(organization.id(), connection.getId() + "x:upstream",
+                "loose-prefix", "Loose prefix", null, null, null, T0);
+        for (var membership : List.of(connected, missingDelimiter, loosePrefix)) {
+            entityManager.persist(membership);
+        }
+        entityManager.flush();
+
+        mockMvc.perform(get(MEMBERS, organization.id()).with(authentication(auth(owner))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[?(@.id == '%s')].directoryManaged", connected.getId()).value(contains(true)))
+                .andExpect(jsonPath("$.data.items[?(@.id == '%s')].directoryManaged", missingDelimiter.getId()).value(contains(false)))
+                .andExpect(jsonPath("$.data.items[?(@.id == '%s')].directoryManaged", loosePrefix.getId()).value(contains(false)));
     }
 
     @ParameterizedTest

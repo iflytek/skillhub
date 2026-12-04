@@ -7949,6 +7949,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/directory-employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization directory employees */
+        get: operations["listOrganizationDirectoryEmployees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-employees/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an organization directory employee */
+        get: operations["getOrganizationDirectoryEmployee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-employees/{membershipId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read visible directory employee access */
+        get: operations["getOrganizationDirectoryEmployeeAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/ServiceProviderConfig": {
         parameters: {
             query?: never;
@@ -11047,6 +11098,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             roles?: components["schemas"]["OrganizationRoleBindingResponse"][];
+            directoryManaged?: boolean;
         };
         OrganizationRoleBindingResponse: {
             id?: string;
@@ -14198,6 +14250,118 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+        };
+        ApiResponsePageResponseOrganizationDirectoryEmployeeSummary: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseOrganizationDirectoryEmployeeSummary"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeePendingRegistration: {
+            claimId: string;
+            loginConnectionId: string;
+        };
+        OrganizationDirectoryEmployeeSummary: {
+            membershipId: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+            /** @enum {string} */
+            membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
+            oidcLinked: boolean;
+            pendingRegistration?: components["schemas"]["OrganizationDirectoryEmployeePendingRegistration"];
+            registrationAllowed: boolean;
+        };
+        PageResponseOrganizationDirectoryEmployeeSummary: {
+            items?: components["schemas"]["OrganizationDirectoryEmployeeSummary"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponseOrganizationDirectoryEmployeeResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDirectoryEmployeeResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeeResponse: {
+            membershipId: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+            /** @enum {string} */
+            membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
+            oidcLinked: boolean;
+            pendingRegistration?: components["schemas"]["OrganizationDirectoryEmployeePendingRegistration"];
+            registrationAllowed: boolean;
+            directoryConnectionId?: string;
+        };
+        ApiResponseOrganizationDirectoryEmployeeAccessResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDirectoryEmployeeAccessResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeeAccessResponse: {
+            groups: components["schemas"]["OrganizationDirectoryEmployeeGroup"][];
+            namespaces: components["schemas"]["OrganizationDirectoryEmployeeNamespaceAccess"][];
+            groupsUnavailable: boolean;
+            namespacesUnavailable: boolean;
+        };
+        OrganizationDirectoryEmployeeDirectoryAccess: {
+            mappingId: string;
+            groupDisplayName?: string;
+            /** @enum {string} */
+            mappingStatus: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            grantStatus?: "ACTIVE" | "REVOKED";
+            /** @enum {string} */
+            grantedRole?: "OWNER" | "ADMIN" | "MEMBER";
+            currentGroupMember: boolean;
+            latestRunId?: string;
+            latestRunStatus?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            /** @enum {string} */
+            pendingAction?: "ADD" | "UPDATE" | "REMOVE";
+            previewExpired?: boolean;
+            canManage: boolean;
+        };
+        OrganizationDirectoryEmployeeGroup: {
+            id: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+        };
+        OrganizationDirectoryEmployeeNamespaceAccess: {
+            namespaceSlug: string;
+            namespaceDisplayName?: string;
+            directory: components["schemas"]["OrganizationDirectoryEmployeeDirectoryAccess"][];
+            /** @enum {string} */
+            manualRole?: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            effectiveRole?: "OWNER" | "ADMIN" | "MEMBER";
+            canManageOwnership: boolean;
         };
         ApiResponseListDirectoryConnectionResponse: {
             /** Format: int32 */
@@ -29416,6 +29580,78 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    listOrganizationDirectoryEmployees: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseOrganizationDirectoryEmployeeSummary"];
+                };
+            };
+        };
+    };
+    getOrganizationDirectoryEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDirectoryEmployeeResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationDirectoryEmployeeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDirectoryEmployeeAccessResponse"];
                 };
             };
         };

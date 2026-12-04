@@ -1286,6 +1286,9 @@ export type OrganizationDetail = components['schemas']['OrganizationDetailRespon
 }
 export type OrganizationOnboardingOverviewResponse = components['schemas']['OrganizationOnboardingOverviewResponse']
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
+export type OrganizationDirectoryEmployeeSummary = components['schemas']['OrganizationDirectoryEmployeeSummary']
+export type OrganizationDirectoryEmployee = components['schemas']['OrganizationDirectoryEmployeeResponse']
+export type OrganizationDirectoryEmployeeAccess = components['schemas']['OrganizationDirectoryEmployeeAccessResponse']
 
 /**
  * What removing one member takes away (REQ-DEP-06). Counts are Skills in the namespace only;
@@ -1430,6 +1433,31 @@ export const organizationApi = {
         headers: await ensureCsrfHeaders(),
       },
     )
+  },
+}
+
+function directoryEmployeesPath(organizationId: string, membershipId?: string) {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-employees`
+  return membershipId ? `${base}/${encodeURIComponent(membershipId)}` : base
+}
+
+export const organizationDirectoryEmployeeApi = {
+  list(organizationId: string, page: number, size: number, query: string, signal?: AbortSignal) {
+    const search = new URLSearchParams({ page: String(page), size: String(size) })
+    if (query) search.set('q', query)
+    return fetchJson<components['schemas']['PageResponseOrganizationDirectoryEmployeeSummary']>(
+      `${directoryEmployeesPath(organizationId)}?${search}`, { cache: 'no-store', signal },
+    )
+  },
+  get(organizationId: string, membershipId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationDirectoryEmployee>(directoryEmployeesPath(organizationId, membershipId), {
+      cache: 'no-store', signal,
+    })
+  },
+  access(organizationId: string, membershipId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationDirectoryEmployeeAccess>(`${directoryEmployeesPath(organizationId, membershipId)}/access`, {
+      cache: 'no-store', signal,
+    })
   },
 }
 
@@ -1589,8 +1617,8 @@ function namespaceEntitlementsPath(organizationId: string, suffix = ''): string 
 }
 
 export const organizationNamespaceEntitlementApi = {
-  list(organizationId: string) {
-    return fetchJson<EntitlementIndex>(namespaceEntitlementsPath(organizationId))
+  list(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<EntitlementIndex>(namespaceEntitlementsPath(organizationId), { cache: 'no-store', signal })
   },
   create(organizationId: string, request: EntitlementMappingRequest) {
     return postConnection<EntitlementMapping>(namespaceEntitlementsPath(organizationId), request)
@@ -1637,9 +1665,10 @@ export const organizationNamespaceEntitlementApi = {
       ),
     )
   },
-  history(organizationId: string, mappingId: string) {
+  history(organizationId: string, mappingId: string, signal?: AbortSignal) {
     return fetchJson<EntitlementRun[]>(
       namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/runs`),
+      { cache: 'no-store', signal },
     )
   },
 }

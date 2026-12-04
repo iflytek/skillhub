@@ -23,6 +23,9 @@ const state = vi.hoisted(() => ({
   organizationId: 'org-a',
   section: undefined as OrganizationDetailSearch['section'],
   view: undefined as OrganizationDetailSearch['view'],
+  membershipId: undefined as string | undefined,
+  directoryManaged: false,
+  page: undefined as number | undefined,
   query: vi.fn(),
   membersError: null as Error | null,
   mutate: vi.fn(),
@@ -35,7 +38,8 @@ vi.mock('react-i18next', async () => ({
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ organizationId: state.organizationId }),
   useRouteContext: () => ({ user: { userId: state.routeViewerId } }),
-  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink }),
+  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, page: state.page, membershipId: state.membershipId }),
+  useNavigate: () => vi.fn(),
   Link: ({ children, to, search, 'aria-label': label, 'aria-current': current }: {
     children: React.ReactNode
     to: string
@@ -46,6 +50,9 @@ vi.mock('@tanstack/react-router', () => ({
     const params = new URLSearchParams()
     if (search?.section) params.set('section', search.section)
     if (search?.view) params.set('view', search.view)
+    if (search?.membershipId) params.set('membershipId', search.membershipId)
+    if (search?.fromMembers) params.set('fromMembers', String(search.fromMembers))
+    if (search?.memberPage) params.set('memberPage', String(search.memberPage))
     return <a href={params.size ? `${to}?${params}` : to} aria-label={label} aria-current={current}>{children}</a>
   },
 }))
@@ -54,6 +61,11 @@ vi.mock('@/api/client', async (importOriginal) => ({
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
 }))
 vi.mock('@/features/organization/organization-onboarding-overview', () => ({ OrganizationOnboardingOverview: () => null }))
+vi.mock('@/features/organization/organization-directory-employees', () => ({
+  OrganizationDirectoryEmployees: ({ organizationId, search }: { organizationId: string; search: OrganizationDetailSearch }) => (
+    <p>{organizationId}/{search.membershipId}</p>
+  ),
+}))
 vi.mock('@/features/auth/use-auth', () => ({
   useAuth: () => ({ user: { userId: state.viewerId } }),
 }))
@@ -118,6 +130,7 @@ vi.mock('@tanstack/react-query', () => ({
     }
     return { data: { items: [{
       id: 'membership-a', userId: 'user-a', displayName: 'Alice', status: 'ACTIVE',
+      directoryManaged: state.directoryManaged,
       roles: [{ id: 'binding-a', role: 'ORG_AUDITOR' }],
     }], total: 1 }, error: state.membersError }
   },
@@ -147,6 +160,9 @@ describe('OrganizationMembersPage permissions', () => {
     state.organizationId = 'org-a'
     state.section = 'members'
     state.view = undefined
+    state.membershipId = undefined
+    state.directoryManaged = false
+    state.page = undefined
     state.query.mockClear()
     state.membersError = null
     state.mutate.mockClear()
@@ -157,6 +173,29 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.getByText('Alice')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'organizations.addMember' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'organizations.grantMemberRole' })).toBeNull()
+  })
+
+  it('links only directory-backed rows and carries the current members page', () => {
+    state.page = 2
+    const { rerender } = render(<OrganizationMembersPage />)
+    expect(screen.queryByRole('link', { name: 'organizationDirectoryEmployees.openFor' })).toBeNull()
+    state.directoryManaged = true
+    rerender(<OrganizationMembersPage />)
+    expect(screen.getByRole('link', { name: 'organizationDirectoryEmployees.openFor' }).getAttribute('href')).toBe(
+      '/dashboard/organizations/$organizationId?section=employees&membershipId=membership-a&fromMembers=true&memberPage=2',
+    )
+  })
+
+  it('requires member or login-management authority for the employee route', () => {
+    state.section = 'employees'
+    state.membershipId = 'membership-a'
+    state.canViewMembers = false
+    state.canViewDirectoryConnections = true
+    const { rerender } = render(<OrganizationMembersPage />)
+    expect(screen.queryByText('org-a/membership-a')).toBeNull()
+    state.canManageLoginConnections = true
+    rerender(<OrganizationMembersPage />)
+    expect(screen.getByText('org-a/membership-a')).toBeTruthy()
   })
 
   it('links to the member section only when a member-only organization grants access', () => {
