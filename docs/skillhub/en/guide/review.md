@@ -25,6 +25,8 @@ The filter region includes keywords, status, scope, request type and source. Key
 
 Editing filters does not change results until Search is submitted, which returns to page one. Reset restores Pending, all scopes, all types, all sources and empty keywords. Applied filters, sorting and pagination remain in the URL and are restored when returning from details. Retry a failed scope request instead of interpreting it as an empty authorization scope.
 
+The detail view reads these endpoints on demand (each requires review permission for the request): `GET /api/v1/reviews/{id}/skill-detail` (metadata and presentation content), `GET /api/v1/reviews/{id}/file` (a file in the package), `GET /api/v1/reviews/{id}/download` (the whole package), `GET /api/v1/reviews/my-progress` and `GET /api/v1/reviews/my-progress/{id}/attempts` (your submission progress and retry history), and `GET /api/v1/reviews/{id}/attempts` (the request's submission attempts).
+
 ## Inspect Content and Submit a Decision
 
 ![Review flow: identify the request, inspect evidence, submit a decision and re-read the outcome](/diagrams/review-decision-flow-en.svg)

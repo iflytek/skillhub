@@ -10,6 +10,8 @@ Start in the project directory you will open in Codex, with Node.js 18 or later 
 
 Figure: each stage has its own completion criterion. A later failure should be diagnosed at that stage instead of reinstalling everything.
 
+When the deployment enables springdoc, the API reference is served at `/swagger-ui/index.html`. The CLI uses `/api/cli/v1/*` with the same permissions and audit trail as the browser session.
+
 ## Prerequisites
 
 Run commands in a terminal and first change to the project root that the target Agent will open. Prepare an accessible registry and an Agent supporting skill directories, such as Codex or Claude Code.

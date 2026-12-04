@@ -1,11 +1,13 @@
 # skillhub 交付路线
 
-## Phase 0：设计定稿（当前阶段）
+> 状态：历史路线记录（Phase 0–5）。各阶段已随发布逐步交付；当前实现与运维以代码、`docs/09-deployment.md` 和 OpenSpec 为准，本文件不再表示「当前进行到哪一阶段」。
+
+## Phase 0：设计定稿（已完成）
 
 产出：架构设计文档、数据库 DDL、API OpenAPI spec 草案、前端线框图
 
 已冻结决策：
-- 技能坐标体系：`@{namespace_slug}/{skill_slug}`，兼容层使用 `--` 双连字符映射（详见 `00-product-direction.md` 1.1 节）
+- 技能坐标体系：CLI/安装使用 `@{namespace_slug}/{skill_slug}`，Web 使用 `/space/{namespace_slug}/{skill_slug}`；兼容层使用 `--` 双连字符映射（详见 `00-product-direction.md` 1.1 节）
 - 一期同步发布模型，暂不考虑异步发布
 - API Token 一期继承用户全部权限（非最小权限），后续版本细化
 - CLI 主认证切换为 OAuth Device Flow，Bearer Token 统一用于 CLI API 和兼容层

@@ -132,7 +132,7 @@
 
 1. 一个 `DirectAuthProvider` 实现
 2. 一个 `PassiveSessionAuthenticator` 实现
-3. 可选的 `LogoutPropagationHandler` 实现
+3. 可选的 `LogoutPropagationHandler` 实现（此接口由私有仓库按需提供，开源仓库不包含）
 4. 私有配置属性类或私有配置项
 5. 若 SSO 返回的是外部 UID 而不是现成平台用户，需要补充“根据 SSO UID 查询或创建平台用户”的私有服务
 

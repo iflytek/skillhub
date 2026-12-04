@@ -71,7 +71,7 @@ WHERE (visibility = 'PUBLIC')
 | keywords | varchar(512) | |
 | search_text | text | `displayName`、`slug`、有效简短描述、原始包 `description`，以及 frontmatter 中除 `name` / `description` / `version` 与仅用于详情的 `metadata.overview` 外的字段展开结果 |
 | visibility | enum | 冗余，避免搜索时 join |
-| status | enum | |
+| status | varchar(32) | 技能状态（同 `skill.status`），搜索投影用于过滤已归档或不可见记录 |
 | updated_at | datetime | |
 
 唯一约束：`(skill_id)`
