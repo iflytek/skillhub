@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useId, useRef, useState } from 'react'
 import type { ClipboardEvent, DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { directoryEmployeeKey, directoryEmployeeListKey } from './organization-directory-employee-queries'
 import { DirectoryReadFailure } from './organization-directory-reconciliation'
 
 const PAGE_SIZE = 20
@@ -51,7 +53,7 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
   return (
     <section aria-labelledby={titleId} className="space-y-3 pt-4">
       <div className="space-y-1">
-        <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-semibold">{t(`${labels}.title`)}</h2>
+        <h2 ref={heading} id={titleId} data-organization-first-login-heading tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">{t(`${labels}.title`)}</h2>
         <p className="text-sm text-muted-foreground">{t(`${labels}.description`)}</p>
       </div>
       {notice ? <p role="status" className="text-sm">{notice}</p> : null}
@@ -79,7 +81,7 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
       </ul></Card> : null}
       {totalPages > 1 || page > 0 ? <Pagination compact page={page} totalPages={Math.max(page + 1, totalPages)}
         onPageChange={(next) => { setNotice(''); setPage(next) }} /> : null}
-      {editing ? <RegistrationDialog scope={scope} candidate={editing}
+      {editing ? <OrganizationOidcRegistrationDialog scope={scope} candidate={editing}
         current={!!current && current.claimId === editing.claimId} onClose={() => setEditing(undefined)}
         onSaved={() => {
           setNotice(t(editing.claimId ? `${labels}.withdrawn` : `${labels}.saved`, { employee: employeeLabel(editing) }))
@@ -93,8 +95,8 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
   )
 }
 
-function RegistrationDialog({ scope, candidate, current, onClose, onSaved, restoreFocus }: {
-  scope: Scope; candidate: Candidate; current: boolean; onClose: () => void; onSaved: () => void; restoreFocus: (event: Event) => void
+export function OrganizationOidcRegistrationDialog({ scope, candidate, current, checking = false, onClose, onSaved, restoreFocus }: {
+  scope: Scope; candidate: Candidate; current: boolean; checking?: boolean; onClose: () => void; onSaved: () => void; restoreFocus: (event: Event) => void
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -150,7 +152,15 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
         refreshConnection()
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: candidateKey(scope) }),
+    onSettled: (_, error) => {
+      if (error && !(error instanceof ApiError && [401, 403, 404, 409].includes(error.status))) return
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: candidateKey(scope) }),
+        queryClient.invalidateQueries({ queryKey: directoryEmployeeKey(scope, membershipId), exact: true }),
+        queryClient.invalidateQueries({ queryKey: directoryEmployeeListKey(scope) }),
+        queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId), exact: true }),
+      ])
+    },
   })
   // A single-line input silently removes line breaks during a paste or drop.
   function checkTransferredSubject(event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>) {
@@ -162,7 +172,7 @@ function RegistrationDialog({ scope, candidate, current, onClose, onSaved, resto
   const invalidSubject = multilineSubject || subject.length > 1024
   const target = claimId ? { claimId } : reviewed && !readingConnection && !invalidSubject && subject.length > 0
     ? { revisionId: review.revisionId } : undefined
-  const canSubmit = current && !save.isPending && !!target
+  const canSubmit = current && !checking && !save.isPending && !!target
   const action = claimId ? `${labels}.withdraw` : `${labels}.register`
   const error = save.error instanceof ApiError && save.error.status === 403 ? 'apiError.forbidden'
     : save.error instanceof ApiError && save.error.status === 409 ? `${labels}.conflict`

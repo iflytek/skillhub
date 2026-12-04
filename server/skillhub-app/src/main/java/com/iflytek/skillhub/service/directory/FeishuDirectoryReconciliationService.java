@@ -41,7 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class FeishuDirectoryReconciliationService {
 
-    private static final Duration PREVIEW_LIFETIME = Duration.ofMinutes(15);
+    public static final Duration PREVIEW_LIFETIME = Duration.ofMinutes(15);
 
     private final DirectoryConnectionRepository connections;
     private final DirectoryReconciliationRepository runs;

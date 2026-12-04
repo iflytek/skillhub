@@ -101,6 +101,25 @@ describe('router', () => {
     expect(validateSearch({ section })).toEqual({ section: 'identity', view })
   })
 
+  it.each(['first-login', 'entitlements'])('preserves a structured %s focus target on the identity section', (view) => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    expect(validateSearch({ section: 'identity', view })).toEqual({ section: 'identity', view })
+    expect(validateSearch({ section: 'members', view })).toEqual({ section: 'members' })
+  })
+
+  it('keeps employee and mapping targets scoped to their intended section', () => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    const employee = { membershipId: 'member-a', fromMembers: true, memberPage: 2, fromList: true, q: 'Alice', page: 3 }
+    expect(validateSearch({ section: 'employees', ...employee })).toEqual({ section: 'employees', ...employee })
+    expect(validateSearch({ section: 'identity', view: 'entitlements', mappingId: 'map-a', runId: 'run-a', ...employee }))
+      .toEqual({ section: 'identity', view: 'entitlements', mappingId: 'map-a', runId: 'run-a', ...employee })
+    expect(validateSearch({ section: 'identity', view: 'first-login', ...employee })).toEqual({ section: 'identity', view: 'first-login' })
+    expect(validateSearch({ section: 'employees', membershipId: '../elsewhere', mappingId: 'map-a', runId: 'run-a', page: -1 }))
+      .toEqual({ section: 'employees' })
+  })
+
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string

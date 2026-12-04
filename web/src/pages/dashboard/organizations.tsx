@@ -1,4 +1,4 @@
-import { Link, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Building2, ChevronRight, KeyRound, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -8,7 +8,10 @@ import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
+import { OrganizationDirectoryEmployees } from '@/features/organization/organization-directory-employees'
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
+import { OrganizationNamespaceEntitlements } from '@/features/organization/organization-namespace-entitlements'
+import { OrganizationOnboardingOverview } from '@/features/organization/organization-onboarding-overview'
 import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
@@ -141,15 +144,16 @@ type OrganizationScope = { viewerId: string; organizationId: string }
 
 export function OrganizationMembersPage() {
   const { organizationId } = useParams({ from: organizationRoute })
-  const { section, view } = useSearch({ from: organizationRoute })
+  const search = useSearch({ from: organizationRoute })
   const { user } = useRouteContext({ from: organizationRoute })
   const viewerId = useOrganizationViewerId(user?.userId)
   if (!viewerId) return null
   return <OrganizationDetailPage key={JSON.stringify([viewerId, organizationId])}
-    viewerId={viewerId} organizationId={organizationId} section={section} view={view} />
+    viewerId={viewerId} organizationId={organizationId} search={search} />
 }
 
-function OrganizationDetailPage({ viewerId, organizationId, section, view }: OrganizationScope & OrganizationDetailSearch) {
+function OrganizationDetailPage({ viewerId, organizationId, search }: OrganizationScope & { search: OrganizationDetailSearch }) {
+  const { section, view, mappingId, runId, sourceId, membershipId, page, q, fromMembers, memberPage, fromList } = search
   const { t } = useTranslation()
   const detail = useQuery({
     queryKey: ['organizations', viewerId, 'detail', organizationId],
@@ -161,22 +165,32 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
   const canViewLogin = permissions?.canViewLoginConnections === true
   const canViewDirectory = permissions?.canViewDirectoryConnections === true
   const canViewIdentity = canViewLogin || canViewDirectory
+  const canPreauthorize = canViewDirectory && permissions?.canManageLoginConnections === true
+  const canViewEmployees = permissions?.canViewMembers === true || permissions?.canManageLoginConnections === true
   const visibleSections = organizationSections.filter((item) => item.value === 'identity'
     ? canViewIdentity
     : permissions?.canViewMembers === true)
   const showFeishuHistory = view === 'feishu-history'
   const canViewSection = section === 'identity'
-    ? view === 'login' ? canViewLogin : view ? canViewDirectory : canViewIdentity
-    : visibleSections.some((item) => item.value === section)
+    ? view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize : view ? canViewDirectory : canViewIdentity
+    : section === 'employees' ? canViewEmployees : visibleSections.some((item) => item.value === section)
   const loginConnections = useRef<HTMLDivElement>(null)
   const directorySources = useRef<HTMLDivElement>(null)
+  const overviewTab = useRef<HTMLAnchorElement>(null)
+  const previousSection = useRef(section)
 
   useEffect(() => {
-    if (section !== 'identity' || !canViewSection) return
-    const target = view === 'login' ? loginConnections.current : view === 'directory' ? directorySources.current : null
-    target?.querySelector('h2')?.focus({ preventScroll: true })
-    target?.scrollIntoView?.({ block: 'start' })
-  }, [section, view, canViewSection])
+    if (!section && previousSection.current) overviewTab.current?.focus({ preventScroll: true })
+    previousSection.current = section
+    if (section !== 'identity' || !view || !canViewSection || mappingId || sourceId) return
+    const target = view === 'login' ? loginConnections.current : directorySources.current
+    const selector = view === 'first-login' ? '[data-organization-first-login-heading]'
+      : view === 'entitlements' ? '#namespace-entitlements-heading' : 'h2'
+    const heading = target?.querySelector<HTMLElement>(selector)
+    const scrollTarget = view === 'first-login' || view === 'entitlements' ? heading : target
+    scrollTarget?.scrollIntoView?.({ block: 'start' })
+    heading?.focus({ preventScroll: true })
+  }, [section, view, canViewSection, mappingId, sourceId])
 
   const navClass = 'inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground'
 
@@ -202,7 +216,7 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
       {organization ? (
         <>
           <nav aria-label={t('organizations.sectionNavigation')} className="flex flex-wrap gap-1 border-b border-border pb-2">
-            <Link to={organizationRoute} params={{ organizationId }} search={{}}
+            <Link ref={overviewTab} to={organizationRoute} params={{ organizationId }} search={{}}
               activeOptions={{ exact: true }} aria-current={section === undefined ? 'page' : undefined} className={navClass}>
               {t('organizations.overview')}
             </Link>
@@ -216,6 +230,9 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
           </nav>
           {section && !canViewSection ? (
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
+          ) : null}
+          {!section && canViewIdentity ? (
+            <OrganizationOnboardingOverview viewerId={viewerId} organizationId={organizationId} permissions={permissions} />
           ) : null}
           {!section && visibleSections.length > 0 ? (
             <Card>
@@ -237,9 +254,27 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
           ) : null}
           {canViewSection && section === 'members' ? (
-            <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} />
+            <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} page={page ?? 0} />
           ) : null}
-          {canViewSection && section === 'identity' ? (
+          {canViewSection && section === 'employees' ? (
+            <OrganizationDirectoryEmployees viewerId={viewerId} organizationId={organizationId}
+              search={{ membershipId, page, q, fromMembers, memberPage, fromList }} canPreauthorize={canPreauthorize} canViewDirectory={canViewDirectory} />
+          ) : null}
+          {canViewSection && section === 'identity' && mappingId ? (
+            <div className="flex flex-col items-start gap-3">
+              <Link to={organizationRoute} params={{ organizationId }} search={membershipId
+                ? { section: 'employees', membershipId, page, q, fromMembers, memberPage, fromList }
+                : { section: 'identity', view: 'entitlements' }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                {t(membershipId ? 'organizationDirectoryEmployees.backToEmployee' : 'organizationOnboardingOverview.viewMappings')}
+              </Link>
+              <div className="w-full">
+                <OrganizationNamespaceEntitlements key={JSON.stringify([mappingId, membershipId, runId])} viewerId={viewerId}
+                  organizationId={organizationId} targetMappingId={mappingId} employeeMembershipId={membershipId} targetRunId={runId} />
+              </div>
+            </div>
+          ) : null}
+          {canViewSection && section === 'identity' && !mappingId ? (
             <div className="space-y-8">
               {!showFeishuHistory && canViewLogin ? (
                 <div ref={loginConnections} className="scroll-mt-24">
@@ -252,9 +287,10 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
                 <div ref={directorySources} className="scroll-mt-24">
                   <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
                     canManage={permissions?.canManageDirectoryConnections === true}
-                    canPreauthorize={permissions?.canManageLoginConnections === true}
+                    canPreauthorize={canPreauthorize}
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}
                     view={showFeishuHistory ? 'runs' : 'sources'}
+                    targetSourceId={sourceId}
                     historyLink={
                       <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'feishu-history' }}
                         className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
@@ -278,10 +314,10 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
   )
 }
 
-function OrganizationMembers({ viewerId, organizationId, organization }: OrganizationScope & { organization: OrganizationDetail }) {
+function OrganizationMembers({ viewerId, organizationId, organization, page }: OrganizationScope & { organization: OrganizationDetail; page: number }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(0)
+  const navigate = useNavigate({ from: organizationRoute })
   const [userId, setUserId] = useState('')
   const [role, setRole] = useState<OrganizationRole | ''>('')
   const [editor, setEditor] = useState<MemberEditor | null>(null)
@@ -300,7 +336,7 @@ function OrganizationMembers({ viewerId, organizationId, organization }: Organiz
   const add = useMutation({
     mutationFn: (targetUserId: string) => organizationApi.addMember(organizationId, targetUserId),
     onSuccess: async () => {
-      setPage(0)
+      if (page > 0) await navigate({ to: organizationRoute, params: { organizationId }, search: { section: 'members' } })
       await invalidate()
       toast.success(t('organizations.memberAdded'))
       setEditor(null)
@@ -354,12 +390,16 @@ function OrganizationMembers({ viewerId, organizationId, organization }: Organiz
             <h2 ref={membersHeading} tabIndex={-1} className="text-base font-semibold">{t('organizations.members')}</h2>
             {memberPage ? <span className="text-xs text-muted-foreground">{t('organizations.memberCount', { count: memberPage.total })}</span> : null}
           </div>
-          {canManageMembers ? (
-            <Button aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'add' }, event.currentTarget)}>
-              <UserPlus className="size-4" aria-hidden="true" />
-              {t('organizations.addMember')}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'employees', fromMembers: true, memberPage: page || undefined }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}>{t('organizationDirectoryEmployees.title')}</Link>
+            {canManageMembers ? (
+              <Button aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'add' }, event.currentTarget)}>
+                <UserPlus className="size-4" aria-hidden="true" />
+                {t('organizations.addMember')}
+              </Button>
+            ) : null}
+          </div>
         </div>
         {members.isPending ? <p role="status" className="p-5 text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
         {members.error ? (
@@ -414,23 +454,32 @@ function OrganizationMembers({ viewerId, organizationId, organization }: Organiz
                       )
                     }) : <span className="text-xs text-muted-foreground">{t('organizations.noRoles')}</span>}
                   </div> : null}
-                  {canManageRoles && targetUserId && member.status === 'ACTIVE' && availableRoles.length ? (
-                    <Button size="sm" variant="outline" className="justify-self-start"
-                      aria-label={t('organizations.grantMemberRole', { name })}
-                      aria-haspopup="dialog"
-                      onClick={(event) => openEditor({ kind: 'grant', userId: targetUserId, name, availableRoles }, event.currentTarget)}
-                    >
-                      {t('organizations.grantRole')}
-                    </Button>
-                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    {member.id && member.directoryManaged === true ? (
+                      <Link to={organizationRoute} params={{ organizationId }}
+                        search={{ section: 'employees', membershipId: member.id, fromMembers: true, memberPage: page || undefined }}
+                        aria-label={t('organizationDirectoryEmployees.openFor', { name })}
+                        className={buttonVariants({ size: 'sm', variant: 'outline' })}>{t('organizationDirectoryEmployees.openEmployee')}</Link>
+                    ) : null}
+                    {canManageRoles && targetUserId && member.status === 'ACTIVE' && availableRoles.length ? (
+                      <Button size="sm" variant="outline"
+                        aria-label={t('organizations.grantMemberRole', { name })}
+                        aria-haspopup="dialog"
+                        onClick={(event) => openEditor({ kind: 'grant', userId: targetUserId, name, availableRoles }, event.currentTarget)}
+                      >
+                        {t('organizations.grantRole')}
+                      </Button>
+                    ) : null}
+                  </div>
                 </li>
               )
             })}
           </ul>
         ) : null}
       </Card>
-      {memberPage && memberPage.total > PAGE_SIZE ? (
-        <Pagination page={page} totalPages={Math.ceil(memberPage.total / PAGE_SIZE)} onPageChange={setPage} />
+      {memberPage && (memberPage.total > PAGE_SIZE || page > 0) ? (
+        <Pagination page={page} totalPages={Math.max(page + 1, Math.ceil(memberPage.total / PAGE_SIZE))}
+          onPageChange={(next) => void navigate({ to: organizationRoute, params: { organizationId }, search: { section: 'members', page: next || undefined } })} />
       ) : null}
       <Dialog open={!!visibleEditor} onOpenChange={(open) => { if (!open && !editorMutation.isPending) setEditor(null) }}>
         <DialogContent hideClose={editorMutation.isPending} onCloseAutoFocus={(event) => restoreFocus(event, editorTrigger.current)}>

@@ -689,6 +689,37 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 员工从所选连接完成认证并确认后，SkillHub 激活这条原有目录成员记录。要开通私有 Skill，管理员还需预览并应用相应的群组到 Namespace 的授权映射。员工移组后，再次预览并应用以收回目录授予的权限，独立手工授权继续生效。
 
+#### 8.2.1 企业员工接入试点操作手册
+
+试点前由发布负责人和组织所有者确认组织 ID、身份管理员、密钥管理员、目录来源负责人、Namespace 管理员、合成验收账号、观察窗口及停止负责人。记录候选版本、部署前各实例的有效配置以及数据库备份和恢复验证结果。实际企业试点的组织、负责人、账号和窗口待确认。放行标准见[企业身份实施路线图](../openspec/changes/enterprise-identity-platform/rollout-plan.md)。
+
+V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认证时间的索引。PostgreSQL 在创建索引期间允许读取，但会阻塞该表的写入。企业会话历史较多时，先在相近数据量的副本上测量迁移耗时，再安排低流量升级窗口。
+
+##### 配置并启用
+
+1. 部署候选版本并确认全部服务端和 Web 实例已更新。确认身份核心已按独立流程进入 `ACTIVE`，旧登录仍可使用，服务端健康，且启用前可通过既有管理员会话管理组织。
+2. 后端注入 `SKILLHUB_ENTERPRISE_OIDC_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 和 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST`。目录使用 `SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true`、`SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=true`、`SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST`。两个名单均加入试点组织 ID，并保留已批准的既有组织。Web 运行时设 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED=true`。
+
+   Compose 通过 override 向 `server` 和 `web` 注入对应变量。Helm 使用 `server.extraEnv` 和 `web.extraEnv`，机密采用部署系统的 Secret 注入。滚动更新实例，从外部 HTTPS 入口核对 Web 的 `runtime-config.js`，并确认试点组织和范围外组织的登录、目录入口符合预期。参考[服务端配置绑定](../server/skillhub-app/src/main/resources/application.yml)、[Web 运行时配置](../web/docker-entrypoint.d/30-runtime-config.sh)和 [Helm 配置](../charts/skillhub/values.yaml)。
+
+3. 在组织内为每个身份源分别建立 OIDC 连接和独立保密客户端。启用 Authorization Code、PKCE S256 及 `openid profile email`，登记连接返回的精确 HTTPS 回调。核对发现文档的 `issuer`、授权端点、Token 端点和 JWKS，确保浏览器与服务端均能验证相应证书及主机名。Keycloak 使用 realm 的发行方。Casdoor 使用其发现文档返回的发行方，并在应用中检查实际签发的 `sub`。私网身份源使用确切主机名加入允许名单。密钥管理员录入 client secret，身份管理员探测并激活。参阅 [Keycloak OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers) 和 [Casdoor OIDC client](https://casdoor.org/docs/how-to-connect/oidc-client/)。
+   企业登录使用组织连接的发现文档和 Token 端点。客户端须支持通过表单提交 client secret（`client_secret_post`），并返回可使用发现文档中 JWKS 验签的 ID Token。参考[企业登录协议适配器](../server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/connection/oidc/OidcLoginProtocolClient.java)。
+4. 在组织目录页面创建并激活专用入站 SCIM 连接，将连接的 SCIM 基址及初始令牌交给目录负责人。在验收中使用专用 SCIM 来源和合成员工，登记 `externalId`、来源、成员 ID 和测试群组。以该客户端实签的 `sub` 和当前活动连接版本在「员工」页登记首登。预授权所用身份源、客户端和 subject 必须取自同一次核对。
+
+##### 观察和验收
+
+1. 针对每个身份源，从员工页核对目录成员和待首登状态。用独立浏览器会话在身份源实际认证并在 SkillHub 确认。核对原成员 ID、账号关联和会话用户 ID，注销再登录后仍为同一账号。记录连接 ID、活动版本、成员 ID、请求 ID、时间及结果，保存脱敏证据。
+2. 建立群组到 Namespace 的映射并预览。核对员工页中的目录群组和待应用影响，确认后应用，再从员工页和私有 Skill 的实际读请求核对授权。移组后再次预览，核对目录事实已变、已应用权限仍待收回。预览过期或报冲突时重新生成并核对，再应用和复查。用原员工会话读取两个私有 Skill，确认目录授权收回后，只有独立手工授权覆盖的访问仍生效。
+3. 从原 SCIM 来源暂停已关联员工，检查员工页状态、既有会话的受保护请求与新的登录请求。恢复同一 SCIM 资源后再次验证成员 ID 和会话用户 ID。暂停 OIDC 连接，确认其登录入口和新认证受阻，恢复连接后再次核对登录。另用尚未首登的合成成员验证关闭目录供给后仍可撤销待用登记。
+4. 观察窗口内记录登录拒绝、异常身份合并、会话权限仍存、跨组织访问、意外授权变更、SCIM 错误和映射失败。出现越权、账号冲突、身份或授权漂移、撤权失败时立即停止扩大名单并执行止损。用组织、连接、成员和请求 ID 关联审计与应用日志。避免在证据中保存密码、令牌、授权码和完整身份声明。
+
+##### 停止、回退与授权回收
+
+1. 暂停受影响的 OIDC 连接并停止发送新员工首登通知，验证新登录受阻。需要按组织关闭入口时，从后端企业 allowlist 中移除该组织并滚动应用。需要全局停止企业登录时关闭 `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED`。只有所有组织均退出时才关闭共享 Web 入口。用组织外及仍在试点的账号分别核对实际范围。
+2. 停止常规上游写入，按来源暂停需要立即停止访问的成员，核对已登录会话的受保护请求。逐个撤销未使用的首登登记，保留已有身份关联及审计记录。目录供给关闭后，身份管理员仍可撤销待用登记。
+3. 保持目录连接和映射处于活动状态，由目录负责人从试点群组移除试点员工。预览并显式应用对应映射，核对目录授权已撤回、现存手工授权符合预期，再停用映射或目录连接。若试点映射永久退役，可由有权管理员归档映射并核查归档记录中的撤权结果。然后从目录 allowlist 中移除试点组织，撤销试点 SCIM 凭据与身份源客户端密钥，核对连接停用及凭据失效。参考[映射操作](../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/organization/NamespaceEntitlementAppService.java)。
+4. 按发布记录恢复开关和名单并复查有效配置。应用镜像回退前检查数据库兼容性及本节所述 V139 `CONSUMED` 状态。发现不兼容时，使用当前候选执行配置回退，另按审批执行数据恢复方案。保留数据库和审计证据，记录恢复批准、实际执行及操作后的访问验证结果。
+
 ### 8.3 组织 OIDC 首次绑定
 
 服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC 试点启用员工本人绑定，沿用该试点的组织名单、OIDC 登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。

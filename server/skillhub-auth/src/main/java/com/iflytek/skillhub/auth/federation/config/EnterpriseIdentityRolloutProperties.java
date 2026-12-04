@@ -23,6 +23,10 @@ public class EnterpriseIdentityRolloutProperties {
         return oidcLoginEnabled;
     }
 
+    public boolean allowsOidcLogin(String organizationId) {
+        return isOidcLoginEnabled() && getOrganizationAllowlist().contains(organizationId);
+    }
+
     public void setOidcLoginEnabled(boolean oidcLoginEnabled) {
         this.oidcLoginEnabled = oidcLoginEnabled;
     }

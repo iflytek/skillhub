@@ -43,6 +43,7 @@ import {
   getDirectAuthRuntimeConfig,
   getSessionBootstrapRuntimeConfig,
   namespaceApi,
+  organizationDirectoryEmployeeApi,
   organizationOidcLinkApi,
   organizationOidcPreauthorizationApi,
 } from './client'
@@ -208,6 +209,29 @@ describe('organization OIDC preauthorizations', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/claim%2Fc`, expect.objectContaining({ method: 'DELETE' }))
     expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
     expect(fetchMock.mock.calls[2][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+  })
+})
+
+describe('directory employee reads', () => {
+  it('encodes organization, employee, and search inputs and uses private requests', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    const employee = { membershipId: 'member/a', displayName: 'Alice', source: 'SCIM_2_0', membershipStatus: 'ACTIVE', oidcLinked: true, registrationAllowed: false }
+    const page = { items: [employee], total: 1 }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: page }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: employee }))
+      .mockResolvedValueOnce(Response.json({ code: 403, msg: 'Access denied' }, { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Fa/directory-employees'
+
+    await expect(organizationDirectoryEmployeeApi.list('org/a', 2, 20, 'A & B')).resolves.toEqual(page)
+    await expect(organizationDirectoryEmployeeApi.get('org/a', 'member/a')).resolves.toEqual(employee)
+    await expect(organizationDirectoryEmployeeApi.access('org/a', 'member/a')).rejects.toMatchObject({ status: 403 })
+
+    const options = expect.objectContaining({ cache: 'no-store' })
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}?page=2&size=20&q=A+%26+B`, options)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${base}/member%2Fa`, options)
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/member%2Fa/access`, options)
   })
 })
 

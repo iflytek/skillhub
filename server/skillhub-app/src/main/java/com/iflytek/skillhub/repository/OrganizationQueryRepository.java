@@ -81,7 +81,8 @@ public interface OrganizationQueryRepository {
             String displayName,
             String status,
             long authorityVersion,
-            Instant createdAt
+            Instant createdAt,
+            boolean directoryManaged
     ) {
     }
 

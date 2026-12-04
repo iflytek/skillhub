@@ -1,4 +1,5 @@
 import { KeyRound, Plus, UsersRound } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -32,6 +33,7 @@ type Props = {
   canPreauthorize: boolean
   canRotateSecret: boolean
   view: 'sources' | 'runs'
+  targetSourceId?: string
   historyLink: ReactNode
   backToSourcesLink: ReactNode
 }
@@ -48,7 +50,7 @@ export function OrganizationDirectoryWorkspace(props: Props) {
   ])} {...props} />
 }
 
-function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthorize, canRotateSecret, view, historyLink, backToSourcesLink }: Props) {
+function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthorize, canRotateSecret, view, targetSourceId, historyLink, backToSourcesLink }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -82,6 +84,15 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
   const scimConnections = scim.error ? [] : scim.data ?? []
   const canAddFeishu = canManage && enabled && !feishuSource
   const canAddScim = canManage && !scim.isPending && !scim.error
+  const targetReady = !!targetSourceId && (feishuSource?.id === targetSourceId || scimConnections.some((source) => source.id === targetSourceId))
+  const waitingForSource = feishu.isPending || (view === 'sources' && scim.isPending)
+
+  useEffect(() => {
+    if (!targetSourceId || waitingForSource) return
+    const target = targetReady ? document.getElementById(`organization-directory-source-${targetSourceId}`) : heading.current
+    target?.scrollIntoView?.({ block: 'start' })
+    target?.focus({ preventScroll: true })
+  }, [targetSourceId, targetReady, waitingForSource])
 
   const createFeishu = useMutation({
     meta: { skipGlobalErrorHandler: true },
@@ -90,7 +101,10 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
       queryClient.setQueryData(feishuKey, { enabled: true, sources: [source] })
       setStep(undefined)
       setGroupId('')
-      await queryClient.invalidateQueries({ queryKey: feishuKey })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: feishuKey }),
+        queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+      ])
     },
   })
   const createScim = useMutation({
@@ -191,6 +205,9 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
       {feishuFailure}
       {scim.error ? <DirectoryReadFailure label={safeDirectoryMessage(scim.error, t('organizations.failed'))}
         retry={() => void scim.refetch()} /> : null}
+      {targetSourceId && !targetReady && !waitingForSource && !feishu.error && !scim.error ? (
+        <p role="status" className="text-sm text-muted-foreground">{t('organizationDirectoryEmployees.sourceUnavailable')}</p>
+      ) : null}
       {feishuSource?.id ? (
         <OrganizationDirectoryReconciliation key={feishuSource.id} viewerId={viewerId} organizationId={organizationId}
           canManage={canManage} source={{ ...feishuSource, id: feishuSource.id }} historyLink={historyLink}>

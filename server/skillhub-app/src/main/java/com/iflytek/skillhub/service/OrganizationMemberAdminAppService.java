@@ -93,7 +93,7 @@ public class OrganizationMemberAdminAppService {
                     memberRoles.stream()
                             .map(role -> new OrganizationRoleBindingResponse(
                                     role.id(), role.userId(), role.role(), "ACTIVE"))
-                            .toList());
+                            .toList(), member.directoryManaged());
         }));
     }
 
@@ -110,7 +110,7 @@ public class OrganizationMemberAdminAppService {
         return new OrganizationMemberResponse(
                 member.getId(), member.getUserId(), member.getDisplayName(),
                 member.getStatus().name(),
-                member.getAuthorityVersion(), member.getCreatedAt(), List.of());
+                member.getAuthorityVersion(), member.getCreatedAt(), List.of(), false);
     }
 
     @Transactional

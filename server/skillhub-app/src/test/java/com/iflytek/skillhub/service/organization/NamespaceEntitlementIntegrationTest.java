@@ -1,6 +1,10 @@
 package com.iflytek.skillhub.service.organization;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -34,6 +38,8 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
 import com.iflytek.skillhub.domain.user.UserAccount;
+import com.iflytek.skillhub.repository.OrganizationDirectoryEmployeeAccessQueryRepository;
+import com.iflytek.skillhub.repository.OrganizationDirectoryEmployeeQueryRepository.Member;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
@@ -57,6 +63,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.data.domain.Page;
@@ -105,6 +112,7 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired NamespaceAccessService namespaceAccess;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
+    @SpyBean OrganizationDirectoryEmployeeAccessQueryRepository employeeAccessQueries;
     @MockBean DirectoryProvisioningProperties directoryProvisioning;
     @MockBean FeishuDirectoryProperties feishuDirectory;
     @MockBean ObjectStorageService storage;
@@ -288,6 +296,12 @@ class NamespaceEntitlementIntegrationTest {
 
         jdbc.update("UPDATE directory_connection SET status = 'SUSPENDED' WHERE id = ?",
                 fixture.connection());
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
         submit(mappingPath + "/runs/" + preview.path("id").asText() + "/apply",
                 fixture.owner(), null).andExpect(status().isConflict());
 
@@ -359,6 +373,13 @@ class NamespaceEntitlementIntegrationTest {
         JsonNode history = data(mvc.perform(get(mappingPath + "/runs")
                 .with(authentication(auth(fixture.owner())))));
         assertThat(history.get(0).path("status").asText()).isEqualTo("APPLIED");
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunId").value(history.get(0).path("id").asText()))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].lastAppliedAt").exists())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").value("REVOKED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist());
         assertThat(history.get(0).path("changes")).hasSize(2);
         assertThat(history.get(0).path("changes").get(0).path("action").asText())
                 .isEqualTo("REMOVE");
@@ -865,6 +886,14 @@ class NamespaceEntitlementIntegrationTest {
                  WHERE id = ?
                 """, preview.path("id").asText());
 
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunId").value(preview.path("id").asText()))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(true))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").doesNotExist());
+
         JsonNode index = data(mvc.perform(get(fixture.base())
                 .with(authentication(auth(fixture.owner())))));
         assertThat(index.path("mappings").get(0).path("latestRunStatus").asText())
@@ -874,6 +903,140 @@ class NamespaceEntitlementIntegrationTest {
                 fixture.owner(), null).andExpect(status().isConflict());
         assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isZero();
         assertThat(audit(fixture.organization(), "NAMESPACE_ENTITLEMENT_CONFLICT")).isEqualTo(1);
+    }
+
+    @Test
+    void employeeAccessShowsFreshPreviewToReviewerAndOnlyHistoryForSuspendedMapping() throws Exception {
+        Fixture fixture = fixture();
+        transaction.executeWithoutResult(ignored -> entities.persist(
+                new NamespaceMember(fixture.namespaceId(), fixture.auditor(), NamespaceRole.MEMBER)));
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture)));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        data(submit(mappingPath + "/preview", fixture.owner(), null));
+
+        employeeAccess(fixture, fixture.auditor())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("ADD"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(false))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
+
+        submit(mappingPath + "/suspend", fixture.owner(), null).andExpect(status().isOk());
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].mappingStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PREVIEWED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].canManage").value(false));
+    }
+
+    @Test
+    void employeeAccessShowsStoredAndEffectiveGrantsWithCurrentGroupsAndFreshPreview() throws Exception {
+        Fixture fixture = fixture();
+        transaction.executeWithoutResult(ignored -> entities.persist(
+                new NamespaceMember(fixture.namespaceId(), fixture.bob(), NamespaceRole.MEMBER)));
+        Scope scope = new Scope(fixture.organization(), fixture.connection());
+        DirectoryGroup secondary = groups.insert(scope, UUID.randomUUID().toString(), "secondary", "Secondary");
+        groups.changeMembers(scope, secondary.id(), Set.of(fixture.bobMembership()), Set.of());
+        data(submit(fixture.base(), fixture.owner(), createBody(fixture.connection(), "secondary",
+                fixture.namespaceId(), "MEMBER")));
+        JsonNode mapping = data(submit(fixture.base(), fixture.owner(),
+                createBody(fixture, fixture.namespaceId(), "ADMIN")));
+        String mappingPath = fixture.base() + "/" + mapping.path("id").asText();
+        data(submit(mappingPath + "/preview", fixture.owner(), null));
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.groups.length()").value(2))
+                .andExpect(jsonPath("$.data.namespaces[0].directory.length()").value(2))
+                .andExpect(jsonPath("$.data.namespaces[0].manualRole").value("MEMBER"))
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").value("MEMBER"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("ADD"));
+
+        applyNextPreview(mappingPath, fixture.owner());
+        transaction.executeWithoutResult(ignored -> entities.find(OrganizationMembership.class,
+                fixture.bobMembership()).suspend(Instant.now()));
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").value("MEMBER"));
+        transaction.executeWithoutResult(ignored -> entities.find(OrganizationMembership.class,
+                fixture.bobMembership()).activate(fixture.bob(), Instant.now()));
+
+        groups.changeMembers(scope, fixture.group(), Set.of(), Set.of(fixture.bobMembership()));
+        data(submit(mappingPath + "/preview", fixture.owner(), null));
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.groups.length()").value(1))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].currentGroupMember").value(false))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantedRole").value("ADMIN"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("REMOVE"))
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").value("ADMIN"));
+
+        groups.changeMembers(scope, fixture.group(), Set.of(fixture.bobMembership()), Set.of());
+        // The removal is stale even when the stored group revision did not advance.
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("PENDING_APPLY"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].previewExpired").value(true))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist());
+
+        groups.changeMembers(scope, fixture.group(), Set.of(), Set.of(fixture.bobMembership()));
+        applyNextPreview(mappingPath, fixture.owner());
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").value("REVOKED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].latestRunStatus").value("APPLIED"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].lastAppliedAt").exists())
+                .andExpect(jsonPath("$.data.namespaces[0].manualRole").value("MEMBER"))
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").value("MEMBER"));
+    }
+
+    @Test
+    void employeeAccessOmitsPrivateAndUnrelatedTargetsAndCanRetryFailedEvidence() throws Exception {
+        Fixture fixture = fixture();
+        Fixture foreign = fixture();
+        Long mappedTarget = secondNamespace(fixture.owner());
+        Long unrelatedTarget = secondNamespace(fixture.owner());
+        transaction.executeWithoutResult(ignored -> {
+            entities.persist(new NamespaceMember(mappedTarget, fixture.bob(), NamespaceRole.MEMBER));
+            entities.persist(new NamespaceMember(unrelatedTarget, fixture.bob(), NamespaceRole.ADMIN));
+            entities.persist(new NamespaceMember(unrelatedTarget, foreign.owner(), NamespaceRole.ADMIN));
+        });
+        Scope scope = new Scope(fixture.organization(), fixture.connection());
+        groups.insert(scope, UUID.randomUUID().toString(), "manual-anchor", "Manual anchor");
+        data(submit(fixture.base(), fixture.owner(), createBody(fixture.connection(), "manual-anchor",
+                mappedTarget, "MEMBER")));
+        data(submit(foreign.base(), foreign.owner(), createBody(foreign, unrelatedTarget, "MEMBER")));
+
+        employeeAccess(fixture, fixture.auditor())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.groups.length()").value(1))
+                .andExpect(jsonPath("$.data.namespaces").isEmpty());
+        employeeAccess(fixture, foreign.owner()).andExpect(status().isForbidden());
+        mvc.perform(get(fixture.employeeAccessPath(foreign.bobMembership()))
+                .with(authentication(auth(fixture.owner())))).andExpect(status().isNotFound());
+
+        doAnswer(invocation -> jdbc.queryForObject("SELECT CAST('invalid namespace evidence' AS bigint)", Long.class))
+                .doCallRealMethod().when(employeeAccessQueries)
+                .namespaces(eq(fixture.organization()), any(Member.class), anySet(), eq(false));
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.groups.length()").value(1))
+                .andExpect(jsonPath("$.data.groupsUnavailable").value(false))
+                .andExpect(jsonPath("$.data.namespacesUnavailable").value(true));
+        employeeAccess(fixture, fixture.owner())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespacesUnavailable").value(false))
+                .andExpect(jsonPath("$.data.namespaces.length()").value(1))
+                .andExpect(jsonPath("$.data.namespaces[0].directory").isEmpty())
+                .andExpect(jsonPath("$.data.namespaces[0].manualRole").value("MEMBER"));
+    }
+
+    private ResultActions employeeAccess(Fixture fixture, String actor) throws Exception {
+        return mvc.perform(get(fixture.employeeAccessPath(fixture.bobMembership()))
+                .with(authentication(auth(actor))));
     }
 
     private Fixture fixture() {
@@ -1098,6 +1261,10 @@ class NamespaceEntitlementIntegrationTest {
     ) {
         String base() {
             return "/api/v1/organizations/" + organization + "/namespace-entitlements";
+        }
+
+        String employeeAccessPath(String membershipId) {
+            return "/api/v1/organizations/" + organization + "/directory-employees/" + membershipId + "/access";
         }
     }
 }

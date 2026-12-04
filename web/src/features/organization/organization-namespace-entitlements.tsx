@@ -1,10 +1,14 @@
 import { History, Pause, Play, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   organizationNamespaceEntitlementApi,
   type EntitlementIndex,
+  type EntitlementMapping,
+  type EntitlementRun,
+  type OrganizationDirectoryEmployeeAccess,
 } from '@/api/client'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -20,10 +24,17 @@ import {
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { toast } from '@/shared/lib/toast'
+import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { ApiError } from '@/shared/lib/api-error'
+import { directoryEmployeeAccessKey, useDirectoryEmployeeAccess } from './organization-directory-employee-queries'
+import { DirectoryReadFailure } from './organization-directory-reconciliation'
 
 type Props = {
   viewerId: string
   organizationId: string
+  targetMappingId?: string
+  employeeMembershipId?: string
+  targetRunId?: string
 }
 
 type Editor =
@@ -151,68 +162,93 @@ function normalizeRun(run: Awaited<ReturnType<typeof organizationNamespaceEntitl
 }
 
 export function entitlementKey(viewerId: string, organizationId: string) {
-  return ['organization-namespace-entitlements', viewerId, organizationId] as const
+  return ['organizations', viewerId, 'detail', organizationId, 'namespace-entitlements'] as const
 }
 
-export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: Props) {
+export function OrganizationNamespaceEntitlements({ viewerId, organizationId, targetMappingId, employeeMembershipId, targetRunId }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [editor, setEditor] = useState<Editor>()
   const [preview, setPreview] = useState<{ mapping: MappingView; run: RunView }>()
-  const [history, setHistory] = useState<{ mapping: MappingView; runs: RunView[] }>()
+  const [historyMappingId, setHistoryMappingId] = useState(targetRunId ? targetMappingId : undefined)
+  const [selectedRunId, setSelectedRunId] = useState(targetRunId)
   const [archiveTarget, setArchiveTarget] = useState<MappingView>()
+  const previewTrigger = useRef<HTMLButtonElement>(null)
+  const historyTrigger = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (targetMappingId) heading.current?.focus()
+  }, [targetMappingId])
   const key = entitlementKey(viewerId, organizationId)
   const index = useQuery({
     queryKey: key,
-    queryFn: async () => normalizeIndex(await organizationNamespaceEntitlementApi.list(organizationId)),
+    queryFn: async ({ signal }) => normalizeIndex(await organizationNamespaceEntitlementApi.list(organizationId, signal)),
     refetchOnWindowFocus: true,
+    refetchOnMount: targetMappingId ? 'always' : undefined,
+    retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const scope = { viewerId, organizationId }
+  const employeeAccess = useDirectoryEmployeeAccess(scope, employeeMembershipId)
+  const employeeProjection = !employeeAccess.error && employeeAccess.isFetchedAfterMount && !employeeAccess.data?.namespacesUnavailable
+    ? employeeAccess.data?.namespaces?.find((namespace) => namespace.directory?.some((mapping) => mapping.mappingId === targetMappingId))
+      ?.directory?.find((mapping) => mapping.mappingId === targetMappingId) : undefined
+  const employeeReadFailed = !!employeeMembershipId && (employeeAccess.error || employeeAccess.data?.namespacesUnavailable)
+  const employeeLoading = !!employeeMembershipId && !employeeReadFailed && !employeeAccess.isFetchedAfterMount
+  const refresh = (mappingId?: string) => Promise.all([
+    queryClient.invalidateQueries({ queryKey: key, exact: true }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId), exact: true }),
+    queryClient.invalidateQueries({ queryKey: mappingId ? [...key, 'runs', mappingId] : [...key, 'runs'] }),
+    queryClient.invalidateQueries({
+      queryKey: directoryEmployeeAccessKey(scope),
+      predicate: mappingId ? (query) => query.queryKey.at(-1) === employeeMembershipId
+        || (queryClient.getQueryData<OrganizationDirectoryEmployeeAccess>(query.queryKey)?.namespaces?.some((namespace) =>
+          namespace.directory?.some((source) => source.mappingId === mappingId)) ?? false) : undefined,
+    }),
+  ])
   const mutation = useMutation({
-    mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: async () => {
-      await refresh()
+    mutationFn: ({ action }: { action: () => Promise<EntitlementRun | EntitlementMapping>; mappingId: string }) => action(),
+    meta: targetMappingId ? { skipGlobalErrorHandler: true } : undefined,
+    onSuccess: async (_, { mappingId }) => { await refresh(mappingId) },
+    onError: (error, { mappingId }) => {
+      if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) void refresh(mappingId)
     },
   })
-  const data = index.data
+  const data = index.error || (targetMappingId && !index.isFetchedAfterMount) ? undefined : index.data
+  const mappings = targetMappingId ? data?.mappings.filter((mapping) => mapping.id === targetMappingId
+    && (!employeeMembershipId || employeeProjection)) : data?.mappings
+  const currentPreviewMapping = preview && mappings?.find((mapping) => mapping.id === preview.mapping.id)
+  const historyMapping = mappings?.find((mapping) => mapping.id === historyMappingId)
+  const currentArchiveMapping = archiveTarget && mappings?.find((mapping) => mapping.id === archiveTarget.id)
+  const targetDenied = targetMappingId && index.error instanceof ApiError && [401, 403, 404].includes(index.error.status)
 
-  const runAction = (action: () => Promise<unknown>, successKey: string) => {
-    mutation.mutate(action, {
+  const runAction = (mapping: MappingView, action: () => Promise<EntitlementMapping>, successKey: string) => {
+    mutation.mutate({ action, mappingId: mapping.id }, {
       onSuccess: () => toast.success(t(successKey)),
     })
   }
 
   const previewMapping = (mapping: MappingView) => {
     mutation.mutate(
-      () => organizationNamespaceEntitlementApi.preview(organizationId, mapping.id),
+      { action: () => organizationNamespaceEntitlementApi.preview(organizationId, mapping.id), mappingId: mapping.id },
       {
         onSuccess: (run) => {
-          setPreview({ mapping, run: normalizeRun(run as Awaited<ReturnType<typeof organizationNamespaceEntitlementApi.preview>>) })
-          void refresh()
+          if ('mappingId' in run) setPreview({ mapping, run: normalizeRun(run) })
         },
       },
     )
   }
 
-  const openHistory = (mapping: MappingView) => {
-    mutation.mutate(
-      () => organizationNamespaceEntitlementApi.history(organizationId, mapping.id),
-      {
-        onSuccess: (runs) => setHistory({
-          mapping,
-          runs: (runs as Awaited<ReturnType<typeof organizationNamespaceEntitlementApi.history>>)
-            .map((run) => normalizeRun(run)),
-        }),
-      },
-    )
+  function closeHistory() {
+    setHistoryMappingId(undefined)
+    setSelectedRunId(undefined)
   }
 
   return (
     <section className="space-y-4 border-t pt-6" aria-labelledby="namespace-entitlements-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 id="namespace-entitlements-heading" className="flex items-center gap-2 text-base font-semibold">
+          <h3 ref={heading} id="namespace-entitlements-heading" tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 text-base font-semibold">
             <ShieldCheck className="size-4" aria-hidden="true" />
             {t('namespaceEntitlements.title')}
           </h3>
@@ -220,7 +256,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
           <p className="max-w-2xl text-xs text-muted-foreground">{t('namespaceEntitlements.manualBoundary')}</p>
           <p className="max-w-2xl text-xs text-muted-foreground">{t('namespaceEntitlements.suspensionBoundary')}</p>
         </div>
-        {data?.manageable && data.connections.length > 0 && data.namespaces.length > 0 ? (
+        {data?.manageable && !targetMappingId && data.connections.length > 0 && data.namespaces.length > 0 ? (
           <Button type="button" size="sm" onClick={() => setEditor({ mode: 'create' })}>
             <Plus className="size-4" aria-hidden="true" />
             {t('namespaceEntitlements.add')}
@@ -231,37 +267,40 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
           </span>
         ) : null}
       </div>
-      {data?.manageable && (data.connections.length === 0 || data.namespaces.length === 0) ? (
+      {!targetMappingId && data?.manageable && (data.connections.length === 0 || data.namespaces.length === 0) ? (
         <p className="text-sm text-muted-foreground">{t('namespaceEntitlements.noCandidates')}</p>
       ) : null}
-      {data?.groupCandidatesTruncated || data?.namespaceCandidatesTruncated ? (
+      {!targetMappingId && (data?.groupCandidatesTruncated || data?.namespaceCandidatesTruncated) ? (
         <p role="status" className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t('namespaceEntitlements.candidateLimitReached', { limit: data.candidateLimit })}
         </p>
       ) : null}
 
-      {index.error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          <span className="break-words">{index.error.message}</span>
-          <Button type="button" size="sm" variant="outline" onClick={() => void index.refetch()}>
-            {t('namespaceEntitlements.retry')}
-          </Button>
-        </div>
-      ) : null}
+      {targetDenied ? <p role="status" className="text-sm text-muted-foreground">{t('organizationDirectoryEmployees.mappingUnavailable')}</p> : null}
+      {index.error && !targetDenied ? <DirectoryReadFailure label={t(index.error instanceof ApiError && [401, 403].includes(index.error.status)
+        ? 'apiError.forbidden' : targetMappingId ? 'organizationDirectoryEmployees.mappingReadFailed' : 'namespaceEntitlements.loadFailed')}
+        retry={() => void index.refetch()} /> : null}
       {mutation.error ? (
-        <p role="alert" className="break-words text-sm text-destructive">{mutation.error.message}</p>
+        <p role="alert" className="break-words text-sm text-destructive">{targetMappingId
+          ? t(mutation.error instanceof ApiError && [401, 403].includes(mutation.error.status) ? 'apiError.forbidden' : 'organizationDirectoryEmployees.mappingActionFailed')
+          : mutation.error.message}</p>
       ) : null}
-      {index.isLoading ? (
+      {!index.error && employeeReadFailed ? <DirectoryReadFailure label={t('organizationDirectoryEmployees.accessFailed')}
+        retry={() => void employeeAccess.refetch()} /> : null}
+      {(!data && !index.error) || employeeLoading ? (
         <p role="status" className="text-sm text-muted-foreground">{t('namespaceEntitlements.loading')}</p>
       ) : null}
-      {data && data.mappings.length === 0 ? (
+      {data && targetMappingId && !mappings?.length && !employeeLoading && !employeeReadFailed ? (
+        <p role="status" className="text-sm text-muted-foreground">{t('organizationDirectoryEmployees.mappingUnavailable')}</p>
+      ) : null}
+      {data && !targetMappingId && data.mappings.length === 0 ? (
         <div className="rounded-lg border border-dashed px-4 py-6 text-center">
           <p className="text-sm font-medium">{t('namespaceEntitlements.empty')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('namespaceEntitlements.emptyHint')}</p>
         </div>
       ) : null}
       <div className="space-y-3">
-        {data?.mappings.map((mapping) => (
+        {data && mappings?.map((mapping) => (
           <Card key={mapping.id} className="p-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-1">
@@ -292,7 +331,10 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" variant="ghost" disabled={mutation.isPending}
-                  onClick={() => openHistory(mapping)}>
+                  onClick={(event) => {
+                    historyTrigger.current = event.currentTarget
+                    setHistoryMappingId(mapping.id)
+                  }}>
                   <History className="size-4" aria-hidden="true" />
                   {t('namespaceEntitlements.history')}
                 </Button>
@@ -302,13 +344,18 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
                       onClick={() => setEditor({ mode: 'edit', mapping })}>
                       {t('namespaceEntitlements.edit')}
                     </Button>
-                    <Button type="button" size="sm" disabled={mutation.isPending}
-                      onClick={() => previewMapping(mapping)}>
+                    <Button type="button" size="sm" disabled={mutation.isPending || index.isFetching || employeeAccess.isFetching
+                      || (!!employeeMembershipId && !employeeProjection?.canManage)}
+                      onClick={(event) => {
+                        previewTrigger.current = event.currentTarget
+                        previewMapping(mapping)
+                      }}>
                       <RefreshCw className="size-4" aria-hidden="true" />
                       {t('namespaceEntitlements.preview')}
                     </Button>
                     <Button type="button" size="sm" variant="ghost" disabled={mutation.isPending}
                       onClick={() => runAction(
+                        mapping,
                         () => organizationNamespaceEntitlementApi.suspend(organizationId, mapping.id),
                         'namespaceEntitlements.suspended',
                       )}>
@@ -330,6 +377,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
                   <>
                     <Button type="button" size="sm" variant="outline" disabled={mutation.isPending}
                       onClick={() => runAction(
+                        mapping,
                         () => organizationNamespaceEntitlementApi.resume(organizationId, mapping.id),
                         'namespaceEntitlements.resumed',
                       )}>
@@ -353,7 +401,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
         ))}
       </div>
 
-      {editor && data ? (
+      {editor && data?.manageable && (editor.mode === 'create' || mappings?.some((mapping) => mapping.id === editor.mapping.id && mapping.manageable)) ? (
         <MappingEditor
           editor={editor}
           data={data}
@@ -364,7 +412,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
             setEditor(undefined)
           }}
           onSaved={() => {
-            void refresh()
+            void refresh(editor.mode === 'edit' ? editor.mapping.id : undefined)
             setEditor(undefined)
             toast.success(t(editor.mode === 'create'
               ? 'namespaceEntitlements.created'
@@ -372,26 +420,43 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
           }}
         />
       ) : null}
-      {preview ? (
+      {preview && currentPreviewMapping ? (
         <PreviewDialog
+          key={preview.run.id}
           preview={preview}
-          organizationId={organizationId}
-          pending={mutation.isPending}
+          scope={scope}
+          employeeMembershipId={employeeMembershipId}
+          evidence={employeeProjection?.latestRunId === preview.run.id ? employeeProjection : undefined}
+          canApply={data?.manageable === true && currentPreviewMapping.manageable && currentPreviewMapping.status === 'ACTIVE'
+            && (!employeeMembershipId || employeeProjection?.canManage === true)}
+          revisionChanged={preview.run.mappingRevision !== currentPreviewMapping.revision}
+          pending={mutation.isPending || index.isFetching || employeeAccess.isFetching}
           onClose={() => {
             mutation.reset()
             setPreview(undefined)
           }}
+          onRejected={() => { void refresh(currentPreviewMapping.id) }}
+          restoreFocus={(event) => {
+            event.preventDefault()
+            if (previewTrigger.current?.isConnected) previewTrigger.current.focus()
+            else heading.current?.focus()
+          }}
           onApplied={() => {
-            void refresh()
+            void refresh(currentPreviewMapping.id)
             setPreview(undefined)
             toast.success(t('namespaceEntitlements.applied'))
           }}
         />
       ) : null}
-      {history ? (
-        <HistoryDialog history={history} onClose={() => setHistory(undefined)} />
+      {historyMapping ? (
+        <HistoryDialog key={historyMapping.id} scope={scope} mapping={historyMapping} selectedRunId={selectedRunId}
+          onClose={closeHistory} restoreFocus={(event) => {
+            event.preventDefault()
+            if (historyTrigger.current?.isConnected) historyTrigger.current.focus()
+            else heading.current?.focus()
+          }} />
       ) : null}
-      {archiveTarget ? (
+      {archiveTarget && data?.manageable && currentArchiveMapping?.manageable ? (
         <ConfirmDialog
           open
           variant="destructive"
@@ -420,7 +485,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId }: 
           onConfirm={async () => {
             try {
               await mutation.mutateAsync(
-                () => organizationNamespaceEntitlementApi.archive(organizationId, archiveTarget.id),
+                { action: () => organizationNamespaceEntitlementApi.archive(organizationId, archiveTarget.id), mappingId: archiveTarget.id },
               )
               toast.success(t('namespaceEntitlements.removed'))
               setArchiveTarget(undefined)
@@ -582,23 +647,46 @@ function MappingEditor({ editor, data, organizationId, pending, onClose, onSaved
   )
 }
 
-function PreviewDialog({ preview, organizationId, pending, onClose, onApplied }: {
+function PreviewDialog({ preview, scope, employeeMembershipId, evidence, canApply, revisionChanged, pending, onClose, onRejected, onApplied, restoreFocus }: {
   preview: { mapping: MappingView; run: RunView }
-  organizationId: string
+  scope: { viewerId: string; organizationId: string }
+  employeeMembershipId?: string
+  evidence?: NonNullable<NonNullable<OrganizationDirectoryEmployeeAccess['namespaces']>[number]['directory']>[number]
+  canApply: boolean
+  revisionChanged: boolean
   pending: boolean
   onClose: () => void
+  onRejected: () => void
   onApplied: () => void
+  restoreFocus: (event: Event) => void
 }) {
   const { t } = useTranslation()
   const { mapping, run } = preview
+  const expiresAt = Date.parse(run.expiresAt ?? '')
+  const [expired, setExpired] = useState(() => expiresAt <= Date.now())
+  useEffect(() => {
+    if (Number.isNaN(expiresAt) || expired) return
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [expiresAt, expired])
+
   const apply = useMutation({
-    mutationFn: () => organizationNamespaceEntitlementApi.apply(organizationId, mapping.id, run.id),
+    mutationFn: () => organizationNamespaceEntitlementApi.apply(scope.organizationId, mapping.id, run.id),
+    meta: { skipGlobalErrorHandler: true },
+    retry: false,
     onSuccess: onApplied,
+    onError: (error) => {
+      if (error instanceof ApiError && [400, 401, 403, 404, 409].includes(error.status)) onRejected()
+    },
   })
   const noChanges = run.status === 'NO_CHANGES'
+  const rejected = apply.error instanceof ApiError && [400, 404, 409].includes(apply.error.status)
+  const forbidden = apply.error instanceof ApiError && [401, 403].includes(apply.error.status)
+  const stale = !noChanges && (expired || rejected || revisionChanged || evidence?.previewExpired === true || !Number.isFinite(expiresAt))
+  const ready = canApply && run.status === 'PREVIEWED' && !!run.id && run.mappingId === mapping.id && !stale && !forbidden
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open onOpenChange={(open) => { if (!open && !apply.isPending) onClose() }}>
+      <DialogContent className="max-w-2xl" hideClose={apply.isPending} onCloseAutoFocus={restoreFocus}>
         <DialogHeader>
           <DialogTitle>{t('namespaceEntitlements.previewTitle')}</DialogTitle>
           <DialogDescription>
@@ -607,6 +695,18 @@ function PreviewDialog({ preview, organizationId, pending, onClose, onApplied }:
               : t('namespaceEntitlements.previewDescription', { count: run.changes.length })}
           </DialogDescription>
         </DialogHeader>
+        <p className="break-words text-sm font-medium">{mapping.groupDisplayName ?? mapping.externalGroupId}{' → '}{mapping.namespaceSlug}</p>
+        {employeeMembershipId && !noChanges ? (
+          <div className="text-sm">
+            {evidence && !stale ? (
+              <p>{t('organizationDirectoryEmployees.employeeImpact', {
+                action: evidence.pendingAction ? t(`namespaceEntitlements.change.${evidence.pendingAction}`)
+                  : t('organizationDirectoryEmployees.noImpact'),
+              })}</p>
+            ) : pending ? <p role="status">{t('organizations.loading')}</p>
+              : !stale ? <p>{t('organizationDirectoryEmployees.impactUnavailable')}</p> : null}
+          </div>
+        ) : null}
         {run.changes.length > 0 ? (
           <div className="max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-sm">
@@ -631,16 +731,22 @@ function PreviewDialog({ preview, organizationId, pending, onClose, onApplied }:
             </table>
           </div>
         ) : null}
-        {apply.error ? (
-          <p role="alert" className="break-words text-sm text-destructive">{apply.error.message}</p>
+        {stale ? <p role="alert" className="text-sm text-destructive">{t('organizationDirectoryEmployees.previewExpired')}</p> : null}
+        {!stale && (apply.error || (!canApply && !pending)) ? (
+          <p role="alert" className="break-words text-sm text-destructive">
+            {t(forbidden || !canApply ? 'apiError.forbidden' : 'organizationDirectoryEmployees.mappingActionFailed')}
+          </p>
         ) : null}
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={pending || apply.isPending} onClick={onClose}>
+          <Button type="button" variant="outline" disabled={apply.isPending} onClick={onClose}>
             {t('dialog.cancel')}
           </Button>
-          {!noChanges ? (
-            <Button type="button" disabled={pending || apply.isPending} onClick={() => apply.mutate()}>
-              {t('namespaceEntitlements.apply')}
+          {ready ? (
+            <Button type="button" disabled={pending || apply.isPending} onClick={() => {
+              if (Date.now() >= expiresAt) setExpired(true)
+              else apply.mutate()
+            }}>
+              {t(apply.isPending ? 'dialog.processing' : 'namespaceEntitlements.apply')}
             </Button>
           ) : null}
         </DialogFooter>
@@ -649,45 +755,70 @@ function PreviewDialog({ preview, organizationId, pending, onClose, onApplied }:
   )
 }
 
-function HistoryDialog({ history, onClose }: {
-  history: { mapping: MappingView; runs: RunView[] }
+function HistoryDialog({ scope, mapping, selectedRunId, onClose, restoreFocus }: {
+  scope: { viewerId: string; organizationId: string }
+  mapping: MappingView
+  selectedRunId?: string
   onClose: () => void
+  restoreFocus: (event: Event) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const history = useQuery({
+    queryKey: [...entitlementKey(scope.viewerId, scope.organizationId), 'runs', mapping.id],
+    queryFn: async ({ signal }) => (await organizationNamespaceEntitlementApi.history(scope.organizationId, mapping.id, signal)).map(normalizeRun),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const runs = !history.error && history.isFetchedAfterMount ? history.data : undefined
+  const selected = selectedRunId ? runs?.find((run) => run.id === selectedRunId) : undefined
+  const displayed = selected ? [selected, ...(runs?.filter((run) => run.id !== selectedRunId) ?? [])] : runs
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" onCloseAutoFocus={restoreFocus}>
         <DialogHeader>
           <DialogTitle>{t('namespaceEntitlements.historyTitle')}</DialogTitle>
           <DialogDescription>
-            {history.mapping.groupDisplayName ?? history.mapping.externalGroupId}
+            {mapping.groupDisplayName ?? mapping.externalGroupId}
             {' → '}
-            {history.mapping.namespaceSlug}
+            {mapping.namespaceSlug}
           </DialogDescription>
         </DialogHeader>
-        {history.runs.length === 0 ? (
+        {!runs && !history.error ? <p role="status" className="text-sm text-muted-foreground">{t('namespaceEntitlements.loading')}</p> : null}
+        {history.error ? <DirectoryReadFailure label={t(history.error instanceof ApiError && [401, 403].includes(history.error.status)
+          ? 'apiError.forbidden' : 'organizationDirectoryEmployees.historyFailed')} retry={() => void history.refetch()} /> : null}
+        {runs && selectedRunId && !selected ? <p role="status" className="text-sm text-muted-foreground">
+          {t('organizationDirectoryEmployees.runUnavailable')}
+        </p> : null}
+        {displayed?.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('namespaceEntitlements.historyEmpty')}</p>
-        ) : (
+        ) : displayed?.length ? (
           <ul className="max-h-80 space-y-2 overflow-auto">
-            {history.runs.map((run) => (
+            {displayed.map((run) => (
               <li key={run.id} className="rounded-lg border px-3 py-2 text-sm">
+                {run === selected ? <p className="mb-1 font-medium">{t('organizationDirectoryEmployees.selectedRun')}</p> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusLabel
                     tone={runTone(run.status)}
-                    text={t(`namespaceEntitlements.runStatus.${run.status}`)}
+                    text={t(`namespaceEntitlements.runStatus.${run.status}`, { defaultValue: t('organizationDirectoryEmployees.unknown') })}
                   />
-                  <time className="text-xs text-muted-foreground">
-                    {new Date(run.createdAt).toLocaleString()}
+                  <time dateTime={run.createdAt} className="text-xs text-muted-foreground">
+                    {formatLocalDateTime(run.createdAt, i18n.language)}
                   </time>
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   {t('namespaceEntitlements.changeCount', { count: run.changes.length })}
                   {run.errorCode ? ` · ${run.errorCode}` : ''}
                 </p>
+                {run.appliedAt ? <p className="mt-1 text-muted-foreground">
+                  {t('organizationOnboardingOverview.lastApplied')}{' · '}
+                  <time dateTime={run.appliedAt}>{formatLocalDateTime(run.appliedAt, i18n.language)}</time>
+                </p> : null}
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{t('dialog.close')}</Button>
         </DialogFooter>

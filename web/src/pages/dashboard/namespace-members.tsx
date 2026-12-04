@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Trash2, X } from 'lucide-react'
-import { useParams } from '@tanstack/react-router'
+import { useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { MemberRemovalImpact } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
@@ -57,6 +57,7 @@ export function NamespaceMembersPage() {
   const { t, i18n } = useTranslation()
   const params = useParams({ from: '/dashboard/namespaces/$slug/members' })
   const slug = params.slug
+  const { view } = useSearch({ from: '/dashboard/namespaces/$slug/members' })
   const [page, setPage] = useState(0)
   const [draftRoles, setDraftRoles] = useState<Record<string, string>>({})
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
@@ -290,7 +291,7 @@ export function NamespaceMembersPage() {
             </Dialog>
           ) : null}
           {canManageMembers ? (
-            <Dialog>
+            <Dialog key={view} defaultOpen={view === 'ownership-remediation'}>
               <DialogTrigger asChild>
                 <Button data-analytics-id="namespace.remediation.open" variant="outline">
                   {t('members.remediationTitle')}

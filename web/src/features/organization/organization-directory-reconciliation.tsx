@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { ListChecks, UsersRound } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +9,7 @@ import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { directoryEmployeeAccessKey, invalidateDirectorySourceEmployees } from './organization-directory-employee-queries'
 
 type Scope = {
   viewerId: string
@@ -71,7 +73,10 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   const canPreview = canManage && source.status === 'ACTIVE'
   const ready = canPreview && latest?.status === 'READY' && !!latest.id && !!latest.changes?.length && !rejectedReason
   const currentRunId = ready && latest.id === pendingRunId ? pendingRunId : undefined
-  const refresh = () => queryClient.invalidateQueries({ queryKey })
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+  ])
   const cacheRun = (run: FeishuDirectoryRun) => queryClient.setQueryData<FeishuDirectoryRun[]>(runsKey,
     (current) => [run, ...(current ?? []).filter((entry) => entry.id !== run.id)])
 
@@ -82,7 +87,9 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
       const updated = { ...result, id: source.id }
       if (action !== 'test' && latest?.id) queryClient.setQueryData<RejectedPreview>(rejectedKey, { runId: latest.id, reason: 'stale' })
       queryClient.setQueryData(queryKey, { enabled: true, sources: [updated] })
-      await refresh()
+      await Promise.all([refresh(), ...(action !== 'test' ? [queryClient.invalidateQueries({
+        queryKey: directoryEmployeeAccessKey({ viewerId, organizationId }),
+      })] : [])])
     },
   })
   const preview = useMutation({
@@ -98,7 +105,15 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
     onSuccess: async (run) => {
       cacheRun(run)
       setPendingRunId(undefined)
-      await queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'detail', organizationId] })
+      const scope = { viewerId, organizationId }
+      const organizationKey = ['organizations', viewerId, 'detail', organizationId] as const
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: organizationKey, exact: true }),
+        queryClient.invalidateQueries({ queryKey: [...organizationKey, 'members'] }),
+        queryClient.invalidateQueries({ queryKey: directoryEmployeeAccessKey(scope) }),
+        invalidateDirectorySourceEmployees(queryClient, scope, source.id),
+      ])
     },
     onError: async (error, runId) => {
       if (error instanceof ApiError && (error.status === 409 || error.status === 403)) {
@@ -107,7 +122,7 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
           reason: error.status === 403 ? 'forbidden' : 'stale',
         })
         setPendingRunId(undefined)
-        await queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'detail', organizationId] })
+        await refresh()
       }
     },
   })
@@ -191,7 +206,9 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
                 <UsersRound className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 space-y-1">
-                <h3 ref={heading} tabIndex={-1} className="break-words text-sm font-semibold">{t(`${workspace}.feishu`)}</h3>
+                <h3 ref={heading} id={`organization-directory-source-${source.id}`} tabIndex={-1} className="scroll-mt-24 break-words text-sm font-semibold">
+                  {t(`${workspace}.feishu`)}
+                </h3>
                 <p className="break-words text-xs text-muted-foreground">
                   {t(`${workspace}.feishuMode`)}{latest?.groupName ? ` · ${latest.groupName}` : null}
                 </p>

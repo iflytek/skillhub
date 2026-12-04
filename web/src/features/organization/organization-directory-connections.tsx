@@ -1,4 +1,5 @@
 import { KeyRound } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -8,6 +9,7 @@ import { CopyButton } from '@/shared/components/copy-button'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { directoryEmployeeAccessKey, invalidateDirectorySourceEmployees } from './organization-directory-employee-queries'
 
 const labels = 'organizationDirectoryConnections'
 const workspace = 'organizationDirectoryWorkspace'
@@ -67,7 +69,10 @@ export function updateScimConnection(queryClient: ReturnType<typeof useQueryClie
     }
     return [...items, connection]
   })
-  return queryClient.invalidateQueries({ queryKey: key, exact: true })
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: key, exact: true }),
+    queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+  ])
 }
 
 export function OrganizationDirectoryConnections({ viewerId, organizationId, canManage, canRotateSecret, items }: Scope & {
@@ -93,8 +98,15 @@ export function OrganizationDirectoryConnections({ viewerId, organizationId, can
       }
       return connection
     },
-    onSuccess: async (connection) => {
-      await updateScimConnection(queryClient, viewerId, organizationId, connection)
+    onSuccess: async (connection, { kind }) => {
+      const scope = { viewerId, organizationId }
+      await Promise.all([
+        updateScimConnection(queryClient, viewerId, organizationId, connection),
+        ...(kind !== 'rotateSecret' ? [
+          invalidateDirectorySourceEmployees(queryClient, scope, connection.id),
+          queryClient.invalidateQueries({ queryKey: directoryEmployeeAccessKey(scope) }),
+        ] : []),
+      ])
       toast.success(t(`${labels}.saved`))
     },
     onError: (error) => toast.error(t('organizations.failed'), error.message),
@@ -117,7 +129,7 @@ export function OrganizationDirectoryConnections({ viewerId, organizationId, can
                 <KeyRound className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 space-y-1">
-                <h3 className="text-sm font-semibold">
+                <h3 id={`organization-directory-source-${item.id}`} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold">
                   {t(`${labels}.scim`)}
                   {items.length > 1 ? <span className="ml-1 text-muted-foreground">{index + 1}</span> : null}
                 </h3>

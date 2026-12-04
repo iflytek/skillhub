@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { Plus, RefreshCw } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -70,7 +71,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const staleEditor = visibleEditor && visibleEditor.kind !== 'create'
     && (selected !== visibleEditor.connectionId || draft?.id !== visibleEditor.draft.id)
   const visibleConfirmation = canOpen && canManage ? confirmation : null
-  const refresh = () => queryClient.invalidateQueries({ queryKey })
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+    ])
+  }
 
   const probe = useMutation({
     mutationFn: ({ connectionId, revisionId }: { connectionId: string; revisionId: string }) =>

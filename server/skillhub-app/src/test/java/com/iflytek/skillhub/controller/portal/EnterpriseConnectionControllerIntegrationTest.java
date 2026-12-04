@@ -2,6 +2,7 @@ package com.iflytek.skillhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -146,6 +147,114 @@ class EnterpriseConnectionControllerIntegrationTest {
     @MockBean SearchRebuildService searchRebuild;
     @MockBean OidcConnectionProbe probe;
     @SpyBean AuditLogService audit;
+
+    @Test
+    void listsAuthorizedDirectoryEmployeesWithLiteralSearchAndStablePagination() throws Exception {
+        Tenant tenant = tenant();
+        Tenant other = tenant();
+        enablePreauthorization(tenant);
+        String memberAdmin = addOrganizationViewer(tenant, OrganizationRole.MEMBER_ADMIN);
+        String auditor = addOrganizationViewer(tenant, OrganizationRole.ORG_AUDITOR);
+        String employee = directoryMember(tenant, "same%name", true);
+        String feishu = directoryMember(tenant, "same%name", false);
+        String another = directoryMember(tenant, "sameXname", true);
+        String foreign = directoryMember(other, "same%name", true);
+        var connection = activeConnectionWithNewerDraft(tenant);
+        String subject = "private-oidc-subject";
+        String claim = data(submit(tenant.identity(), preauthorizationPath(tenant), registration(employee, connection, subject)))
+                .path("claimId").asText();
+        var path = directoryEmployeesPath(tenant);
+
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).param("page", "-1").with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("size", "101").with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).with(authentication(auth(other.identity())))).andExpect(status().isForbidden());
+        employee(tenant, tenant.secrets(), employee).andExpect(status().isForbidden());
+        employee(other, tenant.identity(), foreign).andExpect(status().isForbidden());
+        employee(tenant, tenant.identity(), foreign).andExpect(status().isNotFound());
+        String manual = memberships.findCurrentByOrganizationIdAndUserId(tenant.id(), tenant.owner()).orElseThrow().getId();
+        employee(tenant, tenant.identity(), manual).andExpect(status().isNotFound());
+        mvc.perform(get(path).with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items.length()").value(3));
+
+        var expected = List.of(employee, feishu).stream().sorted().toList();
+        for (int page = 0; page < expected.size(); page++) {
+            mvc.perform(get(path).param("q", "  SAME%NAME  ").param("page", Integer.toString(page)).param("size", "1")
+                            .with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                    .andExpect(jsonPath("$.data.items.length()").value(1))
+                    .andExpect(jsonPath("$.data.items[0].membershipId").value(expected.get(page)));
+        }
+        mvc.perform(get(path).param("q", "same%name").param("page", "2").param("size", "1")
+                        .with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(0));
+        mvc.perform(get(path).param("q", another).with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].registrationAllowed").value(true));
+
+        var detail = data(employee(tenant, tenant.identity(), employee)
+                .andExpect(jsonPath("$.data.pendingRegistration.claimId").value(claim))
+                .andExpect(jsonPath("$.data.pendingRegistration.loginConnectionId").value(connection.id()))
+                .andExpect(jsonPath("$.data.directoryConnectionId").value(directoryId(employee))));
+        assertThat(detail.toString()).doesNotContain(subject, "same%name@example.com", "subject", "issuer",
+                "secretHash", "tokenHint", "sourceUserName", "userId");
+        for (String actor : List.of(memberAdmin, auditor, tenant.owner())) {
+            employee(tenant, actor, employee).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.displayName").value("Employee same%name"))
+                    .andExpect(jsonPath("$.data.source").value("SCIM_2_0"))
+                    .andExpect(jsonPath("$.data.oidcLinked").value(false))
+                    .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist())
+                    .andExpect(jsonPath("$.data.registrationAllowed").value(false));
+            mvc.perform(get(path).param("q", employee).with(authentication(auth(actor))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].pendingRegistration").doesNotExist());
+        }
+        employee(tenant, tenant.identity(), feishu).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FEISHU"))
+                .andExpect(jsonPath("$.data.registrationAllowed").value(false));
+        submit(memberAdmin, preauthorizationPath(tenant), registration(another, connection, "blocked"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(preauthorizationPath(tenant) + "/" + claim)
+                        .with(authentication(auth(auditor))).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        String membersPath = "/api/v1/organizations/" + tenant.id() + "/members";
+        mvc.perform(get(membersPath).with(authentication(auth(tenant.identity())))).andExpect(status().isForbidden());
+        mvc.perform(get(membersPath).with(authentication(auth(memberAdmin))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[?(@.id == '%s')].directoryManaged", employee).value(contains(true)))
+                .andExpect(jsonPath("$.data.items[?(@.id == '%s')].directoryManaged", manual).value(contains(false)));
+    }
+
+    @Test
+    void showsOnlyAnActiveTenantOidcBindingForTheEmployeeAccount() throws Exception {
+        Tenant tenant = tenant();
+        Tenant other = tenant();
+        enablePreauthorization(tenant, other);
+        String employee = directoryMember(tenant, "employee", true);
+        String userId = addOrganizationViewer(other, OrganizationRole.MEMBER_ADMIN);
+        jdbc.update("UPDATE organization_membership SET user_id = ?, status = 'ACTIVE' WHERE id = ?", userId, employee);
+        var connection = activeConnectionWithNewerDraft(other);
+        transaction.executeWithoutResult(tx -> entities.persist(ExternalIdentity.bind(
+                ExternalIdentityCoordinate.from(assertion(other, connection.id(), "foreign-binding")), userId, Instant.now())));
+        employee(tenant, tenant.identity(), employee).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(false))
+                .andExpect(jsonPath("$.data.registrationAllowed").value(false));
+
+        var local = activeConnectionWithNewerDraft(tenant);
+        var identity = ExternalIdentity.bind(ExternalIdentityCoordinate.from(assertion(tenant, local.id(), "local-binding")),
+                userId, Instant.now());
+        transaction.executeWithoutResult(tx -> entities.persist(identity));
+        employee(tenant, tenant.identity(), employee).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.oidcLinked").value(true));
+        jdbc.update("UPDATE external_identity SET status = 'REVOKED' WHERE id = ?", identity.getId());
+        employee(tenant, tenant.identity(), employee).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.oidcLinked").value(false));
+    }
 
     @Test
     void registersAndRevokesOnlyEligibleScimMembersWithoutExposingTheSubject() throws Exception {
@@ -299,6 +408,9 @@ class EnterpriseConnectionControllerIntegrationTest {
         submit(tenant.identity(), preauthorizationPath(tenant), body).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM preprovisioned_login_subject WHERE organization_id = ?",
                 Long.class, tenant.id())).isZero();
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist())
+                .andExpect(jsonPath("$.data.registrationAllowed").value(true));
     }
 
     @ParameterizedTest
@@ -319,6 +431,15 @@ class EnterpriseConnectionControllerIntegrationTest {
         }
         var verified = assertion(tenant, connection.id(), "pending-subject");
         assertThatThrownBy(() -> associations.associate(verified)).isInstanceOf(EnterpriseIdentityAssociationException.class);
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value(deleted ? "DEPROVISIONED" : "SUSPENDED"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(false))
+                .andExpect(jsonPath("$.data.pendingRegistration.claimId").value(claimId))
+                .andExpect(jsonPath("$.data.registrationAllowed").value(false));
+        mvc.perform(get(directoryEmployeesPath(tenant)).param("q", member).with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].membershipStatus").value(deleted ? "DEPROVISIONED" : "SUSPENDED"))
+                .andExpect(jsonPath("$.data.items[0].pendingRegistration.claimId").value(claimId));
         submit(tenant.identity(), path, body).andExpect(status().isNotFound());
         mvc.perform(get(path + "/candidates").with(authentication(auth(tenant.identity()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
@@ -338,6 +459,11 @@ class EnterpriseConnectionControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].claimId").doesNotExist());
         assertThat(jdbc.queryForMap("SELECT status, user_id FROM organization_membership WHERE id = ?", member))
                 .containsEntry("status", "PROVISIONED").containsEntry("user_id", null);
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("PROVISIONED"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(false))
+                .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist())
+                .andExpect(jsonPath("$.data.registrationAllowed").value(true));
     }
 
     @Test
@@ -351,14 +477,24 @@ class EnterpriseConnectionControllerIntegrationTest {
         var verified = assertion(tenant, connection.id(), "bound-subject");
         var initial = associations.associate(verified);
         assertThat(initial.membershipId()).isEqualTo(member);
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(true))
+                .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist());
         assertThat(scim.replace(tenant.id(), directoryId, member, directoryProfile(false)).active()).isFalse();
         assertThatThrownBy(() -> associations.associate(verified)).isInstanceOf(EnterpriseIdentityAssociationException.class);
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(true));
         assertThat(scim.replace(tenant.id(), directoryId, member, directoryProfile(true)).active()).isTrue();
         var restored = associations.associate(verified);
         assertThat(restored.accountCreated()).isFalse();
         assertThat(restored.userId()).isEqualTo(initial.userId());
         assertThat(restored.membershipId()).isEqualTo(member);
         assertThat(restored.externalIdentityId()).isEqualTo(initial.externalIdentityId());
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(true));
 
         transaction.executeWithoutResult(tx -> entities.find(UserAccount.class, restored.userId()).setStatus(UserStatus.DISABLED));
         assertThatThrownBy(() -> associations.associate(verified)).isInstanceOf(EnterpriseIdentityAssociationException.class);
@@ -387,12 +523,19 @@ class EnterpriseConnectionControllerIntegrationTest {
             mvc.perform(get(path + "/candidates").with(authentication(auth(tenant.identity()))))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                     .andExpect(jsonPath("$.data.items[0].claimId").value(claim));
+            employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.pendingRegistration.claimId").value(claim));
+            employee(tenant, tenant.identity(), available).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.registrationAllowed").value(false));
             mvc.perform(get(path + "/candidates").with(authentication(auth(tenant.secrets()))))
                     .andExpect(status().isForbidden());
             mvc.perform(delete(path + "/" + claim).with(authentication(auth(tenant.secrets()))).with(csrf()))
                     .andExpect(status().isForbidden());
             submit(tenant.identity(), path, registration(available, connection, "new")).andExpect(status().isNotFound());
             removeClaim(tenant, claim).andExpect(status().isOk());
+            employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist())
+                    .andExpect(jsonPath("$.data.registrationAllowed").value(false));
             mvc.perform(get(path + "/candidates").with(authentication(auth(tenant.identity()))))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         } finally {
@@ -423,6 +566,11 @@ class EnterpriseConnectionControllerIntegrationTest {
         mvc.perform(get(path + "/candidates").with(authentication(auth(tenant.identity()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].membershipId").value(other));
+        employee(tenant, tenant.identity(), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.membershipStatus").value("PROVISIONED"))
+                .andExpect(jsonPath("$.data.oidcLinked").value(false))
+                .andExpect(jsonPath("$.data.pendingRegistration").doesNotExist())
+                .andExpect(jsonPath("$.data.registrationAllowed").value(false));
         submit(tenant.identity(), path, registration(member, connection, "legacy-subject")).andExpect(status().isConflict());
         submit(tenant.identity(), path, registration(member, connection, "new-subject")).andExpect(status().isConflict());
         submit(tenant.identity(), path, registration(other, connection, "legacy-subject")).andExpect(status().isConflict());
@@ -479,6 +627,29 @@ class EnterpriseConnectionControllerIntegrationTest {
         return mapper.createObjectNode().put("membershipId", membershipId).put("loginConnectionId", connection.id())
                 .put("expectedActiveRevisionId", connection.activeRevisionId())
                 .put("subject", subject).toString();
+    }
+
+    private static String directoryEmployeesPath(Tenant tenant) {
+        return "/api/v1/organizations/" + tenant.id() + "/directory-employees";
+    }
+
+    private ResultActions employee(Tenant tenant, String actor, String membershipId) throws Exception {
+        return mvc.perform(get(directoryEmployeesPath(tenant) + "/" + membershipId).with(authentication(auth(actor))));
+    }
+
+    private String addOrganizationViewer(Tenant tenant, OrganizationRole role) {
+        return transaction.execute(tx -> {
+            String userId = "viewer-" + UUID.randomUUID();
+            Instant now = Instant.now();
+            entities.persist(new UserAccount(userId, userId, userId + "@example.com", ""));
+            entities.flush();
+            var membership = OrganizationMembership.provisioned(tenant.id(), MembershipSourceType.MANUAL,
+                    "manual-" + userId, userId, null, now);
+            membership.activate(userId, now);
+            entities.persist(membership);
+            entities.persist(OrganizationRoleBinding.grant(tenant.id(), userId, role, tenant.owner(), now));
+            return userId;
+        });
     }
 
     private static String preauthorizationPath(Tenant tenant) {

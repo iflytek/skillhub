@@ -1,0 +1,166 @@
+package com.iflytek.skillhub.repository;
+
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.organization.DirectoryConnectionProtocol;
+import com.iflytek.skillhub.domain.organization.DirectoryConnectionStatus;
+import com.iflytek.skillhub.domain.organization.NamespaceEntitlementMappingStatus;
+import com.iflytek.skillhub.dto.FeishuDirectoryResponses.RunStatus;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Connection;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Mapping;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Source;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/** One projection per section keeps query count independent of connection, member and mapping counts. */
+@Repository
+public class OrganizationOnboardingOverviewQueryRepository {
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public OrganizationOnboardingOverviewQueryRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Connection> loginConnections(String organizationId) {
+        return jdbc.query("""
+                SELECT c.id, c.display_name, c.status,
+                       (SELECT s.authenticated_at FROM identity_session_origin s
+                        WHERE s.organization_id = c.organization_id AND s.login_connection_id = c.id
+                        ORDER BY s.authenticated_at DESC LIMIT 1) AS authenticated_at,
+                       EXISTS (
+                           SELECT 1 FROM identity_operation p
+                           WHERE p.id = 'oidc-test-' || c.active_revision_id
+                             AND p.organization_id = c.organization_id AND p.connection_id = c.id
+                             AND p.source_reference = c.active_revision_id
+                             AND p.operation_type = 'LOGIN_CONNECTION_TEST'
+                             AND p.source_type = 'LOGIN_CONNECTION_REVISION' AND p.status = 'SUCCEEDED'
+                       ) AS active_revision_tested
+                FROM login_connection c
+                WHERE c.organization_id = :organizationId AND c.adapter_key = :adapterKey
+                ORDER BY c.display_name, c.id
+                """, Map.of("organizationId", organizationId, "adapterKey", LoginConnection.OIDC_ADAPTER_KEY),
+                (row, index) -> new Connection(row.getString("id"), row.getString("display_name"),
+                        LoginConnectionStatus.valueOf(row.getString("status")), row.getBoolean("active_revision_tested"),
+                        instant(row, "authenticated_at")));
+    }
+
+    public List<Source> directorySources(String organizationId, boolean feishuEnabled, String feishuAppId,
+                                         Instant feishuPreviewCutoff) {
+        // Feishu history presents a stale READY run as FAILED. Scope it to the same source and authority versions.
+        return jdbc.query("""
+                SELECT d.id, d.protocol, d.status,
+                       CASE WHEN d.protocol = 'SCIM_2_0' THEN EXISTS (
+                           SELECT 1 FROM organization_membership m
+                           WHERE m.organization_id = d.organization_id AND m.source_type = 'DIRECTORY'
+                             AND split_part(m.source_id, ':', 1) = d.id AND strpos(m.source_id, ':') > 0
+                       ) END AS has_received_members,
+                       CASE WHEN r.status = 'READY' AND (
+                           d.status <> 'ACTIVE' OR NOT :feishuEnabled OR f.app_id <> :feishuAppId
+                           OR r.authority_version <> d.authority_version OR r.source_revision <> f.revision
+                           OR r.created_at <= :feishuPreviewCutoff
+                       ) THEN 'FAILED' ELSE r.status END AS latest_run_status,
+                       r.created_at AS latest_run_at
+                FROM directory_connection d
+                LEFT JOIN directory_reconciliation_source f
+                       ON f.organization_id = d.organization_id AND f.directory_connection_id = d.id
+                      AND d.protocol = 'FEISHU'
+                LEFT JOIN LATERAL (
+                    SELECT status, created_at, authority_version, source_revision
+                    FROM directory_reconciliation_run
+                    WHERE organization_id = f.organization_id AND directory_connection_id = f.directory_connection_id
+                    ORDER BY created_at DESC, id DESC LIMIT 1
+                ) r ON TRUE
+                WHERE d.organization_id = :organizationId
+                  AND (d.protocol = 'SCIM_2_0' OR f.directory_connection_id IS NOT NULL)
+                ORDER BY d.created_at, d.id
+                """, Map.of("organizationId", organizationId, "feishuEnabled", feishuEnabled,
+                        "feishuAppId", feishuAppId, "feishuPreviewCutoff", Timestamp.from(feishuPreviewCutoff)),
+                (row, index) -> {
+                    String run = row.getString("latest_run_status");
+                    return new Source(row.getString("id"), DirectoryConnectionProtocol.valueOf(row.getString("protocol")),
+                            DirectoryConnectionStatus.valueOf(row.getString("status")),
+                            row.getObject("has_received_members", Boolean.class),
+                            run == null ? null : RunStatus.valueOf(run), instant(row, "latest_run_at"));
+                });
+    }
+
+    public boolean hasManageableNamespace(boolean superAdmin, Set<Long> namespaceAdminIds) {
+        if (!superAdmin && namespaceAdminIds.isEmpty()) {
+            return false;
+        }
+        // SUPER_ADMIN may target any active TEAM Namespace. Regular viewers may target their effective admin scopes.
+        String scope = superAdmin ? "" : " AND id IN (:namespaceIds)";
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM namespace WHERE type = 'TEAM' AND status = 'ACTIVE'
+                """ + scope + ")", Map.of("namespaceIds", namespaceAdminIds), Boolean.class));
+    }
+
+    public List<Mapping> entitlementMappings(String organizationId, Map<Long, NamespaceRole> namespaceRoles,
+                                              boolean canManage, boolean superAdmin, boolean scimGroupsEnabled,
+                                              boolean feishuEnabled, String feishuAppId) {
+        var params = new MapSqlParameterSource("organizationId", organizationId)
+                .addValue("scimGroupsEnabled", scimGroupsEnabled)
+                .addValue("feishuEnabled", feishuEnabled)
+                .addValue("feishuAppId", feishuAppId);
+        return jdbc.query("""
+                SELECT m.id, m.status, m.namespace_id, m.namespace_role, g.display_name AS group_display_name,
+                       n.display_name AS namespace_display_name, n.slug AS namespace_slug,
+                       n.status = 'ACTIVE' AND n.type = 'TEAM' AND d.status = 'ACTIVE' AND g.id IS NOT NULL
+                           AND CASE d.protocol
+                               WHEN 'SCIM_2_0' THEN :scimGroupsEnabled
+                               WHEN 'FEISHU' THEN :feishuEnabled AND COALESCE(f.app_id = :feishuAppId, FALSE)
+                               ELSE FALSE
+                           END AS projection_available,
+                       latest.status AS latest_run_status, successful.applied_at AS last_applied_at
+                FROM organization_namespace_entitlement_mapping m
+                JOIN namespace n ON n.id = m.namespace_id
+                JOIN directory_connection d ON d.organization_id = m.organization_id AND d.id = m.directory_connection_id
+                LEFT JOIN directory_group g ON g.organization_id = m.organization_id
+                     AND g.directory_connection_id = m.directory_connection_id AND g.external_id = m.external_group_id
+                LEFT JOIN directory_reconciliation_source f ON f.organization_id = m.organization_id
+                     AND f.directory_connection_id = m.directory_connection_id AND d.protocol = 'FEISHU'
+                LEFT JOIN LATERAL (
+                    SELECT CASE
+                               WHEN m.status <> 'ACTIVE' THEN r.status
+                               WHEN r.mapping_revision = m.revision
+                                    AND (r.status <> 'PREVIEWED' OR r.expires_at > CURRENT_TIMESTAMP) THEN r.status
+                               ELSE 'PENDING_APPLY'
+                           END AS status
+                    FROM organization_namespace_entitlement_run r
+                    WHERE r.organization_id = m.organization_id AND r.mapping_id = m.id
+                    ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+                ) latest ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT MAX(applied_at) AS applied_at FROM organization_namespace_entitlement_run
+                    WHERE organization_id = m.organization_id AND mapping_id = m.id AND status = 'APPLIED'
+                ) successful ON TRUE
+                WHERE m.organization_id = :organizationId
+                ORDER BY m.created_at DESC, m.id DESC
+                """, params, (row, index) -> {
+                    NamespaceRole actorRole = namespaceRoles.get(row.getLong("namespace_id"));
+                    NamespaceRole mappedRole = NamespaceRole.valueOf(row.getString("namespace_role"));
+                    boolean manageable = canManage && row.getBoolean("projection_available")
+                            && (superAdmin || actorRole == NamespaceRole.OWNER
+                            || (actorRole == NamespaceRole.ADMIN && mappedRole != NamespaceRole.OWNER));
+                    return new Mapping(row.getString("id"),
+                            NamespaceEntitlementMappingStatus.valueOf(row.getString("status")),
+                            row.getString("group_display_name"), row.getString("namespace_display_name"),
+                            row.getString("namespace_slug"), row.getString("latest_run_status"),
+                            instant(row, "last_applied_at"), manageable);
+                });
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        Timestamp value = row.getTimestamp(column);
+        return value == null ? null : value.toInstant();
+    }
+}

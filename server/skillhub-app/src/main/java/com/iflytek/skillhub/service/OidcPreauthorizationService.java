@@ -167,7 +167,7 @@ public class OidcPreauthorizationService {
                 .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
     }
 
-    private boolean registrationEnabled(String organizationId) {
+    boolean registrationEnabled(String organizationId) {
         return directory.allows(organizationId) && oidc.isEnabled() && rollout.isOidcLoginEnabled()
                 && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE;
     }

@@ -49,7 +49,7 @@ public class EnterpriseLoginDiscoveryService {
         }
         Optional<Organization> organization = resolve(rawIdentifier)
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
-                .filter(item -> rollout.getOrganizationAllowlist().contains(item.getId()));
+                .filter(item -> rollout.allowsOidcLogin(item.getId()));
         if (organization.isEmpty()) {
             return new EnterpriseLoginDiscoveryResponse(fallback, List.of());
         }

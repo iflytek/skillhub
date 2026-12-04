@@ -1,5 +1,7 @@
 package com.iflytek.skillhub.repository;
 
+import static com.iflytek.skillhub.repository.OrganizationDirectoryEmployeeQueryRepository.DIRECTORY_SOURCE;
+
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBindingStatus;
@@ -217,19 +219,19 @@ public class JpaOrganizationQueryRepository implements OrganizationQueryReposito
                 .getSingleResult()).longValue();
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery("""
-                        SELECT id, user_id, display_name, status,
-                               authority_version, created_at
-                        FROM organization_membership
-                        WHERE organization_id = :organizationId AND status <> 'DEPROVISIONED'
-                        ORDER BY created_at DESC, id ASC
-                        """)
+                        SELECT m.id, m.user_id, m.display_name, m.status, m.authority_version, m.created_at,
+                               EXISTS (SELECT 1 FROM directory_connection d WHERE %s) AS directory_managed
+                        FROM organization_membership m
+                        WHERE m.organization_id = :organizationId AND m.status <> 'DEPROVISIONED'
+                        ORDER BY m.created_at DESC, m.id ASC
+                        """.formatted(DIRECTORY_SOURCE))
                 .setParameter("organizationId", organizationId)
                 .setFirstResult((int) pageable.getOffset())
                 .setMaxResults(pageable.getPageSize())
                 .getResultList();
         return new PageImpl<>(rows.stream().map(row -> new OrganizationMemberProjection(
                 (String) row[0], (String) row[1], (String) row[2], (String) row[3],
-                ((Number) row[4]).longValue(), instant(row[5])
+                ((Number) row[4]).longValue(), instant(row[5]), (Boolean) row[6]
         )).toList(), pageable, total);
     }
 
