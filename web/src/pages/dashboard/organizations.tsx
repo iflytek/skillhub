@@ -252,6 +252,7 @@ function OrganizationDetailPage({ viewerId, organizationId, section, view }: Org
                 <div ref={directorySources} className="scroll-mt-24">
                   <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
                     canManage={permissions?.canManageDirectoryConnections === true}
+                    canPreauthorize={permissions?.canManageLoginConnections === true}
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}
                     view={showFeishuHistory ? 'runs' : 'sources'}
                     historyLink={

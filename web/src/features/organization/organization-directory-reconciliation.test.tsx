@@ -45,6 +45,7 @@ function renderDirectory(canManage = true, view: 'sources' | 'runs' = 'sources')
   return render(
     <QueryClientProvider client={queryClient}>
       <OrganizationDirectoryWorkspace viewerId="viewer-a" organizationId="org-a" canManage={canManage}
+        canPreauthorize={false}
         canRotateSecret={false} view={view}
         historyLink={<a href="?section=identity&view=feishu-history">Open Feishu history</a>}
         backToSourcesLink={<a href="?section=identity&view=directory">Back to directory sources</a>} />

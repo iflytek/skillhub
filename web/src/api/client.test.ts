@@ -44,6 +44,7 @@ import {
   getSessionBootstrapRuntimeConfig,
   namespaceApi,
   organizationOidcLinkApi,
+  organizationOidcPreauthorizationApi,
 } from './client'
 
 beforeEach(() => {
@@ -180,6 +181,33 @@ describe('organization OIDC link API', () => {
     const request = fetchMock.mock.calls[1][1]
     expect(request.headers.get('X-XSRF-TOKEN')).toBe('fake-xsrf')
     expect(JSON.parse(request.body)).toEqual({ publicHandle: 'corp-oidc', password: 'fake-test-password' })
+  })
+})
+
+describe('organization OIDC preauthorizations', () => {
+  it('keeps IDs in their organization path and the exact subject in the CSRF-protected registration body', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=test-token' })
+    const request = { membershipId: 'member-a', loginConnectionId: 'connection-b', expectedActiveRevisionId: 'revision-a', subject: ' MiX/Case+01 ' }
+    const employee = { membershipId: 'member-a', userName: 'alice', displayName: 'Alice' }
+    const page = { items: [employee], total: 21, size: 20, page: 1 }
+    const registered = { ...employee, loginConnectionId: 'connection-b', claimId: 'claim/c' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: page }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: registered }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Ftest/oidc-preauthorizations'
+
+    await expect(organizationOidcPreauthorizationApi.candidates('org/test', 1, 20)).resolves.toEqual(page)
+    await expect(organizationOidcPreauthorizationApi.register('org/test', request)).resolves.toEqual(registered)
+    await organizationOidcPreauthorizationApi.withdraw('org/test', registered.claimId)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}/candidates?page=1&size=20`, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, base, expect.objectContaining({ method: 'POST', body: JSON.stringify(request) }))
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/claim%2Fc`, expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+    expect(fetchMock.mock.calls[2][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
   })
 })
 

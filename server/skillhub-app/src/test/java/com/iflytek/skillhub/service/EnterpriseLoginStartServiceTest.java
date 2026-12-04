@@ -178,6 +178,17 @@ class EnterpriseLoginStartServiceTest {
     }
 
     @Test
+    void suspendedOrganizationCannotStartLoginUsingAnActiveConnection() {
+        Organization suspended = Organization.create("team", "Company", "owner", Instant.now());
+        suspended.suspend(Instant.now());
+        when(organizations.findById("org-1")).thenReturn(Optional.of(suspended));
+
+        assertThatThrownBy(() -> service.start("conn-public", "/", false))
+                .isInstanceOf(IllegalStateException.class);
+        verify(oidc, never()).metadata(any());
+    }
+
+    @Test
     void consumeRejectsMissingOrMismatchedBrowserBinding() {
         when(redis.execute(any(DefaultRedisScript.class), anyList(), eq("wrong"))).thenReturn("__BINDING_MISMATCH__");
 

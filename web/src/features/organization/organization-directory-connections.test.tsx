@@ -35,6 +35,7 @@ function renderConnections(canManage: boolean, canRotateSecret = false) {
   render(
     <QueryClientProvider client={queryClient}>
       <OrganizationDirectoryWorkspace viewerId="viewer-a" organizationId="org-a"
+        canPreauthorize={false}
         canManage={canManage} canRotateSecret={canRotateSecret} view="sources"
         historyLink={null} backToSourcesLink={null} />
     </QueryClientProvider>,

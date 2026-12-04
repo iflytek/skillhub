@@ -57,8 +57,9 @@ vi.mock('@/features/auth/use-auth', () => ({
   useAuth: () => ({ user: { userId: state.viewerId } }),
 }))
 vi.mock('@/features/organization/organization-directory-workspace', () => ({
-  OrganizationDirectoryWorkspace: ({ canManage, canRotateSecret, view, historyLink, backToSourcesLink }: {
+  OrganizationDirectoryWorkspace: ({ canManage, canPreauthorize, canRotateSecret, view, historyLink, backToSourcesLink }: {
     canManage: boolean
+    canPreauthorize: boolean
     canRotateSecret: boolean
     view: 'sources' | 'runs'
     historyLink: React.ReactNode
@@ -68,6 +69,7 @@ vi.mock('@/features/organization/organization-directory-workspace', () => ({
       <h2 tabIndex={-1}>{view === 'sources' ? 'Directory sources' : 'Directory runs'}</h2>
       {canManage ? 'Manage source' : 'View source'}
       {canRotateSecret ? ' · Rotate token' : ''}
+      {canPreauthorize && view === 'sources' ? ' · Register subject' : ''}
       {view === 'sources' ? historyLink : backToSourcesLink}
     </section>
   ),
@@ -226,6 +228,10 @@ describe('OrganizationMembersPage permissions', () => {
     state.canRotateDirectorySecrets = true
     rerender(<OrganizationMembersPage />)
     expect(workspace.textContent).toContain('Manage source · Rotate token')
+    expect(workspace.textContent).not.toContain('Register subject')
+    state.canManageLoginConnections = true
+    rerender(<OrganizationMembersPage />)
+    expect(workspace.textContent?.includes('Register subject')).toBe(view === 'directory')
     expect(state.query.mock.calls.every(([key]) => key.length === 4)).toBe(true)
 
     state.canViewDirectoryConnections = false
