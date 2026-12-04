@@ -121,6 +121,7 @@ export default defineConfig({
             text: 'Use skills',
             items: [
               { text: 'Find and install skills', link: '/en/guide/skill-discovery' },
+              { text: 'Source-grounded extraction with local Spark', link: '/en/guide/source-grounded-extraction' },
               { text: 'Manage skill suites', link: '/en/guide/skill-suites' },
               { text: 'CLI reference', link: '/en/guide/cli' },
               { text: 'Stars, ratings and notifications', link: '/en/guide/social' },
