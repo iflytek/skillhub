@@ -1,7 +1,9 @@
 package com.iflytek.skillhub.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementMappingStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -74,7 +76,9 @@ public final class NamespaceEntitlementResponses {
 
     public record EntitlementChange(
             ChangeAction action,
-            String userId,
+            @Schema(nullable = true, description = "Platform account ID for an effective grant change") String userId,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(description = "Organization membership ID for a first-login approval change") String membershipId,
             String displayName,
             Long namespaceId,
             NamespaceRole namespaceRole

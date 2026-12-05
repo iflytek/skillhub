@@ -141,6 +141,7 @@ public class JdbcNamespaceEntitlementRepository
     public Mapping updateMappingRole(
             String organizationId, String mappingId, NamespaceRole role,
             String actor, Instant now) {
+        discardMappingApprovals(organizationId, mappingId);
         return jdbc.queryForObject("""
                 UPDATE organization_namespace_entitlement_mapping
                    SET namespace_role = :role, revision = revision + 1,
@@ -175,6 +176,7 @@ public class JdbcNamespaceEntitlementRepository
     public Mapping changeMappingStatus(
             String organizationId, String mappingId, NamespaceEntitlementMappingStatus status,
             String actor, Instant now) {
+        discardMappingApprovals(organizationId, mappingId);
         return jdbc.queryForObject("""
                 UPDATE organization_namespace_entitlement_mapping
                    SET status = :status, revision = revision + 1, updated_by = :actor, updated_at = :now
@@ -185,6 +187,106 @@ public class JdbcNamespaceEntitlementRepository
                 .addValue("status", status.name())
                 .addValue("actor", actor)
                 .addValue("now", timestamp(now)), MAPPING);
+    }
+
+    private void discardMappingApprovals(String organizationId, String mappingId) {
+        jdbc.update("""
+                DELETE FROM organization_namespace_entitlement_approval
+                 WHERE organization_id = :organization AND mapping_id = :mapping
+                """, params().addValue("organization", organizationId).addValue("mapping", mappingId));
+    }
+
+    @Override
+    public List<Approval> findApprovalsByMapping(String mappingId) {
+        return jdbc.query("""
+                SELECT membership_id, membership_authority_version, connection_authority_version
+                FROM organization_namespace_entitlement_approval WHERE mapping_id = :mapping
+                """, params().addValue("mapping", mappingId), (row, index) -> new Approval(
+                row.getString("membership_id"), row.getLong("membership_authority_version"),
+                row.getLong("connection_authority_version")));
+    }
+
+    @Override
+    public boolean approveMembership(Mapping mapping, String groupId, Approval approval, String runId, String actor) {
+        // The mapping, namespace and connection are already locked. Recheck the membership under a
+        // shared lock because a SCIM profile/status update can proceed independently of the group.
+        return jdbc.update("""
+                INSERT INTO organization_namespace_entitlement_approval
+                    (mapping_id, membership_id, organization_id, directory_connection_id, external_group_id,
+                     group_id, namespace_id, namespace_role, mapping_revision, membership_authority_version,
+                     connection_authority_version, run_id, approved_by)
+                SELECT :mapping, member.id, :organization, :connection, :externalGroup, :groupId, :namespace,
+                       :role, :revision, member.authority_version, :connectionVersion, :run, :actor
+                  FROM (SELECT id, authority_version FROM organization_membership
+                         WHERE organization_id = :organization AND id = :membership
+                           AND status = 'PROVISIONED' AND user_id IS NULL AND source_type = 'DIRECTORY'
+                           AND starts_with(source_id, :connection || ':') AND authority_version = :memberVersion
+                         FOR SHARE) member
+                ON CONFLICT (mapping_id, membership_id) DO UPDATE
+                   SET membership_authority_version = EXCLUDED.membership_authority_version,
+                       connection_authority_version = EXCLUDED.connection_authority_version,
+                       mapping_revision = EXCLUDED.mapping_revision, namespace_role = EXCLUDED.namespace_role,
+                       run_id = EXCLUDED.run_id, approved_by = EXCLUDED.approved_by
+                """, params().addValue("mapping", mapping.id()).addValue("organization", mapping.organizationId())
+                .addValue("membership", approval.membershipId()).addValue("connection", mapping.connectionId())
+                .addValue("externalGroup", mapping.externalGroupId()).addValue("groupId", groupId)
+                .addValue("namespace", mapping.namespaceId()).addValue("role", mapping.namespaceRole().name())
+                .addValue("revision", mapping.revision()).addValue("memberVersion", approval.membershipVersion())
+                .addValue("connectionVersion", approval.connectionVersion()).addValue("run", runId)
+                .addValue("actor", actor)) == 1;
+    }
+
+    @Override
+    public void removeApproval(String mappingId, String membershipId) {
+        jdbc.update("""
+                DELETE FROM organization_namespace_entitlement_approval
+                 WHERE mapping_id = :mapping AND membership_id = :membership
+                """, params().addValue("mapping", mappingId).addValue("membership", membershipId));
+    }
+
+    @Override
+    public void lockApprovalSource(String organizationId, String membershipId) {
+        // Before the callback writes the membership, acquire the SCIM writer's outer lock.
+        jdbc.query("""
+                SELECT c.id FROM directory_connection c WHERE c.organization_id = :organization
+                   AND EXISTS (SELECT 1 FROM organization_namespace_entitlement_approval a
+                                WHERE a.organization_id = c.organization_id AND a.directory_connection_id = c.id
+                                  AND a.membership_id = :membership)
+                 ORDER BY c.id FOR SHARE OF c
+                """, params().addValue("organization", organizationId).addValue("membership", membershipId),
+                (org.springframework.jdbc.core.RowCallbackHandler) row -> {});
+    }
+
+    @Override
+    public List<BoundApproval> findClaimableApprovals(String organizationId, String membershipId, String userId) {
+        // Binding holds the organization and source locks. The edge FK also prevents resurrecting an
+        // approval after leave/rejoin. Lock targets in ID order before materializing multiple grants.
+        return jdbc.query("""
+                SELECT a.mapping_id, a.directory_connection_id, a.external_group_id, a.namespace_id,
+                       a.namespace_role, a.run_id, a.approved_by
+                  FROM organization_namespace_entitlement_approval a
+                  JOIN organization o ON o.id = a.organization_id AND o.status = 'ACTIVE'
+                  JOIN organization_membership member ON member.organization_id = a.organization_id
+                       AND member.id = a.membership_id AND member.user_id = :user AND member.status = 'ACTIVE'
+                       AND member.source_type = 'DIRECTORY' AND starts_with(member.source_id, a.directory_connection_id || ':')
+                       AND member.authority_version = a.membership_authority_version + 1
+                  JOIN user_account account ON account.id = member.user_id AND account.status = 'ACTIVE'
+                       AND account.merged_to_user_id IS NULL
+                  JOIN organization_namespace_entitlement_mapping m ON m.id = a.mapping_id AND m.status = 'ACTIVE'
+                       AND m.revision = a.mapping_revision AND m.namespace_role = a.namespace_role
+                  JOIN organization_namespace_entitlement_run r ON r.id = a.run_id AND r.mapping_id = a.mapping_id
+                       AND r.status = 'APPLIED' AND r.mapping_revision = a.mapping_revision
+                  JOIN directory_connection c ON c.id = a.directory_connection_id AND c.status = 'ACTIVE'
+                       AND c.protocol = 'SCIM_2_0' AND c.authority_version = a.connection_authority_version
+                  JOIN directory_group g ON g.id = a.group_id AND g.external_id = a.external_group_id AND g.deleted_at IS NULL
+                  JOIN namespace n ON n.id = a.namespace_id AND n.status = 'ACTIVE' AND n.type = 'TEAM'
+                 WHERE a.organization_id = :organization AND a.membership_id = :membership
+                 ORDER BY n.id, a.mapping_id FOR SHARE OF n FOR UPDATE OF a
+                """, params().addValue("organization", organizationId).addValue("membership", membershipId)
+                .addValue("user", userId), (row, index) -> new BoundApproval(
+                row.getString("mapping_id"), row.getString("directory_connection_id"), row.getString("external_group_id"),
+                row.getLong("namespace_id"), NamespaceRole.valueOf(row.getString("namespace_role")),
+                row.getString("run_id"), row.getString("approved_by")));
     }
 
     @Override

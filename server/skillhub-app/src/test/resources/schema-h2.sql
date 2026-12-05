@@ -1,5 +1,5 @@
 -- Hibernate creates JPA-backed tables in lightweight H2 tests. The entitlement
--- projection uses JDBC, so create its three expand-only tables explicitly.
+-- projection uses JDBC, so create its tables explicitly.
 CREATE TABLE IF NOT EXISTS organization_namespace_entitlement_mapping (
     id VARCHAR(64) PRIMARY KEY,
     organization_id VARCHAR(64) NOT NULL,
@@ -74,3 +74,23 @@ CREATE INDEX IF NOT EXISTS idx_entitlement_grant_h2_namespace
 
 CREATE INDEX IF NOT EXISTS idx_entitlement_run_h2_history
     ON organization_namespace_entitlement_run (organization_id, mapping_id, created_at, id);
+
+CREATE TABLE IF NOT EXISTS organization_namespace_entitlement_approval (
+    mapping_id VARCHAR(64) NOT NULL,
+    membership_id VARCHAR(64) NOT NULL,
+    organization_id VARCHAR(64) NOT NULL,
+    directory_connection_id VARCHAR(64) NOT NULL,
+    external_group_id VARCHAR(256) NOT NULL,
+    group_id VARCHAR(64) NOT NULL,
+    namespace_id BIGINT NOT NULL,
+    namespace_role VARCHAR(32) NOT NULL,
+    mapping_revision BIGINT NOT NULL,
+    membership_authority_version BIGINT NOT NULL,
+    connection_authority_version BIGINT NOT NULL,
+    run_id VARCHAR(64) NOT NULL REFERENCES organization_namespace_entitlement_run(id),
+    approved_by VARCHAR(128) NOT NULL,
+    PRIMARY KEY (mapping_id, membership_id),
+    FOREIGN KEY (organization_id, mapping_id, directory_connection_id, external_group_id, namespace_id)
+        REFERENCES organization_namespace_entitlement_mapping
+            (organization_id, id, directory_connection_id, external_group_id, namespace_id)
+);

@@ -49,6 +49,19 @@ The system SHALL persist a preview containing the mapping revision, source revis
 - **WHEN** a current mapping targets a group containing users without that source grant
 - **THEN** preview lists each user, Namespace, role, mapping, and source as an ADD without changing Namespace membership
 
+#### Scenario: Administrator prepares access before an employee's first sign-in
+
+- **WHEN** a direct SCIM group member has been provisioned but has no linked platform account
+- **THEN** the preview identifies the employee by organization membership and shows the target role. Applying the preview records approval for that member, mapping and role. The approval confers no access until the employee authenticates.
+
+- **WHEN** the employee completes the authorized OIDC first sign-in for that same membership and the approved directory and mapping relationships still hold
+- **THEN** the first session can use the approved Namespace role, including reading a published `NAMESPACE_ONLY` Skill as a MEMBER. A subsequent sign-in requires no further application and does not duplicate the grant.
+
+#### Scenario: First sign-in has no applicable approval
+
+- **WHEN** the member was only previewed, was added after approval, or no longer belongs to the approved group or active mapping
+- **THEN** first sign-in confers no role from that mapping. Other independently authorized access follows its existing rules.
+
 #### Scenario: Stale preview
 
 - **WHEN** the source, mapping, Namespace, or local grant state changes before apply
