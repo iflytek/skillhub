@@ -119,7 +119,8 @@ public class OrganizationDirectoryEmployeeAccessAppService {
                 && availableSources.computeIfAbsent(evidence.connectionId(),
                         connectionId -> entitlements.canProjectFrom(organizationId, connectionId));
         EmployeePreview preview = previewed && projectionAvailable
-                ? entitlements.employeePreview(organizationId, evidence.mappingId(), evidence.latestRunId(), member.userId())
+                ? entitlements.employeePreview(organizationId, evidence.mappingId(), evidence.latestRunId(),
+                        member.userId(), member.membershipId())
                 : null;
         boolean pendingApply = projectionAvailable
                 && (evidence.runRevisionChanged() || (preview != null && preview.stale()));

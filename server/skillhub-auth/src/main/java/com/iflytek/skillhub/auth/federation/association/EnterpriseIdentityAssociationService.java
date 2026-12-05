@@ -389,6 +389,13 @@ public class EnterpriseIdentityAssociationService {
         UserAccount account;
         if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null) {
             account = createAccount(assertion, membership);
+            if (membership.getSourceType() == MembershipSourceType.DIRECTORY
+                    && SubjectType.OIDC.equals(coordinate.subject().type())) {
+                // Directory writers lock the source before the membership. An exact subject claim
+                // authorizes this binding; a verified email or JIT account cannot redeem an approval.
+                events.publishEvent(new DirectoryMembershipBindingEvent(
+                        organizationId, membership.getId(), account.getId()));
+            }
             membership.activate(account.getId(), now);
             memberships.save(membership);
             accountCreated = true;

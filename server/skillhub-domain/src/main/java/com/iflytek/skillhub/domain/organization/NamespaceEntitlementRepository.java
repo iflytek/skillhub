@@ -57,6 +57,21 @@ public interface NamespaceEntitlementRepository {
 
     record UserGrant(Long namespaceId, NamespaceRole role) {}
 
+    record Approval(String membershipId, long membershipVersion, long connectionVersion) {}
+
+    record BoundApproval(String mappingId, String connectionId, String externalGroupId, Long namespaceId,
+                         NamespaceRole role, String runId, String approvedBy) {}
+
+    List<Approval> findApprovalsByMapping(String mappingId);
+
+    boolean approveMembership(Mapping mapping, String groupId, Approval approval, String runId, String actor);
+
+    void removeApproval(String mappingId, String membershipId);
+
+    void lockApprovalSource(String organizationId, String membershipId);
+
+    List<BoundApproval> findClaimableApprovals(String organizationId, String membershipId, String userId);
+
     List<Mapping> listMappings(String organizationId);
 
     Optional<Mapping> findMapping(String organizationId, String mappingId);
