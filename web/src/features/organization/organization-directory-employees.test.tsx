@@ -155,6 +155,18 @@ describe('directory employee workspace', () => {
     expect(readIdentity).toHaveBeenCalledTimes(1)
   })
 
+  it('shows an applied first-sign-in approval before the employee has an effective role', async () => {
+    readAccess.mockResolvedValueOnce({ ...access, namespaces: [{
+      namespaceSlug: 'team-a', namespaceDisplayName: 'Team A', canManageOwnership: false,
+      directory: [{ mappingId: 'mapping-a', groupDisplayName: 'Engineers', mappingStatus: 'ACTIVE', role: 'MEMBER',
+        currentGroupMember: true, firstLoginApprovalPending: true, latestRunStatus: 'APPLIED', canManage: false }],
+    }] })
+    await openWorkspace('org-a?section=employees&membershipId=member-a')
+    expect(await screen.findByText('Approved, awaiting first sign-in')).toBeTruthy()
+    expect(screen.getByText(en.organizationDirectoryEmployees.effectiveRole).nextElementSibling?.textContent).toBe('None')
+    expect(screen.queryByText('No grant applied')).toBeNull()
+  })
+
   it('uses the confirmed active connection revision and the employee’s membership ID', async () => {
     const active = { id: 'conn-a', displayName: 'Company SSO', adapterKey: 'oidc-standard', status: 'ACTIVE', activeRevisionId: 'revision-active' } as const
     listConnections.mockResolvedValue({ items: [active], page: 0, total: 1, size: 20 })

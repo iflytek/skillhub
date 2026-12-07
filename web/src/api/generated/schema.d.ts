@@ -11049,7 +11049,10 @@ export interface components {
         EntitlementChange: {
             /** @enum {string} */
             action?: "ADD" | "UPDATE" | "REMOVE";
-            userId?: string;
+            /** @description Platform account ID for an effective grant change */
+            userId?: string | null;
+            /** @description Organization membership ID for a first-login approval change */
+            membershipId?: string;
             displayName?: string;
             /** Format: int64 */
             namespaceId?: number;
@@ -14337,6 +14340,7 @@ export interface components {
             grantStatus?: "ACTIVE" | "REVOKED";
             /** @enum {string} */
             grantedRole?: "OWNER" | "ADMIN" | "MEMBER";
+            firstLoginApprovalPending?: boolean;
             currentGroupMember: boolean;
             latestRunId?: string;
             latestRunStatus?: string;

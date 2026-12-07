@@ -45,7 +45,8 @@ type NamespaceRole = 'OWNER' | 'ADMIN' | 'MEMBER'
 type MappingStatus = 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED'
 type ChangeView = {
   action: 'ADD' | 'UPDATE' | 'REMOVE'
-  userId: string
+  userId?: string
+  membershipId?: string
   displayName?: string
   namespaceId: number
   namespaceRole: NamespaceRole
@@ -149,7 +150,8 @@ function normalizeRun(run: Awaited<ReturnType<typeof organizationNamespaceEntitl
     namespaceRevision: run.namespaceRevision ?? 0,
     changes: (run.changes ?? []).map((change) => ({
       action: (change.action ?? 'ADD') as ChangeView['action'],
-      userId: change.userId ?? '',
+      userId: change.userId ?? undefined,
+      membershipId: change.membershipId ?? undefined,
       displayName: change.displayName,
       namespaceId: change.namespaceId ?? 0,
       namespaceRole: (change.namespaceRole ?? 'MEMBER') as NamespaceRole,
@@ -707,30 +709,7 @@ function PreviewDialog({ preview, scope, employeeMembershipId, evidence, canAppl
               : !stale ? <p>{t('organizationDirectoryEmployees.impactUnavailable')}</p> : null}
           </div>
         ) : null}
-        {run.changes.length > 0 ? (
-          <div className="max-h-80 overflow-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted text-left">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.action')}</th>
-                  <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.member')}</th>
-                  <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.role')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {run.changes.map((change) => (
-                  <tr key={`${change.action}-${change.userId}`} className="border-t">
-                    <td className="px-3 py-2">{t(`namespaceEntitlements.change.${change.action}`)}</td>
-                    <td className="max-w-64 truncate px-3 py-2">{change.displayName ?? change.userId}</td>
-                    <td className="px-3 py-2">
-                      {t(`namespaceEntitlements.roles.${change.namespaceRole}`)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+        {run.changes.length > 0 ? <EntitlementChanges changes={run.changes} /> : null}
         {stale ? <p role="alert" className="text-sm text-destructive">{t('organizationDirectoryEmployees.previewExpired')}</p> : null}
         {!stale && (apply.error || (!canApply && !pending)) ? (
           <p role="alert" className="break-words text-sm text-destructive">
@@ -755,6 +734,38 @@ function PreviewDialog({ preview, scope, employeeMembershipId, evidence, canAppl
   )
 }
 
+function EntitlementChanges({ changes }: { changes: ChangeView[] }) {
+  const { t } = useTranslation()
+  return (
+    <div className="max-h-80 overflow-auto rounded-lg border">
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 bg-muted text-left">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.action')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.member')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('namespaceEntitlements.role')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map((change) => (
+            <tr key={JSON.stringify([change.action, change.userId, change.membershipId])} className="border-t">
+              <td className="px-3 py-2">{t(change.membershipId && !change.userId && change.action === 'REMOVE'
+                ? 'namespaceEntitlements.cancelFirstLoginApproval' : `namespaceEntitlements.change.${change.action}`)}</td>
+              <td className="max-w-64 break-words px-3 py-2">
+                {change.displayName || change.userId || change.membershipId}
+                {change.membershipId && !change.userId && change.action !== 'REMOVE' ? (
+                  <span className="block text-xs text-muted-foreground">{t('namespaceEntitlements.pendingFirstLogin')}</span>
+                ) : null}
+              </td>
+              <td className="px-3 py-2">{t(`namespaceEntitlements.roles.${change.namespaceRole}`)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function HistoryDialog({ scope, mapping, selectedRunId, onClose, restoreFocus }: {
   scope: { viewerId: string; organizationId: string }
   mapping: MappingView
@@ -763,6 +774,7 @@ function HistoryDialog({ scope, mapping, selectedRunId, onClose, restoreFocus }:
   restoreFocus: (event: Event) => void
 }) {
   const { t, i18n } = useTranslation()
+  const [expandedRunId, setExpandedRunId] = useState(selectedRunId)
   const history = useQuery({
     queryKey: [...entitlementKey(scope.viewerId, scope.organizationId), 'runs', mapping.id],
     queryFn: async ({ signal }) => (await organizationNamespaceEntitlementApi.history(scope.organizationId, mapping.id, signal)).map(normalizeRun),
@@ -807,10 +819,16 @@ function HistoryDialog({ scope, mapping, selectedRunId, onClose, restoreFocus }:
                     {formatLocalDateTime(run.createdAt, i18n.language)}
                   </time>
                 </div>
-                <p className="mt-1 text-muted-foreground">
-                  {t('namespaceEntitlements.changeCount', { count: run.changes.length })}
-                  {run.errorCode ? ` · ${run.errorCode}` : ''}
-                </p>
+                {run.changes.length > 0 ? (
+                  <div className="mt-1">
+                    <Button type="button" variant="link" size="sm" aria-expanded={expandedRunId === run.id}
+                      onClick={() => setExpandedRunId(expandedRunId === run.id ? undefined : run.id)}>
+                      {t('namespaceEntitlements.changeCount', { count: run.changes.length })}
+                    </Button>
+                    {expandedRunId === run.id ? <EntitlementChanges changes={run.changes} /> : null}
+                  </div>
+                ) : <p className="mt-1 text-muted-foreground">{t('namespaceEntitlements.changeCount', { count: 0 })}</p>}
+                {run.errorCode ? <p className="mt-1 text-muted-foreground">{run.errorCode}</p> : null}
                 {run.appliedAt ? <p className="mt-1 text-muted-foreground">
                   {t('organizationOnboardingOverview.lastApplied')}{' · '}
                   <time dateTime={run.appliedAt}>{formatLocalDateTime(run.appliedAt, i18n.language)}</time>

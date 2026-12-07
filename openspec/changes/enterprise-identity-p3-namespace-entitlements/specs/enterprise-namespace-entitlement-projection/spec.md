@@ -49,6 +49,28 @@ The system SHALL persist a preview containing the mapping revision, source revis
 - **WHEN** a current mapping targets a group containing users without that source grant
 - **THEN** preview lists each user, Namespace, role, mapping, and source as an ADD without changing Namespace membership
 
+#### Scenario: Administrator prepares access before an employee's first sign-in
+
+- **WHEN** a direct SCIM group member has been provisioned but has no linked platform account
+- **THEN** the preview identifies the employee by organization membership and shows the target role. Applying the preview records approval for that member, mapping and role. The approval confers no access until the employee authenticates.
+
+- **WHEN** an administrator inspects the employee after apply and before the first sign-in
+- **THEN** employee access shows the approved role as awaiting first sign-in. The effective role still reflects only existing grants.
+
+- **WHEN** the employee completes the authorized OIDC first sign-in for that same membership and the approved directory and mapping relationships still hold
+- **THEN** the first session can use the approved Namespace role, including reading a published `NAMESPACE_ONLY` Skill as a MEMBER. A subsequent sign-in requires no further application and does not duplicate the grant.
+
+- **WHEN** SCIM updates the employee's display name or rotates the connection credential after approval while the same member and connection remain enabled
+- **THEN** the existing approval remains valid for the registered identity on first sign-in.
+
+#### Scenario: First sign-in has no applicable approval
+
+- **WHEN** the member was only previewed, was added after approval, or no longer belongs to the approved group or active mapping
+- **THEN** first sign-in confers no role from that mapping. Other independently authorized access follows its existing rules.
+
+- **WHEN** the employee leaves and rejoins the group, or the employee or directory connection is suspended and later reactivated before first sign-in
+- **THEN** the previous approval cannot grant access. An administrator must preview and apply a new approval.
+
 #### Scenario: Stale preview
 
 - **WHEN** the source, mapping, Namespace, or local grant state changes before apply

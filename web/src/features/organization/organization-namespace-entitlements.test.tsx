@@ -24,6 +24,8 @@ vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   organizationNamespaceEntitlementApi: api,
   organizationDirectoryEmployeeApi: { access: employeeAccess },
+  organizationDirectoryReconciliationApi: { list: async () => ({ enabled: false, sources: [] }) },
+  organizationDirectoryConnectionApi: { list: async () => [{ id: 'connection-a', status: 'ACTIVE' }] },
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-i18next', async () => ({
@@ -36,6 +38,7 @@ Element.prototype.hasPointerCapture = () => false
 Element.prototype.releasePointerCapture = vi.fn()
 
 import { OrganizationNamespaceEntitlements } from './organization-namespace-entitlements'
+import { OrganizationDirectoryWorkspace } from './organization-directory-workspace'
 
 const mapping = {
   id: 'mapping-a',
@@ -211,6 +214,54 @@ describe('OrganizationNamespaceEntitlements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'namespaceEntitlements.apply' }))
 
     await waitFor(() => expect(api.apply).toHaveBeenCalledWith('org-a', 'mapping-a', 'run-a'))
+  })
+
+  it('distinguishes pending memberships from linked users in preview and applied history', async () => {
+    const changes = [
+      ...preview.changes,
+      { ...preview.changes[0], userId: null, membershipId: 'member-b', displayName: 'Bob' },
+      { ...preview.changes[0], userId: null, membershipId: 'member-c', displayName: null },
+    ]
+    api.list.mockResolvedValue({ ...index, mappings: [{ ...mapping, connectionProtocol: 'SCIM' }],
+      connections: [{ ...index.connections[0], protocol: 'SCIM' }] })
+    api.preview.mockResolvedValue({ ...preview, changes })
+    api.history.mockResolvedValue([{ ...preview, status: 'APPLIED', changes: [
+      ...changes,
+      { ...preview.changes[0], action: 'REMOVE', userId: null, membershipId: 'member-d', displayName: 'Dana' },
+      { ...preview.changes[0], action: 'REMOVE', userId: 'user-e', displayName: 'Emil' },
+    ] }])
+    render(
+      <QueryClientProvider client={queryClient}>
+        <OrganizationDirectoryWorkspace viewerId="viewer-a" organizationId="org-a" canManage
+          canPreauthorize={false} canRotateSecret={false} view="sources" historyLink={null} backToSourcesLink={null} />
+      </QueryClientProvider>,
+    )
+
+    function expectBeneficiaries() {
+      const dialog = within(screen.getByRole('dialog'))
+      const pendingLabel = 'namespaceEntitlements.pendingFirstLogin'
+      expect(dialog.getByRole('row', { name: /Bob/ }).textContent).toContain(pendingLabel)
+      expect(dialog.getByRole('row', { name: /member-c/ }).textContent).toContain(pendingLabel)
+      expect(dialog.getByRole('row', { name: /Alice/ }).textContent).not.toContain(pendingLabel)
+    }
+
+    fireEvent.click(await screen.findByRole('button', { name: 'namespaceEntitlements.preview' }))
+    const previewDialog = within(await screen.findByRole('dialog'))
+    expectBeneficiaries()
+    expect(api.apply).not.toHaveBeenCalled()
+    fireEvent.click(previewDialog.getByRole('button', { name: 'namespaceEntitlements.apply' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.apply).toHaveBeenCalledExactlyOnceWith('org-a', 'mapping-a', 'run-a')
+
+    fireEvent.click(screen.getByRole('button', { name: 'namespaceEntitlements.history' }))
+    const historyDialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(await historyDialog.findByRole('button', { name: 'namespaceEntitlements.changeCount' }))
+    expectBeneficiaries()
+    const cancellation = within(historyDialog.getByRole('row', { name: /Dana/ }))
+    expect(cancellation.getByText('namespaceEntitlements.cancelFirstLoginApproval')).toBeTruthy()
+    expect(cancellation.queryByText('namespaceEntitlements.pendingFirstLogin')).toBeNull()
+    expect(within(historyDialog.getByRole('row', { name: /Emil/ })).getByText('namespaceEntitlements.change.REMOVE')).toBeTruthy()
+    expect(historyDialog.queryByRole('button', { name: 'namespaceEntitlements.apply' })).toBeNull()
   })
 
   it('shows the employee-specific impact of the exact run while confirming the full mapping', async () => {

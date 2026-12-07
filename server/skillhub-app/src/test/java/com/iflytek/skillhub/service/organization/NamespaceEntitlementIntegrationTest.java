@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.federation.association.DirectoryMembershipBindingEvent;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
@@ -64,6 +65,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.data.domain.Page;
@@ -109,6 +111,7 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
+    @Autowired ApplicationEventPublisher events;
     @Autowired NamespaceAccessService namespaceAccess;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
@@ -1034,12 +1037,143 @@ class NamespaceEntitlementIntegrationTest {
                 .andExpect(jsonPath("$.data.namespaces[0].manualRole").value("MEMBER"));
     }
 
+    @Test
+    void mixedPreviewKeepsAccountAndMembershipTargetsDistinctAndChecksTheirFreshness() throws Exception {
+        Fixture fixture = fixture(true);
+        String member = provisionGroupMember(fixture, "Casey");
+        String mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture))).path("id").asText();
+        String path = fixture.base() + "/" + mapping;
+        JsonNode preview = data(submit(path + "/preview", fixture.owner(), null));
+        JsonNode changes = preview.path("changes");
+        assertThat(changes).hasSize(3);
+        assertThat(changes.get(0).has("membershipId")).isFalse();
+        assertThat(changes.get(0).path("userId").asText()).isEqualTo(fixture.alice());
+        assertThat(changes.get(2).path("membershipId").asText()).isEqualTo(member);
+        assertThat(changes.get(2).path("userId").isNull()).isTrue();
+        assertThat(changes.get(2).path("displayName").asText()).isEqualTo("Casey");
+        mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("ADD"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").doesNotExist());
+
+        transaction.executeWithoutResult(ignored -> {
+            var membership = entities.find(OrganizationMembership.class, member);
+            membership.applyDirectoryActive(false, Instant.now());
+            membership.applyDirectoryActive(true, Instant.now());
+        });
+        submit(path + "/runs/" + preview.path("id").asText() + "/apply", fixture.owner(), null)
+                .andExpect(status().isConflict());
+        assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isZero();
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+
+        JsonNode applied = applyNextPreview(path, fixture.owner());
+        assertThat(applied.path("changes")).isEqualTo(changes);
+        assertThat(count("organization_namespace_entitlement_grant", fixture.organization())).isEqualTo(2);
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isOne();
+        assertThat(data(submit(path + "/preview", fixture.owner(), null)).path("status").asText()).isEqualTo("NO_CHANGES");
+        String other = provisionGroupMember(fixture, "Another employee");
+        JsonNode next = data(submit(path + "/preview", fixture.owner(), null));
+        assertThat(next.path("changes")).hasSize(1);
+        assertThat(next.path("changes").get(0).path("membershipId").asText()).isEqualTo(other);
+        mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").value(true))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantedRole").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist());
+    }
+
+    @Test
+    void policyChangesCancelApprovalsAndReplayCannotRestoreThem() throws Exception {
+        Fixture fixture = fixture(true);
+        String member = provisionGroupMember(fixture, "Casey");
+        String mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture))).path("id").asText();
+        String path = fixture.base() + "/" + mapping;
+        JsonNode applied = applyNextPreview(path, fixture.owner());
+        data(submit(path + "/suspend", fixture.owner(), null));
+        data(submit(path + "/resume", fixture.owner(), null));
+        data(submit(path + "/runs/" + applied.path("id").asText() + "/apply", fixture.owner(), null));
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+        mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").doesNotExist());
+        JsonNode fresh = applyNextPreview(path, fixture.owner());
+        assertThat(fresh.path("changes")).hasSize(1);
+        assertThat(fresh.path("changes").get(0).path("membershipId").asText()).isEqualTo(member);
+
+        data(mvc.perform(put(path).with(authentication(auth(fixture.owner()))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(createBody(fixture, fixture.namespaceId(), "ADMIN"))));
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+        applyNextPreview(path, fixture.owner());
+        Long otherNamespace = secondNamespace(fixture.owner());
+        JsonNode moved = data(mvc.perform(put(path).with(authentication(auth(fixture.owner()))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(createBody(fixture, otherNamespace, "MEMBER"))));
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+        String movedPath = fixture.base() + "/" + moved.path("id").asText();
+        applyNextPreview(movedPath, fixture.owner());
+        data(mvc.perform(delete(movedPath).with(authentication(auth(fixture.owner()))).with(csrf())));
+        assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+        JsonNode history = data(mvc.perform(get(movedPath + "/runs").with(authentication(auth(fixture.owner())))));
+        JsonNode removal = history.get(0).path("changes").get(2);
+        assertThat(removal.path("membershipId").asText()).isEqualTo(member);
+        assertThat(removal.path("action").asText()).isEqualTo("REMOVE");
+    }
+
+    @Test
+    void bindingRechecksEachTeamAndPreservesApprovalAcrossUnrelatedGroupChanges() throws Exception {
+        Fixture fixture = fixture(true);
+        String member = provisionGroupMember(fixture, "Casey");
+        Long archived = secondNamespace(fixture.owner());
+        for (Long target : List.of(fixture.namespaceId(), archived)) {
+            JsonNode mapping = data(submit(fixture.base(), fixture.owner(), createBody(fixture, target, "MEMBER")));
+            applyNextPreview(fixture.base() + "/" + mapping.path("id").asText(), fixture.owner());
+        }
+        groups.changeMembers(new Scope(fixture.organization(), fixture.connection()), fixture.group(),
+                Set.of(), Set.of(fixture.bobMembership()));
+        groups.update(new Scope(fixture.organization(), fixture.connection()), fixture.group(), "Renamed", false);
+        jdbc.update("UPDATE namespace SET status = 'ARCHIVED' WHERE id = ?", archived);
+        String account = UUID.randomUUID().toString();
+        transaction.executeWithoutResult(ignored -> {
+            entities.persist(new UserAccount(account, "Casey", null, ""));
+            events.publishEvent(new DirectoryMembershipBindingEvent(fixture.organization(), member, account));
+            entities.find(OrganizationMembership.class, member).activate(account, Instant.now());
+        });
+        assertThat(jdbc.queryForList("""
+                SELECT namespace_id FROM organization_namespace_entitlement_grant WHERE user_id = ? AND status = 'ACTIVE'
+                """, Long.class, account)).containsExactly(fixture.namespaceId());
+        JsonNode evidence = data(mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner())))));
+        assertThat(evidence.path("namespaces")).anySatisfy(namespace -> {
+            assertThat(namespace.path("namespaceSlug").asText()).isEqualTo(fixture.namespaceSlug());
+            assertThat(namespace.at("/directory/0/grantStatus").asText()).isEqualTo("ACTIVE");
+            assertThat(namespace.at("/directory/0").hasNonNull("firstLoginApprovalPending")).isFalse();
+            assertThat(namespace.path("effectiveRole").asText()).isEqualTo("MEMBER");
+        });
+    }
+
+    private String provisionGroupMember(Fixture fixture, String name) {
+        return transaction.execute(ignored -> {
+            var member = OrganizationMembership.directoryProvisioned(fixture.organization(),
+                    fixture.connection() + ":" + UUID.randomUUID(), name, name, null, null, null, Instant.now());
+            entities.persist(member);
+            entities.flush();
+            groups.changeMembers(new Scope(fixture.organization(), fixture.connection()), fixture.group(),
+                    Set.of(member.getId()), Set.of());
+            return member.getId();
+        });
+    }
+
     private ResultActions employeeAccess(Fixture fixture, String actor) throws Exception {
         return mvc.perform(get(fixture.employeeAccessPath(fixture.bobMembership()))
                 .with(authentication(auth(actor))));
     }
 
     private Fixture fixture() {
+        return fixture(false);
+    }
+
+    private Fixture fixture(boolean scim) {
         return transaction.execute(ignored -> {
             String suffix = UUID.randomUUID().toString();
             String owner = "owner-" + suffix;
@@ -1078,7 +1212,9 @@ class NamespaceEntitlementIntegrationTest {
             entities.persist(new NamespaceMember(namespace.getId(), owner, NamespaceRole.OWNER));
             entities.persist(new NamespaceMember(namespace.getId(), identityAdmin, NamespaceRole.ADMIN));
             entities.persist(new NamespaceMember(namespace.getId(), alice, NamespaceRole.MEMBER));
-            DirectoryConnection connection = DirectoryConnection.createFeishu(organization.getId(), owner, now);
+            DirectoryConnection connection = scim
+                    ? DirectoryConnection.create(organization.getId(), owner, "0".repeat(64), "test", now)
+                    : DirectoryConnection.createFeishu(organization.getId(), owner, now);
             connection.activate(now);
             entities.persist(connection);
             entities.flush();
@@ -1092,7 +1228,9 @@ class NamespaceEntitlementIntegrationTest {
             entities.persist(bobDirectory);
             entities.flush();
             Scope scope = new Scope(organization.getId(), connection.getId());
-            reconciliationSources.insert(scope, "cli_fixture", "fixture-group");
+            if (!scim) {
+                reconciliationSources.insert(scope, "cli_fixture", "fixture-group");
+            }
             DirectoryGroup group = groups.insert(scope, UUID.randomUUID().toString(), "fixture-group", "Fixture");
             groups.changeMembers(scope, group.id(), Set.of(aliceDirectory.getId(), bobDirectory.getId()), Set.of());
             return new Fixture(

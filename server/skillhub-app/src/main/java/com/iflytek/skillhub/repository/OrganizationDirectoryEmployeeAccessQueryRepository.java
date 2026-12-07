@@ -25,6 +25,7 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                                     boolean groupExists, boolean currentGroupMember,
                                     NamespaceEntitlementMappingStatus mappingStatus, NamespaceRole role,
                                     NamespaceEntitlementGrantStatus grantStatus, NamespaceRole grantedRole,
+                                    boolean firstLoginApprovalPending,
                                     String latestRunId, String latestRunStatus, boolean runRevisionChanged,
                                     Instant lastAppliedAt) {}
 
@@ -67,7 +68,25 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                            m.status AS mapping_status, m.namespace_role AS mapped_role, m.revision,
                            g.display_name AS group_display_name, g.id IS NOT NULL AS group_exists,
                            gm.membership_id IS NOT NULL AS current_group_member,
-                           grant_row.status AS grant_status, grant_row.namespace_role AS granted_role
+                           grant_row.status AS grant_status, grant_row.namespace_role AS granted_role,
+                           EXISTS (
+                               SELECT 1 FROM organization_namespace_entitlement_approval a
+                               JOIN organization org ON org.id = a.organization_id AND org.status = 'ACTIVE'
+                               JOIN organization_membership employee ON employee.organization_id = a.organization_id
+                                    AND employee.id = a.membership_id AND employee.status = 'PROVISIONED'
+                                    AND employee.user_id IS NULL AND employee.source_type = 'DIRECTORY'
+                                    AND starts_with(employee.source_id, a.directory_connection_id || ':')
+                                    AND employee.authority_version = a.membership_authority_version
+                               JOIN directory_connection c ON c.organization_id = a.organization_id
+                                    AND c.id = a.directory_connection_id AND c.protocol = 'SCIM_2_0'
+                                    AND c.status = 'ACTIVE' AND c.authority_version = a.connection_authority_version
+                               JOIN organization_namespace_entitlement_run r ON r.organization_id = a.organization_id
+                                    AND r.id = a.run_id AND r.mapping_id = a.mapping_id AND r.status = 'APPLIED'
+                                    AND r.mapping_revision = a.mapping_revision
+                               WHERE a.organization_id = :organizationId AND a.mapping_id = m.id
+                                 AND a.group_id = gm.group_id AND a.membership_id = gm.membership_id
+                                 AND a.mapping_revision = m.revision AND a.namespace_role = m.namespace_role
+                           ) AS first_login_approval_pending
                       FROM scoped_mappings m
                       LEFT JOIN directory_group g ON g.organization_id = :organizationId
                            AND g.directory_connection_id = m.directory_connection_id
@@ -132,6 +151,7 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                 enumValue(row, "mapped_role", NamespaceRole.class),
                 enumValue(row, "grant_status", NamespaceEntitlementGrantStatus.class),
                 enumValue(row, "granted_role", NamespaceRole.class),
+                row.getBoolean("first_login_approval_pending"),
                 row.getString("latest_run_id"), row.getString("latest_run_status"), row.getBoolean("run_revision_changed"),
                 appliedAt == null ? null : appliedAt.toInstant());
     }

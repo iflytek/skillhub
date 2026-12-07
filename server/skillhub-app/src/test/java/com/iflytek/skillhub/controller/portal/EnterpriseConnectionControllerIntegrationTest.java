@@ -2,6 +2,7 @@ package com.iflytek.skillhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -9,11 +10,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,35 +34,54 @@ import com.iflytek.skillhub.auth.federation.association.ExternalIdentity;
 import com.iflytek.skillhub.auth.federation.association.PreProvisionedLoginSubject;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.config.IdentityCoreProperties;
+import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
+import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
+import com.iflytek.skillhub.auth.federation.core.VerifiedEmail;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceMember;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
+import com.iflytek.skillhub.domain.organization.OrganizationDomain;
+import com.iflytek.skillhub.domain.organization.OrganizationDomainVerificationMethod;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationRoleBinding;
+import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillFile;
+import com.iflytek.skillhub.domain.skill.SkillVersion;
+import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
+import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.service.DirectoryScimAppService;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.OidcPreauthorizationService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -66,6 +89,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +104,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -97,8 +122,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "skillhub.bootstrap.admin.enabled=false",
         "skillhub.enterprise.oidc.enabled=true",
         "skillhub.enterprise.oidc-login-enabled=true",
+        "skillhub.enterprise.oidc-callback-base-uri=https://registry.example.test",
         "skillhub.identity.core.mode=ACTIVE",
         "skillhub.identity.directory.enabled=true",
+        "skillhub.identity.directory.groups-enabled=true",
         "skillhub.enterprise.secret-envelope.active-key-id=fixture"
 })
 @AutoConfigureMockMvc
@@ -143,6 +170,8 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired DirectoryScimAppService scim;
     @Autowired EnterpriseIdentityAssociationService associations;
     @Autowired OidcPreauthorizationService preauthorizations;
+    @Autowired DirectoryGroupRepository groups;
+    @MockBean EnterpriseLoginConfirmationStore confirmations;
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
     @MockBean OidcConnectionProbe probe;
@@ -359,6 +388,190 @@ class EnterpriseConnectionControllerIntegrationTest {
         var page = data(mvc.perform(get(preauthorizationPath(tenant) + "/candidates").with(authentication(auth(tenant.identity())))));
         assertThat(page.path("total").asInt()).isOne();
         assertThat(page.path("items").get(0).path("membershipId").asText()).isEqualTo(second);
+    }
+
+    @Test
+    void firstConfirmedSessionReadsNamespaceOnlyFileAfterPreLoginApply() throws Exception {
+        var login = provisionedGroupLogin();
+        String file = publishTeamFile(login);
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        assertThat(grants(login)).isZero();
+        assertThat(jdbc.queryForMap("SELECT status, user_id FROM organization_membership WHERE id = ?", login.member()))
+                .containsEntry("status", "PROVISIONED").containsEntry("user_id", null);
+
+        // An independently preauthorized employee with the same display name cannot consume this approval.
+        String unrelated = directoryMember(login.tenant(), "employee", true);
+        data(submit(login.tenant().identity(), preauthorizationPath(login.tenant()),
+                registration(unrelated, login.oidc(), "another-subject")));
+        var other = associations.associate(assertion(login.tenant(), login.oidc().id(), "another-subject"));
+        mvc.perform(get(file).param("path", "SKILL.md").with(authentication(auth(other.userId()))))
+                .andExpect(status().isForbidden());
+        assertThat(grants(login)).isZero();
+
+        String directoryPath = "/api/v1/organizations/" + login.tenant().id() + "/directory-connections/"
+                + login.scope().connectionId();
+        String token = data(submit(login.tenant().secrets(), directoryPath + "/rotate-secret", null))
+                .get("bootstrapToken").asText();
+        mvc.perform(patch(directoryPath + "/scim/v2/Users/" + login.member()).header("Authorization", "Bearer " + token)
+                        .contentType("application/scim+json").content("""
+                                {"Operations":[{"op":"replace","path":"displayName","value":"Renamed employee"}]}
+                                """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Renamed employee"));
+        assertThat(data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null))
+                .get("status").asText()).isEqualTo("NO_CHANGES");
+        assertThat(grants(login)).isZero();
+
+        var session = confirm(login);
+        mvc.perform(get(file).session(session).param("path", "SKILL.md"))
+                .andExpect(status().isOk()).andExpect(content().string("Team instructions"));
+        mvc.perform(get("/api/v1/me/namespaces").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == '%s')].currentUserRole", login.team().getSlug())
+                        .value(contains("MEMBER")));
+        var employee = (PlatformPrincipal) session.getAttribute("platformPrincipal");
+        assertThat(jdbc.queryForMap("""
+                SELECT user_id, namespace_id, namespace_role, status FROM organization_namespace_entitlement_grant
+                WHERE mapping_id = ?
+                """, login.mapping())).containsEntry("user_id", employee.userId())
+                .containsEntry("namespace_id", login.team().getId()).containsEntry("namespace_role", "MEMBER")
+                .containsEntry("status", "ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_member WHERE namespace_id = ? AND user_id = ?",
+                Long.class, login.team().getId(), employee.userId())).isZero();
+        assertThat(associations.associate(login.assertion()).userId()).isEqualTo(employee.userId());
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        assertThat(grants(login)).isOne();
+        assertThat(jdbc.queryForList("""
+                SELECT detail_json::jsonb ->> 'runId' FROM audit_log WHERE organization_id = ? AND actor_user_id = ?
+                AND target_ref = ? AND action = 'NAMESPACE_ENTITLEMENT_MATERIALIZED'
+                """, String.class, login.tenant().id(), employee.userId(), login.member())).containsExactly(login.run());
+    }
+
+    @Test
+    void bindingAfterPreviewStillDeniesFirstFileReadAndInvalidatesUnappliedRun() throws Exception {
+        var login = provisionedGroupLogin();
+        String file = publishTeamFile(login);
+        var session = confirm(login);
+        mvc.perform(get(file).session(session).param("path", "SKILL.md")).andExpect(status().isForbidden());
+        submit(login.tenant().identity(), login.applyPath(), null).andExpect(status().isConflict());
+        assertThat(grants(login)).isZero();
+    }
+
+    @Test
+    void leavingAndRejoiningGroupBeforeBindingRequiresFreshApproval() throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        groups.changeMembers(login.scope(), login.group(), Set.of(), Set.of(login.member()));
+        groups.changeMembers(login.scope(), login.group(), Set.of(login.member()), Set.of());
+        var session = confirm(login);
+        mvc.perform(get("/api/v1/me/namespaces").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == '%s')]", login.team().getSlug()).isEmpty());
+        assertThat(grants(login)).isZero();
+        var preview = data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null));
+        assertThat(preview.at("/changes/0/action").asText()).isEqualTo("ADD");
+        assertThat(preview.at("/changes/0/userId").asText()).isEqualTo(
+                jdbc.queryForObject("SELECT user_id FROM organization_membership WHERE id = ?", String.class, login.member()));
+    }
+
+    @Test
+    void renamingAReactivatedEmployeeCannotRestoreAnInvalidatedApproval() throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        scim.replace(login.tenant().id(), login.scope().connectionId(), login.member(), directoryProfile(false));
+        scim.replace(login.tenant().id(), login.scope().connectionId(), login.member(), directoryProfile(true));
+        scim.patch(login.tenant().id(), login.scope().connectionId(), login.member(), mapper.readTree("""
+                {"Operations":[{"op":"replace","path":"displayName","value":"Returned employee"}]}
+                """));
+        var preview = data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null));
+        assertThat(preview.at("/changes/0/membershipId").asText()).isEqualTo(login.member());
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        var session = confirm(login);
+        mvc.perform(get("/api/v1/me/namespaces").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == '%s')]", login.team().getSlug()).isEmpty());
+        assertThat(grants(login)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void concurrentDirectorySuspensionInvalidatesApprovalBeforeBinding(boolean resume) throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var confirmation = transaction.execute(tx -> {
+                int writer = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                jdbc.queryForObject("SELECT id FROM directory_connection WHERE id = ? FOR UPDATE", String.class,
+                        login.scope().connectionId());
+                var reader = new CompletableFuture<Integer>();
+                var result = executor.submit(() -> associations.associateWithAuthorityCheck(login.assertion(),
+                        IdentityCorrelationPolicySettings.disabled(), () -> {
+                            organizations.findByIdForUpdate(login.tenant().id()).orElseThrow();
+                            connections.findByOrganizationIdAndIdForRead(login.tenant().id(), login.oidc().id()).orElseThrow();
+                            reader.complete(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                        }));
+                await().atMost(Duration.ofSeconds(10)).until(() -> reader.isDone() && Boolean.TRUE.equals(
+                        jdbc.queryForObject("SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, writer, reader.join())));
+                // A SCIM writer must still be able to lock the employee after taking the source lock.
+                jdbc.queryForObject("SELECT id FROM organization_membership WHERE id = ? FOR UPDATE NOWAIT",
+                        String.class, login.member());
+                var source = entities.find(DirectoryConnection.class, login.scope().connectionId());
+                source.suspend(Instant.now());
+                if (resume) {
+                    source.activate(Instant.now());
+                }
+                return result;
+            });
+            assertThat(confirmation.get(10, TimeUnit.SECONDS).accountCreated()).isTrue();
+        }
+        assertThat(grants(login)).isZero();
+    }
+
+    @Test
+    void verifiedEmailAndJitFallbacksCannotRedeemAnExactSubjectsApproval() throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        String domainName = login.tenant().id() + ".example.test";
+        transaction.executeWithoutResult(tx -> {
+            Instant now = Instant.now();
+            var domain = OrganizationDomain.claim(login.tenant().id(), domainName,
+                    OrganizationDomainVerificationMethod.DNS_TXT, "0".repeat(64), now);
+            domain.verify(now);
+            entities.persist(domain);
+        });
+        for (String localPart : List.of("newcomer", "employee")) {
+            var lookalike = new IdentityAssertion(Optional.of(login.tenant().id()), login.oidc().id(),
+                    login.assertion().issuer(), new SubjectRef(SubjectType.OIDC, "different-subject-" + localPart),
+                    Optional.of(new VerifiedEmail(localPart + "@" + domainName)), Optional.of("employee"),
+                    Optional.of("Employee employee"), Optional.empty(), Set.of(new Assurance("email_verified")),
+                    Instant.now(), Map.of());
+            var result = associations.associate(lookalike, IdentityCorrelationPolicySettings.verifiedEmailWithJit());
+            if (localPart.equals("employee")) {
+                assertThat(result.stage()).isEqualTo(IdentityCorrelationStage.VERIFIED_EMAIL);
+                assertThat(result.membershipId()).isEqualTo(login.member());
+            } else {
+                assertThat(result.stage()).isEqualTo(IdentityCorrelationStage.JIT_PROVISIONING);
+                assertThat(result.membershipId()).isNotEqualTo(login.member());
+            }
+            assertThat(grants(login)).isZero();
+        }
+        assertThatThrownBy(() -> associations.associate(login.assertion()))
+                .isInstanceOf(EnterpriseIdentityAssociationException.class);
+        assertThat(grants(login)).isZero();
+    }
+
+    @Test
+    void failedMaterializationRollsBackLoginAndPreservesApprovalForRetry() throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        doThrow(new IllegalStateException("audit unavailable")).doCallRealMethod().when(audit)
+                .recordOrganizationAdministration(anyString(), eq("NAMESPACE_ENTITLEMENT_MATERIALIZED"),
+                        eq(login.tenant().id()), eq(login.member()), any(), anyString());
+        assertThatThrownBy(() -> associations.associate(login.assertion()))
+                .isInstanceOf(IllegalStateException.class).hasMessage("audit unavailable");
+        assertThat(jdbc.queryForMap("SELECT status, user_id FROM organization_membership WHERE id = ?", login.member()))
+                .containsEntry("status", "PROVISIONED").containsEntry("user_id", null);
+        assertThat(jdbc.queryForObject("SELECT status FROM preprovisioned_login_subject WHERE membership_id = ?",
+                String.class, login.member())).isEqualTo("ACTIVE");
+        assertThat(grants(login)).isZero();
+        assertThat(associations.associate(login.assertion()).accountCreated()).isTrue();
+        assertThat(grants(login)).isOne();
     }
 
     @Test
@@ -579,6 +792,86 @@ class EnterpriseConnectionControllerIntegrationTest {
                 .isEqualTo("ACTIVE");
     }
 
+    private record ProvisionedGroupLogin(Tenant tenant, SelectedConnection oidc, IdentityAssertion assertion,
+                                         String member, Scope scope, String group, Namespace team, String mapping, String run) {
+        String mappingPath() { return "/api/v1/organizations/" + tenant.id() + "/namespace-entitlements/" + mapping; }
+        String applyPath() { return mappingPath() + "/runs/" + run + "/apply"; }
+    }
+
+    private ProvisionedGroupLogin provisionedGroupLogin() throws Exception {
+        Tenant tenant = tenant();
+        enablePreauthorization(tenant);
+        String member = directoryMember(tenant, "employee", true, tenant.id() + ".example.test");
+        var oidc = activeConnectionWithNewerDraft(tenant);
+        String subject = "employee-subject";
+        data(submit(tenant.identity(), preauthorizationPath(tenant), registration(member, oidc, subject)));
+        var scope = new Scope(tenant.id(), directoryId(member));
+        var group = groups.insert(scope, UUID.randomUUID().toString(), "engineering", "Engineering");
+        groups.changeMembers(scope, group.id(), Set.of(member), Set.of());
+        var team = transaction.execute(tx -> {
+            var namespace = new Namespace("team-" + UUID.randomUUID(), "Engineering", tenant.identity());
+            entities.persist(namespace);
+            entities.flush();
+            entities.persist(new NamespaceMember(namespace.getId(), tenant.identity(), NamespaceRole.OWNER));
+            return namespace;
+        });
+        String base = "/api/v1/organizations/" + tenant.id() + "/namespace-entitlements";
+        String mapping = data(submit(tenant.identity(), base, mapper.createObjectNode()
+                .put("connectionId", scope.connectionId()).put("externalGroupId", group.externalId())
+                .put("namespaceId", team.getId()).put("namespaceRole", "MEMBER").toString())).get("id").asText();
+        var preview = data(submit(tenant.identity(), base + "/" + mapping + "/preview", null));
+        assertThat(preview.get("status").asText()).isEqualTo("PREVIEWED");
+        assertThat(preview.get("changes")).hasSize(1);
+        assertThat(preview.at("/changes/0/action").asText()).isEqualTo("ADD");
+        assertThat(preview.at("/changes/0/membershipId").asText()).isEqualTo(member);
+        assertThat(preview.at("/changes/0").hasNonNull("userId")).isFalse();
+        return new ProvisionedGroupLogin(tenant, oidc, assertion(tenant, oidc.id(), subject), member, scope, group.id(),
+                team, mapping, preview.get("id").asText());
+    }
+
+    private MockHttpSession confirm(ProvisionedGroupLogin login) throws Exception {
+        String attempt = "a" + "T".repeat(43);
+        String binding = "B".repeat(43);
+        String handle = connections.findById(login.oidc().id()).orElseThrow().getPublicHandle();
+        var pending = new EnterpriseLoginConfirmationStore.PendingLogin(handle, login.oidc().activeRevisionId(), "/",
+                login.assertion(), "Employee", null);
+        when(confirmations.read(attempt, binding)).thenReturn(pending);
+        when(confirmations.consume(attempt, binding)).thenReturn(pending);
+        var request = mvc.perform(post("/api/v1/auth/enterprise/confirmation/{attempt}/continue", attempt).secure(true)
+                        .cookie(new Cookie("__Secure-SKILLHUB_ENT_CONFIRMATION", binding)).with(csrf()))
+                .andExpect(status().isOk()).andReturn().getRequest();
+        var session = (MockHttpSession) request.getSession(false);
+        assertThat(session.getAttribute("enterprise.membershipId")).isEqualTo(login.member());
+        return session;
+    }
+
+    private String publishTeamFile(ProvisionedGroupLogin login) {
+        byte[] contents = "Team instructions".getBytes(StandardCharsets.UTF_8);
+        String key = "fixture/" + login.team().getSlug() + "/SKILL.md";
+        transaction.executeWithoutResult(tx -> {
+            var skill = new Skill(login.team().getId(), "team-manual", login.tenant().identity(), SkillVisibility.NAMESPACE_ONLY);
+            entities.persist(skill);
+            entities.flush();
+            var version = new SkillVersion(skill.getId(), "1.0.0", login.tenant().identity());
+            version.setStatus(SkillVersionStatus.PUBLISHED);
+            version.setPublishedAt(Instant.now());
+            version.setDownloadReady(true);
+            entities.persist(version);
+            entities.flush();
+            skill.setLatestVersionId(version.getId());
+            entities.persist(new SkillFile(version.getId(), "SKILL.md", (long) contents.length,
+                    "text/markdown", org.apache.commons.codec.digest.DigestUtils.sha256Hex(contents), key));
+        });
+        when(storage.exists(key)).thenReturn(true);
+        when(storage.getObject(key)).thenAnswer(ignored -> new ByteArrayInputStream(contents));
+        return "/api/v1/skills/" + login.team().getSlug() + "/team-manual/versions/1.0.0/file";
+    }
+
+    private long grants(ProvisionedGroupLogin login) {
+        return jdbc.queryForObject("SELECT count(*) FROM organization_namespace_entitlement_grant WHERE mapping_id = ?",
+                Long.class, login.mapping());
+    }
+
     private String directoryId(String membershipId) {
         return jdbc.queryForObject("SELECT split_part(source_id, ':', 1) FROM organization_membership WHERE id = ?",
                 String.class, membershipId);
@@ -596,6 +889,10 @@ class EnterpriseConnectionControllerIntegrationTest {
     }
 
     private String directoryMember(Tenant tenant, String name, boolean scim) {
+        return directoryMember(tenant, name, scim, "example.com");
+    }
+
+    private String directoryMember(Tenant tenant, String name, boolean scim, String emailDomain) {
         return transaction.execute(tx -> {
             Instant now = Instant.now();
             var source = scim ? DirectoryConnection.create(tenant.id(), tenant.owner(), "0".repeat(64), "fixture", now)
@@ -603,7 +900,7 @@ class EnterpriseConnectionControllerIntegrationTest {
             source.activate(now);
             entities.persist(source);
             var member = OrganizationMembership.directoryProvisioned(tenant.id(), source.getId() + ":" + name, name,
-                    "Employee " + name, name + "@example.com", null, null, now);
+                    "Employee " + name, name + "@" + emailDomain, null, null, now);
             entities.persist(member);
             return member.getId();
         });

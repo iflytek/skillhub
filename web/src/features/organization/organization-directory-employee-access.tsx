@@ -87,7 +87,7 @@ function NamespaceProvenance({ item, slug, organizationId, membershipId, canView
         <ul className="divide-y divide-border rounded-md border border-border">
           {item.directory.map((mapping) => {
             const grant = mapping.grantStatus ? t(`${labels}.grants.${mapping.grantStatus}`, { defaultValue: t(`${labels}.unknown`) })
-              : t(`${labels}.noGrant`)
+              : t(`${labels}.${mapping.firstLoginApprovalPending ? 'approvedPendingFirstLogin' : 'noGrant'}`)
             const group = mapping.groupDisplayName || t(`${labels}.unnamedGroup`)
             const status = t(`namespaceEntitlements.mappingStatus.${mapping.mappingStatus}`, { defaultValue: t(`${labels}.unknown`) })
             return (
@@ -114,7 +114,7 @@ function NamespaceProvenance({ item, slug, organizationId, membershipId, canView
                 <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2">
                   <dt className="text-muted-foreground">{t(`${labels}.currentMembership`)}</dt>
                   <dd>{t(`${labels}.${mapping.currentGroupMember === true ? 'inGroup' : mapping.currentGroupMember === false ? 'outOfGroup' : 'unknown'}`)}</dd>
-                  <dt className="text-muted-foreground">{t(`${labels}.appliedGrant`)}</dt>
+                  <dt className="text-muted-foreground">{t(`${labels}.directoryGrantStatus`)}</dt>
                   <dd className="break-words">{mapping.grantedRole ? `${grant} · ${role(mapping.grantedRole)}` : grant}</dd>
                   {mapping.latestRunStatus ? <>
                     <dt className="text-muted-foreground">{t(`${labels}.latestRun`)}</dt>

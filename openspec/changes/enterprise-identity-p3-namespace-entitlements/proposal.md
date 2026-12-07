@@ -6,13 +6,13 @@ P2 now records verified directory users, groups, and direct membership edges. Th
 
 ## Scope
 
-This change adds Organization-managed Group-to-Namespace role mappings, preview and apply runs, source-owned grants, recoverable revocation, and audit history. It consumes the P2 directory facts and does not change login, account linking, or directory synchronization semantics.
+This change adds Organization-managed Group-to-Namespace role mappings, preview and apply runs, source-owned grants, recoverable revocation, and audit history. An administrator can approve a provisioned SCIM group member before the member has a platform account. When the employee confirms the registered OIDC identity on first sign-in, SkillHub activates any still-valid approvals for that membership.
 
 ## Casdoor reference
 
 Casdoor's `SyncerProvider` is used as a boundary reference. A provider converts a vendor source into normalized users, groups, and memberships. SkillHub keeps those facts behind `DirectoryConnection` and does not let a provider decide platform authorization. Casdoor's `ThirdPartyLink` is a separate account-association relation. SkillHub preserves the same separation by keeping identity linking outside entitlement projection.
 
-Casdoor's Lark implementation also demonstrates capability-specific provider methods. P3 therefore requires explicit source capabilities and uses only the verified Feishu ordinary-group source. A provider that can read users but cannot read groups cannot silently participate in Namespace projection.
+Casdoor's Lark implementation also demonstrates capability-specific provider methods. P3 uses direct memberships from SCIM Groups and from the verified Feishu ordinary-group source. A provider must expose groups and their direct members to participate in Namespace projection.
 
 ## Product result
 

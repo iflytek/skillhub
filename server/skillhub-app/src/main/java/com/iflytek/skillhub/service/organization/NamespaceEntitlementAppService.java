@@ -6,6 +6,7 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.federation.association.DirectoryMembershipBindingEvent;
 import com.iflytek.skillhub.auth.rbac.RbacService;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
@@ -26,8 +27,11 @@ import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Filter;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
 import com.iflytek.skillhub.domain.organization.DirectoryReconciliationRepository;
+import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementMappingStatus;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository;
+import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Approval;
+import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.BoundApproval;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Grant;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Mapping;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementRepository.Run;
@@ -59,12 +63,16 @@ import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementNamespa
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementRun;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,11 +80,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -260,10 +271,7 @@ public class NamespaceEntitlementAppService {
                     return mappingView(current, freshNamespaces.roles(), authority.platformRoles());
                 }
                 List<Grant> grants = entitlements.findActiveGrantsByMapping(mappingId);
-                List<EntitlementChange> changes = grants.stream()
-                        .map(grant -> change(ChangeAction.REMOVE, grant.userId(), null, grant))
-                        .sorted(Comparator.comparing(EntitlementChange::userId))
-                        .toList();
+                List<EntitlementChange> changes = removals(current, grants);
                 Instant now = clock.instant();
                 if (current.namespaceId().equals(request.namespaceId())) {
                     for (Grant grant : grants) {
@@ -365,10 +373,7 @@ public class NamespaceEntitlementAppService {
                             .map(grant -> new NamespaceRequirement(grant.namespaceId(), grant.namespaceRole()))
                             .toList();
             FreshNamespaces freshNamespaces = lockFreshNamespaces(actor, requirements, authority);
-            List<EntitlementChange> changes = grants.stream()
-                    .map(grant -> change(ChangeAction.REMOVE, grant.userId(), null, grant))
-                    .sorted(Comparator.comparing(EntitlementChange::userId))
-                    .toList();
+            List<EntitlementChange> changes = removals(current, grants);
             long namespaceRevision = entitlements.namespaceRevision(current.namespaceId());
             Instant now = clock.instant();
             Mapping archived = entitlements.changeMappingStatus(
@@ -386,11 +391,8 @@ public class NamespaceEntitlementAppService {
             record(actor, "NAMESPACE_ENTITLEMENT_MAPPING_ARCHIVED", organizationId, mappingId,
                     detail(current.connectionId(), current.externalGroupId(), current.namespaceId(),
                             current.namespaceRole()));
-            Map<String, Grant> grantsByUser = grants.stream()
-                    .collect(Collectors.toMap(Grant::userId, grant -> grant));
-            for (EntitlementChange change : changes) {
-                record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, change.userId(),
-                        revocationDetail(grantsByUser.get(change.userId())));
+            for (Grant grant : grants) {
+                record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, grant.userId(), revocationDetail(grant));
             }
             entityManager.flush();
             return mappingView(archived, freshNamespaces.roles(), authority.platformRoles());
@@ -525,7 +527,8 @@ public class NamespaceEntitlementAppService {
     public record EmployeePreview(ChangeAction pendingAction, boolean stale) {}
 
     /** Evaluates an already-authorized employee's preview without locking or changing the mapping. */
-    public EmployeePreview employeePreview(String organizationId, String mappingId, String runId, String userId) {
+    public EmployeePreview employeePreview(String organizationId, String mappingId, String runId,
+                                           String userId, String membershipId) {
         Mapping mapping = entitlements.findMapping(organizationId, mappingId).orElse(null);
         Run run = entitlements.findRun(organizationId, mappingId, runId).orElse(null);
         if (mapping == null || run == null || !"PREVIEWED".equals(run.status())) {
@@ -535,14 +538,41 @@ public class NamespaceEntitlementAppService {
         try {
             requireActiveMapping(mapping);
             DirectoryConnection connection = requireActiveConnection(organizationId, mapping.connectionId());
-            changes = requireCurrentPreview(mapping, run, () -> snapshot(mapping, connection));
+            changes = requireCurrentPreview(mapping, run, () -> snapshot(mapping, connection)).changes();
         } catch (StaleRunException | DomainConflictException | DomainNotFoundException rejected) {
             return new EmployeePreview(null, true);
         }
         return new EmployeePreview(changes.stream()
-                .filter(change -> change.userId().equals(userId))
+                .filter(change -> (userId != null && userId.equals(change.userId()))
+                        || (membershipId != null && membershipId.equals(change.membershipId())))
                 .map(EntitlementChange::action)
                 .findFirst().orElse(null), false);
+    }
+
+    @EventListener
+    public void lockApprovalSource(DirectoryMembershipBindingEvent event) {
+        if (directorySettings.isGroupsEnabled() && directorySettings.allows(event.organizationId())) {
+            entitlements.lockApprovalSource(event.organizationId(), event.membershipId());
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void materializeApprovedMembership(DirectoryMembershipBindingEvent event) {
+        if (!directorySettings.isGroupsEnabled() || !directorySettings.allows(event.organizationId())) {
+            return;
+        }
+        entityManager.flush();
+        for (BoundApproval approval : entitlements.findClaimableApprovals(
+                event.organizationId(), event.membershipId(), event.userId())) {
+            entitlements.upsertGrant(UUID.randomUUID().toString(), event.organizationId(), approval.mappingId(),
+                    approval.connectionId(), approval.externalGroupId(), approval.namespaceId(), event.userId(),
+                    approval.role(), clock.instant());
+            entitlements.removeApproval(approval.mappingId(), event.membershipId());
+            record(event.userId(), "NAMESPACE_ENTITLEMENT_MATERIALIZED", event.organizationId(), event.membershipId(),
+                    AuditDetail.builder().put("mappingId", approval.mappingId()).put("runId", approval.runId())
+                            .put("namespaceId", approval.namespaceId()).put("namespaceRole", approval.role().name())
+                            .put("approvedBy", approval.approvedBy()).put("userId", event.userId()).build());
+        }
     }
 
     private EntitlementRun applyLocked(
@@ -595,9 +625,21 @@ public class NamespaceEntitlementAppService {
         if (!"PREVIEWED".equals(run.status())) {
             throw new DomainConflictException("error.namespace.entitlement.run.not-applicable");
         }
-        List<EntitlementChange> expected = requireCurrentPreview(mapping, run, () -> snapshot(mapping));
+        CurrentPreview current = requireCurrentPreview(mapping, run, () -> snapshot(mapping));
+        List<EntitlementChange> expected = current.changes();
         for (EntitlementChange change : expected) {
-            if (change.action() == ChangeAction.REMOVE) {
+            if (change.membershipId() != null) {
+                if (change.action() == ChangeAction.REMOVE) {
+                    entitlements.removeApproval(mappingId, change.membershipId());
+                } else {
+                    Snapshot snapshot = current.snapshot();
+                    OrganizationMembership member = snapshot.pending().get(change.membershipId());
+                    Approval approval = new Approval(member.getId(), member.getAuthorityVersion(), snapshot.connectionVersion());
+                    if (!entitlements.approveMembership(mapping, snapshot.groupId(), approval, runId, actor)) {
+                        throw new StaleRunException("error.namespace.entitlement.stale");
+                    }
+                }
+            } else if (change.action() == ChangeAction.REMOVE) {
                 entitlements.revokeGrant(mappingId, change.userId(), clock.instant());
                 record(actor, "NAMESPACE_ENTITLEMENT_REVOKED", organizationId, change.userId(),
                         revocationDetail(
@@ -618,7 +660,7 @@ public class NamespaceEntitlementAppService {
         return runView(entitlements.findRun(organizationId, mappingId, runId).orElseThrow());
     }
 
-    private List<EntitlementChange> requireCurrentPreview(Mapping mapping, Run run, Supplier<Snapshot> source) {
+    private CurrentPreview requireCurrentPreview(Mapping mapping, Run run, Supplier<Snapshot> source) {
         if (run.expiresAt() == null || !clock.instant().isBefore(run.expiresAt())) {
             throw new StaleRunException("error.namespace.entitlement.run.expired");
         }
@@ -634,7 +676,7 @@ public class NamespaceEntitlementAppService {
         if (!expected.equals(decodeChanges(run.changes()))) {
             throw new StaleRunException("error.namespace.entitlement.stale");
         }
-        return expected;
+        return new CurrentPreview(snapshot, expected);
     }
 
     private void recordConflict(
@@ -687,9 +729,8 @@ public class NamespaceEntitlementAppService {
                 + (group.deleted() ? ":deleted" : "");
         if (group.deleted()) {
             return new Snapshot(
-                    sourceRevision,
-                    entitlements.namespaceRevision(mapping.namespaceId()),
-                    Map.of());
+                    group.id(), sourceRevision, connection.getAuthorityVersion(),
+                    entitlements.namespaceRevision(mapping.namespaceId()), Map.of(), Map.of());
         }
         List<String> membershipIds = groups.members(
                 new Scope(mapping.organizationId(), connection.getId()), List.of(group.id()))
@@ -700,18 +741,37 @@ public class NamespaceEntitlementAppService {
                         .stream()
                         .collect(Collectors.toMap(OrganizationMembership::getId, membership -> membership));
         Map<String, String> desired = new LinkedHashMap<>();
+        Map<String, OrganizationMembership> pending = new LinkedHashMap<>();
         for (String membershipId : membershipIds) {
             OrganizationMembership membership = membershipsById.get(membershipId);
-            if (membership == null || membership.getUserId() == null
-                    || membership.getStatus() != OrganizationMembershipStatus.ACTIVE) {
+            if (membership == null) {
                 continue;
             }
-            desired.put(membership.getUserId(), displayName(membership));
+            if (membership.getStatus() == OrganizationMembershipStatus.ACTIVE && membership.getUserId() != null) {
+                desired.put(membership.getUserId(), displayName(membership));
+            } else if (connection.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0
+                    && membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null
+                    && membership.getSourceType() == MembershipSourceType.DIRECTORY && membership.getSourceId() != null
+                    && membership.getSourceId().startsWith(connection.getId() + ":")) {
+                pending.put(membershipId, membership);
+            }
         }
-        return new Snapshot(
-                sourceRevision,
-                entitlements.namespaceRevision(mapping.namespaceId()),
-                desired);
+        if (!pending.isEmpty()) {
+            sourceRevision += ":pending:" + connection.getAuthorityVersion() + ":" + pendingRevision(pending);
+        }
+        return new Snapshot(group.id(), sourceRevision, connection.getAuthorityVersion(),
+                entitlements.namespaceRevision(mapping.namespaceId()), desired, pending);
+    }
+
+    private String pendingRevision(Map<String, OrganizationMembership> pending) {
+        // Include lifecycle changes between preview and apply even when the visible ADD looks identical again.
+        String versions = pending.values().stream().sorted(Comparator.comparing(OrganizationMembership::getId))
+                .map(member -> member.getId() + ":" + member.getAuthorityVersion()).collect(Collectors.joining(","));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(versions.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private List<EntitlementChange> diff(Mapping mapping, Snapshot snapshot) {
@@ -730,22 +790,48 @@ public class NamespaceEntitlementAppService {
         for (Grant grant : existing.values()) {
             changes.add(change(ChangeAction.REMOVE, grant.userId(), null, mapping));
         }
-        changes.sort(Comparator.comparing(EntitlementChange::action)
-                .thenComparing(EntitlementChange::userId));
+        Map<String, Approval> approvals = entitlements.findApprovalsByMapping(mapping.id()).stream()
+                .collect(Collectors.toMap(Approval::membershipId, approval -> approval));
+        for (OrganizationMembership member : snapshot.pending().values()) {
+            Approval approval = approvals.remove(member.getId());
+            if (approval == null || approval.membershipVersion() != member.getAuthorityVersion()
+                    || approval.connectionVersion() != snapshot.connectionVersion()) {
+                changes.add(new EntitlementChange(approval == null ? ChangeAction.ADD : ChangeAction.UPDATE,
+                        null, member.getId(), displayName(member), mapping.namespaceId(), mapping.namespaceRole()));
+            }
+        }
+        for (String membershipId : approvals.keySet()) {
+            changes.add(new EntitlementChange(ChangeAction.REMOVE, null, membershipId, null,
+                    mapping.namespaceId(), mapping.namespaceRole()));
+        }
+        changes.sort(CHANGE_ORDER);
         return List.copyOf(changes);
     }
 
     private EntitlementChange change(
             ChangeAction action, String userId, String displayName, Mapping mapping
     ) {
-        return new EntitlementChange(action, userId, displayName,
+        return new EntitlementChange(action, userId, null, displayName,
                 mapping.namespaceId(), mapping.namespaceRole());
+    }
+
+    private List<EntitlementChange> removals(Mapping mapping, List<Grant> grants) {
+        List<EntitlementChange> changes = new ArrayList<>();
+        for (Grant grant : grants) {
+            changes.add(change(ChangeAction.REMOVE, grant.userId(), null, grant));
+        }
+        for (Approval approval : entitlements.findApprovalsByMapping(mapping.id())) {
+            changes.add(new EntitlementChange(ChangeAction.REMOVE, null, approval.membershipId(), null,
+                    mapping.namespaceId(), mapping.namespaceRole()));
+        }
+        changes.sort(CHANGE_ORDER);
+        return changes;
     }
 
     private EntitlementChange change(
             ChangeAction action, String userId, String displayName, Grant grant
     ) {
-        return new EntitlementChange(action, userId, displayName,
+        return new EntitlementChange(action, userId, null, displayName,
                 grant.namespaceId(), grant.namespaceRole());
     }
 
@@ -1223,10 +1309,19 @@ public class NamespaceEntitlementAppService {
     }
 
     private record Snapshot(
+            String groupId,
             String sourceRevision,
+            long connectionVersion,
             long namespaceRevision,
-            Map<String, String> desired
+            Map<String, String> desired,
+            Map<String, OrganizationMembership> pending
     ) {}
+
+    private record CurrentPreview(Snapshot snapshot, List<EntitlementChange> changes) {}
+
+    private static final Comparator<EntitlementChange> CHANGE_ORDER = Comparator.comparing(EntitlementChange::action)
+            .thenComparing(EntitlementChange::userId, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(EntitlementChange::membershipId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private record CandidateConnections(
             List<EntitlementConnection> connections,
