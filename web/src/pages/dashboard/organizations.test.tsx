@@ -60,6 +60,9 @@ vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
 }))
+vi.mock('@/features/namespace-enrollment/namespace-enrollment', () => ({
+  NamespaceEnrollment: ({ organizationId }: { organizationId: string }) => <section aria-label="Enrollment">{organizationId}</section>,
+}))
 vi.mock('@/features/organization/organization-onboarding-overview', () => ({ OrganizationOnboardingOverview: () => null }))
 vi.mock('@/features/organization/organization-directory-employees', () => ({
   OrganizationDirectoryEmployees: ({ organizationId, search }: { organizationId: string; search: OrganizationDetailSearch }) => (
@@ -173,6 +176,18 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.getByText('Alice')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'organizations.addMember' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'organizations.grantMemberRole' })).toBeNull()
+  })
+
+  it('opens the enrollment section only for an organization owner', () => {
+    state.section = 'namespace-enrollment'
+    const { rerender } = render(<OrganizationMembersPage />)
+    expect(screen.queryByRole('region', { name: 'Enrollment' })).toBeNull()
+    expect(screen.getByText('organizations.noSectionAccess')).toBeTruthy()
+
+    state.owner = true
+    rerender(<OrganizationMembersPage />)
+    expect(screen.getByRole('region', { name: 'Enrollment' }).textContent).toBe('org-a')
+    expect(screen.getByRole('link', { name: 'namespaceEnrollment.title' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('links only directory-backed rows and carries the current members page', () => {

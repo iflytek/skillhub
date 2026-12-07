@@ -249,6 +249,11 @@ const SystemConfigPage = createRoleProtectedRouteComponent(
   'SystemConfigPage',
   ['SUPER_ADMIN'],
 )
+const AdminNamespaceEnrollmentPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/namespace-enrollment'),
+  'AdminNamespaceEnrollmentPage',
+  ['SUPER_ADMIN'],
+)
 const AdminNamespacesPage = createRoleProtectedRouteComponent(
   () => import('@/pages/admin/namespaces'),
   'AdminNamespacesPage',
@@ -588,7 +593,7 @@ const dashboardOrganizationsRoute = createRoute({
 })
 
 export type OrganizationDetailSearch = {
-  section?: 'members' | 'identity' | 'employees'
+  section?: 'members' | 'identity' | 'employees' | 'namespace-enrollment'
   view?: 'login' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
   membershipId?: string
   mappingId?: string
@@ -619,6 +624,7 @@ const dashboardOrganizationMembersRoute = createRoute({
       const page = organizationListPage(search.page)
       return page ? { section, page } : { section }
     }
+    if (section === 'namespace-enrollment') return { section }
     const mappingId = section === 'identity' && search.view === 'entitlements' ? organizationResourceId(search.mappingId) : undefined
     if (section === 'employees' || (section === 'identity' && mappingId)) {
       const membershipId = organizationResourceId(search.membershipId)
@@ -907,6 +913,13 @@ const systemConfigRoute = createRoute({
   component: SystemConfigPage,
 })
 
+const adminNamespaceEnrollmentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/namespace-enrollment',
+  beforeLoad: requireAuth,
+  component: AdminNamespaceEnrollmentPage,
+})
+
 const adminNamespacesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'admin/namespaces',
@@ -979,6 +992,7 @@ const routeTree = rootRoute.addChildren([
   adminAuditLogRoute,
   adminLabelsRoute,
   systemConfigRoute,
+  adminNamespaceEnrollmentRoute,
   adminNamespacesRoute,
 ])
 

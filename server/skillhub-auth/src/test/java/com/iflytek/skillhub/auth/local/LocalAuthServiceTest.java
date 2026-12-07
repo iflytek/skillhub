@@ -19,6 +19,7 @@ import com.iflytek.skillhub.auth.exception.AuthFlowException;
 import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -233,12 +234,13 @@ class LocalAuthServiceTest {
         given(userAccountRepository.save(any(UserAccount.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(userRoleBindingRepository.findByUserId(any())).willReturn(List.of());
 
-        service.register("Alice", "Abcd123!", "alice@example.com");
+        var principal = service.register("Alice", "Abcd123!", "alice@example.com");
 
         ArgumentCaptor<UserActivatedEvent> eventCaptor = ArgumentCaptor.forClass(UserActivatedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getValue().username()).isEqualTo("alice");
         assertThat(eventCaptor.getValue().email()).isEqualTo("alice@example.com");
+        verify(eventPublisher).publishEvent(new NamespaceEnrollmentIdentityEvent.Activated(principal.userId()));
     }
 
     @Test

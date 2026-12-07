@@ -16,7 +16,10 @@ const api = vi.hoisted(() => ({
   updateAvatarReview: vi.fn(),
 }))
 
-vi.mock('@tanstack/react-router', () => ({ useBlocker: () => ({ status: 'idle' }) }))
+vi.mock('@tanstack/react-router', () => ({
+  useBlocker: () => ({ status: 'idle' }),
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+}))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ hasRole: () => false }) }))
 vi.mock('@/api/client', () => ({
   systemConfigApi: api,

@@ -89,11 +89,36 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   client?.clear()
+  vi.unstubAllGlobals()
 })
 
 const overview = () => within(screen.getByRole('region', { name: 'Enterprise onboarding' }))
 
 describe('Enterprise onboarding overview', () => {
+  it('opens the current organization’s default-team settings from the owner’s onboarding overview', async () => {
+    readDetail.mockImplementation(async (id) => ({ id, displayName: 'Organization ' + id, roles: ['ORG_OWNER'], permissions: admin }))
+    readOverview.mockResolvedValue({ login })
+    const fetcher = vi.fn(async (_input: string) => Response.json({ code: 0, data: { enabled: false, policies: [] } }))
+    vi.stubGlobal('fetch', fetcher)
+    const { router } = await setup('alpha')
+
+    await screen.findByRole('heading', { name: 'Default teams for new employees' })
+    fireEvent.click(overview().getByTestId('organization-onboarding-default-teams'))
+    const heading = await screen.findByRole('heading', { name: 'Default namespace enrollment' })
+    expect(document.activeElement).toBe(heading)
+    expect(router.state.location.search).toMatchObject({ section: 'namespace-enrollment' })
+    expect(await screen.findByText(/New grants are disabled/)).toBeTruthy()
+    expect(fetcher.mock.calls.map(([input]) => new URL(input, 'https://skillhub.example').pathname))
+      .toEqual(['/api/v1/organizations/alpha/namespace-enrollment/policies'])
+  })
+
+  it('omits the default-team entry for an onboarding administrator without the organization-owner role', async () => {
+    readOverview.mockResolvedValue({ login })
+    await setup()
+    await screen.findByText('Work accounts')
+    expect(overview().queryByTestId('organization-onboarding-default-teams')).toBeNull()
+  })
+
   it('distinguishes loading and empty setup, prioritizes login, and refreshes after browser Back', async () => {
     let respond!: (response: OrganizationOnboardingOverviewResponse) => void
     const empty = { login: { ...login, connections: [] }, directory: { ...directory, sources: [] } }

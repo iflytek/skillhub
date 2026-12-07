@@ -1,12 +1,13 @@
 import { Link, useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, ChevronRight, KeyRound, UserPlus, Users, X } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
+import { NamespaceEnrollment } from '@/features/namespace-enrollment/namespace-enrollment'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
 import { OrganizationDirectoryEmployees } from '@/features/organization/organization-directory-employees'
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
@@ -138,6 +139,7 @@ const organizationRoute = '/dashboard/organizations/$organizationId' as const
 const organizationSections = [
   { value: 'members', label: 'organizations.members', icon: Users },
   { value: 'identity', label: 'organizations.identityAccess', icon: KeyRound },
+  { value: 'namespace-enrollment', label: 'namespaceEnrollment.title', icon: ShieldCheck },
 ] as const
 
 type OrganizationScope = { viewerId: string; organizationId: string }
@@ -167,21 +169,29 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
   const canViewIdentity = canViewLogin || canViewDirectory
   const canPreauthorize = canViewDirectory && permissions?.canManageLoginConnections === true
   const canViewEmployees = permissions?.canViewMembers === true || permissions?.canManageLoginConnections === true
+  const canManageEnrollment = organization?.roles?.includes('ORG_OWNER') === true
   const visibleSections = organizationSections.filter((item) => item.value === 'identity'
     ? canViewIdentity
-    : permissions?.canViewMembers === true)
+    : item.value === 'namespace-enrollment' ? canManageEnrollment : permissions?.canViewMembers === true)
+  const overviewSections = visibleSections.filter(({ value }) => value !== 'namespace-enrollment')
   const showFeishuHistory = view === 'feishu-history'
   const canViewSection = section === 'identity'
     ? view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize : view ? canViewDirectory : canViewIdentity
     : section === 'employees' ? canViewEmployees : visibleSections.some((item) => item.value === section)
   const loginConnections = useRef<HTMLDivElement>(null)
   const directorySources = useRef<HTMLDivElement>(null)
+  const enrollment = useRef<HTMLDivElement>(null)
   const overviewTab = useRef<HTMLAnchorElement>(null)
   const previousSection = useRef(section)
 
   useEffect(() => {
     if (!section && previousSection.current) overviewTab.current?.focus({ preventScroll: true })
     previousSection.current = section
+    if (section === 'namespace-enrollment' && canViewSection) {
+      const heading = enrollment.current?.querySelector('h2')
+      heading?.scrollIntoView?.({ block: 'start' })
+      heading?.focus({ preventScroll: true })
+    }
     if (section !== 'identity' || !view || !canViewSection || mappingId || sourceId) return
     const target = view === 'login' ? loginConnections.current : directorySources.current
     const selector = view === 'first-login' ? '[data-organization-first-login-heading]'
@@ -231,13 +241,14 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           {section && !canViewSection ? (
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
           ) : null}
-          {!section && canViewIdentity ? (
-            <OrganizationOnboardingOverview viewerId={viewerId} organizationId={organizationId} permissions={permissions} />
+          {!section && (canViewIdentity || canManageEnrollment) ? (
+            <OrganizationOnboardingOverview viewerId={viewerId} organizationId={organizationId} permissions={permissions}
+              canManageEnrollment={canManageEnrollment} />
           ) : null}
-          {!section && visibleSections.length > 0 ? (
+          {!section && overviewSections.length > 0 ? (
             <Card>
               <ul className="divide-y divide-border">
-                {visibleSections.map(({ value, label, icon: Icon }) => (
+                {overviewSections.map(({ value, label, icon: Icon }) => (
                   <li key={value}>
                     <Link to={organizationRoute} params={{ organizationId }} search={{ section: value }}
                       className="flex min-h-12 items-center gap-3 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5">
@@ -255,6 +266,11 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           ) : null}
           {canViewSection && section === 'members' ? (
             <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} page={page ?? 0} />
+          ) : null}
+          {canViewSection && section === 'namespace-enrollment' ? (
+            <div ref={enrollment}>
+              <NamespaceEnrollment actorId={viewerId} organizationId={organizationId} />
+            </div>
           ) : null}
           {canViewSection && section === 'employees' ? (
             <OrganizationDirectoryEmployees viewerId={viewerId} organizationId={organizationId}

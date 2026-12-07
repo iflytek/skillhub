@@ -4,6 +4,8 @@ import { useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { MemberRemovalImpact } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { useAuth } from '@/features/auth/use-auth'
+import { EnrollmentMemberAccessButton } from '@/features/namespace-enrollment/enrollment-member-access'
 import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-member-dialog'
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
 import { InvitationControls } from '@/features/namespace/invitation-controls'
@@ -55,6 +57,7 @@ const MEMBER_PAGE_SIZE = 20
  */
 export function NamespaceMembersPage() {
   const { t, i18n } = useTranslation()
+  const { user, error: authError, hasRole } = useAuth()
   const params = useParams({ from: '/dashboard/namespaces/$slug/members' })
   const slug = params.slug
   const { view } = useSearch({ from: '/dashboard/namespaces/$slug/members' })
@@ -96,6 +99,8 @@ export function NamespaceMembersPage() {
   const canViewInvitations = namespace?.type === 'TEAM' && (currentUserRole === 'OWNER' || currentUserRole === 'ADMIN')
   const canEditNamespace = canManageMembers
   const canTransferOwnership = !isReadOnly && currentUserRole === 'OWNER'
+  const canUseEnrollmentPlatform = hasRole('SUPER_ADMIN')
+  const canUseEnrollmentOrganization = currentUserRole === 'OWNER'
   // The permission exists only for TEAM namespaces; managers see the grant controls.
   const showAutoPublication = namespace?.type === 'TEAM'
 
@@ -317,6 +322,13 @@ export function NamespaceMembersPage() {
             </>
           ) : null}
         </div> : null}
+
+        {namespace.type === 'TEAM' && !authError && user?.userId && (canUseEnrollmentOrganization || canUseEnrollmentPlatform) ? (
+          <div className="flex justify-end">
+            <EnrollmentMemberAccessButton key={JSON.stringify([user.userId, slug])} actorId={user.userId} slug={slug}
+              canUsePlatform={canUseEnrollmentPlatform} canUseOrganization={canUseEnrollmentOrganization} canRevoke={!isReadOnly} />
+          </div>
+        ) : null}
 
         {membersError ? (
           <Card className="p-6 text-center text-red-600">

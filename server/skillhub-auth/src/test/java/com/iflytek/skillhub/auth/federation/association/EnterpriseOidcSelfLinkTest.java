@@ -18,6 +18,7 @@ import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.organization.OrganizationDomainRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
@@ -94,6 +95,8 @@ class EnterpriseOidcSelfLinkTest {
         order.verify(bindings).saveAndFlush(binding.capture());
         assertThat(binding.getValue().getUserId()).isEqualTo(ACTOR);
         assertThat(binding.getValue().coordinate()).isEqualTo(coordinate);
+        order.verify(events).publishEvent(new NamespaceEnrollmentIdentityEvent.EnterpriseBinding(
+                ACTOR, ORGANIZATION, membership.getId(), binding.getValue().getId(), false));
         order.verify(events).publishEvent(new OrganizationOidcIdentityLinkedEvent(
                 ACTOR, ORGANIZATION, CONNECTION, binding.getValue().getId()));
         order.verify(transactions).commit(any());

@@ -1476,6 +1476,85 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
   })
 }
 
+type EnrollmentSchema = components['schemas']
+export type EnrollmentPolicy = EnrollmentSchema['NamespaceEnrollmentPolicyResponse']
+export type EnrollmentTarget = EnrollmentSchema['NamespaceEnrollmentTargetResponse']
+export type EnrollmentSource = EnrollmentSchema['NamespaceEnrollmentSourceResponse']
+export type EnrollmentImpactRequest = EnrollmentSchema['NamespaceEnrollmentImpactRequest']
+export type EnrollmentImpact = EnrollmentSchema['NamespaceEnrollmentImpactResponse']
+export type EnrollmentBackfillPreview = EnrollmentSchema['NamespaceEnrollmentBackfillPreviewResponse']
+export type EnrollmentBackfillRun = EnrollmentSchema['NamespaceEnrollmentBackfillRunResponse']
+export type EnrollmentBackfillItem = EnrollmentSchema['NamespaceEnrollmentBackfillItemResponse']
+export type EnrollmentGrant = EnrollmentSchema['NamespaceEnrollmentGrantResponse']
+export type EnrollmentAuditEvent = EnrollmentSchema['NamespaceEnrollmentAuditResponse']
+export type EnrollmentAuditFilters = Omit<NonNullable<paths['/api/v1/admin/namespace-enrollment/policies/{policyId}/audit']['get']['parameters']['query']>, 'page' | 'size'>
+
+const enrollmentPaging = (page: number, size: number) => new URLSearchParams({ page: String(page), size: String(size) })
+const readEnrollment = <T,>(path: string, signal?: AbortSignal) => fetchJson<T>(path, { cache: 'no-store', signal })
+
+export class NamespaceEnrollmentApi {
+  private readonly scope: string
+
+  constructor(organizationId?: string) {
+    this.scope = organizationId === undefined
+      ? '/api/v1/admin/namespace-enrollment'
+      : `/api/v1/organizations/${encodeURIComponent(organizationId)}/namespace-enrollment`
+  }
+
+  private policy(id: number) {
+    return `${this.scope}/policies/${id}`
+  }
+
+  list = (signal?: AbortSignal) => readEnrollment<EnrollmentSchema['NamespaceEnrollmentPolicyListResponse']>(`${this.scope}/policies`, signal)
+  targets(q: string, page: number, size: number, signal?: AbortSignal) {
+    const params = enrollmentPaging(page, size)
+    if (q) params.set('q', q)
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentTargetPageResponse']>(`${this.scope}/targets?${params}`, signal)
+  }
+  sources = (signal?: AbortSignal) => readEnrollment<EnrollmentSource[]>(`${this.scope}/sources`, signal)
+  create = (body: EnrollmentSchema['NamespaceEnrollmentCreatePolicyRequest']) => postConnection<EnrollmentPolicy>(`${this.scope}/policies`, body)
+  enable = (id: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/enable`, body)
+  pause = (id: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/pause`, body)
+  previewImpact = (id: number, body: EnrollmentImpactRequest) => postConnection<EnrollmentImpact>(`${this.policy(id)}/impact-preview`, body)
+  applyImpact = (id: number, body: EnrollmentSchema['NamespaceEnrollmentImpactConfirmRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/impact-confirm`, body)
+  createPreview = (id: number, body: EnrollmentSchema['NamespaceEnrollmentBackfillPreviewRequest']) =>
+    postConnection<EnrollmentBackfillPreview>(`${this.policy(id)}/backfill/previews`, body)
+  preview = (id: number, previewId: string, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentBackfillPreview>(`${this.policy(id)}/backfill/previews/${encodeURIComponent(previewId)}?${enrollmentPaging(page, size)}`, signal)
+  confirm = (id: number, previewId: string, body: EnrollmentSchema['NamespaceEnrollmentBackfillConfirmRequest']) =>
+    postConnection<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/previews/${encodeURIComponent(previewId)}/confirm`, body)
+  runs = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentRunPageResponse']>(`${this.policy(id)}/backfill/runs?${enrollmentPaging(page, size)}`, signal)
+  run = (id: number, runId: string, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/runs/${encodeURIComponent(runId)}?${enrollmentPaging(page, size)}`, signal)
+  retry = (id: number, runId: string) => postConnection<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/runs/${encodeURIComponent(runId)}/retry`)
+  grants = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentGrantPageResponse']>(`${this.policy(id)}/grants?${enrollmentPaging(page, size)}`, signal)
+  revoke = (id: number, grantId: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) =>
+    postConnection<EnrollmentGrant>(`${this.policy(id)}/grants/${grantId}/revoke`, body)
+  work = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentWorkPageResponse']>(`${this.policy(id)}/work?${enrollmentPaging(page, size)}`, signal)
+  retryWork = (id: number, workId: number) =>
+    postConnection<EnrollmentSchema['NamespaceEnrollmentWorkResponse']>(`${this.policy(id)}/work/${workId}/retry`)
+  audit(id: number, page: number, size: number, filters: EnrollmentAuditFilters, signal?: AbortSignal) {
+    const params = enrollmentPaging(page, size)
+    if (filters.userId) params.set('userId', filters.userId)
+    if (filters.namespaceId !== undefined) params.set('namespaceId', String(filters.namespaceId))
+    if (filters.sourceKey) params.set('sourceKey', filters.sourceKey)
+    if (filters.action) params.set('action', filters.action)
+    if (filters.revision !== undefined) params.set('revision', String(filters.revision))
+    if (filters.result) params.set('result', filters.result)
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentAuditPageResponse']>(`${this.policy(id)}/audit?${params}`, signal)
+  }
+
+  memberAccess(slug: string, userId: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ userId })
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentMemberAccessResponse']>(
+      `${this.scope}/targets/${encodeURIComponent(slug)}/member-access?${params}`, signal,
+    )
+  }
+}
+
 export type OidcPreauthorizationCandidate = components['schemas']['OidcPreauthorizationCandidateResponse']
 type OidcPreauthorizationRequest = components['schemas']['OidcPreauthorizationRequest']
 
