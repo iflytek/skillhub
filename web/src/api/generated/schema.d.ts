@@ -9046,6 +9046,630 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/namespace-enrollment/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListPolicies"];
+        put?: never;
+        post: operations["adminNamespaceEnrollmentCreatePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentCreateBackfillPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetBackfillPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentConfirmBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListBackfillRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetBackfillRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRetryBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentEnablePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/grants/{grantId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRevokeGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/impact-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentApplyImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentPreviewImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentPausePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/work/{workId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRetryWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentSearchTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/targets/{namespaceSlug}/member-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListPolicies"];
+        put?: never;
+        post: operations["orgNamespaceEnrollmentCreatePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentCreateBackfillPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetBackfillPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentConfirmBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListBackfillRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetBackfillRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRetryBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentEnablePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/grants/{grantId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRevokeGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/impact-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentApplyImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentPreviewImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentPausePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/work/{workId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRetryWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentSearchTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/targets/{namespaceSlug}/member-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -15371,6 +15995,374 @@ export interface components {
             action?: string;
             namespace?: string;
             slug?: string;
+        };
+        ApiResponseListNamespaceEnrollmentSourceResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentAuditPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentAuditPageResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentBackfillPreviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentBackfillPreviewResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentBackfillRunResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentBackfillRunResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentGrantPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentGrantPageResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentGrantResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentGrantResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentImpactResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentImpactResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentMemberAccessResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentMemberAccessResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentPolicyListResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentPolicyListResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentPolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentPolicyResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentRunPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentRunPageResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentTargetPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentTargetPageResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentWorkPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentWorkPageResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseNamespaceEnrollmentWorkResponse: {
+            /** Format: int32 */
+            code?: number;
+            data?: components["schemas"]["NamespaceEnrollmentWorkResponse"];
+            errorArgs?: string[];
+            errorCode?: string;
+            msg?: string;
+            requestId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        NamespaceEnrollmentAuditPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentAuditResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentAuditResponse: {
+            action?: string;
+            actorId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            detail?: string;
+            /** Format: int64 */
+            id?: number;
+        };
+        NamespaceEnrollmentBackfillConfirmRequest: {
+            confirmed?: boolean;
+            reapprovedUserIds?: string[];
+        };
+        NamespaceEnrollmentBackfillItemResponse: {
+            /** Format: int64 */
+            namespaceId?: number;
+            reason?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "GRANTED" | "EXISTING_ACCESS" | "REAPPROVAL_REQUIRED" | "SKIPPED" | "FAILED";
+            userId?: string;
+            username?: string;
+        };
+        NamespaceEnrollmentBackfillPreviewRequest: {
+            /** @enum {string} */
+            selection: "ALL" | "SELECTED";
+            userIds?: string[];
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentBackfillPreviewResponse: {
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: uuid */
+            id?: string;
+            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
+            /** @enum {string} */
+            selection?: "ALL" | "SELECTED";
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentBackfillRunResponse: {
+            /** Format: int64 */
+            failedItems?: number;
+            id?: string;
+            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
+            retryable?: boolean;
+            /** @enum {string} */
+            status?: "PENDING" | "RUNNING" | "COMPLETED" | "STOPPED";
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentCreatePolicyRequest: {
+            /** @enum {string} */
+            audience: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
+            confirmAllAccounts?: boolean;
+            role?: string;
+            sourceIds?: string[];
+            targetNamespaceIds: number[];
+        };
+        NamespaceEnrollmentGrantPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentGrantResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentGrantResponse: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** @enum {string} */
+            origin?: "AUTOMATIC" | "BACKFILL";
+            /** Format: int64 */
+            policyId?: number;
+            /** Format: int64 */
+            policyVersion?: number;
+            /** Format: date-time */
+            revokedAt?: string;
+            /** @enum {string} */
+            source?: "DEFAULT_ENROLLMENT";
+            /** @enum {string} */
+            status?: "EFFECTIVE" | "SUSPENDED" | "REVOKED";
+            userId?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentImpactConfirmRequest: {
+            confirmed?: boolean;
+            /** Format: uuid */
+            previewId: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentImpactRequest: {
+            /** @enum {string} */
+            action: "UPDATE" | "ARCHIVE";
+            sourceIds?: string[];
+            targetNamespaceIds?: number[];
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentImpactResponse: {
+            /** @enum {string} */
+            action?: "UPDATE" | "ARCHIVE";
+            /** Format: int64 */
+            affectedAccounts?: number;
+            /** Format: int64 */
+            affectedGrants?: number;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: uuid */
+            previewId?: string;
+            /** @enum {string} */
+            source?: "DEFAULT_ENROLLMENT";
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentMemberAccessResponse: {
+            directoryRole?: string;
+            grants?: components["schemas"]["NamespaceEnrollmentGrantResponse"][];
+            manualRole?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            userId?: string;
+        };
+        NamespaceEnrollmentPolicyListResponse: {
+            enabled?: boolean;
+            policies?: components["schemas"]["NamespaceEnrollmentPolicyResponse"][];
+        };
+        NamespaceEnrollmentPolicyResponse: {
+            /** @enum {string} */
+            audience?: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
+            enabled?: boolean;
+            /** Format: int64 */
+            id?: number;
+            manageable?: boolean;
+            organizationId?: string;
+            sources?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            targets?: components["schemas"]["NamespaceEnrollmentTargetResponse"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentRunPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentRunSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentRunSummaryResponse: {
+            actorId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            failedItems?: number;
+            id?: string;
+            retryable?: boolean;
+            /** @enum {string} */
+            status?: "PENDING" | "RUNNING" | "COMPLETED" | "STOPPED";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentSourceResponse: {
+            id?: string;
+            /** @enum {string} */
+            kind?: "PUBLIC" | "ENTERPRISE";
+            label?: string;
+        };
+        NamespaceEnrollmentTargetPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentTargetResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentTargetResponse: {
+            displayName?: string;
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+        };
+        NamespaceEnrollmentVersionRequest: {
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentWorkPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentWorkResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentWorkResponse: {
+            /** Format: int32 */
+            attempts?: number;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            namespaceId?: number;
+            reason?: string;
+            retryable?: boolean;
+            status?: string;
+            userId?: string;
+            /** Format: int64 */
+            version?: number;
         };
     };
     responses: never;
@@ -31147,6 +32139,1053 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCliDeleteResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyListResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentCreatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentCreatePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListAudit: {
+        parameters: {
+            query?: {
+                userId?: string;
+                namespaceId?: number;
+                sourceKey?: string;
+                action?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentAuditPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentCreateBackfillPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetBackfillPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentConfirmBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListBackfillRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentRunPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetBackfillRun: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRetryBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentEnablePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListGrants: {
+        parameters: {
+            query?: {
+                namespaceId?: number;
+                userId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRevokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                grantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentApplyImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentPreviewImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentImpactResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentPausePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListWork: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRetryWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                workId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListNamespaceEnrollmentSourceResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentSearchTargets: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentTargetPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetMemberAccess: {
+        parameters: {
+            query: {
+                userId: string;
+            };
+            header?: never;
+            path: {
+                namespaceSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentMemberAccessResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyListResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentCreatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentCreatePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListAudit: {
+        parameters: {
+            query?: {
+                userId?: string;
+                namespaceId?: number;
+                sourceKey?: string;
+                action?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentAuditPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentCreateBackfillPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetBackfillPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentConfirmBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListBackfillRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentRunPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetBackfillRun: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRetryBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentEnablePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListGrants: {
+        parameters: {
+            query?: {
+                namespaceId?: number;
+                userId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRevokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                grantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentApplyImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentPreviewImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentImpactResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentPausePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListWork: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRetryWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                workId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentSearchTargets: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentTargetPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetMemberAccess: {
+        parameters: {
+            query: {
+                userId: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                namespaceSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentMemberAccessResponse"];
                 };
             };
         };

@@ -1,12 +1,13 @@
 import { Link, useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, ChevronRight, KeyRound, UserPlus, Users, X } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
+import { NamespaceEnrollment } from '@/features/namespace-enrollment/namespace-enrollment'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
 import { OrganizationDirectoryEmployees } from '@/features/organization/organization-directory-employees'
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
@@ -138,6 +139,7 @@ const organizationRoute = '/dashboard/organizations/$organizationId' as const
 const organizationSections = [
   { value: 'members', label: 'organizations.members', icon: Users },
   { value: 'identity', label: 'organizations.identityAccess', icon: KeyRound },
+  { value: 'namespace-enrollment', label: 'namespaceEnrollment.title', icon: ShieldCheck },
 ] as const
 
 type OrganizationScope = { viewerId: string; organizationId: string }
@@ -167,9 +169,10 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
   const canViewIdentity = canViewLogin || canViewDirectory
   const canPreauthorize = canViewDirectory && permissions?.canManageLoginConnections === true
   const canViewEmployees = permissions?.canViewMembers === true || permissions?.canManageLoginConnections === true
+  const canManageEnrollment = organization?.roles?.includes('ORG_OWNER') === true
   const visibleSections = organizationSections.filter((item) => item.value === 'identity'
     ? canViewIdentity
-    : permissions?.canViewMembers === true)
+    : item.value === 'namespace-enrollment' ? canManageEnrollment : permissions?.canViewMembers === true)
   const showFeishuHistory = view === 'feishu-history'
   const canViewSection = section === 'identity'
     ? view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize : view ? canViewDirectory : canViewIdentity
@@ -255,6 +258,9 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           ) : null}
           {canViewSection && section === 'members' ? (
             <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} page={page ?? 0} />
+          ) : null}
+          {canViewSection && section === 'namespace-enrollment' ? (
+            <NamespaceEnrollment actorId={viewerId} organizationId={organizationId} />
           ) : null}
           {canViewSection && section === 'employees' ? (
             <OrganizationDirectoryEmployees viewerId={viewerId} organizationId={organizationId}

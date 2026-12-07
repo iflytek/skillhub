@@ -15,6 +15,7 @@ import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationTarget;
 import com.iflytek.skillhub.auth.federation.core.IdentityLoginResolution;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.federation.core.VerifiedEmail;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
@@ -234,6 +235,7 @@ public class EnterpriseIdentityAssociationService {
         }
         ExternalIdentity linked = externalIdentities.saveAndFlush(
                 ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
+        publishEnrollmentIdentity(linked, membershipId, false);
         events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
                 actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
     }
@@ -423,6 +425,7 @@ public class EnterpriseIdentityAssociationService {
                     account.getEmail()
             ));
         }
+        publishEnrollmentIdentity(identity, membership.getId(), accountCreated);
         return new EnterpriseIdentityAssociation(
                 identity.getId(),
                 account.getId(),
@@ -523,6 +526,7 @@ public class EnterpriseIdentityAssociationService {
                 assertion.loginName().orElse(account.getDisplayName()),
                 account.getEmail()
         ));
+        publishEnrollmentIdentity(identity, membership.getId(), true);
         return new EnterpriseIdentityAssociation(
                 identity.getId(),
                 account.getId(),
@@ -530,6 +534,11 @@ public class EnterpriseIdentityAssociationService {
                 stage,
                 true
         );
+    }
+
+    private void publishEnrollmentIdentity(ExternalIdentity identity, String membershipId, boolean accountCreated) {
+        events.publishEvent(new NamespaceEnrollmentIdentityEvent.EnterpriseBinding(identity.getUserId(),
+                identity.getOrganizationId(), membershipId, identity.getId(), accountCreated));
     }
 
     private UserAccount createAccount(

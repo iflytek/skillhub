@@ -25,6 +25,20 @@ import org.springframework.stereotype.Repository;
 public class JdbcNamespaceEntitlementRepository
         implements NamespaceEntitlementRepository, NamespaceAccessGrantRepository {
 
+    private static final String EFFECTIVE_SOURCE_GRANTS = """
+            SELECT g.namespace_id, g.user_id, g.namespace_role
+              FROM organization_namespace_entitlement_grant g
+              JOIN organization_membership membership
+                ON membership.organization_id = g.organization_id AND membership.user_id = g.user_id
+               AND membership.status = 'ACTIVE'
+              JOIN organization organization ON organization.id = g.organization_id AND organization.status = 'ACTIVE'
+              JOIN user_account account ON account.id = g.user_id
+               AND account.status = 'ACTIVE' AND account.merged_to_user_id IS NULL
+             WHERE g.status = 'ACTIVE'
+            UNION ALL
+            SELECT namespace_id, user_id, namespace_role FROM namespace_enrollment_effective_grant
+            """;
+
     private static final RowMapper<Mapping> MAPPING = (row, index) -> new Mapping(
             row.getString("id"),
             row.getString("organization_id"),
@@ -321,23 +335,8 @@ public class JdbcNamespaceEntitlementRepository
 
     @Override
     public Optional<NamespaceRole> findActiveRoleGrant(Long namespaceId, String userId) {
-        return jdbc.query("""
-                SELECT g.namespace_role
-                  FROM organization_namespace_entitlement_grant g
-                  JOIN organization_membership membership
-                    ON membership.organization_id = g.organization_id
-                   AND membership.user_id = g.user_id
-                   AND membership.status = 'ACTIVE'
-                  JOIN organization organization
-                    ON organization.id = g.organization_id
-                   AND organization.status = 'ACTIVE'
-                  JOIN user_account account
-                    ON account.id = g.user_id
-                   AND account.status = 'ACTIVE'
-                   AND account.merged_to_user_id IS NULL
-                 WHERE g.namespace_id = :namespace
-                   AND g.user_id = :user
-                   AND g.status = 'ACTIVE'
+        return jdbc.query("SELECT g.namespace_role FROM (" + EFFECTIVE_SOURCE_GRANTS + ") g " + """
+                 WHERE g.namespace_id = :namespace AND g.user_id = :user
                  ORDER BY CASE g.namespace_role
                      WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END
                  LIMIT 1
@@ -349,8 +348,10 @@ public class JdbcNamespaceEntitlementRepository
     @Override
     public Map<Long, NamespaceRole> findActiveRoleGrantsForUser(String userId) {
         Map<Long, NamespaceRole> result = new java.util.HashMap<>();
-        findActiveUserGrants(userId).forEach(grant ->
-                result.merge(grant.namespaceId(), grant.role(), (left, right) ->
+        jdbc.query("SELECT g.namespace_id, g.namespace_role FROM (" + EFFECTIVE_SOURCE_GRANTS + ") g "
+                        + "WHERE g.user_id = :user", params().addValue("user", userId), (row, index) ->
+                        new UserGrant(row.getLong("namespace_id"), NamespaceRole.valueOf(row.getString("namespace_role"))))
+                .forEach(grant -> result.merge(grant.namespaceId(), grant.role(), (left, right) ->
                         left.ordinal() <= right.ordinal() ? left : right));
         return Map.copyOf(result);
     }
@@ -362,24 +363,9 @@ public class JdbcNamespaceEntitlementRepository
             return Map.of();
         }
         Map<String, NamespaceRole> result = new java.util.HashMap<>();
-        jdbc.query("""
-                SELECT g.user_id, g.namespace_role
-                  FROM organization_namespace_entitlement_grant g
-                  JOIN organization_membership membership
-                    ON membership.organization_id = g.organization_id
-                   AND membership.user_id = g.user_id
-                   AND membership.status = 'ACTIVE'
-                  JOIN organization organization
-                    ON organization.id = g.organization_id
-                   AND organization.status = 'ACTIVE'
-                  JOIN user_account account
-                    ON account.id = g.user_id
-                   AND account.status = 'ACTIVE'
-                   AND account.merged_to_user_id IS NULL
-                 WHERE g.namespace_id = :namespace
-                   AND g.user_id IN (:users)
-                   AND g.status = 'ACTIVE'
-                """, params().addValue("namespace", namespaceId).addValue("users", userIds),
+        jdbc.query("SELECT g.user_id, g.namespace_role FROM (" + EFFECTIVE_SOURCE_GRANTS + ") g "
+                        + "WHERE g.namespace_id = :namespace AND g.user_id IN (:users)",
+                params().addValue("namespace", namespaceId).addValue("users", userIds),
                 (row, index) -> Map.entry(
                         row.getString("user_id"),
                         NamespaceRole.valueOf(row.getString("namespace_role"))))
@@ -393,23 +379,8 @@ public class JdbcNamespaceEntitlementRepository
     @Override
     public Map<String, NamespaceRole> findActiveRoleGrantsForNamespace(Long namespaceId) {
         Map<String, NamespaceRole> result = new java.util.HashMap<>();
-        jdbc.query("""
-                SELECT g.user_id, g.namespace_role
-                  FROM organization_namespace_entitlement_grant g
-                  JOIN organization_membership membership
-                    ON membership.organization_id = g.organization_id
-                   AND membership.user_id = g.user_id
-                   AND membership.status = 'ACTIVE'
-                  JOIN organization organization
-                    ON organization.id = g.organization_id
-                   AND organization.status = 'ACTIVE'
-                  JOIN user_account account
-                    ON account.id = g.user_id
-                   AND account.status = 'ACTIVE'
-                   AND account.merged_to_user_id IS NULL
-                 WHERE g.namespace_id = :namespace
-                   AND g.status = 'ACTIVE'
-                """, params().addValue("namespace", namespaceId),
+        jdbc.query("SELECT g.user_id, g.namespace_role FROM (" + EFFECTIVE_SOURCE_GRANTS + ") g "
+                        + "WHERE g.namespace_id = :namespace", params().addValue("namespace", namespaceId),
                 (row, index) -> Map.entry(
                         row.getString("user_id"),
                         NamespaceRole.valueOf(row.getString("namespace_role"))))
@@ -425,26 +396,18 @@ public class JdbcNamespaceEntitlementRepository
                                                         String excludedUserId,
                                                         String keyword,
                                                         Pageable pageable) {
-        // Manual membership and active grants are one access model here: the union is paged in SQL
-        // so a Namespace with many directory-granted users stays bounded.
+        // Page the effective union in SQL so a Namespace with many source grants stays bounded.
         String effective = """
                 SELECT member.user_id AS user_id, member.role AS role
                   FROM namespace_member member
                  WHERE member.namespace_id = :namespace
                    AND member.user_id <> :excluded
                 UNION ALL
-                SELECT grant_row.user_id AS user_id, grant_row.namespace_role AS role
-                  FROM organization_namespace_entitlement_grant grant_row
-                  JOIN organization_membership membership
-                    ON membership.organization_id = grant_row.organization_id
-                   AND membership.user_id = grant_row.user_id
-                   AND membership.status = 'ACTIVE'
-                  JOIN organization organization
-                    ON organization.id = grant_row.organization_id
-                   AND organization.status = 'ACTIVE'
-                 WHERE grant_row.namespace_id = :namespace
-                   AND grant_row.status = 'ACTIVE'
-                   AND grant_row.user_id <> :excluded
+                SELECT grant_row.user_id, grant_row.namespace_role AS role
+                  FROM (
+                """ + EFFECTIVE_SOURCE_GRANTS + """
+                ) grant_row
+                 WHERE grant_row.namespace_id = :namespace AND grant_row.user_id <> :excluded
                 """;
         String ranked = "SELECT effective.user_id, MAX(CASE effective.role "
                 + "WHEN 'OWNER' THEN 3 WHEN 'ADMIN' THEN 2 ELSE 1 END) AS role_rank "

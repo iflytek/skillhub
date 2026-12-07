@@ -94,3 +94,13 @@ CREATE TABLE IF NOT EXISTS organization_namespace_entitlement_approval (
         REFERENCES organization_namespace_entitlement_mapping
             (organization_id, id, directory_connection_id, external_group_id, namespace_id)
 );
+
+-- The disabled H2 test profile reads the same effective-grant shape as PostgreSQL.
+-- Enrollment mutations and identity lifecycle behavior are covered on PostgreSQL.
+CREATE TABLE IF NOT EXISTS namespace_enrollment_effective_grant (
+    id BIGINT PRIMARY KEY,
+    policy_id BIGINT NOT NULL,
+    namespace_id BIGINT NOT NULL,
+    user_id VARCHAR(128) NOT NULL,
+    namespace_role VARCHAR(32) NOT NULL CHECK (namespace_role = 'MEMBER')
+);

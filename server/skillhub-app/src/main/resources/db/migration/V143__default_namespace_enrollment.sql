@@ -42,6 +42,7 @@ CREATE SEQUENCE namespace_enrollment_lifecycle_seq;
 ALTER TABLE organization_membership ADD COLUMN namespace_enrollment_lifecycle BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE external_identity ADD COLUMN namespace_enrollment_lifecycle BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE identity_binding ADD COLUMN namespace_enrollment_lifecycle BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE login_connection ADD COLUMN namespace_enrollment_trust_since TIMESTAMPTZ;
 
 CREATE TABLE namespace_enrollment_registration (
     user_id VARCHAR(128) PRIMARY KEY,
@@ -119,6 +120,7 @@ CREATE TABLE namespace_enrollment_backfill_run (
     preview_id UUID NOT NULL UNIQUE REFERENCES namespace_enrollment_backfill_preview(id),
     status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    stop_reason VARCHAR(64),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_namespace_enrollment_backfill_queue ON namespace_enrollment_backfill_run (status, updated_at, id);
@@ -169,6 +171,8 @@ CREATE TABLE namespace_enrollment_grant (
     CHECK ((organization_member_id IS NULL) = (membership_lifecycle IS NULL)),
     CHECK ((external_identity_id IS NULL) = (external_identity_lifecycle IS NULL)),
     CHECK ((public_binding_id IS NULL) = (public_binding_lifecycle IS NULL)),
+    CHECK ((external_identity_id IS NULL) = (organization_member_id IS NULL)),
+    CHECK (external_identity_id IS NULL OR organization_id IS NOT NULL),
     CHECK (external_identity_id IS NULL OR public_binding_id IS NULL)
 );
 CREATE UNIQUE INDEX uk_namespace_enrollment_live_grant ON namespace_enrollment_grant (namespace_id, user_id)
@@ -194,15 +198,21 @@ CREATE VIEW namespace_enrollment_verified_binding AS
     SELECT e.user_id, e.organization_id, 'enterprise:' || e.connection_id AS source_key,
            e.id AS external_identity_id, CAST(NULL AS BIGINT) AS public_binding_id,
            e.namespace_enrollment_lifecycle AS external_identity_lifecycle,
-           CAST(NULL AS BIGINT) AS public_binding_lifecycle
+           CAST(NULL AS BIGINT) AS public_binding_lifecycle,
+           m.id AS membership_id, m.namespace_enrollment_lifecycle AS membership_lifecycle
       FROM external_identity e
       JOIN login_connection c ON c.id = e.connection_id AND c.status = 'ACTIVE'
-       AND c.adapter_key = 'oidc-standard' AND c.active_revision_id IS NOT NULL
-      LEFT JOIN organization o ON o.id = e.organization_id
-     WHERE e.status = 'ACTIVE' AND (e.organization_id IS NULL OR o.status = 'ACTIVE')
+       AND c.adapter_key = 'oidc-standard'
+      JOIN login_connection_revision r ON r.connection_id = c.id AND r.id = c.active_revision_id
+       AND (r.typed_config ->> 'issuer') = e.issuer
+      JOIN organization o ON o.id = e.organization_id AND o.status = 'ACTIVE'
+      JOIN organization_membership m ON m.organization_id = o.id AND m.user_id = e.user_id AND m.status = 'ACTIVE'
+     WHERE e.status = 'ACTIVE' AND e.subject_type = 'oidc'
+       AND (c.namespace_enrollment_trust_since IS NULL OR e.last_authenticated_at >= c.namespace_enrollment_trust_since)
     UNION ALL
     SELECT b.user_id, CAST(NULL AS VARCHAR(64)), 'public:' || b.provider_code,
-           CAST(NULL AS VARCHAR(64)), b.id, CAST(NULL AS BIGINT), b.namespace_enrollment_lifecycle
+           CAST(NULL AS VARCHAR(64)), b.id, CAST(NULL AS BIGINT), b.namespace_enrollment_lifecycle,
+           CAST(NULL AS VARCHAR(64)), CAST(NULL AS BIGINT)
       FROM identity_binding b;
 
 CREATE VIEW namespace_enrollment_effective_grant AS
@@ -211,7 +221,7 @@ CREATE VIEW namespace_enrollment_effective_grant AS
       JOIN namespace_enrollment_policy p ON p.id = g.policy_id AND p.status IN ('ENABLED', 'PAUSED')
       JOIN namespace_enrollment_target t ON t.policy_id = g.policy_id AND t.namespace_id = g.namespace_id
        AND t.claimed AND t.removed_at IS NULL
-      JOIN namespace n ON n.id = g.namespace_id AND n.type = 'TEAM' AND n.status = 'ACTIVE'
+      JOIN namespace n ON n.id = g.namespace_id AND n.type = 'TEAM' AND n.status IN ('ACTIVE', 'FROZEN')
       JOIN user_account a ON a.id = g.user_id AND a.status = 'ACTIVE'
        AND NOT a.system_account AND a.merged_to_user_id IS NULL
      WHERE g.terminated_at IS NULL
@@ -223,17 +233,13 @@ CREATE VIEW namespace_enrollment_effective_grant AS
                AND b.public_binding_id IS NOT DISTINCT FROM g.public_binding_id
                AND b.external_identity_lifecycle IS NOT DISTINCT FROM g.external_identity_lifecycle
                AND b.public_binding_lifecycle IS NOT DISTINCT FROM g.public_binding_lifecycle
+               AND b.membership_id IS NOT DISTINCT FROM g.organization_member_id
+               AND b.membership_lifecycle IS NOT DISTINCT FROM g.membership_lifecycle
        ))
        AND (p.scope <> 'EXTERNAL_SOURCES' OR EXISTS (
             SELECT 1 FROM namespace_enrollment_source s WHERE s.policy_id = p.id AND s.source_key = g.source_key
        ))
-       AND (g.organization_member_id IS NULL AND p.scope <> 'ORGANIZATION' OR EXISTS (
-            SELECT 1 FROM organization_membership m
-             WHERE m.id = g.organization_member_id AND m.user_id = g.user_id
-               AND m.organization_id = g.organization_id AND m.status = 'ACTIVE'
-               AND m.namespace_enrollment_lifecycle = g.membership_lifecycle
-               AND (p.scope <> 'ORGANIZATION' OR p.organization_id = m.organization_id)
-       ));
+       AND (p.scope <> 'ORGANIZATION' OR p.organization_id = g.organization_id);
 
 -- Terminal source changes can originate in old application versions, SCIM, account merge,
 -- and administrator workflows. Invalidate the grants and record audit in the source transaction.
@@ -251,10 +257,10 @@ BEGIN
              RETURNING g.*
         )
         INSERT INTO audit_log (action, target_type, target_id, target_ref, organization_id, result, detail_json, created_at)
-        SELECT 'NAMESPACE_ENROLLMENT_REVOKED', 'NAMESPACE_ENROLLMENT_GRANT', id, user_id, organization_id, 'SUCCESS',
-               jsonb_build_object('policyId', policy_id, 'revision', revision, 'namespaceId', namespace_id,
-                                  'userId', user_id, 'sourceKey', source_key, 'reason', termination_reason), terminated_at
-          FROM changed
+        SELECT 'NAMESPACE_ENROLLMENT_REVOKED', 'NAMESPACE_ENROLLMENT_GRANT', g.id, g.user_id, p.organization_id, 'SUCCESS',
+               jsonb_build_object('policyId', g.policy_id, 'revision', g.revision, 'namespaceId', g.namespace_id,
+                                  'userId', g.user_id, 'sourceKey', g.source_key, 'reason', g.termination_reason), g.terminated_at
+          FROM changed g JOIN namespace_enrollment_policy p ON p.id = g.policy_id
         $sql$, key_column) USING source_id, reason;
 END;
 $$;
@@ -262,6 +268,7 @@ $$;
 CREATE FUNCTION namespace_enrollment_track_lifecycle() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     terminal BOOLEAN;
+    reason TEXT := TG_ARGV[1];
 BEGIN
     IF TG_OP = 'INSERT' THEN
         NEW.namespace_enrollment_lifecycle := nextval('namespace_enrollment_lifecycle_seq');
@@ -280,6 +287,10 @@ BEGIN
                     NEW.issuer, NEW.subject_type, NEW.subject_value)
                     IS DISTINCT FROM (OLD.id, OLD.organization_id, OLD.user_id, OLD.connection_id,
                                       OLD.issuer, OLD.subject_type, OLD.subject_value);
+            IF NEW.namespace_enrollment_lifecycle <> OLD.namespace_enrollment_lifecycle THEN
+                terminal := TRUE;
+                reason := 'CONNECTION_CHANGED';
+            END IF;
         ELSE
             terminal := (NEW.id, NEW.user_id, NEW.provider_code, NEW.subject)
                 IS DISTINCT FROM (OLD.id, OLD.user_id, OLD.provider_code, OLD.subject);
@@ -291,7 +302,7 @@ BEGIN
     END IF;
 
     IF terminal THEN
-        PERFORM namespace_enrollment_terminate_source(TG_ARGV[0], OLD.id, TG_ARGV[1]);
+        PERFORM namespace_enrollment_terminate_source(TG_ARGV[0], OLD.id, reason);
     END IF;
     IF TG_OP = 'DELETE' THEN
         RETURN OLD;
@@ -310,9 +321,39 @@ CREATE TRIGGER namespace_enrollment_public_lifecycle
 BEFORE INSERT OR UPDATE OR DELETE ON identity_binding FOR EACH ROW
 EXECUTE FUNCTION namespace_enrollment_track_lifecycle('public_binding_id', 'BINDING_REMOVED');
 
+-- A new OIDC issuer or client ID changes which subject the connection can prove.
+-- Changing a secret or temporarily suspending the same coordinate keeps its prior grants.
+CREATE FUNCTION namespace_enrollment_change_connection() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    old_config JSONB;
+    new_config JSONB;
+BEGIN
+    SELECT typed_config INTO old_config FROM login_connection_revision WHERE id = OLD.active_revision_id;
+    SELECT typed_config INTO new_config FROM login_connection_revision WHERE id = NEW.active_revision_id;
+    IF (NEW.status = 'DISABLED' AND OLD.status <> 'DISABLED')
+       OR (OLD.active_revision_id IS NOT NULL AND
+           (old_config ->> 'issuer', old_config ->> 'clientId')
+               IS DISTINCT FROM (new_config ->> 'issuer', new_config ->> 'clientId')) THEN
+        NEW.namespace_enrollment_trust_since := clock_timestamp();
+        UPDATE external_identity SET namespace_enrollment_lifecycle = namespace_enrollment_lifecycle + 1
+         WHERE connection_id = OLD.id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER namespace_enrollment_connection_lifecycle
+BEFORE UPDATE ON login_connection FOR EACH ROW
+WHEN (OLD.adapter_key = 'oidc-standard' AND
+      (NEW.active_revision_id IS DISTINCT FROM OLD.active_revision_id OR NEW.status = 'DISABLED' AND OLD.status <> 'DISABLED'))
+EXECUTE FUNCTION namespace_enrollment_change_connection();
+
 CREATE FUNCTION namespace_enrollment_retire_scope() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM namespace_enrollment_terminate_source(TG_ARGV[0], OLD.id, TG_ARGV[1]);
+    IF TG_TABLE_NAME = 'namespace' THEN
+        UPDATE namespace_enrollment_target SET removed_at = clock_timestamp(), claimed = FALSE
+         WHERE namespace_id = OLD.id AND removed_at IS NULL;
+    END IF;
     RETURN NULL;
 END;
 $$;
@@ -327,3 +368,10 @@ EXECUTE FUNCTION namespace_enrollment_retire_scope('namespace_id', 'NAMESPACE_AR
 CREATE TRIGGER namespace_enrollment_remove_namespace
 AFTER DELETE ON namespace FOR EACH ROW
 EXECUTE FUNCTION namespace_enrollment_retire_scope('namespace_id', 'NAMESPACE_REMOVED');
+CREATE TRIGGER namespace_enrollment_merge_account
+AFTER UPDATE ON user_account FOR EACH ROW
+WHEN (NEW.merged_to_user_id IS NOT NULL AND OLD.merged_to_user_id IS DISTINCT FROM NEW.merged_to_user_id)
+EXECUTE FUNCTION namespace_enrollment_retire_scope('user_id', 'ACCOUNT_MERGED');
+CREATE TRIGGER namespace_enrollment_remove_account
+AFTER DELETE ON user_account FOR EACH ROW
+EXECUTE FUNCTION namespace_enrollment_retire_scope('user_id', 'ACCOUNT_REMOVED');

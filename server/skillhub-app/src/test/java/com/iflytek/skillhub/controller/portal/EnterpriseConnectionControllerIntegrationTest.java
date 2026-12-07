@@ -708,6 +708,16 @@ class EnterpriseConnectionControllerIntegrationTest {
         employee(tenant, tenant.identity(), member).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.membershipStatus").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.oidcLinked").value(true));
+        assertThat(jdbc.queryForList("""
+                SELECT kind, source_key, organization_member_id, automatic_eligible
+                FROM namespace_enrollment_fact WHERE user_id = ? ORDER BY kind
+                """, initial.userId())).satisfiesExactly(
+                fact -> assertThat(fact).containsEntry("kind", "ACTIVATION")
+                        .containsEntry("source_key", "enterprise:" + connection.id())
+                        .containsEntry("organization_member_id", member).containsEntry("automatic_eligible", false),
+                fact -> assertThat(fact).containsEntry("kind", "ORGANIZATION_BINDING")
+                        .containsEntry("source_key", "enterprise:" + connection.id())
+                        .containsEntry("organization_member_id", member).containsEntry("automatic_eligible", false));
 
         transaction.executeWithoutResult(tx -> entities.find(UserAccount.class, restored.userId()).setStatus(UserStatus.DISABLED));
         assertThatThrownBy(() -> associations.associate(verified)).isInstanceOf(EnterpriseIdentityAssociationException.class);

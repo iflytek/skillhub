@@ -15,7 +15,9 @@ const state = vi.hoisted(() => ({
   removalImpact: undefined as undefined | { userId: string; ownedSkills: number; maintainedSkills: number; losesInternalAccessImmediately: boolean },
 }))
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({ slug: 'team' }), useSearch: () => ({ view: state.view }) }))
-vi.mock('react-i18next', () => ({
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'viewer' }, hasRole: () => false }) }))
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) => (values?.userId ? `${key}:${values.userId}` : key),
     i18n: { language: 'en' },
