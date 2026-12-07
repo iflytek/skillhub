@@ -42,6 +42,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class NamespaceEnrollmentBackfillService {
     private static final Logger log = LoggerFactory.getLogger(NamespaceEnrollmentBackfillService.class);
     private static final Duration PREVIEW_TTL = Duration.ofMinutes(30);
+    private static final Duration PREVIEW_RETENTION = Duration.ofHours(24);
+    private static final int CLEANUP_PREVIEW_LIMIT = 16;
+    private static final int CLEANUP_ITEM_LIMIT = 500;
     private static final int PREVIEW_BATCH = 200;
     private static final int EXECUTION_BATCH = 16;
     private static final int RESULT_PAGE_SIZE = 20;
@@ -110,23 +113,29 @@ public class NamespaceEnrollmentBackfillService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public NamespaceEnrollmentBackfillPreviewResponse getPreview(String org, String actor, long policyId, UUID id, int page, int size) {
         policies.requirePolicy(org, actor, policyId, false);
-        Preview preview = requirePreview(policyId, id, actor);
+        Preview preview = requirePreview(policyId, id, actor, false);
+        if (retentionElapsed(preview) && repository.runByPreview(id).isEmpty()) {
+            throw notFound("previewNotFound");
+        }
         policies.requireTargets(org, actor, repository.targets(id), List.of(), false);
         return previewResponse(preview, page, size);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public NamespaceEnrollmentBackfillRunResponse confirm(String org, String actor, long policyId, UUID id,
             NamespaceEnrollmentBackfillConfirmRequest request) {
         Optional<Instant> epoch = gate.lockEnabledSince();
         Policy policy = policies.requirePolicy(org, actor, policyId, true);
-        Preview preview = requirePreview(policyId, id, actor);
+        Preview preview = requirePreview(policyId, id, actor, true);
+        var previous = repository.runByPreview(id);
+        if (previous.isEmpty() && retentionElapsed(preview)) {
+            throw notFound("previewNotFound");
+        }
         if (!request.confirmed()) {
             throw badRequest("confirmationRequired");
         }
         var targets = repository.targets(preview.id());
         policies.requireTargets(org, actor, targets, List.of(), false);
-        var previous = repository.runByPreview(id);
         if (previous.isPresent()) {
             return runResponse(previous.get(), policy, actor, epoch, 0, RESULT_PAGE_SIZE);
         }
@@ -198,6 +207,16 @@ public class NamespaceEnrollmentBackfillService {
         repository.markRun(id, RunStatus.PENDING, null);
         recordBackfill(policy, actor, run.preview(), "BACKFILL_RETRIED", Map.of("runId", id, "requeuedItems", requeued));
         return runResponse(requireRun(policyId, id, false), policy, actor, epoch, 0, RESULT_PAGE_SIZE);
+    }
+
+    @Scheduled(fixedDelayString = "${skillhub.namespace.enrollment.backfill-cleanup-interval-ms:60000}",
+            initialDelayString = "${skillhub.namespace.enrollment.backfill-cleanup-interval-ms:60000}")
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 3)
+    public void cleanupExpiredPreviews() {
+        if (gate.capturesFacts()) {
+            repository.boundWorkTransaction();
+            repository.deleteExpiredPreviews(previewRetentionCutoff(), CLEANUP_PREVIEW_LIMIT, CLEANUP_ITEM_LIMIT);
+        }
     }
 
     @Scheduled(fixedDelayString = "${skillhub.namespace.enrollment.backfill-poll-ms:1000}")
@@ -345,8 +364,16 @@ public class NamespaceEnrollmentBackfillService {
                 retryable(run, policy, actor, epoch) && failedItems > 0, failedItems, items.items(), items.total());
     }
 
-    private Preview requirePreview(long policyId, UUID id, String actor) {
-        return repository.preview(policyId, id, actor).orElseThrow(() -> notFound("previewNotFound"));
+    private Preview requirePreview(long policyId, UUID id, String actor, boolean lock) {
+        return repository.preview(policyId, id, actor, lock).orElseThrow(() -> notFound("previewNotFound"));
+    }
+
+    private boolean retentionElapsed(Preview preview) {
+        return !preview.expiresAt().isAfter(previewRetentionCutoff());
+    }
+
+    private Instant previewRetentionCutoff() {
+        return policyRepository.now().minus(PREVIEW_RETENTION);
     }
 
     private Run requireRun(long policyId, long id, boolean lock) {

@@ -24,13 +24,16 @@ import com.iflytek.skillhub.service.NamespaceEnrollmentGrantService;
 import com.iflytek.skillhub.service.NamespaceEnrollmentPolicyService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -376,6 +379,162 @@ class NamespaceEnrollmentManagementIntegrationTest {
     }
 
     @Test
+    void expiredPreviewIsReadableForOneDayAndConfirmedHistorySurvivesCleanup() throws Exception {
+        String owner = user("retention-owner");
+        String employee = user("retention-employee");
+        String org = organization(owner);
+        organizationMember(org, employee);
+        bind(org, connection(org, owner), employee);
+        long target = team(owner);
+        var active = createActive(orgBase(org), owner, false, ORGANIZATION, target);
+        String path = orgBase(org) + "/policies/" + active.path("id").asLong();
+        String previews = path + "/backfill/previews/";
+        UUID abandoned = selectedPreview(path, owner, false, active, employee);
+        var approval = Map.of("confirmed", true);
+
+        assertThat(jdbc.queryForObject("""
+                SELECT EXTRACT(EPOCH FROM expires_at - created_at)::integer
+                FROM namespace_enrollment_backfill_preview WHERE id = ?
+                """, Integer.class, abandoned)).isEqualTo(1800);
+        getAs(previews + abandoned, owner, false).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        agePreview(abandoned, "1 second");
+        getAs(previews + abandoned, owner, false).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        postAs(previews + abandoned + "/confirm", owner, false, approval).andExpect(status().isConflict());
+        agePreview(abandoned, "23 hours 59 minutes");
+        backfill.cleanupExpiredPreviews();
+        assertThat(previewExists(abandoned)).isTrue();
+        assertThat(previewItems(abandoned)).isEqualTo(1);
+        getAs(previews + abandoned, owner, false).andExpect(status().isOk());
+        assertThat(grants(target)).isZero();
+
+        UUID confirmed = selectedPreview(path, owner, false, active, employee);
+        String run = data(postAs(previews + confirmed + "/confirm", owner, false, approval)).path("id").asText();
+        assertThat(item(drain(path, owner, false, run), employee).path("status").asText()).isEqualTo("GRANTED");
+        archive(path, owner, active);
+        String runUrl = path + "/backfill/runs/" + run;
+        var historicalResult = data(getAs(runUrl, owner, false));
+        var audit = data(getAs(path + "/audit", owner, false));
+        assertThat(audit.path("items")).anySatisfy(event ->
+                assertThat(event.path("action").asText()).isEqualTo("NAMESPACE_ENROLLMENT_BACKFILL_CONFIRMED"));
+
+        agePreview(abandoned, "24 hours");
+        agePreview(confirmed, "48 hours");
+        getAs(previews + abandoned, owner, false).andExpect(status().isNotFound());
+        postAs(previews + abandoned + "/confirm", owner, false, approval).andExpect(status().isNotFound());
+        assertThat(previewItems(abandoned)).isEqualTo(1);
+        backfill.cleanupExpiredPreviews();
+
+        assertThat(previewExists(abandoned)).isFalse();
+        assertThat(previewItems(abandoned)).isZero();
+        getAs(previews + confirmed, owner, false).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        assertThat(data(getAs(runUrl, owner, false))).isEqualTo(historicalResult);
+        assertThat(data(postAs(previews + confirmed + "/confirm", owner, false, approval))).isEqualTo(historicalResult);
+        assertThat(data(getAs(path + "/audit", owner, false))).isEqualTo(audit);
+        assertThat(grants(target)).isEqualTo(1);
+        assertThat(liveGrants(target, employee)).isZero();
+    }
+
+    @Test
+    void cleanupLimitsBothPreviewsAndItemsPerPass() throws Exception {
+        String admin = superAdmin();
+        String employee = user("cleanup-employee");
+        long target = team(admin);
+        var active = createActive(ADMIN, admin, true, ALL_ACCOUNTS, target);
+        long policy = active.path("id").asLong();
+        String path = ADMIN + "/policies/" + policy;
+        UUID first = selectedPreview(path, admin, true, active, employee);
+        UUID second = selectedPreview(path, admin, true, active, employee);
+        agePreview(first, "26 hours");
+        agePreview(second, "25 hours");
+        for (UUID id : List.of(first, second)) {
+            jdbc.update("""
+                    INSERT INTO namespace_enrollment_backfill_item (preview_id, user_id, username, namespace_id, status)
+                    SELECT ?, 'cleanup-candidate-' || n, 'Candidate', ?, 'PENDING' FROM generate_series(1, 300) AS n
+                    """, id, target);
+        }
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_preview
+                    (id, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at)
+                SELECT gen_random_uuid(), p.policy_id, p.revision, p.actor_id, p.selection, p.enrollment_epoch,
+                    p.created_at, clock_timestamp() - INTERVAL '24 hours'
+                FROM namespace_enrollment_backfill_preview p CROSS JOIN generate_series(1, 17) WHERE p.id = ?
+                """, first);
+
+        backfill.cleanupExpiredPreviews();
+
+        assertThat(previewExists(first)).isFalse();
+        assertThat(previewItems(first)).isZero();
+        assertThat(previewExists(second)).isTrue();
+        assertThat(previewItems(second)).isEqualTo(102);
+        String partial = path + "/backfill/previews/" + second;
+        getAs(partial, admin, true).andExpect(status().isNotFound());
+        postAs(partial + "/confirm", admin, true, Map.of("confirmed", true)).andExpect(status().isNotFound());
+
+        backfill.cleanupExpiredPreviews();
+
+        assertThat(previewItems(second)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_backfill_preview WHERE policy_id = ?",
+                Long.class, policy)).isEqualTo(2);
+
+        backfill.cleanupExpiredPreviews();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_backfill_preview WHERE policy_id = ?",
+                Long.class, policy)).isZero();
+        assertThat(grants(target)).isZero();
+    }
+
+    @Test
+    void cleanupSkipsLockedPreviewAndConfirmationSeesRunCommittedBeforeLockRelease() throws Exception {
+        String admin = superAdmin();
+        String employee = user("cleanup-locked-employee");
+        long target = team(admin);
+        var active = createActive(ADMIN, admin, true, ALL_ACCOUNTS, target);
+        String path = ADMIN + "/policies/" + active.path("id").asLong();
+        UUID locked = selectedPreview(path, admin, true, active, employee);
+        UUID unlocked = selectedPreview(path, admin, true, active, employee);
+        agePreview(locked, "26 hours");
+        agePreview(unlocked, "25 hours");
+
+        var lockingBackend = new CompletableFuture<Integer>();
+        var release = new CountDownLatch(1);
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var existingConfirmation = workers.submit(() -> new TransactionTemplate(transactions).execute(ignored -> {
+                jdbc.queryForObject("SELECT id FROM namespace_enrollment_backfill_preview WHERE id = ? FOR UPDATE",
+                        UUID.class, locked);
+                lockingBackend.complete(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                await(release);
+                return jdbc.queryForObject("INSERT INTO namespace_enrollment_backfill_run (preview_id) VALUES (?) RETURNING id",
+                        Long.class, locked);
+            }));
+            try {
+                int pid = lockingBackend.get(5, TimeUnit.SECONDS);
+                backfill.cleanupExpiredPreviews();
+                assertThat(previewItems(locked)).isEqualTo(1);
+                assertThat(previewExists(unlocked)).isFalse();
+
+                String confirmationUrl = path + "/backfill/previews/" + locked + "/confirm";
+                var replay = workers.submit(() -> data(postAs(confirmationUrl, admin, true, Map.of("confirmed", true))));
+                Awaitility.await().atMost(Duration.ofSeconds(3)).until(() -> jdbc.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND ? = ANY(pg_blocking_pids(pid)))
+                        """, Boolean.class, pid));
+                release.countDown();
+
+                var response = replay.get(5, TimeUnit.SECONDS);
+                assertThat(response.path("id").asText()).isEqualTo(existingConfirmation.get(5, TimeUnit.SECONDS).toString());
+                assertThat(response.path("status").asText()).isEqualTo("PENDING");
+                assertThat(response.path("total").asInt()).isEqualTo(1);
+            } finally {
+                release.countDown();
+            }
+        }
+
+        backfill.cleanupExpiredPreviews();
+        assertThat(previewItems(locked)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_backfill_run WHERE preview_id = ?",
+                Long.class, locked)).isEqualTo(1);
+    }
+
+    @Test
     void lockFailureRecoversOnlyFailedOriginalItemsAndActorAuthorityIsRechecked() throws Exception {
         String admin = superAdmin();
         String locked = user("locked");
@@ -407,6 +566,11 @@ class NamespaceEnrollmentManagementIntegrationTest {
             }
             lock.get(5, TimeUnit.SECONDS);
         }
+        UUID preview = jdbc.queryForObject("SELECT preview_id FROM namespace_enrollment_backfill_run WHERE id = ?",
+                UUID.class, Long.parseLong(run));
+        agePreview(preview, "48 hours");
+        backfill.cleanupExpiredPreviews();
+        assertThat(previewItems(preview)).isEqualTo(2);
         String late = user("late-retry");
         jdbc.update("""
                 UPDATE namespace_enrollment_backfill_item SET attempts = 3 WHERE user_id = ? AND status = 'FAILED'
@@ -621,10 +785,32 @@ class NamespaceEnrollmentManagementIntegrationTest {
     }
 
     private String selectAndConfirm(String path, String actor, JsonNode active, String... users) throws Exception {
-        var preview = data(postAs(path + "/backfill/previews", actor, true,
-                Map.of("version", version(active), "selection", "SELECTED", "userIds", List.of(users))));
-        return data(postAs(path + "/backfill/previews/" + preview.get("id").asText() + "/confirm", actor, true,
+        UUID preview = selectedPreview(path, actor, true, active, users);
+        return data(postAs(path + "/backfill/previews/" + preview + "/confirm", actor, true,
                 Map.of("confirmed", true))).get("id").asText();
+    }
+
+    private UUID selectedPreview(String path, String actor, boolean admin, JsonNode active, String... users) throws Exception {
+        var preview = data(postAs(path + "/backfill/previews", actor, admin,
+                Map.of("version", version(active), "selection", "SELECTED", "userIds", List.of(users))));
+        return UUID.fromString(preview.path("id").asText());
+    }
+
+    private void agePreview(UUID preview, String age) {
+        jdbc.update("""
+                UPDATE namespace_enrollment_backfill_preview SET expires_at = clock_timestamp() - CAST(? AS interval)
+                WHERE id = ?
+                """, age, preview);
+    }
+
+    private boolean previewExists(UUID preview) {
+        return jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM namespace_enrollment_backfill_preview WHERE id = ?)",
+                Boolean.class, preview);
+    }
+
+    private long previewItems(UUID preview) {
+        return jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_backfill_item WHERE preview_id = ?",
+                Long.class, preview);
     }
 
     private JsonNode drain(String path, String actor, boolean admin, String run) throws Exception {

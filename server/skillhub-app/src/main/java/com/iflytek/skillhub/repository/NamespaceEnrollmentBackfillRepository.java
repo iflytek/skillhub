@@ -71,10 +71,41 @@ public class NamespaceEnrollmentBackfillRepository {
                 .addValue("predecessorRevision", preview.predecessorPolicyVersion()));
     }
 
-    public Optional<Preview> preview(long policyId, UUID id, String actor) {
+    public Optional<Preview> preview(long policyId, UUID id, String actor, boolean lock) {
         return jdbc.query("""
                 SELECT * FROM namespace_enrollment_backfill_preview WHERE policy_id = :policy AND id = :id AND actor_id = :actor
-                """, Map.of("policy", policyId, "id", id, "actor", actor), PREVIEW).stream().findFirst();
+                """ + (lock ? " FOR UPDATE" : ""), Map.of("policy", policyId, "id", id, "actor", actor), PREVIEW).stream().findFirst();
+    }
+
+    public void deleteExpiredPreviews(Instant cutoff, int previewLimit, int itemLimit) {
+        List<UUID> previews = jdbc.queryForList("""
+                SELECT p.id FROM namespace_enrollment_backfill_preview p
+                WHERE p.expires_at <= :cutoff
+                  AND NOT EXISTS (SELECT 1 FROM namespace_enrollment_backfill_run r WHERE r.preview_id = p.id)
+                ORDER BY p.expires_at, p.id LIMIT :limit FOR UPDATE SKIP LOCKED
+                """, Map.of("cutoff", timestamp(cutoff), "limit", previewLimit), UUID.class);
+        int remaining = itemLimit;
+        for (UUID preview : previews) {
+            // The claim's snapshot can miss a run committed just before it acquired the preview lock.
+            remaining -= jdbc.update("""
+                    WITH batch AS (
+                        SELECT user_id, namespace_id FROM namespace_enrollment_backfill_item
+                        WHERE preview_id = :id AND NOT EXISTS (
+                            SELECT 1 FROM namespace_enrollment_backfill_run r WHERE r.preview_id = :id)
+                        ORDER BY user_id, namespace_id LIMIT :limit
+                    )
+                    DELETE FROM namespace_enrollment_backfill_item i USING batch b
+                    WHERE i.preview_id = :id AND i.user_id = b.user_id AND i.namespace_id = b.namespace_id
+                    """, Map.of("id", preview, "limit", remaining));
+            jdbc.update("""
+                    DELETE FROM namespace_enrollment_backfill_preview p WHERE p.id = :id
+                      AND NOT EXISTS (SELECT 1 FROM namespace_enrollment_backfill_run r WHERE r.preview_id = p.id)
+                      AND NOT EXISTS (SELECT 1 FROM namespace_enrollment_backfill_item i WHERE i.preview_id = p.id)
+                    """, Map.of("id", preview));
+            if (remaining == 0) {
+                break;
+            }
+        }
     }
 
     public void snapshot(Policy policy, Preview preview, List<String> selectedUsers, List<String> configuredSources) {

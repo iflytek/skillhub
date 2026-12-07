@@ -82,7 +82,7 @@ class DefaultNamespaceEnrollmentUpgradeTest {
     }
 
     @Test
-    void v144PreservesArchivedPolicyAndOrdinaryBackfillHistory() {
+    void v144AndV145PreserveArchivedPolicyAndOrdinaryBackfillHistory() {
         var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         var flyway = Flyway.configure().dataSource(dataSource).locations("classpath:db/migration");
         flyway.target(MigrationVersion.fromVersion("143")).load().migrate();
@@ -164,5 +164,31 @@ class DefaultNamespaceEnrollmentUpgradeTest {
                 .containsAllEntriesOf(oldGrant)
                 .containsEntry("predecessor_grant_id", null);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_effective_grant", Long.class)).isZero();
+
+        UUID abandoned = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_preview
+                    (id, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at)
+                SELECT ?, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at
+                FROM namespace_enrollment_backfill_preview WHERE id = ?
+                """, abandoned, preview);
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_item (preview_id, user_id, username, namespace_id, status)
+                VALUES (?, 'history-employee', 'Former grantee', ?, 'PENDING')
+                """, abandoned, team);
+        var v144Previews = jdbc.queryForList("SELECT * FROM namespace_enrollment_backfill_preview ORDER BY id");
+        var v144Items = jdbc.queryForList("SELECT * FROM namespace_enrollment_backfill_item ORDER BY preview_id");
+        var v144Grant = jdbc.queryForMap("SELECT * FROM namespace_enrollment_grant");
+
+        flyway.target(MigrationVersion.fromVersion("145")).load().migrate();
+
+        assertThat(jdbc.queryForObject("""
+                SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema()
+                  AND indexname = 'idx_namespace_enrollment_backfill_preview_expiry'
+                """, String.class)).endsWith("USING btree (expires_at, id)");
+        assertThat(jdbc.queryForList("SELECT * FROM namespace_enrollment_backfill_preview ORDER BY id")).isEqualTo(v144Previews);
+        assertThat(jdbc.queryForList("SELECT * FROM namespace_enrollment_backfill_item ORDER BY preview_id")).isEqualTo(v144Items);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_run")).isEqualTo(oldRun);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_grant")).isEqualTo(v144Grant);
     }
 }
