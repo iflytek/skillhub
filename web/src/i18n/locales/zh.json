@@ -193,6 +193,9 @@
       "separatePreview": "请在单独的预览中核对这些账号，再确认重新授权。",
       "confirmAck": "我已核对这份清单，确认向符合条件的账号授予成员权限。",
       "reapproveAck": "我已核对所选账号，确认重新发放符合资格的成员授权。",
+      "skippedAccounts_other": "已跳过 {{count}} 个所选账号",
+      "noEligibleGrants": "本次预览中没有符合条件的授权",
+      "accountMissing": "该账号已不在本次预览中",
       "noItems": "没有可显示的账号和团队记录。"
     },
     "history": {

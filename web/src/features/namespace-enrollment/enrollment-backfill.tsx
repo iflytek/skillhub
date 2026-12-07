@@ -11,6 +11,7 @@ import { EnrollmentChoice, EnrollmentDialog, EnrollmentError, EnrollmentLoading,
 import type { EnrollmentScope, ManagedEnrollmentPolicy } from './namespace-enrollment'
 
 const MAX_REAPPROVAL_USERS = 100
+const SELECTED_PREVIEW_FETCH_SIZE = 100
 type PreviewMode = 'ALL' | 'REPLACEMENT'
 
 export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnFocus, onConfirmed }: {
@@ -45,7 +46,33 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
       const previousKey = previousQuery?.queryKey
       return previousKey?.[previousKey.length - 2] === snapshotId ? previous : undefined
     },
-    enabled: !!snapshotId && !obsolete,
+    enabled: !!snapshotId && !reapproving && !obsolete,
+    retry: false,
+    meta: ENROLLMENT_META,
+  })
+  const selectedReview = useQuery({
+    queryKey: [...scope.queryKey, 'selected-preview', policy.id, snapshotId],
+    queryFn: async ({ signal }) => {
+      if (!snapshotId) return null
+      const first = await scope.api.preview(policy.id, snapshotId, 0, SELECTED_PREVIEW_FETCH_SIZE, signal)
+      const items = [...(first.items ?? [])]
+      for (let page = 1; page * SELECTED_PREVIEW_FETCH_SIZE < (first.total ?? 0); page++) {
+        const next = await scope.api.preview(policy.id, snapshotId, page, SELECTED_PREVIEW_FETCH_SIZE, signal)
+        items.push(...(next.items ?? []))
+      }
+      const shownUserIds = new Set<string>()
+      const reapprovedUserIds = new Set<string>()
+      const grantableUserIds = new Set<string>()
+      for (const { userId, status } of items) {
+        if (!userId) continue
+        shownUserIds.add(userId)
+        if (status === 'REAPPROVAL_REQUIRED') reapprovedUserIds.add(userId)
+        if (status === 'REAPPROVAL_REQUIRED' || status === 'PENDING') grantableUserIds.add(userId)
+      }
+      return { ...first, items, shownUserIds, reapprovedUserIds, grantableUserIds }
+    },
+    enabled: !!snapshotId && reapproving && !obsolete && !snapshotExpired,
+    staleTime: Infinity,
     retry: false,
     meta: ENROLLMENT_META,
   })
@@ -63,10 +90,8 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
     meta: ENROLLMENT_META,
   })
   const confirm = useMutation({
-    mutationFn: (previewId: string) => scope.api.confirm(policy.id, previewId, {
-      confirmed: true,
-      reapprovedUserIds: reapproving ? selectedIds : [],
-    }),
+    mutationFn: ({ previewId, reapprovedUserIds }: { previewId: string; reapprovedUserIds: string[] }) =>
+      scope.api.confirm(policy.id, previewId, { confirmed: true, reapprovedUserIds }),
     onSuccess: async (run) => {
       await scope.refresh(true)
       if (run.id) onConfirmed(run.id)
@@ -76,9 +101,17 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
   const busy = preview.isPending || confirm.isPending
   const error = preview.error || confirm.error
   const pendingSelection = !!snapshot && !reapproving && selected.size > 0
-  const pageData = query.isSuccess && !query.isPlaceholderData ? query.data : undefined
-  const total = query.data?.total ?? snapshot?.total ?? 0
-  const canReview = !!pageData && total > 0 && !pendingSelection
+  const currentQuery = reapproving ? selectedReview : query
+  const selectionReview = reapproving ? selectedReview.data : undefined
+  const selectedPage = selectionReview && {
+    ...selectionReview,
+    items: selectionReview.items.slice(page * ENROLLMENT_PAGE_SIZE, (page + 1) * ENROLLMENT_PAGE_SIZE),
+  }
+  const pageData = reapproving ? selectedPage : query.isSuccess && !query.isPlaceholderData ? query.data : undefined
+  const total = currentQuery.data?.total ?? snapshot?.total ?? 0
+  const canReview = !!pageData && total > 0 && !pendingSelection && !currentQuery.error
+    && (!reapproving || !!selectionReview?.grantableUserIds.size)
+  const skippedAccounts = selectionReview ? Array.from(selected).filter(([id]) => !selectionReview.grantableUserIds.has(id)) : []
   const canConfirm = !!snapshotId && canReview && reviewed && !obsolete && !snapshotExpired
 
   function toggle(item: EnrollmentBackfillItem, checked: boolean) {
@@ -149,13 +182,13 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
               </h3>
               {snapshot.expiresAt ? <p className="text-xs text-muted-foreground">{t('namespaceEnrollment.expires', { time: formatLocalDateTime(snapshot.expiresAt, i18n.language) })}</p> : null}
             </div>
-            {!obsolete && !query.error ? (
-              <BackfillSummary total={total} statusCounts={query.data?.statusCounts ?? snapshot.statusCounts} pageData={pageData ?? undefined}
+            {!obsolete && !currentQuery.error ? (
+              <BackfillSummary total={total} statusCounts={currentQuery.data?.statusCounts ?? snapshot.statusCounts} pageData={pageData ?? undefined}
                 page={page} reapproving={reapproving} />
             ) : null}
           </div>
           <div key={snapshotId} ref={details} role="region" aria-labelledby={detailsHeadingId} tabIndex={0}
-            aria-busy={query.isFetching}
+            aria-busy={currentQuery.isFetching}
             className="min-w-0 overflow-y-auto overscroll-contain px-1 pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <h4 id={detailsHeadingId} className="mb-2 text-sm font-semibold">{t('namespaceEnrollment.backfill.previewDetails')}</h4>
             {replacing ? <div className="mb-2">{policyScope}</div> : (
@@ -183,8 +216,23 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
                 {pendingSelection && selected.size >= MAX_REAPPROVAL_USERS ? <p role="status" className="mt-1">{t('namespaceEnrollment.backfill.selectionLimit', { count: MAX_REAPPROVAL_USERS })}</p> : null}
               </div>
             ) : null}
-            {(query.isPending || query.isPlaceholderData) && !obsolete ? <EnrollmentLoading /> : null}
-            {query.error ? <EnrollmentError error={query.error} onRetry={() => void query.refetch()} /> : null}
+            {skippedAccounts.length > 0 ? (
+              <details className="mb-2 rounded-lg border px-3 py-2 text-sm" data-testid="enrollment-reapproval-skipped">
+                <summary className="cursor-pointer rounded-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  {t('namespaceEnrollment.backfill.skippedAccounts', { count: skippedAccounts.length })}
+                </summary>
+                <ul className="mt-1 space-y-1 break-all text-muted-foreground">
+                  {skippedAccounts.map(([id, name]) => (
+                    <li key={id}>
+                      {id === name ? id : t('namespaceEnrollment.accountIdentity', { name, id })}
+                      {' · '}{t(selectionReview?.shownUserIds.has(id) ? 'namespaceEnrollment.backfill.noEligibleGrants' : 'namespaceEnrollment.backfill.accountMissing')}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+            {(currentQuery.isPending || (!reapproving && query.isPlaceholderData)) && !obsolete && (!reapproving || !snapshotExpired) ? <EnrollmentLoading /> : null}
+            {currentQuery.error ? <EnrollmentError error={currentQuery.error} onRetry={() => void currentQuery.refetch()} /> : null}
             {pageData && !obsolete ? (
               <BackfillPreviewItems items={pageData.items ?? []} policy={policy} replacing={replacing} renderAction={(item) => {
                 const id = item.userId
@@ -199,7 +247,7 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
               }} />
             ) : null}
           </div>
-          {!obsolete && total > ENROLLMENT_PAGE_SIZE ? (
+          {!obsolete && total > ENROLLMENT_PAGE_SIZE && (!reapproving || selectedPage) ? (
             <Pagination page={page} totalPages={Math.ceil(total / ENROLLMENT_PAGE_SIZE)}
               onPageChange={changePage} disabled={busy} compact mobileCompact />
           ) : null}
@@ -238,7 +286,11 @@ export function BackfillDialog({ scope, policy, mode, canIssue, onClose, returnF
             </Button>
           ) : snapshotId ? (
             <Button type="button" className="col-span-2" data-testid="enrollment-backfill-confirm" disabled={busy || !canConfirm}
-              onClick={() => { if (canConfirm && (!snapshot.expiresAt || Date.parse(snapshot.expiresAt) > Date.now())) confirm.mutate(snapshotId) }}>
+              onClick={() => {
+                if (canConfirm && (!snapshot.expiresAt || Date.parse(snapshot.expiresAt) > Date.now())) {
+                  confirm.mutate({ previewId: snapshotId, reapprovedUserIds: selectedIds.filter((id) => selectionReview?.reapprovedUserIds.has(id)) })
+                }
+              }}>
               {busy ? t('dialog.processing') : t(reapproving ? 'namespaceEnrollment.actions.confirmReapproval' : replacing
                 ? 'namespaceEnrollment.replacement.confirmAction' : 'namespaceEnrollment.actions.confirmBackfill')}
             </Button>

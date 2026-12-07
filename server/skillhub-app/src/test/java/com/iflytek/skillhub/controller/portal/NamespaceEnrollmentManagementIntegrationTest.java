@@ -12,8 +12,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
+import com.iflytek.skillhub.domain.namespace.NamespaceService;
+import com.iflytek.skillhub.repository.NamespaceEnrollmentBackfillRepository;
+import com.iflytek.skillhub.repository.NamespaceEnrollmentPolicyRepository;
 import com.iflytek.skillhub.search.SearchRebuildService;
+import com.iflytek.skillhub.service.AuthMethodCatalog;
 import com.iflytek.skillhub.service.NamespaceEnrollmentBackfillService;
+import com.iflytek.skillhub.service.NamespaceEnrollmentGate;
+import com.iflytek.skillhub.service.NamespaceEnrollmentGrantService;
+import com.iflytek.skillhub.service.NamespaceEnrollmentPolicyService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import java.util.List;
@@ -79,6 +87,7 @@ class NamespaceEnrollmentManagementIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired NamespaceEnrollmentBackfillService backfill;
+    @Autowired NamespaceService namespaces;
     @Autowired PlatformTransactionManager transactions;
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
@@ -113,6 +122,83 @@ class NamespaceEnrollmentManagementIntegrationTest {
         var active = data(postAs(orgBase(org) + path + "/enable", owner, false, Map.of("version", 1)));
         data(postAs(orgBase(org) + path + "/pause", owner, false, Map.of("version", version(active))));
         postAs(orgBase(org) + "/policies", owner, false, request).andExpect(status().isConflict());
+    }
+
+    @Test
+    void historicalReadsRequireOwnershipOfEveryStoredTeam() throws Exception {
+        String owner = user("history-owner");
+        String employee = user("history-employee");
+        String org = organization(owner);
+        organizationMember(org, employee);
+        bind(org, connection(org, owner), employee);
+        long retained = team(owner);
+        long removed = team(owner);
+        String base = orgBase(org);
+        var draft = data(postAs(base + "/policies", owner, false,
+                Map.of("audience", ORGANIZATION, "targetNamespaceIds", List.of(retained, removed))));
+        String path = base + "/policies/" + draft.path("id").asLong();
+        var active = data(postAs(path + "/enable", owner, false, Map.of("version", version(draft))));
+        var preview = data(postAs(path + "/backfill/previews", owner, false,
+                Map.of("version", version(active), "selection", "SELECTED", "userIds", List.of(employee))));
+        String previewPath = path + "/backfill/previews/" + preview.path("id").asText();
+        String runId = data(postAs(previewPath + "/confirm", owner, false, Map.of("confirmed", true))).path("id").asText();
+        assertThat(drain(path, owner, false, runId).path("total").asInt()).isEqualTo(2);
+        String runs = path + "/backfill/runs";
+        String auditPath = path + "/audit";
+        getAs(auditPath, owner, false).andExpect(status().isOk());
+        getAs(previewPath, owner, false).andExpect(status().isOk());
+
+        var impact = data(postAs(path + "/impact-preview", owner, false, Map.of("version", version(active),
+                "action", "UPDATE", "targetNamespaceIds", List.of(retained))));
+        var updated = data(postAs(path + "/impact-confirm", owner, false, Map.of("version", version(active),
+                "previewId", impact.path("previewId").asText(), "confirmed", true)));
+        namespaces.deleteNamespace(removed, owner);
+
+        getAs(path, owner, false).andExpect(status().isOk());
+        getAs(runs, owner, false).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        getAs(runs + "/" + runId, owner, false).andExpect(status().isForbidden());
+        getAs(previewPath, owner, false).andExpect(status().isForbidden());
+        getAs(auditPath, owner, false).andExpect(status().isForbidden());
+        assertThat(grants(removed)).isEqualTo(1);
+
+        archive(path, owner, updated);
+        getAs(path, owner, false).andExpect(status().isForbidden());
+        getAs(base + "/policies", owner, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.policies").isEmpty());
+    }
+
+    @Test
+    void locallyDisabledWorkerLeavesSharedRunForEnabledWorker(
+            @Autowired NamespaceEnrollmentPolicyService policies,
+            @Autowired NamespaceEnrollmentPolicyRepository policyRepository,
+            @Autowired NamespaceEnrollmentBackfillRepository backfillRepository,
+            @Autowired NamespaceEnrollmentGrantService ledger,
+            @Autowired NamespaceEnrollmentGate enabledGate,
+            @Autowired NamespaceAccessService access,
+            @Autowired AuthMethodCatalog authentication) throws Exception {
+        String admin = superAdmin();
+        String eligible = user("enabled-worker");
+        String stale = user("old-epoch");
+        long namespace = team(admin);
+        var active = createActive(ADMIN, admin, true, ALL_ACCOUNTS, namespace);
+        String path = ADMIN + "/policies/" + active.path("id").asLong();
+        String run = selectAndConfirm(path, admin, active, eligible);
+        var disabledGate = new NamespaceEnrollmentGate(jdbc, false);
+        var disabledWorker = new NamespaceEnrollmentBackfillService(policies, policyRepository, backfillRepository,
+                ledger, disabledGate, access, authentication, transactions);
+
+        disabledWorker.drain();
+
+        getAs(path + "/backfill/runs/" + run, admin, true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"));
+        assertThat(liveGrants(namespace, eligible)).isZero();
+        assertThat(item(drain(path, admin, true, run), eligible).path("status").asText()).isEqualTo("GRANTED");
+
+        String oldEpochRun = selectAndConfirm(path, admin, active, stale);
+        disabledGate.synchronizeConfiguration();
+        enabledGate.synchronizeConfiguration();
+        assertThat(drain(path, admin, true, oldEpochRun).path("status").asText()).isEqualTo("STOPPED");
+        assertThat(liveGrants(namespace, stale)).isZero();
     }
 
     @Test

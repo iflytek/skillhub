@@ -52,8 +52,12 @@ public class NamespaceEnrollmentGate {
         return supportedDatabase;
     }
 
+    boolean locallyEnabled() {
+        return supportedDatabase && configuredEnabled;
+    }
+
     private Optional<Instant> enabledSince(String lock) {
-        if (!supportedDatabase || !configuredEnabled) {
+        if (!locallyEnabled()) {
             return Optional.empty();
         }
         return jdbc.query("SELECT changed_at FROM namespace_enrollment_gate WHERE id = 1 AND enabled" + lock,

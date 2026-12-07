@@ -180,20 +180,32 @@ describe('namespace enrollment management', () => {
     expect(screen.queryByTestId('enrollment-backfill-7')).toBeNull()
   })
 
-  it('pages a snapshot and reapproves selected accounts only after reviewing a separate preview', async () => {
+  it('reviews all selected snapshot pages and only reapproves accounts with eligible rows', async () => {
     const ordinary = { userId: 'ordinary', username: 'Ordinary', namespaceId: 5, status: 'PENDING' } satisfies EnrollmentBackfillItem
     const revoked = { userId: 'revoked', username: 'Revoked account', namespaceId: 5, status: 'REAPPROVAL_REQUIRED', reason: 'PREVIOUSLY_REVOKED' } satisfies EnrollmentBackfillItem
+    const departed = { ...revoked, userId: 'departed', username: 'Departed employee' }
+    const unbound = { ...revoked, userId: 'unbound', username: 'Unbound employee' }
+    const later = { ...revoked, userId: 'valid-later', username: 'Later eligible employee' }
+    const unboundSkipped = { ...unbound, status: 'SKIPPED', reason: 'IDENTITY_INELIGIBLE' } satisfies EnrollmentBackfillItem
+    const selectedItems = [revoked, unboundSkipped, later].flatMap((item) =>
+      Array.from({ length: 50 }, (_, team) => ({ ...item, namespaceId: 5 + team })))
+    let resolveLaterPage!: (response: Response) => void
+    const laterPage = new Promise<Response>((resolve) => { resolveLaterPage = resolve })
     const snapshot = { id: 'all', version: 2, selection: 'ALL', expiresAt: expiry, total: 21,
-      statusCounts: { PENDING: 20, REAPPROVAL_REQUIRED: 1 } }
-    const selected = { id: 'selected', version: 2, selection: 'SELECTED', expiresAt: expiry, items: [revoked], total: 1,
-      statusCounts: { REAPPROVAL_REQUIRED: 1 } }
+      statusCounts: { PENDING: 17, REAPPROVAL_REQUIRED: 4 } }
+    const selected = { id: 'selected', version: 2, selection: 'SELECTED', expiresAt: expiry, total: selectedItems.length,
+      statusCounts: { REAPPROVAL_REQUIRED: 100, SKIPPED: 50 } }
     const run = { id: '31', version: 2, status: 'COMPLETED', items: [{ ...revoked, status: 'GRANTED', reason: undefined }], total: 1 } satisfies EnrollmentBackfillRun
     const requests = serve(({ path, body, query }) => {
       if (path.endsWith('/backfill/previews')) {
         return reply(body && typeof body === 'object' && 'selection' in body && body.selection === 'SELECTED' ? selected : snapshot)
       }
-      if (path.endsWith('/previews/all')) return reply({ ...snapshot, items: query.get('page') === '1' ? [revoked] : [ordinary] })
-      if (path.endsWith('/previews/selected')) return reply(selected)
+      if (path.endsWith('/previews/all')) return reply({ ...snapshot, items: query.get('page') === '1' ? [revoked, departed, unbound, later] : [ordinary] })
+      if (path.endsWith('/previews/selected')) {
+        const size = Number(query.get('size'))
+        const page = Number(query.get('page'))
+        return page === 0 ? reply({ ...selected, items: selectedItems.slice(0, size) }) : laterPage
+      }
       if (path.endsWith('/confirm') || path.endsWith('/runs/31')) return reply(run)
       return list([policy])
     })
@@ -202,16 +214,31 @@ describe('namespace enrollment management', () => {
     click('enrollment-backfill-preview')
     await screen.findByText('Ordinary')
     const results = within(screen.getByTestId('enrollment-preview-results'))
-    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('20')
-    expect(results.getByText('Awaiting reapproval').nextElementSibling?.textContent).toBe('1')
+    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('17')
+    expect(results.getByText('Awaiting reapproval').nextElementSibling?.textContent).toBe('4')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /next/i }))
-    await screen.findByText('Needs reapproval')
-    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('20')
+    await screen.findByText('Revoked account')
+    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('17')
     click('enrollment-select-reapproval-revoked-5')
+    click('enrollment-select-reapproval-departed-5')
+    click('enrollment-select-reapproval-unbound-5')
+    click('enrollment-select-reapproval-valid-later-5')
     expect(writes(requests).map(({ body }) => body)).toEqual([{ version: 2, selection: 'ALL', userIds: [] }])
     expect(screen.queryByTestId('enrollment-backfill-confirm')).toBeNull()
     click('enrollment-preview-selected')
     await screen.findByText('Selected reapproval preview')
+    await waitFor(() => expect(requests.some(({ path, query }) => path.endsWith('/previews/selected') && query.get('page') === '1')).toBe(true))
+    expect((screen.getByTestId('enrollment-backfill-ack') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByTestId('enrollment-backfill-confirm') as HTMLButtonElement).disabled).toBe(true)
+    resolveLaterPage(reply({ ...selected, items: selectedItems.slice(100) }))
+    const skipped = within(await screen.findByTestId('enrollment-reapproval-skipped'))
+    fireEvent.click(skipped.getByText('2 selected accounts skipped'))
+    expect(skipped.getByText(/Departed employee.*Account no longer appears/)).toBeTruthy()
+    expect(skipped.getByText(/Unbound employee.*No eligible grants/)).toBeTruthy()
+    for (let page = 0; page < 5; page++) {
+      fireEvent.click(results.getByRole('button', { name: 'Next' }))
+    }
+    expect(results.getByText('Later eligible employee')).toBeTruthy()
     const acknowledgement = await screen.findByTestId('enrollment-backfill-ack')
     expect((screen.getByTestId('enrollment-backfill-confirm') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(acknowledgement)
@@ -219,8 +246,8 @@ describe('namespace enrollment management', () => {
     expect(await screen.findByText('Granted')).toBeTruthy()
     expect(writes(requests).map(({ path, body }) => ({ path, body }))).toEqual([
       { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'ALL', userIds: [] } },
-      { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'SELECTED', userIds: ['revoked'] } },
-      { path: orgBase + policyPath + '/backfill/previews/selected/confirm', body: { confirmed: true, reapprovedUserIds: ['revoked'] } },
+      { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'SELECTED', userIds: ['revoked', 'departed', 'unbound', 'valid-later'] } },
+      { path: orgBase + policyPath + '/backfill/previews/selected/confirm', body: { confirmed: true, reapprovedUserIds: ['revoked', 'valid-later'] } },
     ])
   })
 
@@ -294,6 +321,7 @@ describe('namespace enrollment management', () => {
       expect(screen.queryByTestId('enrollment-backfill-confirm')).toBeNull()
       click('enrollment-preview-selected')
       await screen.findByText('Selected reapproval preview')
+      await screen.findByText('Revoked employee')
     }
     const ack = await screen.findByTestId('enrollment-backfill-ack')
     expect((screen.getByTestId('enrollment-backfill-confirm') as HTMLButtonElement).disabled).toBe(true)
@@ -362,7 +390,10 @@ describe('namespace enrollment management', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Default enrollment access revoked' }))
     fireEvent.change(screen.getByTestId('enrollment-audit-revision'), { target: { value: '2' } })
     fireEvent.keyDown(screen.getByTestId('enrollment-audit-result'), { key: 'ArrowDown' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Success' }))
+    const success = await screen.findByRole('option', { name: 'Success' })
+    expect(screen.queryByRole('option', { name: 'Denied' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Failed' })).toBeNull()
+    fireEvent.click(success)
     expect(requests.some(({ query }) => query.has('userId'))).toBe(false)
     click('enrollment-audit-apply')
 

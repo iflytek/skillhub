@@ -149,10 +149,19 @@ public class NamespaceEnrollmentPolicyRepository {
     }
 
     public List<Long> configuredTargetIds(long policyId) {
+        return targetIds(policyId, false);
+    }
+
+    public List<Long> historicalTargetIds(long policyId) {
+        return targetIds(policyId, true);
+    }
+
+    private List<Long> targetIds(long policyId, boolean includeRemoved) {
         return jdbc.queryForList("""
                 SELECT namespace_id FROM namespace_enrollment_target
-                WHERE policy_id = :id AND removed_at IS NULL ORDER BY namespace_id
-                """, Map.of("id", policyId), Long.class);
+                WHERE policy_id = :id
+                """ + (includeRemoved ? "" : " AND removed_at IS NULL") + " ORDER BY namespace_id",
+                Map.of("id", policyId), Long.class);
     }
 
     public Instant now() {

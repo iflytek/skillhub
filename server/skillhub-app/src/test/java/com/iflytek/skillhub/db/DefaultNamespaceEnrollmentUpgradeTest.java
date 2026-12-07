@@ -3,6 +3,7 @@ package com.iflytek.skillhub.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.iflytek.skillhub.support.PostgresTestImage;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,91 @@ class DefaultNamespaceEnrollmentUpgradeTest {
                 SELECT provider_code FROM identity_binding WHERE user_id = 'enrollment-employee'
                 """, String.class)).containsExactly("fixture-oidc");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_policy", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_effective_grant", Long.class)).isZero();
+    }
+
+    @Test
+    void v144PreservesArchivedPolicyAndOrdinaryBackfillHistory() {
+        var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        var flyway = Flyway.configure().dataSource(dataSource).locations("classpath:db/migration");
+        flyway.target(MigrationVersion.fromVersion("143")).load().migrate();
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("""
+                INSERT INTO user_account (id, display_name) VALUES
+                  ('history-owner', 'Team owner'), ('history-employee', 'Former grantee')
+                """);
+        jdbc.update("""
+                INSERT INTO organization (id, slug, display_name, created_by)
+                VALUES ('history-org', 'history-org', 'Historical organization', 'history-owner')
+                """);
+        Long team = jdbc.queryForObject("""
+                INSERT INTO namespace (slug, display_name, type)
+                VALUES ('history-team', 'Historical team', 'TEAM') RETURNING id
+                """, Long.class);
+        Long policy = jdbc.queryForObject("""
+                INSERT INTO namespace_enrollment_policy (organization_id, scope, status, revision, enabled_at, created_at, updated_at)
+                VALUES ('history-org', 'ORGANIZATION', 'ARCHIVED', 3, '2026-01-01T10:00:00Z',
+                        '2026-01-01T09:00:00Z', '2026-01-02T10:00:00Z') RETURNING id
+                """, Long.class);
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_target (policy_id, namespace_id, claimed, removed_at)
+                VALUES (?, ?, FALSE, '2026-01-02T10:00:00Z')
+                """, policy, team);
+        UUID preview = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_preview
+                    (id, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at)
+                VALUES (?, ?, 2, 'history-owner', 'SELECTED', '2026-01-01T09:00:00Z',
+                        '2026-01-01T10:05:00Z', '2026-01-01T10:35:00Z')
+                """, preview, policy);
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_item
+                    (preview_id, user_id, username, namespace_id, status, source_key, organization_member_id,
+                     external_identity_id, membership_lifecycle, external_identity_lifecycle, updated_at)
+                VALUES (?, 'history-employee', 'Former grantee', ?, 'GRANTED', 'enterprise:history-connection',
+                        'history-membership', 'history-identity', 7, 8, '2026-01-01T10:06:00Z')
+                """, preview, team);
+        Long run = jdbc.queryForObject("""
+                INSERT INTO namespace_enrollment_backfill_run (preview_id, status, created_at, updated_at)
+                VALUES (?, 'COMPLETED', '2026-01-01T10:06:00Z', '2026-01-01T10:06:00Z') RETURNING id
+                """, Long.class, preview);
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_grant
+                    (policy_id, revision, namespace_id, user_id, organization_id, organization_member_id,
+                     external_identity_id, membership_lifecycle, external_identity_lifecycle, source_key, origin,
+                     actor_user_id, run_id, granted_at, terminated_at, termination_reason)
+                VALUES (?, 2, ?, 'history-employee', 'history-org', 'history-membership', 'history-identity',
+                        7, 8, 'enterprise:history-connection', 'BACKFILL', 'history-owner', ?,
+                        '2026-01-01T10:06:00Z', '2026-01-02T10:00:00Z', 'POLICY_ARCHIVED')
+                """, policy, team, run);
+
+        var oldPolicy = jdbc.queryForMap("SELECT * FROM namespace_enrollment_policy");
+        var oldTarget = jdbc.queryForMap("SELECT * FROM namespace_enrollment_target");
+        var oldPreview = jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_preview");
+        var oldItem = jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_item");
+        var oldRun = jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_run");
+        var oldGrant = jdbc.queryForMap("SELECT * FROM namespace_enrollment_grant");
+
+        flyway.target(MigrationVersion.fromVersion("144")).load().migrate();
+
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_policy"))
+                .containsAllEntriesOf(oldPolicy)
+                .containsEntry("predecessor_policy_id", null)
+                .containsEntry("predecessor_policy_revision", null);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_target")).isEqualTo(oldTarget);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_preview"))
+                .containsAllEntriesOf(oldPreview)
+                .containsEntry("predecessor_policy_id", null)
+                .containsEntry("predecessor_policy_revision", null);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_item"))
+                .containsAllEntriesOf(oldItem)
+                .containsEntry("predecessor_grant_id", null)
+                .containsEntry("predecessor_grant_revision", null)
+                .containsEntry("predecessor_grant_terminated_at", null);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_backfill_run")).isEqualTo(oldRun);
+        assertThat(jdbc.queryForMap("SELECT * FROM namespace_enrollment_grant"))
+                .containsAllEntriesOf(oldGrant)
+                .containsEntry("predecessor_grant_id", null);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM namespace_enrollment_effective_grant", Long.class)).isZero();
     }
 }

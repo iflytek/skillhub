@@ -202,6 +202,9 @@ public class NamespaceEnrollmentBackfillService {
 
     @Scheduled(fixedDelayString = "${skillhub.namespace.enrollment.backfill-poll-ms:1000}")
     public void drain() {
+        if (!gate.locallyEnabled()) {
+            return;
+        }
         long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
         int count = 0;
         while (count < EXECUTION_BATCH && System.nanoTime() < deadline) {

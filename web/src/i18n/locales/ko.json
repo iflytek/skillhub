@@ -193,6 +193,9 @@
       "separatePreview": "권한을 다시 승인하기 전에 별도 미리보기에서 이 계정들을 검토하세요.",
       "confirmAck": "이 목록을 검토했으며 적격 계정에 멤버 접근 권한을 부여합니다.",
       "reapproveAck": "선택한 계정을 검토했으며 자격을 충족하는 멤버 권한을 다시 승인합니다.",
+      "skippedAccounts_other": "선택한 계정 {{count}}개 건너뜀",
+      "noEligibleGrants": "이 미리보기에서 부여할 수 있는 권한이 없음",
+      "accountMissing": "이 계정은 더 이상 미리보기에 표시되지 않음",
       "noItems": "표시할 계정·팀 항목이 없습니다."
     },
     "history": {

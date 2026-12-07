@@ -320,7 +320,7 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
           const revision = String(form.get('revision') ?? '').trim()
           setFilters({ userId: userId || undefined, namespaceId: namespaceId ? Number(namespaceId) : undefined,
             sourceKey: sourceKey || undefined, action: draftAction === 'all' ? undefined : draftAction,
-            revision: revision ? Number(revision) : undefined, result: isAuditResult(draftResult) ? draftResult : undefined })
+            revision: revision ? Number(revision) : undefined, result: draftResult === 'SUCCESS' ? draftResult : undefined })
           setPage(0)
         }}
         onReset={() => { setDraftAction('all'); setDraftResult('all'); setFilters({}); setPage(0) }}>
@@ -347,7 +347,7 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
               <SelectContent>
                 <SelectGroup>
                   <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allResults')}</SelectItem>
-                  {Object.entries(AUDIT_RESULT_LABELS).map(([result, label]) => <SelectItem key={result} value={result}>{t(label)}</SelectItem>)}
+                  <SelectItem value="SUCCESS">{t(AUDIT_RESULT_LABELS.SUCCESS)}</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>

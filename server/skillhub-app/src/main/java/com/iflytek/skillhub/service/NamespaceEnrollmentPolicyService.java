@@ -70,9 +70,9 @@ public class NamespaceEnrollmentPolicyService {
         var sources = sourceCatalog(org);
         var policies = new ArrayList<NamespaceEnrollmentPolicyResponse>();
         for (Policy policy : repository.policies(org)) {
-            var targets = displayTargets(policy);
-            if (org == null || ownsAll(actor, targetIds(targets))) {
-                policies.add(response(policy, targets, sources, enabled));
+            var requiredTargets = org == null ? List.<Long>of() : policyTargetIds(policy);
+            if (org == null || ownsAll(repository.authorities(requiredTargets, actor, false), requiredTargets)) {
+                policies.add(response(policy, displayTargets(policy), sources, enabled));
             }
         }
         return new NamespaceEnrollmentPolicyListResponse(enabled, policies);
@@ -259,8 +259,8 @@ public class NamespaceEnrollmentPolicyService {
         requireTargets(org, actor, List.of(namespaceId), List.of(namespaceId), false);
         var grants = new ArrayList<NamespaceEnrollmentGrantResponse>();
         for (Policy policy : repository.policies(org)) {
-            var targets = targetIds(displayTargets(policy));
-            if (targets.contains(namespaceId) && (org == null || ownsAll(actor, targets))) {
+            var targets = policyTargetIds(policy);
+            if (targets.contains(namespaceId) && (org == null || ownsAll(repository.authorities(targets, actor, false), targets))) {
                 grants.addAll(repository.grants(policy.id(), actor, org == null, namespaceId, userId, 0, 50).items());
             }
         }
@@ -279,7 +279,9 @@ public class NamespaceEnrollmentPolicyService {
     public NamespaceEnrollmentAuditPageResponse listAudit(String org, String actor, long id,
             String userId, Long namespaceId, String sourceKey, String action, Long revision, String result, int page, int size) {
         requirePolicy(org, actor, id, false);
-        requireTargets(org, actor, targetIds(repository.targets(id, true)), List.of(), false);
+        if (org != null) {
+            requireTargets(org, actor, repository.historicalTargetIds(id), List.of(), false);
+        }
         validatePage(page, size);
         var audit = repository.audit(id, userId, namespaceId, sourceKey, action, revision, result, page, size);
         return new NamespaceEnrollmentAuditPageResponse(audit.items(), audit.total());
@@ -315,8 +317,7 @@ public class NamespaceEnrollmentPolicyService {
         if (lock) {
             requireAuthority(org, actor, true);
         }
-        var targets = policy.status() == PolicyStatus.ARCHIVED ? targetIds(repository.targets(id, true)) : repository.configuredTargetIds(id);
-        requireTargets(org, actor, targets, List.of(), lock);
+        requireTargets(org, actor, policyTargetIds(policy), List.of(), lock);
         return policy;
     }
 
@@ -325,7 +326,7 @@ public class NamespaceEnrollmentPolicyService {
             repository.authorities(targets, actor, true);
         }
         var rows = repository.authorities(targets, actor, false);
-        if (org != null && rows.stream().anyMatch(row -> !row.owned())) {
+        if (org != null && !ownsAll(rows, targets)) {
             throw new DomainForbiddenException(ERROR + "forbidden");
         }
         Set<Long> usable = rows.stream().filter(TargetAuthority::active).filter(TargetAuthority::team)
@@ -387,8 +388,13 @@ public class NamespaceEnrollmentPolicyService {
         }
     }
 
-    private boolean ownsAll(String actor, Collection<Long> targets) {
-        return repository.authorities(targets, actor, false).stream().allMatch(TargetAuthority::owned);
+    private List<Long> policyTargetIds(Policy policy) {
+        return policy.status() == PolicyStatus.ARCHIVED ? repository.historicalTargetIds(policy.id())
+                : repository.configuredTargetIds(policy.id());
+    }
+
+    private static boolean ownsAll(List<TargetAuthority> rows, Collection<Long> targets) {
+        return rows.size() == targets.size() && rows.stream().allMatch(TargetAuthority::owned);
     }
 
     private Policy scopedPolicy(String org, long id, boolean lock) {
@@ -459,10 +465,6 @@ public class NamespaceEnrollmentPolicyService {
                 new NamespaceEnrollmentSourceResponse(key, key, key.startsWith("public:") ? SourceKind.PUBLIC : SourceKind.ENTERPRISE))).toList();
         return new NamespaceEnrollmentPolicyResponse(policy.id(), policy.version(), policy.audience(), policy.organizationId(),
                 policy.status(), targets, sources, enabled, true, policy.predecessorPolicyId(), policy.predecessorPolicyVersion());
-    }
-
-    private static List<Long> targetIds(List<NamespaceEnrollmentTargetResponse> targets) {
-        return targets.stream().map(NamespaceEnrollmentTargetResponse::id).toList();
     }
 
     private static <T extends Comparable<T>> List<T> sorted(List<T> items) {

@@ -193,6 +193,10 @@
       "separatePreview": "Review these accounts in a separate preview before reapproving their grants.",
       "confirmAck": "I reviewed this snapshot and want to grant Member access to eligible accounts.",
       "reapproveAck": "I reviewed the selected accounts and want to reapprove their eligible Member grants.",
+      "skippedAccounts_one": "{{count}} selected account skipped",
+      "skippedAccounts_other": "{{count}} selected accounts skipped",
+      "noEligibleGrants": "No eligible grants in this preview",
+      "accountMissing": "Account no longer appears in this preview",
       "noItems": "There are no account–team entries to show."
     },
     "history": {
