@@ -1,14 +1,12 @@
 package com.iflytek.skillhub.service;
 
-import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
-import org.hibernate.dialect.PostgreSQLDialect;
-import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,12 +19,12 @@ public class NamespaceEnrollmentGate {
     private final boolean configuredEnabled;
     private final boolean supportedDatabase;
 
-    public NamespaceEnrollmentGate(JdbcTemplate jdbc, EntityManagerFactory entities,
+    public NamespaceEnrollmentGate(JdbcTemplate jdbc,
                                    @Value("${skillhub.namespace.enrollment.enabled:false}") boolean configuredEnabled) {
         this.jdbc = jdbc;
         this.configuredEnabled = configuredEnabled;
-        this.supportedDatabase = entities.unwrap(SessionFactoryImplementor.class).getJdbcServices().getDialect()
-                instanceof PostgreSQLDialect;
+        this.supportedDatabase = Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection ->
+                "PostgreSQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())));
     }
 
     @EventListener(ApplicationReadyEvent.class)
