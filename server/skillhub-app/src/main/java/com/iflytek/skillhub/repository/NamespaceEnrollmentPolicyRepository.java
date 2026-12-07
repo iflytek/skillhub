@@ -269,7 +269,7 @@ public class NamespaceEnrollmentPolicyRepository {
         String where = " WHERE g.policy_id = :id"
                 + (namespaceId == null ? "" : " AND g.namespace_id = :namespaceId")
                 + (userId == null ? "" : " AND g.user_id = :userId")
-                + (deployment ? "" : """
+                + (deployment ? "" : " " + """
                     AND EXISTS (SELECT 1 FROM namespace_member m WHERE m.namespace_id = g.namespace_id
                              AND m.user_id = :actor AND m.role = 'OWNER')
                     """);

@@ -152,6 +152,12 @@ class NamespaceEnrollmentManagementIntegrationTest {
         var result = drain(path, owner, false, run.get("id").asText());
         assertThat(item(result, eligible).get("status").asText()).isEqualTo("GRANTED");
         assertThat(grants(target)).isEqualTo(1);
+        var runs = data(getAs(path + "/backfill/runs?size=1", owner, false));
+        assertThat(runs.get("total").asLong()).isEqualTo(1);
+        assertThat(runs.get("items").get(0).get("id").asText()).isEqualTo(run.get("id").asText());
+        var scopedGrants = data(getAs(path + "/grants?userId=" + eligible + "&namespaceId=" + target, owner, false));
+        assertThat(scopedGrants.get("total").asLong()).isEqualTo(1);
+        assertThat(scopedGrants.get("items").get(0).get("userId").asText()).isEqualTo(eligible);
         var audit = data(getAs(path + "/audit?userId=" + eligible + "&namespaceId=" + target
                 + "&revision=" + version(active) + "&result=SUCCESS&size=1", owner, false));
         assertThat(audit.get("total").asLong()).isEqualTo(1);
@@ -288,6 +294,10 @@ class NamespaceEnrollmentManagementIntegrationTest {
                 assertThat(item(result, locked).get("status").asText()).isEqualTo("FAILED");
                 assertThat(item(result, available).get("status").asText()).isEqualTo("GRANTED");
                 assertThat(result.get("retryable").asBoolean()).isTrue();
+                var history = data(getAs(path + "/backfill/runs?size=1", admin, true)).get("items").get(0);
+                assertThat(history.get("id").asText()).isEqualTo(run);
+                assertThat(history.get("failedItems").asLong()).isEqualTo(1);
+                assertThat(history.get("retryable").asBoolean()).isTrue();
             } finally {
                 release.countDown();
             }

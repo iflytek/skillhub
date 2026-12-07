@@ -188,7 +188,7 @@ public class NamespaceEnrollmentBackfillRepository {
 
     public Page<RunSummary> runs(long policyId, String actor, boolean deployment, int page, int size) {
         var params = page(page, size).addValue("policy", policyId).addValue("actor", actor);
-        String where = " WHERE p.policy_id = :policy" + (deployment ? "" : """
+        String where = " WHERE p.policy_id = :policy " + (deployment ? "" : """
                 AND NOT EXISTS (SELECT 1 FROM namespace_enrollment_backfill_item i
                     WHERE i.preview_id = p.id AND NOT EXISTS (SELECT 1 FROM namespace_member m
                         WHERE m.namespace_id = i.namespace_id AND m.user_id = :actor AND m.role = 'OWNER'))
