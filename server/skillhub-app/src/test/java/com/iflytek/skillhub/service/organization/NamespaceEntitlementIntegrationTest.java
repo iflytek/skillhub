@@ -1054,6 +1054,7 @@ class NamespaceEntitlementIntegrationTest {
         mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").value("ADD"))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").doesNotExist())
                 .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").doesNotExist());
 
         transaction.executeWithoutResult(ignored -> {
@@ -1077,6 +1078,10 @@ class NamespaceEntitlementIntegrationTest {
         assertThat(next.path("changes").get(0).path("membershipId").asText()).isEqualTo(other);
         mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").value(true))
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantStatus").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].grantedRole").doesNotExist())
+                .andExpect(jsonPath("$.data.namespaces[0].effectiveRole").doesNotExist())
                 .andExpect(jsonPath("$.data.namespaces[0].directory[0].pendingAction").doesNotExist());
     }
 
@@ -1091,6 +1096,9 @@ class NamespaceEntitlementIntegrationTest {
         data(submit(path + "/resume", fixture.owner(), null));
         data(submit(path + "/runs/" + applied.path("id").asText() + "/apply", fixture.owner(), null));
         assertThat(count("organization_namespace_entitlement_approval", fixture.organization())).isZero();
+        mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.namespaces[0].directory[0].firstLoginApprovalPending").doesNotExist());
         JsonNode fresh = applyNextPreview(path, fixture.owner());
         assertThat(fresh.path("changes")).hasSize(1);
         assertThat(fresh.path("changes").get(0).path("membershipId").asText()).isEqualTo(member);
@@ -1135,6 +1143,13 @@ class NamespaceEntitlementIntegrationTest {
         assertThat(jdbc.queryForList("""
                 SELECT namespace_id FROM organization_namespace_entitlement_grant WHERE user_id = ? AND status = 'ACTIVE'
                 """, Long.class, account)).containsExactly(fixture.namespaceId());
+        JsonNode evidence = data(mvc.perform(get(fixture.employeeAccessPath(member)).with(authentication(auth(fixture.owner())))));
+        assertThat(evidence.path("namespaces")).anySatisfy(namespace -> {
+            assertThat(namespace.path("namespaceSlug").asText()).isEqualTo(fixture.namespaceSlug());
+            assertThat(namespace.at("/directory/0/grantStatus").asText()).isEqualTo("ACTIVE");
+            assertThat(namespace.at("/directory/0").hasNonNull("firstLoginApprovalPending")).isFalse();
+            assertThat(namespace.path("effectiveRole").asText()).isEqualTo("MEMBER");
+        });
     }
 
     private String provisionGroupMember(Fixture fixture, String name) {

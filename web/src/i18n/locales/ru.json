@@ -1376,6 +1376,7 @@
     "historyEmpty": "Запусков прав пока нет.",
     "changeCount": "Изменений: {{count}}",
     "pendingFirstLogin": "На момент предпросмотра первый вход ещё не выполнен",
+    "cancelFirstLoginApproval": "Отменить одобрение доступа при первом входе",
     "change": {
       "ADD": "Добавить",
       "UPDATE": "Обновить",
@@ -1478,7 +1479,8 @@
     "currentMembership": "Текущее участие в группе",
     "inGroup": "В группе",
     "outOfGroup": "Вне группы",
-    "appliedGrant": "Выданный через каталог доступ",
+    "directoryGrantStatus": "Статус доступа через каталог",
+    "approvedPendingFirstLogin": "Доступ одобрен, ожидается первый вход",
     "noGrant": "Доступ ещё не выдан",
     "grants": {
       "ACTIVE": "Активен",

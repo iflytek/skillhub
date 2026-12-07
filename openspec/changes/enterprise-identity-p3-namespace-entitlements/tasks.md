@@ -43,6 +43,6 @@
 
 ## 5. Access on first sign-in (#785)
 
-- [ ] 5.1 Include provisioned SCIM group members in mapping preview and apply. Show the pending beneficiary in the console and retain the approved run in history.
-- [ ] 5.2 Materialize only the still-applicable approval when the directory membership binds to the authenticated account. Cover cancellation, replay and independent grants with PostgreSQL integration tests.
-- [ ] 5.3 Use an OIDC provider and Ego to verify the first employee session reads a published `NAMESPACE_ONLY` Skill. Verify that an employee outside the approved set cannot read it and that revocation affects the original session.
+- [x] 5.1 Include provisioned SCIM group members in mapping preview and apply. Show the pending beneficiary in the console and retain the approved run in history.
+- [x] 5.2 Materialize only the still-applicable approval when the directory membership binds to the authenticated account. Cover cancellation, replay and independent grants with PostgreSQL integration tests.
+- [x] 5.3 Use an OIDC provider and Ego to verify the first employee session reads a published `NAMESPACE_ONLY` Skill. Verify that an employee outside the approved set cannot read it and that revocation affects the original session.

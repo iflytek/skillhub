@@ -1383,6 +1383,7 @@
     "historyEmpty": "还没有授权运行记录。",
     "changeCount": "{{count}} 项变更",
     "pendingFirstLogin": "预览时尚未首次登录",
+    "cancelFirstLoginApproval": "取消首次登录授权",
     "change": {
       "ADD": "新增",
       "UPDATE": "更新",
@@ -1485,7 +1486,8 @@
     "currentMembership": "当前群组成员状态",
     "inGroup": "在群组内",
     "outOfGroup": "已不在群组内",
-    "appliedGrant": "已应用的目录授权",
+    "directoryGrantStatus": "目录授权状态",
+    "approvedPendingFirstLogin": "已批准，等待首次登录",
     "noGrant": "尚无已应用授权",
     "grants": {
       "ACTIVE": "已生效",

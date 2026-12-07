@@ -749,10 +749,11 @@ function EntitlementChanges({ changes }: { changes: ChangeView[] }) {
         <tbody>
           {changes.map((change) => (
             <tr key={JSON.stringify([change.action, change.userId, change.membershipId])} className="border-t">
-              <td className="px-3 py-2">{t(`namespaceEntitlements.change.${change.action}`)}</td>
+              <td className="px-3 py-2">{t(change.membershipId && !change.userId && change.action === 'REMOVE'
+                ? 'namespaceEntitlements.cancelFirstLoginApproval' : `namespaceEntitlements.change.${change.action}`)}</td>
               <td className="max-w-64 break-words px-3 py-2">
                 {change.displayName || change.userId || change.membershipId}
-                {change.membershipId && !change.userId ? (
+                {change.membershipId && !change.userId && change.action !== 'REMOVE' ? (
                   <span className="block text-xs text-muted-foreground">{t('namespaceEntitlements.pendingFirstLogin')}</span>
                 ) : null}
               </td>

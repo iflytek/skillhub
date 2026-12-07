@@ -225,7 +225,11 @@ describe('OrganizationNamespaceEntitlements', () => {
     api.list.mockResolvedValue({ ...index, mappings: [{ ...mapping, connectionProtocol: 'SCIM' }],
       connections: [{ ...index.connections[0], protocol: 'SCIM' }] })
     api.preview.mockResolvedValue({ ...preview, changes })
-    api.history.mockResolvedValue([{ ...preview, changes, status: 'APPLIED' }])
+    api.history.mockResolvedValue([{ ...preview, status: 'APPLIED', changes: [
+      ...changes,
+      { ...preview.changes[0], action: 'REMOVE', userId: null, membershipId: 'member-d', displayName: 'Dana' },
+      { ...preview.changes[0], action: 'REMOVE', userId: 'user-e', displayName: 'Emil' },
+    ] }])
     render(
       <QueryClientProvider client={queryClient}>
         <OrganizationDirectoryWorkspace viewerId="viewer-a" organizationId="org-a" canManage
@@ -253,6 +257,10 @@ describe('OrganizationNamespaceEntitlements', () => {
     const historyDialog = within(await screen.findByRole('dialog'))
     fireEvent.click(await historyDialog.findByRole('button', { name: 'namespaceEntitlements.changeCount' }))
     expectBeneficiaries()
+    const cancellation = within(historyDialog.getByRole('row', { name: /Dana/ }))
+    expect(cancellation.getByText('namespaceEntitlements.cancelFirstLoginApproval')).toBeTruthy()
+    expect(cancellation.queryByText('namespaceEntitlements.pendingFirstLogin')).toBeNull()
+    expect(within(historyDialog.getByRole('row', { name: /Emil/ })).getByText('namespaceEntitlements.change.REMOVE')).toBeTruthy()
     expect(historyDialog.queryByRole('button', { name: 'namespaceEntitlements.apply' })).toBeNull()
   })
 

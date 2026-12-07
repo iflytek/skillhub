@@ -15,6 +15,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -407,6 +408,19 @@ class EnterpriseConnectionControllerIntegrationTest {
                 .andExpect(status().isForbidden());
         assertThat(grants(login)).isZero();
 
+        String directoryPath = "/api/v1/organizations/" + login.tenant().id() + "/directory-connections/"
+                + login.scope().connectionId();
+        String token = data(submit(login.tenant().secrets(), directoryPath + "/rotate-secret", null))
+                .get("bootstrapToken").asText();
+        mvc.perform(patch(directoryPath + "/scim/v2/Users/" + login.member()).header("Authorization", "Bearer " + token)
+                        .contentType("application/scim+json").content("""
+                                {"Operations":[{"op":"replace","path":"displayName","value":"Renamed employee"}]}
+                                """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Renamed employee"));
+        assertThat(data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null))
+                .get("status").asText()).isEqualTo("NO_CHANGES");
+        assertThat(grants(login)).isZero();
+
         var session = confirm(login);
         mvc.perform(get(file).session(session).param("path", "SKILL.md"))
                 .andExpect(status().isOk()).andExpect(content().string("Team instructions"));
@@ -447,12 +461,32 @@ class EnterpriseConnectionControllerIntegrationTest {
         data(submit(login.tenant().identity(), login.applyPath(), null));
         groups.changeMembers(login.scope(), login.group(), Set.of(), Set.of(login.member()));
         groups.changeMembers(login.scope(), login.group(), Set.of(login.member()), Set.of());
-        assertThat(associations.associate(login.assertion()).accountCreated()).isTrue();
+        var session = confirm(login);
+        mvc.perform(get("/api/v1/me/namespaces").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == '%s')]", login.team().getSlug()).isEmpty());
         assertThat(grants(login)).isZero();
         var preview = data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null));
         assertThat(preview.at("/changes/0/action").asText()).isEqualTo("ADD");
         assertThat(preview.at("/changes/0/userId").asText()).isEqualTo(
                 jdbc.queryForObject("SELECT user_id FROM organization_membership WHERE id = ?", String.class, login.member()));
+    }
+
+    @Test
+    void renamingAReactivatedEmployeeCannotRestoreAnInvalidatedApproval() throws Exception {
+        var login = provisionedGroupLogin();
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        scim.replace(login.tenant().id(), login.scope().connectionId(), login.member(), directoryProfile(false));
+        scim.replace(login.tenant().id(), login.scope().connectionId(), login.member(), directoryProfile(true));
+        scim.patch(login.tenant().id(), login.scope().connectionId(), login.member(), mapper.readTree("""
+                {"Operations":[{"op":"replace","path":"displayName","value":"Returned employee"}]}
+                """));
+        var preview = data(submit(login.tenant().identity(), login.mappingPath() + "/preview", null));
+        assertThat(preview.at("/changes/0/membershipId").asText()).isEqualTo(login.member());
+        data(submit(login.tenant().identity(), login.applyPath(), null));
+        var session = confirm(login);
+        mvc.perform(get("/api/v1/me/namespaces").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == '%s')]", login.team().getSlug()).isEmpty());
+        assertThat(grants(login)).isZero();
     }
 
     @ParameterizedTest

@@ -1373,6 +1373,7 @@
     "historyEmpty": "권한 실행 기록이 없습니다.",
     "changeCount": "{{count}}개 변경",
     "pendingFirstLogin": "미리보기 시점에 첫 로그인 대기 중",
+    "cancelFirstLoginApproval": "첫 로그인 권한 승인 취소",
     "change": {
       "ADD": "추가",
       "UPDATE": "업데이트",
@@ -1475,7 +1476,8 @@
     "currentMembership": "현재 그룹 소속",
     "inGroup": "그룹에 속함",
     "outOfGroup": "그룹에 속하지 않음",
-    "appliedGrant": "적용된 디렉터리 권한",
+    "directoryGrantStatus": "디렉터리 권한 상태",
+    "approvedPendingFirstLogin": "승인됨, 첫 로그인 대기 중",
     "noGrant": "적용된 권한 없음",
     "grants": {
       "ACTIVE": "활성",

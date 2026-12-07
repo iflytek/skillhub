@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.organization.DirectoryConnectionProtocol;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementGrantStatus;
@@ -40,6 +41,8 @@ public record OrganizationDirectoryEmployeeAccessResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) NamespaceRole role,
             NamespaceEntitlementGrantStatus grantStatus,
             NamespaceRole grantedRole,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Boolean firstLoginApprovalPending,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean currentGroupMember,
             String latestRunId,
             String latestRunStatus,

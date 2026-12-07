@@ -113,7 +113,7 @@ public class OrganizationDirectoryEmployeeAccessAppService {
         boolean previewed = "PREVIEWED".equals(evidence.latestRunStatus());
         boolean canManageTarget = canManageMappings
                 && entitlements.canManageTargetRole(evidence.role(), actorRole, superAdmin);
-        boolean projectionAvailable = (previewed || evidence.runRevisionChanged() || canManageTarget)
+        boolean projectionAvailable = (previewed || evidence.runRevisionChanged() || canManageTarget || evidence.firstLoginApprovalPending())
                 && row.activeTeam() && evidence.groupExists()
                 && evidence.mappingStatus() == NamespaceEntitlementMappingStatus.ACTIVE
                 && availableSources.computeIfAbsent(evidence.connectionId(),
@@ -125,7 +125,8 @@ public class OrganizationDirectoryEmployeeAccessAppService {
         boolean pendingApply = projectionAvailable
                 && (evidence.runRevisionChanged() || (preview != null && preview.stale()));
         return new DirectoryAccess(evidence.mappingId(), evidence.groupDisplayName(), evidence.mappingStatus(),
-                evidence.role(), evidence.grantStatus(), evidence.grantedRole(), evidence.currentGroupMember(),
+                evidence.role(), evidence.grantStatus(), evidence.grantedRole(),
+                evidence.firstLoginApprovalPending() && projectionAvailable ? true : null, evidence.currentGroupMember(),
                 evidence.latestRunId(), pendingApply ? "PENDING_APPLY" : evidence.latestRunStatus(), evidence.lastAppliedAt(),
                 preview == null ? null : preview.pendingAction(),
                 preview == null ? null : preview.stale(), canManageTarget && projectionAvailable);

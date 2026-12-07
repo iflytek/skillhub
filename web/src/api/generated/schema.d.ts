@@ -14340,6 +14340,7 @@ export interface components {
             grantStatus?: "ACTIVE" | "REVOKED";
             /** @enum {string} */
             grantedRole?: "OWNER" | "ADMIN" | "MEMBER";
+            firstLoginApprovalPending?: boolean;
             currentGroupMember: boolean;
             latestRunId?: string;
             latestRunStatus?: string;

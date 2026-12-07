@@ -1384,6 +1384,7 @@
     "historyEmpty": "No entitlement runs yet.",
     "changeCount": "{{count}} changes",
     "pendingFirstLogin": "Awaiting first sign-in at preview",
+    "cancelFirstLoginApproval": "Cancel first-sign-in approval",
     "change": {
       "ADD": "Add",
       "UPDATE": "Update",
@@ -1486,7 +1487,8 @@
     "currentMembership": "Current group membership",
     "inGroup": "In group",
     "outOfGroup": "Outside group",
-    "appliedGrant": "Applied directory grant",
+    "directoryGrantStatus": "Directory grant status",
+    "approvedPendingFirstLogin": "Approved, awaiting first sign-in",
     "noGrant": "No grant applied",
     "grants": {
       "ACTIVE": "Active",
