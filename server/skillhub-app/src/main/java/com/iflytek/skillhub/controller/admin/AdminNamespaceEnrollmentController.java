@@ -10,6 +10,7 @@ import com.iflytek.skillhub.service.NamespaceEnrollmentPolicyService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
@@ -244,12 +245,14 @@ public class AdminNamespaceEnrollmentController extends BaseApiController {
         @RequestParam(required = false) @Positive Long namespaceId,
         @RequestParam(required = false) @Size(min = 1, max = 256) String sourceKey,
         @RequestParam(required = false) @Size(min = 1, max = 64) String action,
+        @RequestParam(required = false) @Positive Long revision,
+        @RequestParam(required = false) @Pattern(regexp = "^(SUCCESS|DENIED|FAILED)$") String result,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size,
         @AuthenticationPrincipal PlatformPrincipal principal
     ) {
         return ok("response.success", policies.listAudit(null, principal.userId(), policyId,
-                userId, namespaceId, sourceKey, action, page, size));
+                userId, namespaceId, sourceKey, action, revision, result, page, size));
     }
 
     @GetMapping("/sources")

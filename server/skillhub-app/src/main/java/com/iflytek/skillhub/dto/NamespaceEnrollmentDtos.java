@@ -76,6 +76,6 @@ public final class NamespaceEnrollmentDtos {
     public record NamespaceEnrollmentWorkResponse(
             long id, String userId, long namespaceId, long version, String status, String reason, int attempts, boolean retryable) {}
     public record NamespaceEnrollmentWorkPageResponse(List<NamespaceEnrollmentWorkResponse> items, long total) {}
-    public record NamespaceEnrollmentAuditResponse(long id, String action, String actorId, Instant createdAt, String detail) {}
+    public record NamespaceEnrollmentAuditResponse(long id, String action, String result, String actorId, Instant createdAt, String detail) {}
     public record NamespaceEnrollmentAuditPageResponse(List<NamespaceEnrollmentAuditResponse> items, long total) {}
 }

@@ -242,14 +242,16 @@ describe('namespace enrollment management', () => {
       if (!path.endsWith('/audit')) return list([policy])
       const fields = Object.fromEntries(query)
       if (fields.userId) {
-        return reply({ items: [{ id: 2, action: 'NAMESPACE_ENROLLMENT_REVOKED', createdAt: '2026-01-01T00:00:00Z',
-          detail: JSON.stringify({ userId: 'team-user', namespaceId: 5, sourceKey: 'enterprise:connection', reason: 'CONNECTION_CHANGED' }) }], total: 1 })
+        return reply({ items: [{ id: 2, action: 'NAMESPACE_ENROLLMENT_REVOKED', result: 'SUCCESS', createdAt: '2026-01-01T00:00:00Z',
+          detail: JSON.stringify({ userId: 'team-user', namespaceId: 5, sourceKey: 'enterprise:connection', revision: 2, reason: 'CONNECTION_CHANGED' }) }], total: 1 })
       }
-      return reply({ items: [{ id: 1, action: 'NAMESPACE_ENROLLMENT_POLICY_CREATED', actorId: 'org-owner' }], total: 21 })
+      return reply({ items: [{ id: 1, action: 'NAMESPACE_ENROLLMENT_POLICY_CREATED', result: 'SUCCESS', actorId: 'org-owner',
+        detail: JSON.stringify({ reason: 'LEGACY_REASON' }) }], total: 21 })
     })
     mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
     fireEvent.click(await screen.findByTestId('enrollment-audit-7'))
     await screen.findByText('Actor · org-owner')
+    expect(screen.getByText('No further details are available.')).toBeTruthy()
     fireEvent.click(await within(screen.getByTestId('enrollment-history-audit')).findByRole('button', { name: /next/i }))
     await waitFor(() => expect(requests.some(({ query }) => query.get('page') === '1')).toBe(true))
 
@@ -258,15 +260,20 @@ describe('namespace enrollment management', () => {
     fireEvent.change(screen.getByTestId('enrollment-audit-source'), { target: { value: 'enterprise:connection' } })
     fireEvent.keyDown(screen.getByTestId('enrollment-audit-action'), { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('option', { name: 'Default enrollment access revoked' }))
+    fireEvent.change(screen.getByTestId('enrollment-audit-revision'), { target: { value: '2' } })
+    fireEvent.keyDown(screen.getByTestId('enrollment-audit-result'), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'Success' }))
     expect(requests.some(({ query }) => query.has('userId'))).toBe(false)
     click('enrollment-audit-apply')
 
     expect(await screen.findByText('The sign-in connection changed or was disabled.')).toBeTruthy()
     expect(screen.getByText('Actor · System')).toBeTruthy()
+    expect(screen.getByText('Result · Success')).toBeTruthy()
     expect(Object.fromEntries(requests[requests.length - 1]?.query ?? [])).toEqual({ page: '0', size: '20', userId: 'team-user', namespaceId: '5',
-      sourceKey: 'enterprise:connection', action: 'NAMESPACE_ENROLLMENT_REVOKED' })
+      sourceKey: 'enterprise:connection', action: 'NAMESPACE_ENROLLMENT_REVOKED', revision: '2', result: 'SUCCESS' })
     click('enrollment-audit-clear')
     expect(await screen.findByText('Actor · org-owner')).toBeTruthy()
+    expect(screen.getByTestId('enrollment-audit-result').textContent).toBe('All results')
     expect(screen.queryByText('The sign-in connection changed or was disabled.')).toBeNull()
   })
 

@@ -152,9 +152,11 @@ class NamespaceEnrollmentManagementIntegrationTest {
         var result = drain(path, owner, false, run.get("id").asText());
         assertThat(item(result, eligible).get("status").asText()).isEqualTo("GRANTED");
         assertThat(grants(target)).isEqualTo(1);
-        var audit = data(getAs(path + "/audit?userId=" + eligible + "&namespaceId=" + target + "&size=1", owner, false));
+        var audit = data(getAs(path + "/audit?userId=" + eligible + "&namespaceId=" + target
+                + "&revision=" + version(active) + "&result=SUCCESS&size=1", owner, false));
         assertThat(audit.get("total").asLong()).isEqualTo(1);
         assertThat(audit.get("items").get(0).get("action").asText()).isEqualTo("NAMESPACE_ENROLLMENT_GRANTED");
+        assertThat(audit.get("items").get(0).get("result").asText()).isEqualTo("SUCCESS");
     }
 
     @Test
@@ -183,9 +185,18 @@ class NamespaceEnrollmentManagementIntegrationTest {
                 SELECT organization_member_id FROM namespace_enrollment_grant WHERE namespace_id = ? AND user_id = ?
                 """, String.class, target, employee)).isEqualTo(membership);
         var filtered = data(getAs(path + "/audit?userId=" + employee + "&namespaceId=" + target
-                + "&sourceKey=enterprise:" + connection + "&action=NAMESPACE_ENROLLMENT_GRANTED&size=1", admin, true));
+                + "&sourceKey=enterprise:" + connection + "&action=NAMESPACE_ENROLLMENT_GRANTED"
+                + "&revision=" + version(active) + "&result=SUCCESS&size=1", admin, true));
         assertThat(filtered.get("total").asLong()).isEqualTo(1);
         assertThat(filtered.get("items").get(0).get("actorId").asText()).isEqualTo(admin);
+        assertThat(filtered.get("items").get(0).get("result").asText()).isEqualTo("SUCCESS");
+        var wrongRevision = data(getAs(path + "/audit?action=NAMESPACE_ENROLLMENT_GRANTED&revision="
+                + version(policy) + "&result=SUCCESS", admin, true));
+        assertThat(wrongRevision.get("total").asLong()).isZero();
+        var wrongResult = data(getAs(path + "/audit?action=NAMESPACE_ENROLLMENT_GRANTED&revision="
+                + version(active) + "&result=DENIED", admin, true));
+        assertThat(wrongResult.get("total").asLong()).isZero();
+        getAs(path + "/audit?result=UNKNOWN", admin, true).andExpect(status().isBadRequest());
         var unrelated = data(getAs(path + "/audit?userId=" + former + "&action=NAMESPACE_ENROLLMENT_GRANTED", admin, true));
         assertThat(unrelated.get("total").asLong()).isZero();
         var created = data(getAs(path + "/audit?namespaceId=" + target + "&sourceKey=enterprise:" + connection

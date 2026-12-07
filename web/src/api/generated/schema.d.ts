@@ -16163,6 +16163,7 @@ export interface components {
             detail?: string;
             /** Format: int64 */
             id?: number;
+            result?: string;
         };
         NamespaceEnrollmentBackfillConfirmRequest: {
             confirmed?: boolean;
@@ -32216,6 +32217,8 @@ export interface operations {
                 namespaceId?: number;
                 sourceKey?: string;
                 action?: string;
+                revision?: number;
+                result?: string;
                 page?: number;
                 size?: number;
             };
@@ -32743,6 +32746,8 @@ export interface operations {
                 namespaceId?: number;
                 sourceKey?: string;
                 action?: string;
+                revision?: number;
+                result?: string;
                 page?: number;
                 size?: number;
             };

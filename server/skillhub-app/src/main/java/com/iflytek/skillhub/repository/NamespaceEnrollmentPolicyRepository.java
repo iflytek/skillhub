@@ -292,7 +292,7 @@ public class NamespaceEnrollmentPolicyRepository {
     }
 
     public Page<NamespaceEnrollmentAuditResponse> audit(long policyId, String userId, Long namespaceId,
-            String sourceKey, String action, int page, int size) {
+            String sourceKey, String action, Long revision, String result, int page, int size) {
         String from = """
                 FROM audit_log WHERE ((target_type = 'NAMESPACE_ENROLLMENT_POLICY' AND target_id = :id)
                    OR (target_type = 'NAMESPACE_ENROLLMENT_GRANT' AND detail_json ->> 'policyId' = CAST(:id AS text)))
@@ -305,14 +305,17 @@ public class NamespaceEnrollmentPolicyRepository {
                 """) + (sourceKey == null ? "" : """
                 AND (detail_json ->> 'sourceKey' = :sourceKey OR jsonb_exists(detail_json -> 'sourceIds', :sourceKey)
                     OR jsonb_exists(detail_json -> 'removedSourceIds', :sourceKey))
-                """) + (action == null ? "" : " AND action = :action ");
+                """) + (action == null ? "" : " AND action = :action ")
+                + (revision == null ? "" : " AND detail_json ->> 'revision' = CAST(:revision AS text) ")
+                + (result == null ? "" : " AND result = :result ");
         var params = page(page, size).addValue("id", policyId).addValue("userId", userId)
-                .addValue("namespaceId", namespaceId).addValue("sourceKey", sourceKey).addValue("action", action);
+                .addValue("namespaceId", namespaceId).addValue("sourceKey", sourceKey).addValue("action", action)
+                .addValue("revision", revision).addValue("result", result);
         long total = jdbc.queryForObject("SELECT count(*) " + from, params, Long.class);
-        return new Page<>(jdbc.query("SELECT id, action, actor_user_id, created_at, detail_json::text " + from
+        return new Page<>(jdbc.query("SELECT id, action, result, actor_user_id, created_at, detail_json::text " + from
                         + "ORDER BY id DESC LIMIT :size OFFSET :offset", params,
                 (row, index) -> new NamespaceEnrollmentAuditResponse(row.getLong("id"), row.getString("action"),
-                        row.getString("actor_user_id"), instant(row, "created_at"), row.getString("detail_json"))), total);
+                        row.getString("result"), row.getString("actor_user_id"), instant(row, "created_at"), row.getString("detail_json"))), total);
     }
 
     public Optional<NamespaceEnrollmentWorkResponse> work(long policyId, long workId) {

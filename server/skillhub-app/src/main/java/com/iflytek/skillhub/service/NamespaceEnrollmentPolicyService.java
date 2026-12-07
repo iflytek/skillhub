@@ -262,12 +262,12 @@ public class NamespaceEnrollmentPolicyService {
 
     @Transactional(readOnly = true)
     public NamespaceEnrollmentAuditPageResponse listAudit(String org, String actor, long id,
-            String userId, Long namespaceId, String sourceKey, String action, int page, int size) {
+            String userId, Long namespaceId, String sourceKey, String action, Long revision, String result, int page, int size) {
         requirePolicy(org, actor, id, false);
         requireTargets(org, actor, targetIds(repository.targets(id, true)), List.of(), false);
         validatePage(page, size);
-        var result = repository.audit(id, userId, namespaceId, sourceKey, action, page, size);
-        return new NamespaceEnrollmentAuditPageResponse(result.items(), result.total());
+        var audit = repository.audit(id, userId, namespaceId, sourceKey, action, revision, result, page, size);
+        return new NamespaceEnrollmentAuditPageResponse(audit.items(), audit.total());
     }
 
     @Transactional(readOnly = true)

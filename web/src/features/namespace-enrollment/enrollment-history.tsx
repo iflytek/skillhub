@@ -262,7 +262,7 @@ function AutomaticWork({ scope, policy, canIssue }: HistoryProps) {
                   <p className="font-medium">{item.userId} · {target?.displayName || target?.slug || t('namespaceEnrollment.targetId', { id: item.namespaceId })}</p>
                   <p className="text-muted-foreground">{t('namespaceEnrollment.version', { version: item.version })} · {t('namespaceEnrollment.history.attempts', { count: item.attempts })}</p>
                   {item.reason ? <p className="text-xs text-muted-foreground">
-                    {t('namespaceEnrollment.reason.' + item.reason, { defaultValue: t('namespaceEnrollment.reason.WRITE_FAILED') })}
+                    {t('namespaceEnrollment.reason.' + item.reason, { defaultValue: t('namespaceEnrollment.reason.unknown') })}
                   </p> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -285,6 +285,15 @@ function AutomaticWork({ scope, policy, canIssue }: HistoryProps) {
 
 const AUDIT_ACTIONS = ['POLICY_CREATED', 'POLICY_ENABLED', 'POLICY_PAUSED', 'POLICY_UPDATED', 'POLICY_ARCHIVED',
   'BACKFILL_CONFIRMED', 'BACKFILL_RETRIED', 'WORK_RETRIED', 'GRANTED', 'REVOKED']
+const AUDIT_RESULT_LABELS = {
+  SUCCESS: 'toast.success',
+  DENIED: 'namespaceEnrollment.auditFilter.denied',
+  FAILED: 'namespaceEnrollment.status.FAILED',
+} as const
+
+function isAuditResult(value?: string): value is keyof typeof AUDIT_RESULT_LABELS {
+  return value !== undefined && Object.prototype.hasOwnProperty.call(AUDIT_RESULT_LABELS, value)
+}
 
 function EnrollmentAudit({ scope, policy }: HistoryProps) {
   const { t } = useTranslation()
@@ -292,6 +301,7 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
   const [page, setPage] = useState(0)
   const [filters, setFilters] = useState<EnrollmentAuditFilters>({})
   const [draftAction, setDraftAction] = useState('all')
+  const [draftResult, setDraftResult] = useState('all')
   const audit = useQuery({
     queryKey: [...scope.queryKey, 'audit', policy.id, filters, page],
     queryFn: ({ signal }) => scope.api.audit(policy.id, page, ENROLLMENT_PAGE_SIZE, filters, signal),
@@ -307,11 +317,13 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
           const userId = String(form.get('userId') ?? '').trim()
           const namespaceId = String(form.get('namespaceId') ?? '').trim()
           const sourceKey = String(form.get('sourceKey') ?? '').trim()
+          const revision = String(form.get('revision') ?? '').trim()
           setFilters({ userId: userId || undefined, namespaceId: namespaceId ? Number(namespaceId) : undefined,
-            sourceKey: sourceKey || undefined, action: draftAction === 'all' ? undefined : draftAction })
+            sourceKey: sourceKey || undefined, action: draftAction === 'all' ? undefined : draftAction,
+            revision: revision ? Number(revision) : undefined, result: isAuditResult(draftResult) ? draftResult : undefined })
           setPage(0)
         }}
-        onReset={() => { setDraftAction('all'); setFilters({}); setPage(0) }}>
+        onReset={() => { setDraftAction('all'); setDraftResult('all'); setFilters({}); setPage(0) }}>
         <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
           <Label htmlFor={fieldId + '-user'}>{t('namespaceEnrollment.auditFilter.beneficiary')}</Label>
           <Input id={fieldId + '-user'} data-testid="enrollment-audit-user" name="userId" maxLength={128} />
@@ -347,6 +359,23 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
             </SelectContent>
           </Select>
         </div>
+        <div className="flex min-w-0 flex-[1_1_8rem] flex-col gap-1.5">
+          <Label htmlFor={fieldId + '-revision'}>{t('namespaceEnrollment.auditField.revision')}</Label>
+          <Input id={fieldId + '-revision'} data-testid="enrollment-audit-revision" name="revision" type="number"
+            min={1} max={Number.MAX_SAFE_INTEGER} step={1} />
+        </div>
+        <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
+          <Label htmlFor={fieldId + '-result'}>{t('namespaceEnrollment.auditFilter.result')}</Label>
+          <Select value={draftResult} onValueChange={setDraftResult}>
+            <SelectTrigger id={fieldId + '-result'} data-testid="enrollment-audit-result"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allResults')}</SelectItem>
+                {Object.entries(AUDIT_RESULT_LABELS).map(([result, label]) => <SelectItem key={result} value={result}>{t(label)}</SelectItem>)}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" data-testid="enrollment-audit-apply">{t('namespaceEnrollment.auditFilter.apply')}</Button>
           <Button type="reset" variant="ghost" data-testid="enrollment-audit-clear">{t('namespaceEnrollment.auditFilter.clear')}</Button>
@@ -377,7 +406,12 @@ function AuditEvents({ events, filtered }: { events: EnrollmentAuditEvent[]; fil
             <p className="text-muted-foreground">{t('namespaceEnrollment.history.actor', { actor: event.actorId || t('namespaceEnrollment.auditFilter.systemActor') })}</p>
             <AuditDetails detail={event.detail} />
           </div>
-          <time dateTime={event.createdAt} className="text-xs text-muted-foreground">{formatLocalDateTime(event.createdAt, i18n.language)}</time>
+          <div className="text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">{t('namespaceEnrollment.auditFilter.result')}{' · '}
+              {t(isAuditResult(event.result) ? AUDIT_RESULT_LABELS[event.result] : 'namespaceEnrollment.unknown')}
+            </p>
+            <time dateTime={event.createdAt}>{formatLocalDateTime(event.createdAt, i18n.language)}</time>
+          </div>
         </li>
       ))}
     </ul>
@@ -398,7 +432,9 @@ function AuditDetails({ detail }: { detail?: string | null }) {
           <dt className="text-muted-foreground">{t('namespaceEnrollment.auditField.' + key)}</dt>
           <dd className="min-w-0 break-words">
             {key === 'reason' || key === 'origin'
-              ? t('namespaceEnrollment.' + key + '.' + value, { defaultValue: t('namespaceEnrollment.unknown') })
+              ? t('namespaceEnrollment.' + key + '.' + value, {
+                defaultValue: t(key === 'reason' ? 'namespaceEnrollment.reason.unknown' : 'namespaceEnrollment.unknown'),
+              })
               : value}
           </dd>
         </div>

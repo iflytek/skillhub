@@ -1542,6 +1542,8 @@ export class NamespaceEnrollmentApi {
     if (filters.namespaceId !== undefined) params.set('namespaceId', String(filters.namespaceId))
     if (filters.sourceKey) params.set('sourceKey', filters.sourceKey)
     if (filters.action) params.set('action', filters.action)
+    if (filters.revision !== undefined) params.set('revision', String(filters.revision))
+    if (filters.result) params.set('result', filters.result)
     return readEnrollment<EnrollmentSchema['NamespaceEnrollmentAuditPageResponse']>(`${this.policy(id)}/audit?${params}`, signal)
   }
 
