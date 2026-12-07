@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -7,6 +8,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Transport types shared by organization and deployment enrollment management. */
@@ -16,7 +18,7 @@ public final class NamespaceEnrollmentDtos {
     public enum Audience { ORGANIZATION, EXTERNAL_SOURCES, ALL_ACCOUNTS }
     public enum PolicyStatus { DRAFT, ACTIVE, PAUSED, ARCHIVED }
     public enum ImpactAction { UPDATE, ARCHIVE }
-    public enum Selection { ALL, SELECTED }
+    public enum Selection { ALL, SELECTED, REPLACEMENT }
     public enum ItemStatus { PENDING, GRANTED, EXISTING_ACCESS, REAPPROVAL_REQUIRED, SKIPPED, FAILED }
     public enum RunStatus { PENDING, RUNNING, COMPLETED, STOPPED }
     public enum SourceKind { PUBLIC, ENTERPRISE }
@@ -29,14 +31,17 @@ public final class NamespaceEnrollmentDtos {
     public record NamespaceEnrollmentPolicyResponse(
             long id, long version, Audience audience, String organizationId, PolicyStatus status,
             List<NamespaceEnrollmentTargetResponse> targets, List<NamespaceEnrollmentSourceResponse> sources,
-            boolean enabled, boolean manageable) {}
+            boolean enabled, boolean manageable,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long predecessorPolicyId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long predecessorPolicyVersion) {}
     public record NamespaceEnrollmentPolicyListResponse(boolean enabled, List<NamespaceEnrollmentPolicyResponse> policies) {}
     public record NamespaceEnrollmentTargetPageResponse(List<NamespaceEnrollmentTargetResponse> items, long total) {}
 
     public record NamespaceEnrollmentCreatePolicyRequest(
             @NotNull Audience audience, @NotEmpty @Size(max = 50) List<@NotNull @Positive Long> targetNamespaceIds,
             @Size(max = 50) List<@NotBlank @Size(max = 256) String> sourceIds,
-            @Size(max = 32) String role, boolean confirmAllAccounts) {}
+            @Size(max = 32) String role, boolean confirmAllAccounts,
+            @Positive Long predecessorPolicyId, @Positive Long predecessorPolicyVersion) {}
     public record NamespaceEnrollmentVersionRequest(@Positive long version) {}
     public record NamespaceEnrollmentImpactRequest(
             @Positive long version, @NotNull ImpactAction action,
@@ -56,7 +61,9 @@ public final class NamespaceEnrollmentDtos {
             String userId, String username, long namespaceId, ItemStatus status, String reason) {}
     public record NamespaceEnrollmentBackfillPreviewResponse(
             UUID id, long version, Selection selection, Instant expiresAt,
-            List<NamespaceEnrollmentBackfillItemResponse> items, long total) {}
+            List<NamespaceEnrollmentBackfillItemResponse> items, long total, Map<ItemStatus, Long> statusCounts,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long predecessorPolicyId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long predecessorPolicyVersion) {}
     public record NamespaceEnrollmentBackfillRunResponse(
             String id, long version, RunStatus status, boolean retryable, long failedItems,
             List<NamespaceEnrollmentBackfillItemResponse> items, long total) {}

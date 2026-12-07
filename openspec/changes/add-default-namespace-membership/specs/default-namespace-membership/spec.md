@@ -30,6 +30,11 @@
 - **WHEN** 调用方无权，目标不存在、已归档或不是团队空间，目标已归另一条启用或暂停策略管理，或者请求 `ADMIN`、`OWNER`
 - **THEN** 拒绝操作，策略及其授权保持原状。
 
+#### Scenario: Configure default teams from enterprise onboarding
+
+- **WHEN** 有权管理员从组织企业接入总览进入「新员工默认团队」
+- **THEN** 可以为当前组织选择有权管理的团队并启用策略。启用后可单独发起「为已有员工补发权限」，进入存量预览与确认。详情提供策略修订、运行结果、重试和审计。无权管理员看不到对应写操作，直接访问仍按原权限规则拒绝。
+
 ### Requirement: Determine eligibility from verified identity and account state
 
 系统 SHALL 从已提交的账号激活及企业 OIDC 关联事实判定入会资格。组织策略以当前组织、活跃成员与已验证绑定为准。部署级策略以首次激活及显式配置的范围为准。
@@ -90,7 +95,7 @@
 #### Scenario: Archive policy or remove scope
 
 - **WHEN** 管理员请求归档策略、移除目标或移除部署级已选外部来源
-- **THEN** 影响预览展示授权来源和人数。确认后相应策略授权终止，员工在原企业会话、原公共会话及其他受保护入口发起的新请求均无法继续使用该授权。手工和目录来源保持独立。解除来源限制或重新创建策略不复活旧授权。
+- **THEN** 影响预览展示授权来源和人数。确认后相应策略授权终止，员工在原企业会话、原公共会话及其他受保护入口发起的新请求均无法继续使用该授权。手工和目录来源保持独立。解除来源限制或重新创建策略不复活旧授权。只有符合组织策略换代条件的新回填可以批量创建后继授权。
 
 #### Scenario: Namespace slug is reused after an old target is removed
 
@@ -109,12 +114,31 @@
 #### Scenario: Review, confirm and retry without broadening the audience
 
 - **WHEN** 管理员确认未过期且仍匹配当前策略修订的回填预览
-- **THEN** 复用同一运行记录处理快照中的候选，显示待加入、已有权限、需重新确认和跳过原因。预览不写权限，之后新增的账号不进入旧名单，失败重试仅针对原名单。曾被永久撤权的员工须单独选定并确认，不能被全量筛选重新纳入。
+- **THEN** 复用同一运行记录处理快照中的候选，显示待加入、已有权限、需重新确认和跳过原因。预览不写授权，之后新增的账号不进入旧名单，失败重试仅针对原名单。离职、换绑或被显式撤回默认入会权限的账号，须逐人重新选定并确认。其余历史终止默认沿用重授规则，组织策略换代场景另按下文约束。
 
 #### Scenario: Authority or eligibility changes mid-run
 
 - **WHEN** 回填确认前预览已过期、策略版本或操作者权限变化，或者执行过程中管理员失权、策略暂停、账号失效或团队归档
 - **THEN** 失效确认不会启动写入。执行中停止后续不再授权的工作，按项记录已成功、已跳过和失败结果。已经成功的授权按策略生命周期及当前资格计算。
+
+### Requirement: Regrant access in an explicitly approved organization policy replacement
+
+系统 SHALL 允许有权管理员在同一组织内显式从已归档的策略创建后继策略，并为前后策略共有的目标预览补发。批量补发仅适用于因前任策略归档而终止、身份资格未变且无尚未复核的逐人撤权限制的授权。预览、确认、执行和重试沿用当前管理权限、策略修订及资格检查。
+
+#### Scenario: Confirm a replacement preview for still-eligible employees
+
+- **WHEN** 管理员启用显式关联前任的后继策略，并确认一份新预览，其中员工账号、组织成员、有效企业绑定及其生命周期均与前任授权一致，团队是前后策略共有的同一 Namespace ID
+- **THEN** 预览展示前后策略、团队和待补发影响，且预览与启用均不写入这批授权。仅依赖旧授权的员工在对应新授权提交前无法继续访问。确认后为合格项创建后继策略的 `MEMBER` 授权，前任授权保持终止。已存在其他有效权限的项显示已有访问，独立授权保持原状。
+
+#### Scenario: Individual review restrictions take precedence over replacement
+
+- **WHEN** 某账号曾被显式撤权且尚未逐人复核，员工离职后复用成员 ID、换绑，或无法证明归档原因及原成员和绑定的连续性
+- **THEN** 该账号与团队记录不能随换代批量发放，预览显示原因。仅在当前资格成立且有权管理员为其另行确认后才能重新授予。后续归档或替换策略不能清除逐人限制。
+
+#### Scenario: Replacement cannot widen scope or replay old work
+
+- **WHEN** 试图从异组织策略继承授权，目标只存在于新策略，旧空间的 slug 被其他空间复用，或确认及重试时身份资格、策略修订或操作者权限已经改变
+- **THEN** 不为该项创建换代授权。新目标按普通资格及回填规则处理。旧预览和旧批次不进入后继策略，同一新批次的重复确认和重试不会重复授权。
 
 ### Requirement: Trace enrollment and revocation through authorized audit
 
@@ -124,3 +148,8 @@
 
 - **WHEN** 管理员查看员工的团队权限或重放同一操作
 - **THEN** 可区分默认入会、目录映射和手工授予，并看到有效、暂停、已撤及跳过原因。重复执行不重复记录成功授权。记录不含凭证、令牌或原始身份断言。
+
+#### Scenario: Trace a replacement grant to its approval and predecessor
+
+- **WHEN** 有权管理员查询通过策略换代补发的授权
+- **THEN** 能查到旧策略及归档修订、新策略及确认修订、确认人、批次和发放结果，并看到旧授权仍处于终止状态。

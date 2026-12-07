@@ -19,8 +19,10 @@ import com.iflytek.skillhub.repository.NamespaceEnrollmentPolicyRepository;
 import com.iflytek.skillhub.repository.NamespaceEnrollmentPolicyRepository.Policy;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -78,23 +80,34 @@ public class NamespaceEnrollmentBackfillService {
         requireActive(policy);
         Instant epoch = policies.requireEnabled(false);
         List<String> users = normalized(request.userIds());
-        if ((request.selection() == Selection.ALL) != users.isEmpty()) {
+        if ((request.selection() == Selection.SELECTED) == users.isEmpty()) {
             throw badRequest("invalidSelection");
         }
         var targets = policyRepository.configuredTargetIds(policyId);
         policies.requireTargets(org, actor, targets, targets, false);
+        boolean replacement = request.selection() == Selection.REPLACEMENT;
+        var candidateTargets = replacement ? policyRepository.replacementTargetIds(policyId) : targets;
+        if (replacement && candidateTargets.isEmpty()) {
+            throw conflict("replacementUnavailable");
+        }
         Instant now = policyRepository.now();
-        var preview = new Preview(UUID.randomUUID(), policyId, policy.version(), actor, request.selection(), epoch, now, now.plus(PREVIEW_TTL));
+        var preview = new Preview(UUID.randomUUID(), policyId, policy.version(), actor, request.selection(), epoch, now,
+                now.plus(PREVIEW_TTL), replacement ? policy.predecessorPolicyId() : null,
+                replacement ? policy.predecessorPolicyVersion() : null);
         repository.savePreview(preview);
-        var sourceKeys = policy.audience() == Audience.EXTERNAL_SOURCES ? configuredExternalSources(policyId) : List.<String>of();
-        repository.snapshot(policy, preview, users, sourceKeys);
-        for (long target : targets) {
+        if (replacement) {
+            repository.snapshotReplacement(preview);
+        } else {
+            var sourceKeys = policy.audience() == Audience.EXTERNAL_SOURCES ? configuredExternalSources(policyId) : List.<String>of();
+            repository.snapshot(policy, preview, users, sourceKeys);
+        }
+        for (long target : candidateTargets) {
             markExistingAccess(preview.id(), target);
         }
         return previewResponse(preview, 0, RESULT_PAGE_SIZE);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public NamespaceEnrollmentBackfillPreviewResponse getPreview(String org, String actor, long policyId, UUID id, int page, int size) {
         policies.requirePolicy(org, actor, policyId, false);
         Preview preview = requirePreview(policyId, id, actor);
@@ -128,8 +141,11 @@ public class NamespaceEnrollmentBackfillService {
                 || repository.approveAgain(id, reconsidered) != reconsidered.size()) {
             throw badRequest("invalidReapproval");
         }
+        if (preview.selection() == Selection.REPLACEMENT) {
+            repository.revalidateReplacement(preview.id());
+        }
         Run run = repository.createRun(preview);
-        policies.record(policy, actor, "BACKFILL_CONFIRMED", Map.of("previewId", id, "runId", run.id(),
+        recordBackfill(policy, actor, preview, "BACKFILL_CONFIRMED", Map.of("previewId", id, "runId", run.id(),
                 "selection", preview.selection(), "reapprovedUserIds", reconsidered));
         return runResponse(run, policy, actor, epoch, 0, RESULT_PAGE_SIZE);
     }
@@ -169,12 +185,18 @@ public class NamespaceEnrollmentBackfillService {
         if (run.status() != RunStatus.COMPLETED) {
             throw conflict("invalidState");
         }
+        if (run.preview().selection() == Selection.REPLACEMENT) {
+            policies.requireTargets(org, actor, repository.targets(run.preview().id()), List.of(), false);
+        }
         int requeued = repository.retryFailures(run.preview().id());
         if (requeued == 0) {
             throw conflict("invalidState");
         }
+        if (run.preview().selection() == Selection.REPLACEMENT) {
+            repository.revalidateReplacement(run.preview().id());
+        }
         repository.markRun(id, RunStatus.PENDING, null);
-        policies.record(policy, actor, "BACKFILL_RETRIED", Map.of("runId", id, "requeuedItems", requeued));
+        recordBackfill(policy, actor, run.preview(), "BACKFILL_RETRIED", Map.of("runId", id, "requeuedItems", requeued));
         return runResponse(requireRun(policyId, id, false), policy, actor, epoch, 0, RESULT_PAGE_SIZE);
     }
 
@@ -227,7 +249,7 @@ public class NamespaceEnrollmentBackfillService {
         if (!inProgress(run)) {
             return;
         }
-        if (!current(policy, run.preview(), epoch)) {
+        if (!current(policy, run.preview(), epoch) || !predecessorCurrent(policy, run.preview())) {
             repository.markRun(run.id(), RunStatus.STOPPED, "POLICY_CHANGED");
             return;
         }
@@ -261,6 +283,8 @@ public class NamespaceEnrollmentBackfillService {
             case GRANTED -> repository.completeItem(preview.id(), item, ItemStatus.GRANTED, null);
             case ALREADY_HAS_ACCESS -> repository.completeItem(preview.id(), item, ItemStatus.EXISTING_ACCESS, null);
             case RECONFIRMATION_REQUIRED -> repository.completeItem(preview.id(), item, ItemStatus.REAPPROVAL_REQUIRED, "PREVIOUSLY_REVOKED");
+            case REPLACEMENT_EVIDENCE_UNVERIFIED -> repository.completeItem(preview.id(), item, ItemStatus.REAPPROVAL_REQUIRED,
+                    "REPLACEMENT_EVIDENCE_UNVERIFIED");
             case INELIGIBLE -> repository.completeItem(preview.id(), item, ItemStatus.SKIPPED, "ELIGIBILITY_CHANGED");
             case STALE_POLICY -> repository.completeItem(preview.id(), item, ItemStatus.SKIPPED, "POLICY_CHANGED");
         }
@@ -304,9 +328,10 @@ public class NamespaceEnrollmentBackfillService {
 
     private NamespaceEnrollmentBackfillPreviewResponse previewResponse(Preview preview, int page, int size) {
         validatePage(page, size);
-        var items = repository.items(preview.id(), null, page, size);
+        var items = repository.previewItems(preview.id(), page, size);
         return new NamespaceEnrollmentBackfillPreviewResponse(preview.id(), preview.version(), preview.selection(),
-                preview.expiresAt(), items.items(), items.total());
+                preview.expiresAt(), items.items(), items.total(), items.statusCounts(), preview.predecessorPolicyId(),
+                preview.predecessorPolicyVersion());
     }
 
     private NamespaceEnrollmentBackfillRunResponse runResponse(Run run, Policy policy, String actor, Optional<Instant> epoch, int page, int size) {
@@ -335,12 +360,32 @@ public class NamespaceEnrollmentBackfillService {
                 && !preview.createdAt().isBefore(policy.enabledAt());
     }
 
-    private static void requireCurrent(Policy policy, Preview preview, Optional<Instant> epoch) {
+    private void requireCurrent(Policy policy, Preview preview, Optional<Instant> epoch) {
         if (epoch.isEmpty()) {
             throw conflict("disabled");
         }
-        if (!current(policy, preview, epoch)) {
+        if (!current(policy, preview, epoch) || !predecessorCurrent(policy, preview)) {
             throw conflict("previewStale");
+        }
+    }
+
+    private boolean predecessorCurrent(Policy policy, Preview preview) {
+        return preview.selection() != Selection.REPLACEMENT || policy.audience() == Audience.ORGANIZATION
+                && preview.predecessorPolicyId() != null && preview.predecessorPolicyVersion() != null
+                && Objects.equals(policy.predecessorPolicyId(), preview.predecessorPolicyId())
+                && Objects.equals(policy.predecessorPolicyVersion(), preview.predecessorPolicyVersion())
+                && policyRepository.isArchivedPredecessor(policy.organizationId(), preview.predecessorPolicyId(),
+                        preview.predecessorPolicyVersion());
+    }
+
+    private void recordBackfill(Policy policy, String actor, Preview preview, String action, Map<String, ?> detail) {
+        if (preview.selection() == Selection.REPLACEMENT) {
+            var fields = new LinkedHashMap<String, Object>(detail);
+            fields.put("predecessorPolicyId", preview.predecessorPolicyId());
+            fields.put("predecessorPolicyVersion", preview.predecessorPolicyVersion());
+            policies.record(policy, actor, action, fields);
+        } else {
+            policies.record(policy, actor, action, detail);
         }
     }
 

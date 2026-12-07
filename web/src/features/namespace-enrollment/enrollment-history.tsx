@@ -310,7 +310,7 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
   })
   return (
     <>
-      <form data-testid="enrollment-audit-filters" className="flex flex-wrap items-end gap-3"
+      <form data-testid="enrollment-audit-filters" className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)
@@ -324,68 +324,82 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
           setPage(0)
         }}
         onReset={() => { setDraftAction('all'); setDraftResult('all'); setFilters({}); setPage(0) }}>
-        <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-user'}>{t('namespaceEnrollment.auditFilter.beneficiary')}</Label>
-          <Input id={fieldId + '-user'} data-testid="enrollment-audit-user" name="userId" maxLength={128} />
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto]">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={fieldId + '-action'}>{t('namespaceEnrollment.auditFilter.action')}</Label>
+            <Select value={draftAction} onValueChange={setDraftAction}>
+              <SelectTrigger id={fieldId + '-action'} data-testid="enrollment-audit-action"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allActions')}</SelectItem>
+                  {AUDIT_ACTIONS.map((value) => {
+                    const action = 'NAMESPACE_ENROLLMENT_' + value
+                    return <SelectItem key={action} value={action} className="break-words">{t('namespaceEnrollment.audit.' + action)}</SelectItem>
+                  })}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={fieldId + '-result'}>{t('namespaceEnrollment.auditFilter.result')}</Label>
+            <Select value={draftResult} onValueChange={setDraftResult}>
+              <SelectTrigger id={fieldId + '-result'} data-testid="enrollment-audit-result"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allResults')}</SelectItem>
+                  {Object.entries(AUDIT_RESULT_LABELS).map(([result, label]) => <SelectItem key={result} value={result}>{t(label)}</SelectItem>)}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="outline" data-testid="enrollment-audit-apply">{t('namespaceEnrollment.auditFilter.apply')}</Button>
+            <Button type="reset" variant="ghost" data-testid="enrollment-audit-clear">{t('namespaceEnrollment.auditFilter.clear')}</Button>
+          </div>
         </div>
-        <div className="flex min-w-0 flex-[1_1_8rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-namespace'}>{t('namespaceEnrollment.auditField.namespaceId')}</Label>
-          <Input id={fieldId + '-namespace'} data-testid="enrollment-audit-namespace" name="namespaceId" type="number"
-            min={1} max={Number.MAX_SAFE_INTEGER} step={1} list={fieldId + '-namespaces'} />
-          <datalist id={fieldId + '-namespaces'}>
-            {policy.targets?.map((target) => <option key={target.id} value={target.id} label={target.displayName || target.slug} />)}
-          </datalist>
-        </div>
-        <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-source'}>{t('namespaceEnrollment.auditFilter.source')}</Label>
-          <Input id={fieldId + '-source'} data-testid="enrollment-audit-source" name="sourceKey" maxLength={256}
-            list={fieldId + '-sources'} />
-          <datalist id={fieldId + '-sources'}>
-            {policy.sources?.map((source) => <option key={source.id} value={source.id} label={source.label} />)}
-          </datalist>
-        </div>
-        <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-action'}>{t('namespaceEnrollment.auditFilter.action')}</Label>
-          <Select value={draftAction} onValueChange={setDraftAction}>
-            <SelectTrigger id={fieldId + '-action'} data-testid="enrollment-audit-action"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allActions')}</SelectItem>
-                {AUDIT_ACTIONS.map((value) => {
-                  const action = 'NAMESPACE_ENROLLMENT_' + value
-                  return <SelectItem key={action} value={action} className="break-words">{t('namespaceEnrollment.audit.' + action)}</SelectItem>
-                })}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex min-w-0 flex-[1_1_8rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-revision'}>{t('namespaceEnrollment.auditField.revision')}</Label>
-          <Input id={fieldId + '-revision'} data-testid="enrollment-audit-revision" name="revision" type="number"
-            min={1} max={Number.MAX_SAFE_INTEGER} step={1} />
-        </div>
-        <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
-          <Label htmlFor={fieldId + '-result'}>{t('namespaceEnrollment.auditFilter.result')}</Label>
-          <Select value={draftResult} onValueChange={setDraftResult}>
-            <SelectTrigger id={fieldId + '-result'} data-testid="enrollment-audit-result"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">{t('namespaceEnrollment.auditFilter.allResults')}</SelectItem>
-                {Object.entries(AUDIT_RESULT_LABELS).map(([result, label]) => <SelectItem key={result} value={result}>{t(label)}</SelectItem>)}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="outline" data-testid="enrollment-audit-apply">{t('namespaceEnrollment.auditFilter.apply')}</Button>
-          <Button type="reset" variant="ghost" data-testid="enrollment-audit-clear">{t('namespaceEnrollment.auditFilter.clear')}</Button>
-        </div>
+        <details className="rounded-md border px-3 py-2 text-sm"
+          onInvalidCapture={(event) => { event.currentTarget.open = true }}>
+          <summary data-testid="enrollment-audit-advanced" className="cursor-pointer font-medium">
+            {t('namespaceEnrollment.auditFilter.advanced')}
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={fieldId + '-user'}>{t('namespaceEnrollment.auditFilter.beneficiary')}</Label>
+              <Input id={fieldId + '-user'} data-testid="enrollment-audit-user" name="userId" maxLength={128} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={fieldId + '-namespace'}>{t('namespaceEnrollment.auditField.namespaceId')}</Label>
+              <Input id={fieldId + '-namespace'} data-testid="enrollment-audit-namespace" name="namespaceId" type="number"
+                min={1} max={Number.MAX_SAFE_INTEGER} step={1} list={fieldId + '-namespaces'} />
+              <datalist id={fieldId + '-namespaces'}>
+                {policy.targets?.map((target) => <option key={target.id} value={target.id} label={target.displayName || target.slug} />)}
+              </datalist>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={fieldId + '-source'}>{t('namespaceEnrollment.auditFilter.source')}</Label>
+              <Input id={fieldId + '-source'} data-testid="enrollment-audit-source" name="sourceKey" maxLength={256}
+                list={fieldId + '-sources'} />
+              <datalist id={fieldId + '-sources'}>
+                {policy.sources?.map((source) => <option key={source.id} value={source.id} label={source.label} />)}
+              </datalist>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={fieldId + '-revision'}>{t('namespaceEnrollment.auditField.revision')}</Label>
+              <Input id={fieldId + '-revision'} data-testid="enrollment-audit-revision" name="revision" type="number"
+                min={1} max={Number.MAX_SAFE_INTEGER} step={1} />
+            </div>
+          </div>
+        </details>
       </form>
       {audit.isPending ? <EnrollmentLoading /> : null}
       {audit.error ? <EnrollmentError error={audit.error} onRetry={() => void audit.refetch()} /> : null}
       {audit.isSuccess ? (
         <>
-          <AuditEvents events={audit.data.items ?? []} filtered={Object.values(filters).some(Boolean)} />
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('namespaceEnrollment.auditFilter.eventCount', { count: audit.data.total ?? 0 })}
+            {Object.values(filters).some(Boolean) ? ` · ${t('namespaceEnrollment.auditFilter.active')}` : null}
+          </p>
+          <AuditEvents events={audit.data.items ?? []} filtered={Object.values(filters).some(Boolean)} policy={policy} />
           <Pagination page={page} totalPages={Math.ceil((audit.data.total ?? 0) / ENROLLMENT_PAGE_SIZE)} onPageChange={setPage} mobileCompact />
         </>
       ) : null}
@@ -393,38 +407,53 @@ function EnrollmentAudit({ scope, policy }: HistoryProps) {
   )
 }
 
-function AuditEvents({ events, filtered }: { events: EnrollmentAuditEvent[]; filtered: boolean }) {
+function AuditEvents({ events, filtered, policy }: { events: EnrollmentAuditEvent[]; filtered: boolean; policy: ManagedEnrollmentPolicy }) {
   const { t, i18n } = useTranslation()
   return events.length === 0 ? (
     <p className="text-sm text-muted-foreground">{t(filtered ? 'namespaceEnrollment.auditFilter.noMatches' : 'namespaceEnrollment.history.noAudit')}</p>
   ) : (
     <ul className="divide-y rounded-lg border">
-      {events.map((event) => (
-        <li key={event.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5 text-sm">
-          <div className="min-w-0 break-words">
-            <p className="font-medium">{t('namespaceEnrollment.audit.' + event.action, { defaultValue: t('namespaceEnrollment.audit.unknown') })}</p>
-            <p className="text-muted-foreground">{t('namespaceEnrollment.history.actor', { actor: event.actorId || t('namespaceEnrollment.auditFilter.systemActor') })}</p>
-            <AuditDetails detail={event.detail} />
-          </div>
-          <div className="text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">{t('namespaceEnrollment.auditFilter.result')}{' · '}
-              {t(isAuditResult(event.result) ? AUDIT_RESULT_LABELS[event.result] : 'namespaceEnrollment.unknown')}
-            </p>
-            <time dateTime={event.createdAt}>{formatLocalDateTime(event.createdAt, i18n.language)}</time>
-          </div>
-        </li>
-      ))}
+      {events.map((event) => {
+        const entries = auditEntries(event.detail)
+        const namespaceId = entries.find(([key]) => key === 'namespaceId')?.[1]
+        const target = policy.targets?.find(({ id }) => String(id) === namespaceId)
+        const targetName = target?.displayName || target?.slug
+        const actor = t('namespaceEnrollment.history.actor', { actor: event.actorId || t('namespaceEnrollment.auditFilter.systemActor') })
+        const result = t(isAuditResult(event.result) ? AUDIT_RESULT_LABELS[event.result] : 'namespaceEnrollment.unknown')
+        return (
+          <li key={event.id} className="flex min-w-0 flex-col gap-2 px-3 py-3 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="min-w-0 break-words font-medium">{t('namespaceEnrollment.audit.' + event.action, { defaultValue: t('namespaceEnrollment.audit.unknown') })}</p>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                {t('namespaceEnrollment.auditFilter.result')}{' · '}{result}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <p className="min-w-0 break-words">
+                {targetName || actor}
+              </p>
+              <time className="text-xs" dateTime={event.createdAt}>{formatLocalDateTime(event.createdAt, i18n.language)}</time>
+            </div>
+            {entries.length > 0 ? (
+              <details>
+                <summary className="w-fit cursor-pointer text-sm text-muted-foreground">{t('namespaceEnrollment.auditFilter.eventDetails')}</summary>
+                {targetName ? <p className="mt-2 break-words text-xs text-muted-foreground">{actor}</p> : null}
+                <AuditDetails entries={entries} />
+              </details>
+            ) : null}
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
 const auditFields = ['revision', 'namespaceId', 'namespaceIds', 'userId', 'sourceKey', 'sourceIds', 'runId', 'workId', 'origin', 'reason',
+  'predecessorPolicyId', 'predecessorPolicyVersion', 'predecessorGrantId',
   'affectedAccounts', 'affectedGrants', 'removedNamespaceIds', 'removedSourceIds']
 
-function AuditDetails({ detail }: { detail?: string | null }) {
+function AuditDetails({ entries }: { entries: Array<[string, string]> }) {
   const { t } = useTranslation()
-  const entries = auditEntries(detail)
-  if (!entries.length) return null
   return (
     <dl className="mt-2 grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]">
       {entries.map(([key, value]) => (

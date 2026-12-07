@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NamespaceEnrollmentGrantService {
     public enum Origin { AUTOMATIC, BACKFILL }
 
-    public enum Result { GRANTED, ALREADY_HAS_ACCESS, RECONFIRMATION_REQUIRED, INELIGIBLE, STALE_POLICY }
+    public enum Result { GRANTED, ALREADY_HAS_ACCESS, RECONFIRMATION_REQUIRED, REPLACEMENT_EVIDENCE_UNVERIFIED, INELIGIBLE, STALE_POLICY }
 
     public record GrantRequest(long policyId, long revision, long namespaceId, String userId,
                                String organizationMemberId, String externalIdentityId, Long publicBindingId,
@@ -39,14 +39,20 @@ public class NamespaceEnrollmentGrantService {
     private record Evidence(String sourceKey, String memberId, String externalId, Long publicId,
                             Long membershipLifecycle, Long externalLifecycle, Long publicLifecycle) {}
 
-    private record Snapshot(Instant observedAt, boolean reconfirmed, Evidence evidence) {}
+    private record Replacement(long policyId, long revision, Long grantId) {}
 
-    private static final RowMapper<Snapshot> SNAPSHOT = (row, index) -> new Snapshot(
-            timestamp(row, "observed_at"), row.getBoolean("reconfirmed"),
-            new Evidence(row.getString("source_key"), row.getString("organization_member_id"),
-                    row.getString("external_identity_id"), row.getObject("public_binding_id", Long.class),
-                    row.getObject("membership_lifecycle", Long.class), row.getObject("external_identity_lifecycle", Long.class),
-                    row.getObject("public_binding_lifecycle", Long.class)));
+    private record Snapshot(Instant observedAt, boolean reconfirmed, Evidence evidence, Replacement replacement) {}
+
+    private static final RowMapper<Snapshot> SNAPSHOT = (row, index) -> {
+        Long predecessorId = row.getObject("predecessor_policy_id", Long.class);
+        var replacement = predecessorId == null ? null : new Replacement(predecessorId,
+                row.getLong("predecessor_policy_revision"), row.getObject("predecessor_grant_id", Long.class));
+        return new Snapshot(timestamp(row, "observed_at"), row.getBoolean("reconfirmed"),
+                new Evidence(row.getString("source_key"), row.getString("organization_member_id"),
+                        row.getString("external_identity_id"), row.getObject("public_binding_id", Long.class),
+                        row.getObject("membership_lifecycle", Long.class), row.getObject("external_identity_lifecycle", Long.class),
+                        row.getObject("public_binding_lifecycle", Long.class)), replacement);
+    };
 
     private final NamedParameterJdbcTemplate jdbc;
     private final NamespaceEnrollmentGate gate;
@@ -103,19 +109,38 @@ public class NamespaceEnrollmentGrantService {
         if (!exists("""
                 SELECT id FROM user_account WHERE id = :user AND status = 'ACTIVE' AND NOT system_account
                    AND merged_to_user_id IS NULL FOR SHARE NOWAIT
-                """, parameters) || !verifyEvidence(policy, snapshot.evidence(), parameters)) {
+                """, parameters)) {
             return Result.INELIGIBLE;
         }
-        if (namespaceAccess.findRole(request.namespaceId(), request.userId()).isPresent()) {
+        var replacement = snapshot.replacement();
+        boolean verified = verifyEvidence(policy, snapshot.evidence(), parameters);
+        if (verified && namespaceAccess.findRole(request.namespaceId(), request.userId()).isPresent()) {
             return Result.ALREADY_HAS_ACCESS;
         }
-        Instant lastTermination = jdbc.query("""
-                SELECT terminated_at FROM namespace_enrollment_grant
-                 WHERE namespace_id = :namespace AND user_id = :user AND terminated_at IS NOT NULL
-                 ORDER BY terminated_at DESC LIMIT 1
-                """, parameters, (row, index) -> timestamp(row, "terminated_at")).stream().findFirst().orElse(null);
-        if (lastTermination != null && (!snapshot.reconfirmed() || !snapshot.observedAt().isAfter(lastTermination))) {
-            return Result.RECONFIRMATION_REQUIRED;
+        if (replacement != null) {
+            String reason = replacementExclusion(parameters);
+            if (reason != null) {
+                return switch (reason) {
+                    case "PREVIOUSLY_REVOKED" -> Result.RECONFIRMATION_REQUIRED;
+                    case "REPLACEMENT_EVIDENCE_UNVERIFIED" -> Result.REPLACEMENT_EVIDENCE_UNVERIFIED;
+                    default -> Result.INELIGIBLE;
+                };
+            }
+            if (!verified) {
+                return Result.REPLACEMENT_EVIDENCE_UNVERIFIED;
+            }
+        } else {
+            if (!verified) {
+                return Result.INELIGIBLE;
+            }
+            Instant lastTermination = jdbc.query("""
+                    SELECT terminated_at FROM namespace_enrollment_grant
+                     WHERE namespace_id = :namespace AND user_id = :user AND terminated_at IS NOT NULL
+                     ORDER BY terminated_at DESC LIMIT 1
+                    """, parameters, (row, index) -> timestamp(row, "terminated_at")).stream().findFirst().orElse(null);
+            if (lastTermination != null && (!snapshot.reconfirmed() || !snapshot.observedAt().isAfter(lastTermination))) {
+                return Result.RECONFIRMATION_REQUIRED;
+            }
         }
         // An existing suspended grant is retained with its original proof. Reconfirmation is
         // required only for a terminated cycle, and cannot add a second live cycle.
@@ -125,14 +150,15 @@ public class NamespaceEnrollmentGrantService {
                 """, parameters)) {
             return Result.INELIGIBLE;
         }
+        parameters.addValue("predecessorGrant", replacement == null ? null : replacement.grantId());
         Long grantId = jdbc.queryForObject("""
                 INSERT INTO namespace_enrollment_grant
                     (policy_id, revision, namespace_id, user_id, organization_id, organization_member_id,
                      external_identity_id, public_binding_id, membership_lifecycle, external_identity_lifecycle,
-                     public_binding_lifecycle, source_key, origin, actor_user_id, run_id, fact_id)
+                     public_binding_lifecycle, source_key, origin, actor_user_id, run_id, fact_id, predecessor_grant_id)
                 VALUES (:policy, :revision, :namespace, :user, :organization, :member,
                         :external, :public, :memberLifecycle, :externalLifecycle, :publicLifecycle,
-                        :source, :origin, :actor, :run, :fact)
+                        :source, :origin, :actor, :run, :fact, :predecessorGrant)
                 RETURNING id
                 """, parameters, Long.class);
         ObjectNode detail = auditDetail(request.policyId(), request.revision(), request.namespaceId(), request.userId(),
@@ -142,6 +168,10 @@ public class NamespaceEnrollmentGrantService {
         }
         if (request.factId() != null) {
             detail.put("factId", request.factId());
+        }
+        if (replacement != null) {
+            detail.put("predecessorPolicyId", replacement.policyId()).put("predecessorPolicyVersion", replacement.revision())
+                    .put("predecessorGrantId", replacement.grantId());
         }
         audit.recordNamespaceEnrollment(request.actorUserId(), "NAMESPACE_ENROLLMENT_GRANTED", grantId,
                 policy.organizationId(), request.userId(), detail.toString());
@@ -211,7 +241,9 @@ public class NamespaceEnrollmentGrantService {
             parameters.addValue("kind", "ORGANIZATION".equals(policy.scope()) ? "ORGANIZATION_BINDING" : "ACTIVATION")
                     .addValue("policyOrganization", policy.organizationId());
             return jdbc.query("""
-                    SELECT f.*, f.occurred_at AS observed_at, FALSE AS reconfirmed
+                    SELECT f.*, f.occurred_at AS observed_at, FALSE AS reconfirmed,
+                           NULL::bigint AS predecessor_policy_id, NULL::bigint AS predecessor_policy_revision,
+                           NULL::bigint AS predecessor_grant_id
                       FROM namespace_enrollment_fact f JOIN namespace_enrollment_work w ON w.fact_id = f.id
                      WHERE f.id = :fact AND f.user_id = :user AND f.automatic_eligible AND f.kind = :kind
                        AND f.organization_id IS NOT DISTINCT FROM :policyOrganization
@@ -220,16 +252,27 @@ public class NamespaceEnrollmentGrantService {
         }
         parameters.addValue("epoch", epoch.atOffset(java.time.ZoneOffset.UTC));
         return jdbc.query("""
-                SELECT i.*, p.created_at AS observed_at, i.reconsidered AS reconfirmed
+                SELECT i.*, p.created_at AS observed_at, i.reconsidered AS reconfirmed,
+                       p.predecessor_policy_id, p.predecessor_policy_revision
                   FROM namespace_enrollment_backfill_run r JOIN namespace_enrollment_backfill_preview p ON p.id = r.preview_id
                   JOIN namespace_enrollment_backfill_item i ON i.preview_id = p.id
                  WHERE r.id = :run AND p.policy_id = :policy AND p.revision = :revision AND p.actor_id = :actor
                    AND p.enrollment_epoch = :epoch AND i.namespace_id = :namespace AND i.user_id = :user
+                   AND (p.selection <> 'REPLACEMENT' OR (r.status IN ('PENDING', 'RUNNING') AND i.status = 'PENDING'))
                 """, parameters, SNAPSHOT).stream().findFirst()
                 .filter(snapshot -> request.confirmedAt() == null || request.confirmedAt().equals(snapshot.observedAt()))
                 .map(snapshot -> new Snapshot(snapshot.observedAt(), snapshot.reconfirmed() && request.explicitlyReconfirmed(),
-                        snapshot.evidence()))
+                        snapshot.evidence(), snapshot.replacement()))
                 .orElse(null);
+    }
+
+    private String replacementExclusion(MapSqlParameterSource parameters) {
+        return jdbc.query("""
+                SELECT proof.reason FROM namespace_enrollment_replacement_item_check proof
+                  JOIN namespace_enrollment_backfill_run r ON r.preview_id = proof.preview_id
+                 WHERE r.id = :run AND proof.user_id = :user AND proof.namespace_id = :namespace
+                """, parameters, (ResultSetExtractor<String>) row -> row.next() ? row.getString("reason")
+                : "REPLACEMENT_EVIDENCE_UNVERIFIED");
     }
 
     private boolean verifyEvidence(Policy policy, Evidence evidence, MapSqlParameterSource parameters) {

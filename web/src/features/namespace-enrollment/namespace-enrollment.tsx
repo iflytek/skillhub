@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
-import { useId, useRef, useState, type MouseEvent } from 'react'
+import { ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NamespaceEnrollmentApi, type EnrollmentPolicy } from '@/api/client'
 import { Button } from '@/shared/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { EnrollmentError, EnrollmentLoading, EnrollmentStatus, ENROLLMENT_META } from './enrollment-ui'
 import { BackfillDialog } from './enrollment-backfill'
 import { RuleDialog, type RuleAction } from './enrollment-rule'
@@ -18,8 +19,9 @@ export type EnrollmentScope = {
 }
 
 type Props = { actorId: string; organizationId?: string }
-type DialogState = { kind: 'create' } | { kind: RuleAction | 'backfill'; policyId: number }
+type DialogState = { kind: 'create' } | { kind: RuleAction | 'backfill' | 'replacement' | 'successor'; policyId: number }
 type HistoryState = { policyId: number; view: EnrollmentHistoryView; runId?: string }
+const historyViews = ['runs', 'grants', 'work', 'audit'] as const
 
 export function NamespaceEnrollment(props: Props) {
   return <EnrollmentWorkspace key={JSON.stringify([props.actorId, props.organizationId])} {...props} />
@@ -54,10 +56,11 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
     typeof policy.id === 'number' && typeof policy.version === 'number')
   const enabled = policies.data?.enabled === true
   const dialogPolicy = dialog && 'policyId' in dialog ? records.find((policy) => policy.id === dialog.policyId) : undefined
-  const historyPolicy = history ? records.find((policy) => policy.id === history.policyId) : undefined
+  const predecessor = dialog?.kind === 'successor' && dialogPolicy?.status === 'ARCHIVED'
+    && dialogPolicy.manageable === true ? dialogPolicy : undefined
 
-  function openDialog(event: MouseEvent<HTMLButtonElement>, next: DialogState) {
-    opener.current = event.currentTarget
+  function openDialog(trigger: HTMLButtonElement | null, next: DialogState) {
+    opener.current = trigger
     setDialog(next)
   }
   function returnFocus() {
@@ -78,7 +81,7 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
           </p>
         </div>
         {policies.isSuccess ? (
-          <Button data-testid="enrollment-create" onClick={(event) => openDialog(event, { kind: 'create' })}>
+          <Button data-testid="enrollment-create" onClick={(event) => openDialog(event.currentTarget, { kind: 'create' })}>
             <Plus aria-hidden="true" className="size-4" />{t('namespaceEnrollment.actions.create')}
           </Button>
         ) : null}
@@ -98,7 +101,13 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
                 const archived = policy.status === 'ARCHIVED'
                 const active = policy.status === 'ACTIVE'
                 const manageable = policy.manageable === true && !archived
+                const organizationRule = organizationId !== undefined && policy.audience === 'ORGANIZATION'
+                  && policy.organizationId === organizationId
+                const { predecessorPolicyId, predecessorPolicyVersion } = policy
+                const hasPredecessor = organizationRule && typeof predecessorPolicyId === 'number' && typeof predecessorPolicyVersion === 'number'
                 const targetNames = (policy.targets ?? []).map((target) => target.displayName || target.slug || target.id)
+                const policyHistory = history?.policyId === policy.id ? history : null
+                const backfillHelpId = `${headingId}-backfill-help-${policy.id}`
                 return (
                   <li key={policy.id} className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -122,46 +131,79 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
                       ) : null}
                       <dt className="font-medium">{t('namespaceEnrollment.role')}</dt>
                       <dd>{t('members.roleMember')}</dd>
+                      {hasPredecessor ? (
+                        <>
+                          <dt className="font-medium">{t('namespaceEnrollment.replacement.predecessor')}</dt>
+                          <dd>{t('namespaceEnrollment.ruleRevision', { id: predecessorPolicyId, version: predecessorPolicyVersion })}</dd>
+                        </>
+                      ) : null}
                     </dl>
                     {policy.manageable !== true ? <p className="text-sm text-muted-foreground">{t('namespaceEnrollment.readOnly')}</p> : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {manageable ? (
-                          <>
-                            {active ? (
-                              <Button variant="outline" data-testid={'enrollment-pause-' + policy.id} onClick={(event) => openDialog(event, { kind: 'pause', policyId: policy.id })}>
-                                {t('namespaceEnrollment.actions.pause')}
-                              </Button>
-                            ) : (
-                              <Button disabled={!enabled} data-testid={(policy.status === 'PAUSED' ? 'enrollment-resume-' : 'enrollment-enable-') + policy.id}
-                                onClick={(event) => openDialog(event, { kind: 'enable', policyId: policy.id })}>
-                                {t(policy.status === 'PAUSED' ? 'namespaceEnrollment.actions.resume' : 'namespaceEnrollment.actions.enable')}
-                              </Button>
-                            )}
-                            <Button variant="outline" data-testid={'enrollment-backfill-' + policy.id} disabled={!enabled || !active}
-                              onClick={(event) => openDialog(event, { kind: 'backfill', policyId: policy.id })}>
-                              {t('namespaceEnrollment.actions.backfill')}
+                      <>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {manageable ? (
+                            <>
+                              {active ? (
+                                <>
+                                  <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1"
+                                    data-testid={'enrollment-backfill-' + policy.id} disabled={!enabled}
+                                    onClick={(event) => openDialog(event.currentTarget, { kind: 'backfill', policyId: policy.id })}>
+                                    {t(organizationRule ? 'namespaceEnrollment.actions.organizationBackfill' : 'namespaceEnrollment.actions.backfill')}
+                                  </Button>
+                                  {hasPredecessor ? (
+                                    <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1"
+                                      data-testid={'enrollment-replacement-backfill-' + policy.id} disabled={!enabled}
+                                      onClick={(event) => openDialog(event.currentTarget, { kind: 'replacement', policyId: policy.id })}>
+                                      {t('namespaceEnrollment.replacement.backfillAction')}
+                                    </Button>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <Button disabled={!enabled} data-testid={(policy.status === 'PAUSED' ? 'enrollment-resume-' : 'enrollment-enable-') + policy.id}
+                                  aria-describedby={backfillHelpId}
+                                  onClick={(event) => openDialog(event.currentTarget, { kind: 'enable', policyId: policy.id })}>
+                                  {t(policy.status === 'PAUSED' ? 'namespaceEnrollment.actions.resume' : 'namespaceEnrollment.actions.enable')}
+                                </Button>
+                              )}
+                              <PolicyMaintenanceMenu policyId={policy.id} active={active}
+                                onAction={(action, trigger) => openDialog(trigger, { kind: action, policyId: policy.id })} />
+                            </>
+                          ) : null}
+                          {archived && organizationRule ? (
+                            <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1"
+                              data-testid={'enrollment-create-successor-' + policy.id}
+                              onClick={(event) => openDialog(event.currentTarget, { kind: 'successor', policyId: policy.id })}>
+                              {t('namespaceEnrollment.replacement.createAction')}
                             </Button>
-                            <Button variant="ghost" data-testid={'enrollment-edit-' + policy.id} onClick={(event) => openDialog(event, { kind: 'edit', policyId: policy.id })}>
-                              {t('namespaceEnrollment.actions.edit')}
-                            </Button>
-                            <Button variant="ghost" data-testid={'enrollment-archive-' + policy.id} onClick={(event) => openDialog(event, { kind: 'archive', policyId: policy.id })}>
-                              {t('namespaceEnrollment.actions.archive')}
-                            </Button>
-                          </>
-                        ) : null}
-                        {(['runs', 'grants', 'work', 'audit'] as const).map((view) => (
-                          <Button key={view} variant="ghost" aria-expanded={history?.policyId === policy.id && history.view === view}
-                            data-testid={'enrollment-' + (view === 'runs' ? 'backfill-results' : view) + '-' + policy.id}
-                            onClick={() => setHistory((current) => current?.policyId === policy.id && current.view === view ? null : { policyId: policy.id, view })}>
-                            {t('namespaceEnrollment.history.' + view)}
+                          ) : null}
+                          <Button variant="ghost" aria-expanded={!!policyHistory} data-testid={'enrollment-records-' + policy.id}
+                            onClick={() => setHistory(policyHistory ? null : { policyId: policy.id, view: 'runs' })}>
+                            {t('namespaceEnrollment.history.records')}
+                            <ChevronDown aria-hidden="true" className={policyHistory ? 'size-4 rotate-180' : 'size-4'} />
                           </Button>
-                        ))}
-                      </div>
+                        </div>
+                        {manageable && !active ? (
+                          <p id={backfillHelpId} className="text-sm text-muted-foreground">{t('namespaceEnrollment.backfillUnavailable')}</p>
+                        ) : null}
+                        {policyHistory ? (
+                          <div className="flex min-w-0 flex-col gap-3 border-t pt-3">
+                            <div role="group" aria-label={t('namespaceEnrollment.history.records')} className="flex flex-wrap gap-1">
+                              {historyViews.map((view) => (
+                                <Button key={view} size="sm" variant={policyHistory.view === view ? 'secondary' : 'ghost'}
+                                  aria-pressed={policyHistory.view === view}
+                                  data-testid={'enrollment-' + (view === 'runs' ? 'backfill-results' : view) + '-' + policy.id}
+                                  onClick={() => setHistory({ policyId: policy.id, view })}>
+                                  {t('namespaceEnrollment.history.' + view)}
+                                </Button>
+                              ))}
+                            </div>
+                            <EnrollmentHistory key={policyHistory.policyId + ':' + policyHistory.view + ':' + (policyHistory.runId ?? '')}
+                              scope={scope} policy={policy} view={policyHistory.view} initialRunId={policyHistory.runId}
+                              canIssue={enabled && active} />
+                          </div>
+                        ) : null}
+                      </>
                     )}
-                    {history && historyPolicy?.id === policy.id && policy.manageable === true ? (
-                      <EnrollmentHistory key={history.policyId + ':' + history.view + ':' + (history.runId ?? '')} scope={scope} policy={historyPolicy}
-                        view={history.view} initialRunId={history.runId} canIssue={enabled && active} />
-                    ) : null}
                   </li>
                 )
               })}
@@ -169,12 +211,14 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
           )}
         </>
       ) : null}
-      {policies.isSuccess && dialog?.kind === 'create' ? (
-        <RuleDialog scope={scope} action="create" onClose={() => setDialog(null)} returnFocus={returnFocus} />
+      {policies.isSuccess && (dialog?.kind === 'create' || predecessor) ? (
+        <RuleDialog key={predecessor?.id ?? 'create'} scope={scope} action="create" predecessor={predecessor}
+          onClose={() => setDialog(null)} returnFocus={returnFocus} />
       ) : null}
-      {policies.isSuccess && dialog && dialog.kind !== 'create' && dialogPolicy?.manageable === true ? (
-        dialog.kind === 'backfill' ? (
-          <BackfillDialog key={dialogPolicy.id} scope={scope} policy={dialogPolicy}
+      {policies.isSuccess && dialog && dialog.kind !== 'create' && dialog.kind !== 'successor' && dialogPolicy?.manageable === true ? (
+        dialog.kind === 'backfill' || dialog.kind === 'replacement' ? (
+          <BackfillDialog key={dialog.kind + ':' + dialogPolicy.id} scope={scope} policy={dialogPolicy}
+            mode={dialog.kind === 'replacement' ? 'REPLACEMENT' : 'ALL'}
             canIssue={enabled && dialogPolicy.status === 'ACTIVE'} onClose={() => setDialog(null)} returnFocus={returnFocus}
             onConfirmed={(runId) => { setDialog(null); setHistory({ policyId: dialogPolicy.id, view: 'runs', runId }) }} />
         ) : (
@@ -183,5 +227,46 @@ function EnrollmentWorkspace({ actorId, organizationId }: Props) {
         )
       ) : null}
     </section>
+  )
+}
+
+function PolicyMaintenanceMenu({ policyId, active, onAction }: {
+  policyId: number
+  active: boolean
+  onAction: (action: RuleAction, trigger: HTMLButtonElement | null) => void
+}) {
+  const { t } = useTranslation()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const openingDialog = useRef(false)
+
+  function select(action: RuleAction) {
+    openingDialog.current = true
+    onAction(action, trigger.current)
+  }
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button ref={trigger} type="button" variant="outline" data-testid={'enrollment-maintain-' + policyId}>
+          {t('namespaceEnrollment.actions.maintain')}<MoreHorizontal aria-hidden="true" className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" onCloseAutoFocus={(event) => {
+        if (openingDialog.current) event.preventDefault()
+        openingDialog.current = false
+      }}>
+        {active ? <DropdownMenuItem data-testid={'enrollment-pause-' + policyId} onSelect={() => select('pause')}>
+          {t('namespaceEnrollment.actions.pause')}
+        </DropdownMenuItem> : null}
+        <DropdownMenuItem data-testid={'enrollment-edit-' + policyId} onSelect={() => select('edit')}>
+          {t('namespaceEnrollment.actions.edit')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive focus:text-destructive" data-testid={'enrollment-archive-' + policyId}
+          onSelect={() => select('archive')}>
+          {t('namespaceEnrollment.actions.archive')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

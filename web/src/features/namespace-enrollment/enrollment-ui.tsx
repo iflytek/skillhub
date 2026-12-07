@@ -72,18 +72,19 @@ export function EnrollmentChoice({ children, description, type = 'checkbox', ...
   )
 }
 
-export function EnrollmentDialog({ title, description, busy, onClose, returnFocus, children }: {
+export function EnrollmentDialog({ title, description, busy, onClose, returnFocus, contentClassName, children }: {
   title: string
   description: string
   busy?: boolean
   onClose: () => void
   returnFocus?: () => void
+  contentClassName?: string
   children: ReactNode
 }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
       <DialogContent hideClose aria-busy={busy}
-        className="max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),42rem)] p-4 sm:p-6 [&_button]:h-auto [&_button]:min-h-8 [&_button]:whitespace-normal [&_button]:py-1"
+        className={cn('max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),42rem)] p-4 sm:p-6 [&_button]:h-auto [&_button]:min-h-8 [&_button]:whitespace-normal [&_button]:py-1', contentClassName)}
         onCloseAutoFocus={(event) => { if (returnFocus) { event.preventDefault(); returnFocus() } }}
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault() }}
         onPointerDownOutside={(event) => event.preventDefault()}>

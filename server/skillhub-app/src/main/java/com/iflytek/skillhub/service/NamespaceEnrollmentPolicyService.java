@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -109,6 +110,14 @@ public class NamespaceEnrollmentPolicyService {
         if (request.audience() == Audience.ALL_ACCOUNTS && !request.confirmAllAccounts()) {
             throw badRequest("confirmationRequired");
         }
+        Long predecessorId = request.predecessorPolicyId();
+        Long predecessorVersion = request.predecessorPolicyVersion();
+        if ((predecessorId == null) != (predecessorVersion == null) || predecessorId != null && org == null) {
+            throw badRequest("invalidPredecessor");
+        }
+        if (predecessorId != null && !repository.isArchivedPredecessor(org, predecessorId, predecessorVersion)) {
+            throw conflict("predecessorUnavailable");
+        }
         var targets = sorted(request.targetNamespaceIds());
         var keys = sorted(request.sourceIds());
         var sources = sourceCatalog(org);
@@ -116,10 +125,16 @@ public class NamespaceEnrollmentPolicyService {
         requireTargets(org, actor, targets, targets, true);
         validateConflict(0, targets);
         Instant now = repository.now();
-        Policy policy = repository.insertPolicy(org, request.audience(), now);
+        Policy policy = repository.insertPolicy(org, request.audience(), now, predecessorId, predecessorVersion);
         repository.replaceTargets(policy.id(), List.of(), targets, false, now);
         repository.replaceSources(policy.id(), keys);
-        record(policy, actor, "POLICY_CREATED", Map.of("audience", request.audience(), "namespaceIds", targets, "sourceIds", keys));
+        var details = new LinkedHashMap<String, Object>(Map.of("audience", request.audience(), "namespaceIds", targets,
+                "sourceIds", keys));
+        if (predecessorId != null) {
+            details.put("predecessorPolicyId", predecessorId);
+            details.put("predecessorPolicyVersion", predecessorVersion);
+        }
+        record(policy, actor, "POLICY_CREATED", details);
         return response(policy, displayTargets(policy), sources, gate.enabledSince().isPresent());
     }
 
@@ -325,7 +340,7 @@ public class NamespaceEnrollmentPolicyService {
     }
 
     void record(Policy policy, String actor, String action, Map<String, ?> detail) {
-        var fields = new java.util.LinkedHashMap<String, Object>(detail);
+        var fields = new LinkedHashMap<String, Object>(detail);
         fields.put("revision", policy.version());
         fields.put("organizationId", policy.organizationId());
         try {
@@ -443,7 +458,7 @@ public class NamespaceEnrollmentPolicyService {
         var sources = repository.sourceKeys(policy.id()).stream().map(key -> catalog.getOrDefault(key,
                 new NamespaceEnrollmentSourceResponse(key, key, key.startsWith("public:") ? SourceKind.PUBLIC : SourceKind.ENTERPRISE))).toList();
         return new NamespaceEnrollmentPolicyResponse(policy.id(), policy.version(), policy.audience(), policy.organizationId(),
-                policy.status(), targets, sources, enabled, true);
+                policy.status(), targets, sources, enabled, true, policy.predecessorPolicyId(), policy.predecessorPolicyVersion());
     }
 
     private static List<Long> targetIds(List<NamespaceEnrollmentTargetResponse> targets) {

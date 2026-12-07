@@ -7,7 +7,9 @@
     "empty": "此范围尚无入会策略。",
     "ruleName": "策略 #{{id}}",
     "version": "修订 {{version}}",
+    "ruleRevision": "策略 #{{id}}（修订 {{version}}）",
     "readOnly": "管理此策略或查看历史需要拥有全部目标空间的管理权限。",
+    "backfillUnavailable": "策略启用后可回填存量账号。",
     "forbidden": "你无权执行此入会操作。",
     "requestFailed": "入会请求失败，请重试。",
     "unknown": "不可用",
@@ -92,6 +94,7 @@
       "IDENTITY_INELIGIBLE": "未绑定符合条件的已验证身份。",
       "NAMESPACE_INELIGIBLE": "目标团队不可用。",
       "PREVIOUSLY_REVOKED": "此前的默认入会授权已撤回。",
+      "REPLACEMENT_EVIDENCE_UNVERIFIED": "无法核实原授权，或无法确认组织成员关系和已验证身份的连续性。请逐人复核。",
       "ACTOR_AUTHORITY_LOST": "发起操作的管理员已失去管理权限。",
       "POLICY_CHANGED": "入会策略已变更。",
       "ELIGIBILITY_CHANGED": "账号或团队已不符合资格。",
@@ -99,6 +102,7 @@
       "unknown": "无更多详情。"
     },
     "actions": {
+      "maintain": "管理策略",
       "manage": "管理入会策略",
       "tryAgain": "重试",
       "create": "新建策略",
@@ -114,6 +118,7 @@
       "refreshImpact": "刷新预览",
       "backToChanges": "返回编辑",
       "backfill": "回填存量账号",
+      "organizationBackfill": "为已有员工补发权限",
       "createPreview": "生成预览",
       "newPreview": "重新生成预览",
       "previewSelected": "预览所选账号",
@@ -129,6 +134,8 @@
     "dialog": {
       "create": "创建入会策略草稿",
       "createHelp": "选择适用账号和团队。保存后需要单独启用，才会开始发放权限。",
+      "createSuccessor": "创建后继策略草稿",
+      "createSuccessorHelp": "选择新策略覆盖的团队。单独启用后，可预览哪些员工符合换代补发条件。",
       "edit": "编辑入会策略",
       "editHelp": "选择新的目标并在应用前核对影响。新加入的团队只会自动接纳之后符合条件的账号。",
       "pause": "暂停入会",
@@ -140,6 +147,19 @@
       "archive": "归档入会策略",
       "archiveHelp": "归档策略并撤回其授权前，请核对影响范围。"
     },
+    "replacement": {
+      "createAction": "创建后继策略",
+      "backfillAction": "预览换代补发",
+      "backfillTitle": "通过后继策略补发权限",
+      "backfillHelp": "旧授权已随策略归档终止。预览范围为前后策略共有团队的原授权。仅依赖旧授权的员工在各条新授权提交后恢复访问。",
+      "previewTitle": "换代补发预览",
+      "predecessor": "已归档策略",
+      "successor": "后继策略",
+      "eligible": "原权限因旧策略归档而终止。此账号符合补发成员权限的条件。",
+      "selectedScopeHelp": "逐人重新确认会按现行策略的所有团队核对所选账号。",
+      "confirmAck": "我已核对预览，并确认对符合条件的账号和团队补发成员权限。",
+      "confirmAction": "确认换代补发"
+    },
     "impact": {
       "title": "撤权影响",
       "accounts": "受影响账号",
@@ -148,6 +168,13 @@
       "help": "此操作撤回所列默认入会授权。有效的手工与目录授权继续生效。"
     },
     "backfill": {
+      "summaryGrants": "待发放授权",
+      "summaryExisting": "已有权限",
+      "summarySkipped": "跳过",
+      "summaryReapproval": "待重新授权",
+      "previewDetails": "账号与团队明细",
+      "pageSummary": "当前页",
+      "scopeSummary": "策略范围",
       "selectionLimit": "每份预览最多可重新授权 {{count}} 个账号。",
       "title": "回填存量账号",
       "help": "核对固定的账号与目标清单后再发放权限。",
@@ -169,6 +196,7 @@
       "noItems": "没有可显示的账号和团队记录。"
     },
     "history": {
+      "records": "查看记录",
       "runs": "回填记录",
       "grants": "授权来源",
       "work": "自动入会结果",
@@ -207,6 +235,10 @@
       "NAMESPACE_ENROLLMENT_REVOKED": "已撤回默认入会授权"
     },
     "auditFilter": {
+      "advanced": "高级筛选",
+      "eventDetails": "查看事件详情",
+      "eventCount": "审计事件 · {{count}}",
+      "active": "已应用筛选",
       "beneficiary": "获权账号 ID",
       "source": "身份来源 ID",
       "action": "操作",
@@ -221,6 +253,9 @@
     },
     "auditField": {
       "revision": "修订",
+      "predecessorPolicyId": "归档策略 ID",
+      "predecessorPolicyVersion": "归档策略修订",
+      "predecessorGrantId": "原授权 ID",
       "namespaceId": "命名空间 ID",
       "namespaceIds": "命名空间 ID",
       "userId": "账号 ID",
@@ -1758,6 +1793,9 @@
   },
   "organizationOnboardingOverview": {
     "title": "企业接入总览",
+    "defaultTeams": "新员工默认团队",
+    "defaultTeamsHelp": "选择已验证员工首次绑定企业身份时自动加入的团队，也可为已有员工补发权限。",
+    "manageDefaultTeams": "管理默认团队",
     "refresh": "刷新总览",
     "nextStep": "下一步",
     "failed": "无法读取企业接入总览。",

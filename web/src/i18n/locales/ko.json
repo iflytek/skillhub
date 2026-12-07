@@ -7,7 +7,9 @@
     "empty": "이 범위에 가입 규칙이 없습니다.",
     "ruleName": "규칙 #{{id}}",
     "version": "개정 {{version}}",
+    "ruleRevision": "규칙 #{{id}} · 개정 {{version}}",
     "readOnly": "이 규칙을 관리하거나 기록을 보려면 모든 대상에 대한 관리 권한이 필요합니다.",
+    "backfillUnavailable": "기존 계정을 소급 적용하려면 규칙을 활성화하세요.",
     "forbidden": "이 가입 작업을 수행할 권한이 없습니다.",
     "requestFailed": "가입 요청에 실패했습니다. 다시 시도해 주세요.",
     "unknown": "확인할 수 없음",
@@ -92,6 +94,7 @@
       "IDENTITY_INELIGIBLE": "적격한 확인 ID가 연결되어 있지 않습니다.",
       "NAMESPACE_INELIGIBLE": "대상 팀을 사용할 수 없습니다.",
       "PREVIOUSLY_REVOKED": "이전 기본 가입 권한이 철회되었습니다.",
+      "REPLACEMENT_EVIDENCE_UNVERIFIED": "이전 권한 또는 조직 멤버십과 확인된 ID가 계속 유지되었는지 확인할 수 없습니다. 이 계정을 개별적으로 검토하세요.",
       "ACTOR_AUTHORITY_LOST": "작업을 시작한 관리자가 관리 권한을 잃었습니다.",
       "POLICY_CHANGED": "가입 규칙이 변경되었습니다.",
       "ELIGIBILITY_CHANGED": "계정 또는 팀이 더 이상 조건을 충족하지 않습니다.",
@@ -99,6 +102,7 @@
       "unknown": "추가 세부 정보가 없습니다."
     },
     "actions": {
+      "maintain": "규칙 관리",
       "manage": "가입 규칙 관리",
       "tryAgain": "다시 시도",
       "create": "새 규칙",
@@ -114,6 +118,7 @@
       "refreshImpact": "미리보기 새로 고침",
       "backToChanges": "편집으로 돌아가기",
       "backfill": "기존 계정에 적용",
+      "organizationBackfill": "기존 직원에게 접근 권한 부여",
       "createPreview": "미리보기 만들기",
       "newPreview": "새 미리보기 시작",
       "previewSelected": "선택한 계정 미리보기",
@@ -129,6 +134,8 @@
     "dialog": {
       "create": "가입 규칙 초안 만들기",
       "createHelp": "대상 계정과 팀을 선택하세요. 저장한 규칙을 별도로 활성화해야 접근 권한이 부여됩니다.",
+      "createSuccessor": "후속 규칙 초안 만들기",
+      "createSuccessorHelp": "새 규칙의 팀을 선택하세요. 별도로 활성화한 다음 교체 권한을 받을 수 있는 직원을 검토하세요.",
       "edit": "가입 규칙 편집",
       "editHelp": "새 대상을 선택하고 변경 사항을 적용하기 전에 영향을 검토하세요. 추가한 팀은 이후 자격을 얻은 계정만 자동으로 가입시킵니다.",
       "pause": "가입 일시 중지",
@@ -140,6 +147,19 @@
       "archive": "가입 규칙 보관",
       "archiveHelp": "규칙을 보관하고 해당 권한을 철회하기 전에 영향을 검토하세요."
     },
+    "replacement": {
+      "createAction": "후속 규칙 만들기",
+      "backfillAction": "교체 권한 검토",
+      "backfillTitle": "후속 규칙으로 접근 권한 복구",
+      "backfillHelp": "이전 규칙을 보관하면서 기존 권한이 종료되었습니다. 이 미리보기에는 두 규칙에 모두 포함된 팀의 이전 권한이 표시됩니다. 이전 권한에 의존하던 직원은 새 권한이 각각 저장될 때 접근 권한을 되찾습니다.",
+      "previewTitle": "교체 권한 미리보기",
+      "predecessor": "보관된 규칙",
+      "successor": "후속 규칙",
+      "eligible": "이전 규칙이 보관되면서 접근 권한이 종료되었습니다. 이 계정은 새 멤버 권한을 받을 수 있습니다.",
+      "selectedScopeHelp": "개별 재승인에서는 선택한 계정을 현재 규칙의 모든 팀을 대상으로 확인합니다.",
+      "confirmAck": "미리보기를 검토했으며 조건에 맞는 계정과 팀에 새 멤버 권한을 부여하겠습니다.",
+      "confirmAction": "교체 권한 부여 확인"
+    },
     "impact": {
       "title": "권한 철회 영향",
       "accounts": "영향을 받는 계정",
@@ -148,6 +168,13 @@
       "help": "이 변경으로 표시된 기본 가입 권한이 철회됩니다. 유효한 수동 권한과 디렉터리 권한은 유지됩니다."
     },
     "backfill": {
+      "summaryGrants": "부여 예정",
+      "summaryExisting": "기존 접근 권한",
+      "summarySkipped": "건너뜀",
+      "summaryReapproval": "재승인 대기",
+      "previewDetails": "계정 및 팀 세부 정보",
+      "pageSummary": "현재 페이지",
+      "scopeSummary": "규칙 범위",
       "selectionLimit": "미리보기 하나에서 최대 {{count}}개 계정을 재승인할 수 있습니다.",
       "title": "기존 계정 일괄 적용",
       "help": "접근 권한을 부여하기 전에 확정된 계정과 대상 목록을 검토하세요.",
@@ -169,6 +196,7 @@
       "noItems": "표시할 계정·팀 항목이 없습니다."
     },
     "history": {
+      "records": "기록 보기",
       "runs": "일괄 적용 기록",
       "grants": "접근 권한 출처",
       "work": "자동 가입 결과",
@@ -207,6 +235,10 @@
       "NAMESPACE_ENROLLMENT_REVOKED": "기본 가입 권한 철회"
     },
     "auditFilter": {
+      "advanced": "고급 필터",
+      "eventDetails": "이벤트 세부 정보",
+      "eventCount": "감사 이벤트 · {{count}}",
+      "active": "필터 적용됨",
       "beneficiary": "권한 대상 계정 ID",
       "source": "ID 소스 식별자",
       "action": "작업",
@@ -221,6 +253,9 @@
     },
     "auditField": {
       "revision": "개정",
+      "predecessorPolicyId": "보관된 규칙 ID",
+      "predecessorPolicyVersion": "보관된 규칙의 개정",
+      "predecessorGrantId": "이전 권한 ID",
       "namespaceId": "네임스페이스 ID",
       "namespaceIds": "네임스페이스 ID 목록",
       "userId": "계정 ID",
@@ -1748,6 +1783,9 @@
   },
   "organizationOnboardingOverview": {
     "title": "기업 온보딩 개요",
+    "defaultTeams": "신규 직원 기본 팀",
+    "defaultTeamsHelp": "확인된 직원이 조직 ID를 처음 연결할 때 자동으로 가입할 팀을 선택하고, 기존 직원에게도 접근 권한을 부여할 수 있습니다.",
+    "manageDefaultTeams": "기본 팀 관리",
     "refresh": "개요 새로고침",
     "nextStep": "다음 단계",
     "failed": "온보딩 개요를 불러오지 못했습니다.",

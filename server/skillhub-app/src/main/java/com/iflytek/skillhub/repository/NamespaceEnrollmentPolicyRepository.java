@@ -62,7 +62,8 @@ public class NamespaceEnrollmentPolicyRepository {
             switch (row.getString("status")) {
                 case "ENABLED" -> PolicyStatus.ACTIVE;
                 default -> PolicyStatus.valueOf(row.getString("status"));
-            }, instant(row, "enabled_at"));
+            }, instant(row, "enabled_at"), row.getObject("predecessor_policy_id", Long.class),
+            row.getObject("predecessor_policy_revision", Long.class));
     private static final RowMapper<NamespaceEnrollmentGrantResponse> GRANT = (row, index) ->
             new NamespaceEnrollmentGrantResponse(row.getLong("id"), row.getLong("policy_id"), row.getString("user_id"),
                     row.getLong("namespace_id"), row.getLong("revision"), row.getLong("policy_revision"), GrantSource.DEFAULT_ENROLLMENT,
@@ -106,12 +107,29 @@ public class NamespaceEnrollmentPolicyRepository {
                 new MapSqlParameterSource("id", id).addValue("organizationId", organizationId), POLICY).stream().findFirst();
     }
 
-    public Policy insertPolicy(String organizationId, Audience audience, Instant now) {
+    public Policy insertPolicy(String organizationId, Audience audience, Instant now, Long predecessorId,
+                               Long predecessorVersion) {
         return jdbc.query("""
-                INSERT INTO namespace_enrollment_policy (organization_id, scope, status, revision, created_at, updated_at)
-                VALUES (:organizationId, :scope, 'DRAFT', 1, :now, :now) RETURNING *
+                INSERT INTO namespace_enrollment_policy (organization_id, scope, status, revision, created_at, updated_at,
+                    predecessor_policy_id, predecessor_policy_revision)
+                VALUES (:organizationId, :scope, 'DRAFT', 1, :now, :now, :predecessor, :predecessorVersion) RETURNING *
                 """, new MapSqlParameterSource("organizationId", organizationId).addValue("scope", audience.name())
-                        .addValue("now", timestamp(now)), POLICY).getFirst();
+                        .addValue("now", timestamp(now)).addValue("predecessor", predecessorId)
+                        .addValue("predecessorVersion", predecessorVersion), POLICY).getFirst();
+    }
+
+    public boolean isArchivedPredecessor(String organizationId, long id, long version) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM namespace_enrollment_policy WHERE id = :id AND revision = :revision
+                     AND status = 'ARCHIVED' AND scope = 'ORGANIZATION' AND organization_id = :organization)
+                """, Map.of("id", id, "revision", version, "organization", organizationId), Boolean.class));
+    }
+
+    public List<Long> replacementTargetIds(long policyId) {
+        return jdbc.queryForList("""
+                SELECT namespace_id FROM namespace_enrollment_replacement_target
+                 WHERE policy_id = :policy ORDER BY namespace_id
+                """, Map.of("policy", policyId), Long.class);
     }
 
     public void transition(long policyId, PolicyStatus status, Instant enabledAt, Instant now) {
@@ -356,7 +374,8 @@ public class NamespaceEnrollmentPolicyRepository {
         return new NamespaceEnrollmentTargetResponse(row.getLong("id"), row.getString("slug"), row.getString("display_name"));
     }
 
-    public record Policy(long id, long version, String organizationId, Audience audience, PolicyStatus status, Instant enabledAt) {}
+    public record Policy(long id, long version, String organizationId, Audience audience, PolicyStatus status, Instant enabledAt,
+                         Long predecessorPolicyId, Long predecessorPolicyVersion) {}
     public record TargetAuthority(long id, boolean team, boolean active, boolean owned) {}
     public record Impact(long accounts, long grants, String fingerprint) {}
     public record ImpactPreview(UUID id, long policyId, long version, String actor, ImpactAction action, List<Long> targets,

@@ -47,6 +47,11 @@ function serve(handler: (request: Request) => Response | Promise<Response>) {
 }
 
 const click = (testId: string) => fireEvent.click(screen.getByTestId(testId))
+async function openMaintenance(testId: string) {
+  const trigger = await screen.findByTestId('enrollment-maintain-7')
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.click(await screen.findByTestId(testId))
+}
 const writes = (requests: Request[]) => requests.filter(({ method }) => method === 'POST')
 const list = (policies: EnrollmentPolicy[], enabled = true) => reply({ enabled, policies })
 const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
@@ -113,12 +118,13 @@ describe('namespace enrollment management', () => {
       return list([current])
     })
     mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
-    fireEvent.click(await screen.findByTestId('enrollment-pause-7'))
+    await openMaintenance('enrollment-pause-7')
     expect(screen.getByText(/Existing grants keep working/)).toBeTruthy()
     expect(writes(requests)).toHaveLength(0)
     click('enrollment-lifecycle-confirm')
     await screen.findByText('Paused')
-    expect((screen.getByTestId('enrollment-backfill-7') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByTestId('enrollment-backfill-7')).toBeNull()
+    expect(screen.getByText('Enable the rule to backfill existing accounts.')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     click('enrollment-resume-7')
     expect(writes(requests)).toHaveLength(1)
@@ -149,7 +155,7 @@ describe('namespace enrollment management', () => {
       return list([current])
     })
     mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
-    fireEvent.click(await screen.findByTestId('enrollment-edit-7'))
+    await openMaintenance('enrollment-edit-7')
     click('enrollment-selected-target-6')
     click('enrollment-impact-preview')
     const editReview = await screen.findByTestId('enrollment-impact')
@@ -159,7 +165,7 @@ describe('namespace enrollment management', () => {
     } }])
     click('enrollment-impact-confirm')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    click('enrollment-archive-7')
+    await openMaintenance('enrollment-archive-7')
     click('enrollment-impact-preview')
     await screen.findByTestId('enrollment-impact')
     expect(writes(requests)).toHaveLength(3)
@@ -177,8 +183,10 @@ describe('namespace enrollment management', () => {
   it('pages a snapshot and reapproves selected accounts only after reviewing a separate preview', async () => {
     const ordinary = { userId: 'ordinary', username: 'Ordinary', namespaceId: 5, status: 'PENDING' } satisfies EnrollmentBackfillItem
     const revoked = { userId: 'revoked', username: 'Revoked account', namespaceId: 5, status: 'REAPPROVAL_REQUIRED', reason: 'PREVIOUSLY_REVOKED' } satisfies EnrollmentBackfillItem
-    const snapshot = { id: 'all', version: 2, selection: 'ALL', expiresAt: expiry, total: 21 }
-    const selected = { id: 'selected', version: 2, selection: 'SELECTED', expiresAt: expiry, items: [revoked], total: 1 }
+    const snapshot = { id: 'all', version: 2, selection: 'ALL', expiresAt: expiry, total: 21,
+      statusCounts: { PENDING: 20, REAPPROVAL_REQUIRED: 1 } }
+    const selected = { id: 'selected', version: 2, selection: 'SELECTED', expiresAt: expiry, items: [revoked], total: 1,
+      statusCounts: { REAPPROVAL_REQUIRED: 1 } }
     const run = { id: '31', version: 2, status: 'COMPLETED', items: [{ ...revoked, status: 'GRANTED', reason: undefined }], total: 1 } satisfies EnrollmentBackfillRun
     const requests = serve(({ path, body, query }) => {
       if (path.endsWith('/backfill/previews')) {
@@ -193,8 +201,12 @@ describe('namespace enrollment management', () => {
     fireEvent.click(await screen.findByTestId('enrollment-backfill-7'))
     click('enrollment-backfill-preview')
     await screen.findByText('Ordinary')
+    const results = within(screen.getByTestId('enrollment-preview-results'))
+    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('20')
+    expect(results.getByText('Awaiting reapproval').nextElementSibling?.textContent).toBe('1')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /next/i }))
     await screen.findByText('Needs reapproval')
+    expect(results.getByText('Grants to issue').nextElementSibling?.textContent).toBe('20')
     click('enrollment-select-reapproval-revoked-5')
     expect(writes(requests).map(({ body }) => body)).toEqual([{ version: 2, selection: 'ALL', userIds: [] }])
     expect(screen.queryByTestId('enrollment-backfill-confirm')).toBeNull()
@@ -209,6 +221,91 @@ describe('namespace enrollment management', () => {
       { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'ALL', userIds: [] } },
       { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'SELECTED', userIds: ['revoked'] } },
       { path: orgBase + policyPath + '/backfill/previews/selected/confirm', body: { confirmed: true, reapprovedUserIds: ['revoked'] } },
+    ])
+  })
+
+  it('creates a successor draft for the selected teams and keeps activation separate', async () => {
+    const archived = { ...policy, id: 3, version: 4, status: 'ARCHIVED' } satisfies EnrollmentPolicy
+    const readOnly = { ...archived, id: 4, manageable: false }
+    const draft = { ...policy, status: 'DRAFT', version: 1, predecessorPolicyId: 3, predecessorPolicyVersion: 4 } satisfies EnrollmentPolicy
+    let current: EnrollmentPolicy[] = [archived, readOnly]
+    const requests = serve(({ path, method }) => {
+      if (path === orgBase + '/targets') return reply({ items: [target, alternateTarget], total: 2 })
+      if (path === orgBase + '/policies' && method === 'POST') {
+        current = [...current, draft]
+        return reply(draft)
+      }
+      return list(current)
+    })
+    mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
+    const trigger = await screen.findByTestId('enrollment-create-successor-3')
+    expect(screen.queryByTestId('enrollment-create-successor-4')).toBeNull()
+    fireEvent.click(trigger)
+    const dialog = within(screen.getByRole('dialog', { name: 'Create a successor draft' }))
+    expect(dialog.getByText(/Rule #3 · Revision 4/)).toBeTruthy()
+    expect((dialog.getByTestId('enrollment-create-draft') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(await dialog.findByTestId('enrollment-target-5'))
+    click('enrollment-create-draft')
+    await screen.findByTestId('enrollment-enable-7')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(screen.queryByTestId('enrollment-replacement-backfill-7')).toBeNull()
+    expect(writes(requests).map(({ path, body }) => ({ path, body }))).toEqual([{
+      path: orgBase + '/policies',
+      body: { audience: 'ORGANIZATION', targetNamespaceIds: [5], sourceIds: [], role: 'MEMBER', confirmAllAccounts: false,
+        predecessorPolicyId: 3, predecessorPolicyVersion: 4 },
+    }])
+  })
+
+  it.each(['replacement', 'selected'] as const)('confirms only the reviewed %s snapshot on the successor', async (mode) => {
+    const eligible = { userId: 'eligible', username: 'Eligible employee', namespaceId: 5, status: 'PENDING' } satisfies EnrollmentBackfillItem
+    const revoked = { userId: 'revoked', username: 'Revoked employee', namespaceId: 5, status: 'REAPPROVAL_REQUIRED',
+      reason: 'PREVIOUSLY_REVOKED' } satisfies EnrollmentBackfillItem
+    const unverified = { ...revoked, userId: 'unverified', username: 'Employee with unverified history',
+      reason: 'REPLACEMENT_EVIDENCE_UNVERIFIED' } satisfies EnrollmentBackfillItem
+    const successor = { ...policy, predecessorPolicyId: 3, predecessorPolicyVersion: 4, targets: [target, alternateTarget] } satisfies EnrollmentPolicy
+    const replacement = { id: 'replacement', selection: 'REPLACEMENT', version: 2, expiresAt: expiry, total: 3,
+      predecessorPolicyId: 3, predecessorPolicyVersion: 4, items: [eligible, revoked, unverified] }
+    const selected = { id: 'selected', selection: 'SELECTED', version: 2, expiresAt: expiry, total: 1, items: [revoked] }
+    const run = { id: '31', version: 2, status: 'COMPLETED', total: 1,
+      items: [{ ...(mode === 'selected' ? revoked : eligible), status: 'GRANTED', reason: undefined }] } satisfies EnrollmentBackfillRun
+    const requests = serve(({ path, body }) => {
+      if (path.endsWith('/backfill/previews')) {
+        return reply(body && typeof body === 'object' && 'selection' in body && body.selection === 'SELECTED' ? selected : replacement)
+      }
+      if (path.endsWith('/previews/replacement')) return reply(replacement)
+      if (path.endsWith('/previews/selected')) return reply(selected)
+      if (path.endsWith('/confirm') || path.endsWith('/runs/31')) return reply(run)
+      return list([successor])
+    })
+    mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
+    fireEvent.click(await screen.findByTestId('enrollment-replacement-backfill-7'))
+    click('enrollment-replacement-preview')
+    const results = within(await screen.findByTestId('enrollment-preview-results'))
+    expect(results.getByText('Rule #3 · Revision 4')).toBeTruthy()
+    expect(results.getByText('Rule #7 · Revision 2')).toBeTruthy()
+    expect(await results.findByText(/Access ended when the previous rule was archived/)).toBeTruthy()
+    expect(results.getByText('Earlier enrollment access was revoked.')).toBeTruthy()
+    expect(results.getByText(/The earlier grant or continuity/)).toBeTruthy()
+    expect(results.queryByText('Team Beta')).toBeNull()
+    expect(writes(requests).map(({ body }) => body)).toEqual([{ version: 2, selection: 'REPLACEMENT' }])
+
+    if (mode === 'selected') {
+      click('enrollment-select-reapproval-revoked-5')
+      expect(screen.queryByTestId('enrollment-backfill-confirm')).toBeNull()
+      click('enrollment-preview-selected')
+      await screen.findByText('Selected reapproval preview')
+    }
+    const ack = await screen.findByTestId('enrollment-backfill-ack')
+    expect((screen.getByTestId('enrollment-backfill-confirm') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(ack)
+    click('enrollment-backfill-confirm')
+    expect(await screen.findByText('Granted')).toBeTruthy()
+    expect(writes(requests).map(({ path, body }) => ({ path, body }))).toEqual([
+      { path: orgBase + policyPath + '/backfill/previews', body: { version: 2, selection: 'REPLACEMENT' } },
+      ...(mode === 'selected' ? [{ path: orgBase + policyPath + '/backfill/previews',
+        body: { version: 2, selection: 'SELECTED', userIds: ['revoked'] } }] : []),
+      { path: orgBase + policyPath + '/backfill/previews/' + mode + '/confirm',
+        body: { confirmed: true, reapprovedUserIds: mode === 'selected' ? ['revoked'] : [] } },
     ])
   })
 
@@ -228,7 +325,7 @@ describe('namespace enrollment management', () => {
       return list([policy])
     })
     mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
-    fireEvent.click(await screen.findByTestId('enrollment-backfill-results-7'))
+    fireEvent.click(await screen.findByTestId('enrollment-records-7'))
     fireEvent.click(await screen.findByTestId('enrollment-open-run-31'))
     expect(await screen.findByText('The access grant could not be saved.')).toBeTruthy()
     click('enrollment-backfill-retry')
@@ -249,12 +346,15 @@ describe('namespace enrollment management', () => {
         detail: JSON.stringify({ reason: 'LEGACY_REASON' }) }], total: 21 })
     })
     mount(<NamespaceEnrollment actorId="org-owner" organizationId="org-a" />)
-    fireEvent.click(await screen.findByTestId('enrollment-audit-7'))
+    fireEvent.click(await screen.findByTestId('enrollment-records-7'))
+    click('enrollment-audit-7')
     await screen.findByText('Actor · org-owner')
+    fireEvent.click(screen.getByText('Event details'))
     expect(screen.getByText('No further details are available.')).toBeTruthy()
     fireEvent.click(await within(screen.getByTestId('enrollment-history-audit')).findByRole('button', { name: /next/i }))
     await waitFor(() => expect(requests.some(({ query }) => query.get('page') === '1')).toBe(true))
 
+    click('enrollment-audit-advanced')
     fireEvent.change(screen.getByTestId('enrollment-audit-user'), { target: { value: 'team-user' } })
     fireEvent.change(screen.getByTestId('enrollment-audit-namespace'), { target: { value: '5' } })
     fireEvent.change(screen.getByTestId('enrollment-audit-source'), { target: { value: 'enterprise:connection' } })
@@ -266,7 +366,11 @@ describe('namespace enrollment management', () => {
     expect(requests.some(({ query }) => query.has('userId'))).toBe(false)
     click('enrollment-audit-apply')
 
-    expect(await screen.findByText('The sign-in connection changed or was disabled.')).toBeTruthy()
+    const audit = within(screen.getByTestId('enrollment-history-audit'))
+    expect(await audit.findByText('Team Alpha')).toBeTruthy()
+    expect(screen.getByText('Filters applied', { exact: false })).toBeTruthy()
+    fireEvent.click(screen.getByText('Event details'))
+    expect(screen.getByText('The sign-in connection changed or was disabled.').closest('details')?.open).toBe(true)
     expect(screen.getByText('Actor · System')).toBeTruthy()
     expect(screen.getByText('Result · Success')).toBeTruthy()
     expect(Object.fromEntries(requests[requests.length - 1]?.query ?? [])).toEqual({ page: '0', size: '20', userId: 'team-user', namespaceId: '5',

@@ -16179,24 +16179,31 @@ export interface components {
             username?: string;
         };
         NamespaceEnrollmentBackfillPreviewRequest: {
-            /** @enum {string} */
-            selection: "ALL" | "SELECTED";
-            userIds?: string[];
             /** Format: int64 */
             version?: number;
+            /** @enum {string} */
+            selection: "ALL" | "SELECTED" | "REPLACEMENT";
+            userIds?: string[];
         };
         NamespaceEnrollmentBackfillPreviewResponse: {
-            /** Format: date-time */
-            expiresAt?: string;
             /** Format: uuid */
             id?: string;
-            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
-            /** @enum {string} */
-            selection?: "ALL" | "SELECTED";
-            /** Format: int64 */
-            total?: number;
             /** Format: int64 */
             version?: number;
+            /** @enum {string} */
+            selection?: "ALL" | "SELECTED" | "REPLACEMENT";
+            /** Format: date-time */
+            expiresAt?: string;
+            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
+            /** Format: int64 */
+            total?: number;
+            statusCounts?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
         };
         NamespaceEnrollmentBackfillRunResponse: {
             /** Format: int64 */
@@ -16214,10 +16221,14 @@ export interface components {
         NamespaceEnrollmentCreatePolicyRequest: {
             /** @enum {string} */
             audience: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
-            confirmAllAccounts?: boolean;
-            role?: string;
-            sourceIds?: string[];
             targetNamespaceIds: number[];
+            sourceIds?: string[];
+            role?: string;
+            confirmAllAccounts?: boolean;
+            /** Format: int64 */
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
         };
         NamespaceEnrollmentGrantPageResponse: {
             items?: components["schemas"]["NamespaceEnrollmentGrantResponse"][];
@@ -16291,19 +16302,23 @@ export interface components {
             policies?: components["schemas"]["NamespaceEnrollmentPolicyResponse"][];
         };
         NamespaceEnrollmentPolicyResponse: {
-            /** @enum {string} */
-            audience?: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
-            enabled?: boolean;
             /** Format: int64 */
             id?: number;
-            manageable?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            audience?: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
             organizationId?: string;
-            sources?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
             /** @enum {string} */
             status?: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             targets?: components["schemas"]["NamespaceEnrollmentTargetResponse"][];
+            sources?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
+            enabled?: boolean;
+            manageable?: boolean;
             /** Format: int64 */
-            version?: number;
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
         };
         NamespaceEnrollmentRunPageResponse: {
             items?: components["schemas"]["NamespaceEnrollmentRunSummaryResponse"][];

@@ -13,6 +13,7 @@ import com.iflytek.skillhub.repository.NamespaceEnrollmentPolicyRepository.Page;
 import com.iflytek.skillhub.repository.NamespaceEnrollmentPolicyRepository.Policy;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,7 +41,8 @@ public class NamespaceEnrollmentBackfillRepository {
     private static final RowMapper<Preview> PREVIEW = (row, index) -> new Preview(row.getObject("id", UUID.class),
             row.getLong("policy_id"), row.getLong("revision"), row.getString("actor_id"),
             Selection.valueOf(row.getString("selection")), instant(row, "enrollment_epoch"),
-            instant(row, "created_at"), instant(row, "expires_at"));
+            instant(row, "created_at"), instant(row, "expires_at"), row.getObject("predecessor_policy_id", Long.class),
+            row.getObject("predecessor_policy_revision", Long.class));
     private static final RowMapper<Run> RUN = (row, index) -> new Run(row.getLong("run_id"), PREVIEW.mapRow(row, index),
             RunStatus.valueOf(row.getString("run_status")), row.getString("stop_reason"),
             instant(row, "run_created_at"), instant(row, "run_updated_at"));
@@ -57,11 +59,16 @@ public class NamespaceEnrollmentBackfillRepository {
     public void savePreview(Preview preview) {
         jdbc.update("""
                 INSERT INTO namespace_enrollment_backfill_preview
-                    (id, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at)
-                VALUES (:id, :policyId, :revision, :actor, :selection, :epoch, :createdAt, :expiresAt)
-                """, Map.of("id", preview.id(), "policyId", preview.policyId(), "revision", preview.version(),
-                "actor", preview.actor(), "selection", preview.selection().name(), "epoch", timestamp(preview.epoch()),
-                "createdAt", timestamp(preview.createdAt()), "expiresAt", timestamp(preview.expiresAt())));
+                    (id, policy_id, revision, actor_id, selection, enrollment_epoch, created_at, expires_at,
+                     predecessor_policy_id, predecessor_policy_revision)
+                VALUES (:id, :policyId, :revision, :actor, :selection, :epoch, :createdAt, :expiresAt,
+                        :predecessorPolicy, :predecessorRevision)
+                """, new MapSqlParameterSource("id", preview.id()).addValue("policyId", preview.policyId())
+                .addValue("revision", preview.version()).addValue("actor", preview.actor())
+                .addValue("selection", preview.selection().name()).addValue("epoch", timestamp(preview.epoch()))
+                .addValue("createdAt", timestamp(preview.createdAt())).addValue("expiresAt", timestamp(preview.expiresAt()))
+                .addValue("predecessorPolicy", preview.predecessorPolicyId())
+                .addValue("predecessorRevision", preview.predecessorPolicyVersion()));
     }
 
     public Optional<Preview> preview(long policyId, UUID id, String actor) {
@@ -119,6 +126,38 @@ public class NamespaceEnrollmentBackfillRepository {
                 """ + (preview.selection() == Selection.SELECTED ? " AND u.id IN (:selected)" : ""), params);
     }
 
+    public void snapshotReplacement(Preview preview) {
+        jdbc.update("""
+                INSERT INTO namespace_enrollment_backfill_item (preview_id, user_id, username, namespace_id, status, reason,
+                    organization_member_id, membership_lifecycle, source_key, external_identity_id, external_identity_lifecycle,
+                    predecessor_grant_id, predecessor_grant_revision, predecessor_grant_terminated_at)
+                SELECT :id, c.user_id, c.username, c.namespace_id,
+                    CASE WHEN c.reason IS NULL THEN 'PENDING'
+                         WHEN c.reason IN ('PREVIOUSLY_REVOKED', 'REPLACEMENT_EVIDENCE_UNVERIFIED') THEN 'REAPPROVAL_REQUIRED'
+                         ELSE 'SKIPPED' END,
+                    c.reason, c.organization_member_id, c.membership_lifecycle, c.source_key,
+                    c.external_identity_id, c.external_identity_lifecycle,
+                    c.predecessor_grant_id, c.grant_revision, c.terminated_at
+                 FROM namespace_enrollment_replacement_candidate c
+                WHERE c.policy_id = :policy AND c.policy_revision = :revision
+                  AND c.predecessor_policy_id = :predecessor AND c.predecessor_policy_revision = :predecessorRevision
+                """, Map.of("id", preview.id(), "policy", preview.policyId(), "revision", preview.version(),
+                "predecessor", preview.predecessorPolicyId(), "predecessorRevision", preview.predecessorPolicyVersion()));
+    }
+
+    public void revalidateReplacement(UUID previewId) {
+        jdbc.update("""
+                UPDATE namespace_enrollment_backfill_item i
+                   SET status = CASE WHEN proof.reason IN ('PREVIOUSLY_REVOKED', 'REPLACEMENT_EVIDENCE_UNVERIFIED')
+                                     THEN 'REAPPROVAL_REQUIRED' ELSE 'SKIPPED' END,
+                       reason = proof.reason, updated_at = clock_timestamp()
+                  FROM namespace_enrollment_replacement_item_check proof
+                 WHERE proof.preview_id = :id AND i.preview_id = proof.preview_id
+                   AND i.user_id = proof.user_id AND i.namespace_id = proof.namespace_id
+                   AND i.status = 'PENDING' AND proof.reason IS NOT NULL
+                """, Map.of("id", previewId));
+    }
+
     public List<String> eligibleUsers(UUID previewId, long target, String after, int size) {
         return jdbc.queryForList("""
                 SELECT user_id FROM namespace_enrollment_backfill_item WHERE preview_id = :id AND namespace_id = :target
@@ -138,17 +177,33 @@ public class NamespaceEnrollmentBackfillRepository {
     }
 
     public Page<NamespaceEnrollmentBackfillItemResponse> items(UUID previewId, String stopReason, int page, int size) {
+        long total = jdbc.queryForObject("""
+                SELECT count(*) FROM namespace_enrollment_backfill_item WHERE preview_id = :id
+                """, Map.of("id", previewId), Long.class);
+        return new Page<>(itemRows(previewId, stopReason, page, size), total);
+    }
+
+    public PreviewItems previewItems(UUID previewId, int page, int size) {
+        var counts = new EnumMap<ItemStatus, Long>(ItemStatus.class);
+        jdbc.query("""
+                SELECT status, count(*) AS item_count
+                FROM namespace_enrollment_backfill_item WHERE preview_id = :id GROUP BY status
+                """, Map.of("id", previewId), row -> {
+            counts.put(ItemStatus.valueOf(row.getString("status")), row.getLong("item_count"));
+        });
+        return new PreviewItems(itemRows(previewId, null, page, size), counts);
+    }
+
+    private List<NamespaceEnrollmentBackfillItemResponse> itemRows(UUID previewId, String stopReason, int page, int size) {
         var params = page(page, size).addValue("id", previewId).addValue("stopReason", stopReason);
-        String from = " FROM namespace_enrollment_backfill_item WHERE preview_id = :id ";
-        long total = jdbc.queryForObject("SELECT count(*)" + from, params, Long.class);
-        List<NamespaceEnrollmentBackfillItemResponse> items = jdbc.query("""
+        return jdbc.query("""
                 SELECT user_id, username, namespace_id,
                    CASE WHEN cast(:stopReason AS text) IS NOT NULL AND status = 'PENDING' THEN 'SKIPPED' ELSE status END AS status,
                    CASE WHEN cast(:stopReason AS text) IS NOT NULL AND status = 'PENDING' THEN :stopReason ELSE reason END AS reason
-                """ + from + "ORDER BY user_id, namespace_id LIMIT :size OFFSET :offset", params,
-                (row, index) -> new NamespaceEnrollmentBackfillItemResponse(row.getString("user_id"), row.getString("username"),
-                        row.getLong("namespace_id"), ItemStatus.valueOf(row.getString("status")), row.getString("reason")));
-        return new Page<>(items, total);
+                FROM namespace_enrollment_backfill_item WHERE preview_id = :id
+                ORDER BY user_id, namespace_id LIMIT :size OFFSET :offset
+                """, params, (row, index) -> new NamespaceEnrollmentBackfillItemResponse(row.getString("user_id"),
+                        row.getString("username"), row.getLong("namespace_id"), ItemStatus.valueOf(row.getString("status")), row.getString("reason")));
     }
 
     public List<Long> targets(UUID previewId) {
@@ -253,7 +308,13 @@ public class NamespaceEnrollmentBackfillRepository {
     }
 
     public record Preview(UUID id, long policyId, long version, String actor, Selection selection,
-                          Instant epoch, Instant createdAt, Instant expiresAt) {}
+                          Instant epoch, Instant createdAt, Instant expiresAt, Long predecessorPolicyId,
+                          Long predecessorPolicyVersion) {}
+    public record PreviewItems(List<NamespaceEnrollmentBackfillItemResponse> items, Map<ItemStatus, Long> statusCounts) {
+        public long total() {
+            return statusCounts.values().stream().mapToLong(Long::longValue).sum();
+        }
+    }
     public record Run(long id, Preview preview, RunStatus status, String stopReason, Instant createdAt, Instant updatedAt) {}
     public record RunSummary(Run run, long failedItems) {}
     public record QueuedRun(long id, UUID previewId, long policyId, String organizationId) {}

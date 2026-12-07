@@ -7,7 +7,9 @@
     "empty": "There are no enrollment rules in this scope.",
     "ruleName": "Rule #{{id}}",
     "version": "Revision {{version}}",
+    "ruleRevision": "Rule #{{id}} · Revision {{version}}",
     "readOnly": "You need management access to every target to manage this rule or view its history.",
+    "backfillUnavailable": "Enable the rule to backfill existing accounts.",
     "forbidden": "You do not have permission to perform this enrollment operation.",
     "requestFailed": "The enrollment request failed. Try again.",
     "unknown": "Unavailable",
@@ -92,6 +94,7 @@
       "IDENTITY_INELIGIBLE": "No eligible verified identity is linked.",
       "NAMESPACE_INELIGIBLE": "The target team is unavailable.",
       "PREVIOUSLY_REVOKED": "Earlier enrollment access was revoked.",
+      "REPLACEMENT_EVIDENCE_UNVERIFIED": "The earlier grant or continuity of the organization membership and verified identity could not be confirmed. Review this account individually.",
       "ACTOR_AUTHORITY_LOST": "The initiating administrator lost management access.",
       "POLICY_CHANGED": "The enrollment rule changed.",
       "ELIGIBILITY_CHANGED": "The account or team no longer qualifies.",
@@ -99,6 +102,7 @@
       "unknown": "No further details are available."
     },
     "actions": {
+      "maintain": "Manage rule",
       "manage": "Manage enrollment",
       "tryAgain": "Try again",
       "create": "New rule",
@@ -114,6 +118,7 @@
       "refreshImpact": "Refresh preview",
       "backToChanges": "Back to changes",
       "backfill": "Backfill accounts",
+      "organizationBackfill": "Grant access to existing employees",
       "createPreview": "Generate preview",
       "newPreview": "Start a new preview",
       "previewSelected": "Preview selected accounts",
@@ -129,6 +134,8 @@
     "dialog": {
       "create": "Create an enrollment draft",
       "createHelp": "Choose the audience and teams. Enable the saved rule separately to start issuing access.",
+      "createSuccessor": "Create a successor draft",
+      "createSuccessorHelp": "Choose the teams for the new rule. Enable it separately, then review which employees can receive replacement access.",
       "edit": "Edit the enrollment rule",
       "editHelp": "Choose the new targets and review the impact before applying changes. Added teams only enroll future eligible accounts automatically.",
       "pause": "Pause enrollment",
@@ -140,6 +147,19 @@
       "archive": "Archive the enrollment rule",
       "archiveHelp": "Review the impact before archiving the rule and withdrawing its grants."
     },
+    "replacement": {
+      "createAction": "Create successor rule",
+      "backfillAction": "Review replacement access",
+      "backfillTitle": "Restore access with the successor rule",
+      "backfillHelp": "Archiving ended the previous grants. This preview covers earlier grants to teams shared by both rules. Employees who relied on those grants regain access as each new grant is saved.",
+      "previewTitle": "Replacement access preview",
+      "predecessor": "Archived rule",
+      "successor": "Successor rule",
+      "eligible": "Access ended when the previous rule was archived. This account qualifies for a new Member grant.",
+      "selectedScopeHelp": "Individual reapproval checks the selected accounts against all teams in the current rule.",
+      "confirmAck": "I reviewed this preview and want to issue new Member grants for eligible account–team entries.",
+      "confirmAction": "Confirm replacement grants"
+    },
     "impact": {
       "title": "Withdrawal impact",
       "accounts": "Affected accounts",
@@ -148,6 +168,13 @@
       "help": "These changes withdraw the listed default enrollment grants. Manual and directory access remain in effect where applicable."
     },
     "backfill": {
+      "summaryGrants": "Grants to issue",
+      "summaryExisting": "Existing access",
+      "summarySkipped": "Skipped",
+      "summaryReapproval": "Awaiting reapproval",
+      "previewDetails": "Account and team details",
+      "pageSummary": "On this page",
+      "scopeSummary": "Rule scope",
       "selectionLimit": "You can reapprove up to {{count}} accounts in one preview.",
       "title": "Backfill existing accounts",
       "help": "Review a fixed snapshot of accounts and targets before granting access.",
@@ -169,6 +196,7 @@
       "noItems": "There are no account–team entries to show."
     },
     "history": {
+      "records": "View records",
       "runs": "Backfill runs",
       "grants": "Access sources",
       "work": "Automatic outcomes",
@@ -207,6 +235,10 @@
       "NAMESPACE_ENROLLMENT_REVOKED": "Default enrollment access revoked"
     },
     "auditFilter": {
+      "advanced": "Advanced filters",
+      "eventDetails": "Event details",
+      "eventCount": "Audit events · {{count}}",
+      "active": "Filters applied",
       "beneficiary": "Beneficiary account ID",
       "source": "Identity source ID",
       "action": "Action",
@@ -221,6 +253,9 @@
     },
     "auditField": {
       "revision": "Revision",
+      "predecessorPolicyId": "Archived rule ID",
+      "predecessorPolicyVersion": "Archived rule revision",
+      "predecessorGrantId": "Previous grant ID",
       "namespaceId": "Namespace ID",
       "namespaceIds": "Namespace IDs",
       "userId": "Account ID",
@@ -1759,6 +1794,9 @@
   },
   "organizationOnboardingOverview": {
     "title": "Enterprise onboarding",
+    "defaultTeams": "Default teams for new employees",
+    "defaultTeamsHelp": "Choose teams that verified employees join automatically, and backfill access for existing employees.",
+    "manageDefaultTeams": "Manage default teams",
     "refresh": "Refresh overview",
     "nextStep": "Next step",
     "failed": "Could not load the onboarding overview.",

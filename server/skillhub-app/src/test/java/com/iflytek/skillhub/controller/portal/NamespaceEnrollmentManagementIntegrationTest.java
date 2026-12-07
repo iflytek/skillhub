@@ -232,6 +232,23 @@ class NamespaceEnrollmentManagementIntegrationTest {
         var impact = data(postAs(path + "/impact-preview", admin, true, Map.of("version", version(active), "action", "ARCHIVE")));
         assertThat(impact.get("affectedGrants").asInt()).isZero();
         var preview = data(postAs(path + "/backfill/previews", admin, true, Map.of("version", version(active), "selection", "ALL")));
+        String previewUrl = path + "/backfill/previews/" + preview.path("id").asText();
+        var firstPage = data(getAs(previewUrl + "?page=0&size=1", admin, true));
+        var secondPage = data(getAs(previewUrl + "?page=1&size=1", admin, true));
+        assertThat(firstPage.path("items").size()).isEqualTo(1);
+        assertThat(secondPage.path("items").size()).isEqualTo(1);
+        assertThat(firstPage.path("items")).isNotEqualTo(secondPage.path("items"));
+        var counts = preview.path("statusCounts");
+        assertThat(firstPage.path("statusCounts")).isEqualTo(counts);
+        assertThat(secondPage.path("statusCounts")).isEqualTo(counts);
+        assertThat(counts.path("PENDING").asLong()).isPositive();
+        assertThat(counts.path("EXISTING_ACCESS").asLong()).isPositive();
+        assertThat(counts.path("SKIPPED").asLong()).isPositive();
+        long counted = 0;
+        for (var count : counts) {
+            counted += count.asLong();
+        }
+        assertThat(counted).isEqualTo(preview.path("total").asLong());
         assertThat(grants(target)).isZero();
         String late = user("late");
         String confirm = path + "/backfill/previews/" + preview.get("id").asText() + "/confirm";
@@ -255,6 +272,7 @@ class NamespaceEnrollmentManagementIntegrationTest {
         var selected = data(postAs(path + "/backfill/previews", admin, true,
                 Map.of("version", version(active), "selection", "SELECTED", "userIds", List.of(candidate))));
         assertThat(item(selected, candidate).get("status").asText()).isEqualTo("REAPPROVAL_REQUIRED");
+        assertThat(selected.path("statusCounts").path("REAPPROVAL_REQUIRED").asLong()).isEqualTo(1);
         String selectedRun = data(postAs(path + "/backfill/previews/" + selected.get("id").asText() + "/confirm", admin, true,
                 Map.of("confirmed", true, "reapprovedUserIds", List.of(candidate)))).get("id").asText();
         drain(path, admin, true, selectedRun);
@@ -347,6 +365,173 @@ class NamespaceEnrollmentManagementIntegrationTest {
         assertThat(result.get("status").asText()).isEqualTo("STOPPED");
         assertThat(item(result, employee).get("reason").asText()).isEqualTo("POLICY_CHANGED");
         assertThat(grants(target)).isZero();
+    }
+
+    @Test
+    void replacementOnlyRestoresSharedTeamGrantsWithContinuousIdentityAndPreservesTheOldLedger() throws Exception {
+        String owner = user("replacement-owner");
+        String org = organization(owner);
+        String base = orgBase(org);
+        String eligible = user("replacement-eligible");
+        String revoked = user("replacement-revoked");
+        String returned = user("replacement-returned");
+        String rebound = user("replacement-rebound");
+        String manual = user("replacement-manual");
+        String unproven = user("replacement-unproven");
+        String changedAfterConfirm = user("replacement-changed");
+        String changedBeforeRetry = user("replacement-retry");
+        String connection = connection(org, owner);
+        var employees = List.of(eligible, revoked, returned, rebound, manual, unproven, changedAfterConfirm, changedBeforeRetry);
+        for (String employee : employees) {
+            organizationMember(org, employee);
+            bind(org, connection, employee);
+        }
+        long shared = team(owner);
+        long removed = team(owner);
+        long oldOnly = team(owner);
+        long added = team(owner);
+        var draft = data(postAs(base + "/policies", owner, false,
+                Map.of("audience", ORGANIZATION, "targetNamespaceIds", List.of(shared, removed, oldOnly))));
+        long predecessor = draft.path("id").asLong();
+        String oldPath = base + "/policies/" + predecessor;
+        var active = data(postAs(oldPath + "/enable", owner, false, Map.of("version", version(draft))));
+        String firstRun = selectAndConfirm(oldPath, owner, active, employees.toArray(String[]::new));
+        drain(oldPath, owner, false, firstRun);
+        assertThat(grants(shared)).isEqualTo(employees.size());
+        long revokedGrant = jdbc.queryForObject("""
+                SELECT id FROM namespace_enrollment_grant WHERE policy_id = ? AND namespace_id = ? AND user_id = ?
+                """, Long.class, predecessor, shared, revoked);
+        data(postAs(oldPath + "/grants/" + revokedGrant + "/revoke", owner, false, Map.of("version", version(active))));
+        var changed = data(postAs(oldPath + "/impact-preview", owner, false, Map.of("version", version(active),
+                "action", "UPDATE", "targetNamespaceIds", List.of(shared, oldOnly))));
+        var reduced = data(postAs(oldPath + "/impact-confirm", owner, false, Map.of("version", version(active),
+                "previewId", changed.path("previewId").asText(), "confirmed", true)));
+        var archived = archive(oldPath, owner, reduced);
+        restoreSameMembership(org, returned);
+        jdbc.update("UPDATE external_identity SET status = 'REVOKED' WHERE connection_id = ? AND user_id = ?", connection, rebound);
+        bind(org, connection(org, owner), rebound);
+        member(shared, manual, "ADMIN");
+        jdbc.update("""
+                UPDATE namespace_enrollment_grant SET organization_member_id = NULL, membership_lifecycle = NULL,
+                    external_identity_id = NULL, external_identity_lifecycle = NULL, source_key = NULL
+                 WHERE policy_id = ? AND namespace_id = ? AND user_id = ?
+                """, predecessor, shared, unproven);
+
+        var successor = data(postAs(base + "/policies", owner, false, Map.of("audience", ORGANIZATION,
+                "targetNamespaceIds", List.of(shared, removed, added), "predecessorPolicyId", predecessor,
+                "predecessorPolicyVersion", version(archived))));
+        assertThat(successor.path("predecessorPolicyId").asLong()).isEqualTo(predecessor);
+        String newPath = base + "/policies/" + successor.path("id").asLong();
+        var enabled = data(postAs(newPath + "/enable", owner, false, Map.of("version", version(successor))));
+        var preview = data(postAs(newPath + "/backfill/previews", owner, false,
+                Map.of("version", version(enabled), "selection", "REPLACEMENT")));
+        assertThat(preview.path("predecessorPolicyId").asLong()).isEqualTo(predecessor);
+        assertThat(preview.path("predecessorPolicyVersion").asLong()).isEqualTo(version(archived));
+        assertThat(preview.path("total").asInt()).isEqualTo(employees.size());
+        for (var row : preview.path("items")) {
+            assertThat(row.path("namespaceId").asLong()).isEqualTo(shared);
+        }
+        assertThat(item(preview, eligible).path("status").asText()).isEqualTo("PENDING");
+        assertThat(item(preview, changedAfterConfirm).path("status").asText()).isEqualTo("PENDING");
+        assertThat(item(preview, changedBeforeRetry).path("status").asText()).isEqualTo("PENDING");
+        assertThat(item(preview, manual).path("status").asText()).isEqualTo("EXISTING_ACCESS");
+        assertThat(item(preview, revoked).path("status").asText()).isEqualTo("REAPPROVAL_REQUIRED");
+        for (String excluded : List.of(returned, rebound, unproven)) {
+            assertThat(item(preview, excluded).path("status").asText()).isIn("REAPPROVAL_REQUIRED", "SKIPPED");
+            assertThat(item(preview, excluded).path("reason").asText()).isNotBlank();
+        }
+        assertThat(grants(shared)).isEqualTo(employees.size());
+        assertThat(liveGrants(shared, eligible)).isZero();
+        String confirm = newPath + "/backfill/previews/" + preview.path("id").asText() + "/confirm";
+        postAs(confirm, owner, false, Map.of("confirmed", true, "reapprovedUserIds", List.of(revoked)))
+                .andExpect(status().isBadRequest());
+        String runId = data(postAs(confirm, owner, false, Map.of("confirmed", true))).path("id").asText();
+        assertThat(data(postAs(confirm, owner, false, Map.of("confirmed", true))).path("id").asText()).isEqualTo(runId);
+        restoreSameMembership(org, changedAfterConfirm);
+        var acquired = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        JsonNode run;
+        try (var locker = Executors.newVirtualThreadPerTaskExecutor()) {
+            var lock = locker.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(ignored -> {
+                jdbc.queryForObject("SELECT id FROM user_account WHERE id = ? FOR UPDATE", String.class, changedBeforeRetry);
+                acquired.countDown();
+                await(release);
+            }));
+            try {
+                await(acquired);
+                run = drain(newPath, owner, false, runId);
+                assertThat(item(run, changedBeforeRetry).path("status").asText()).isEqualTo("FAILED");
+                assertThat(run.path("retryable").asBoolean()).isTrue();
+            } finally {
+                release.countDown();
+            }
+            lock.get(5, TimeUnit.SECONDS);
+        }
+        restoreSameMembership(org, changedBeforeRetry);
+        data(postAs(newPath + "/backfill/runs/" + runId + "/retry", owner, false, Map.of()));
+        run = drain(newPath, owner, false, runId);
+        assertThat(item(run, changedBeforeRetry).path("status").asText()).isIn("REAPPROVAL_REQUIRED", "SKIPPED");
+        assertThat(item(run, eligible).path("status").asText()).isEqualTo("GRANTED");
+        assertThat(item(run, changedAfterConfirm).path("status").asText()).isIn("REAPPROVAL_REQUIRED", "SKIPPED");
+        assertThat(liveGrants(shared, eligible)).isEqualTo(1);
+        for (String excluded : List.of(revoked, returned, rebound, manual, unproven, changedAfterConfirm, changedBeforeRetry)) {
+            assertThat(liveGrants(shared, excluded)).isZero();
+        }
+        assertThat(grants(removed)).isEqualTo(employees.size());
+        assertThat(grants(oldOnly)).isEqualTo(employees.size());
+        assertThat(grants(added)).isZero();
+        assertThat(jdbc.queryForObject("SELECT role FROM namespace_member WHERE namespace_id = ? AND user_id = ?",
+                String.class, shared, manual)).isEqualTo("ADMIN");
+        assertThat(jdbc.queryForObject("SELECT termination_reason FROM namespace_enrollment_grant WHERE id = ?",
+                String.class, revokedGrant)).isEqualTo("ADMIN_REVOKED");
+        assertThat(jdbc.queryForObject("""
+                SELECT termination_reason FROM namespace_enrollment_grant WHERE policy_id = ? AND namespace_id = ? AND user_id = ?
+                """, String.class, predecessor, shared, eligible)).isEqualTo("POLICY_ARCHIVED");
+        var audit = data(getAs(newPath + "/audit?userId=" + eligible + "&action=NAMESPACE_ENROLLMENT_GRANTED", owner, false));
+        assertThat(audit.path("total").asInt()).isEqualTo(1);
+        var detail = json.readTree(audit.path("items").get(0).path("detail").asText());
+        assertThat(detail.path("revision").asLong()).isEqualTo(version(enabled));
+        assertThat(detail.path("predecessorPolicyId").asLong()).isEqualTo(predecessor);
+        assertThat(detail.path("predecessorPolicyVersion").asLong()).isEqualTo(version(archived));
+        assertThat(detail.path("predecessorGrantId").asLong()).isEqualTo(jdbc.queryForObject("""
+                SELECT id FROM namespace_enrollment_grant WHERE policy_id = ? AND namespace_id = ? AND user_id = ?
+                """, Long.class, predecessor, shared, eligible));
+    }
+
+    @Test
+    void replacementPredecessorMustBeAnArchivedRevisionInsideTheOrganization() throws Exception {
+        String owner = user("replacement-scope-owner");
+        String org = organization(owner);
+        String foreignOrg = organization(owner);
+        long oldTeam = team(owner);
+        long newTeam = team(owner);
+        var active = createActive(orgBase(org), owner, false, ORGANIZATION, oldTeam);
+        long predecessor = active.path("id").asLong();
+        String oldPath = orgBase(org) + "/policies/" + predecessor;
+        postAs(orgBase(org) + "/policies", owner, false, Map.of("audience", ORGANIZATION,
+                "targetNamespaceIds", List.of(newTeam), "predecessorPolicyId", predecessor,
+                "predecessorPolicyVersion", version(active))).andExpect(status().is4xxClientError());
+        var archived = archive(oldPath, owner, active);
+        postAs(orgBase(org) + "/policies", owner, false, Map.of("audience", ORGANIZATION,
+                "targetNamespaceIds", List.of(oldTeam), "predecessorPolicyId", predecessor,
+                "predecessorPolicyVersion", version(active))).andExpect(status().is4xxClientError());
+        postAs(orgBase(foreignOrg) + "/policies", owner, false, Map.of("audience", ORGANIZATION,
+                "targetNamespaceIds", List.of(oldTeam), "predecessorPolicyId", predecessor,
+                "predecessorPolicyVersion", version(archived))).andExpect(status().is4xxClientError());
+    }
+
+    private JsonNode archive(String path, String owner, JsonNode active) throws Exception {
+        var impact = data(postAs(path + "/impact-preview", owner, false,
+                Map.of("version", version(active), "action", "ARCHIVE")));
+        return data(postAs(path + "/impact-confirm", owner, false, Map.of("version", version(active),
+                "previewId", impact.path("previewId").asText(), "confirmed", true)));
+    }
+
+    private void restoreSameMembership(String org, String employee) {
+        for (String status : List.of("DEPROVISIONED", "ACTIVE")) {
+            jdbc.update("UPDATE organization_membership SET status = ? WHERE organization_id = ? AND user_id = ?",
+                    status, org, employee);
+        }
     }
 
     private String selectAndConfirm(String path, String actor, JsonNode active, String... users) throws Exception {

@@ -16,6 +16,7 @@ type Props = {
   viewerId: string
   organizationId: string
   permissions: OrganizationDetail['permissions']
+  canManageEnrollment: boolean
 }
 
 function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOnboardingOverviewResponse): { view: View; label: string } | undefined {
@@ -49,17 +50,19 @@ function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOn
   }
 }
 
-export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions }: Props) {
+export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions, canManageEnrollment }: Props) {
   const { t, i18n } = useTranslation()
+  const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true
   const query = useQuery({
     queryKey: onboardingOverviewKey(viewerId, organizationId),
     queryFn: ({ signal }) => organizationApi.onboardingOverview(organizationId, signal),
+    enabled: canViewIdentity,
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
-  const visible = !query.error && query.isFetchedAfterMount ? query.data : undefined
+  const visible = canViewIdentity && !query.error && query.isFetchedAfterMount ? query.data : undefined
   const login = permissions?.canViewLoginConnections ? visible?.login : undefined
   const directory = permissions?.canViewDirectoryConnections ? visible?.directory : undefined
   const firstLogin = permissions?.canViewDirectoryConnections && permissions.canManageLoginConnections ? visible?.firstLogin : undefined
@@ -113,14 +116,14 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           </Button>
         ) : null}
       </div>
-      {!visible && !query.error ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-      {query.error ? (
+      {canViewIdentity && !visible && !query.error ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
+      {canViewIdentity && query.error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4">
           <p role="alert" className="text-sm text-destructive">{t(denied ? 'organizations.noSectionAccess' : `${labels}.failed`)}</p>
           {!denied ? <Button variant="outline" size="sm" onClick={refresh} disabled={query.isFetching}>{t('organizations.retry')}</Button> : null}
         </Card>
       ) : null}
-      {visible && !login && !directory && !firstLogin && !entitlements ? (
+      {visible && !canManageEnrollment && !login && !directory && !firstLogin && !entitlements ? (
         <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
       ) : null}
       {next ? (
@@ -129,7 +132,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
         </div>
       ) : null}
-      {login || directory || firstLogin || entitlements ? (
+      {login || directory || firstLogin || entitlements || canManageEnrollment ? (
         <Card className="py-0">
           <ul className="divide-y divide-border">
             {login ? row(t(`${labels}.login`), login.unavailable, <>
@@ -206,6 +209,13 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               ))}
               {entitlements.mappings?.length ? <p>{t(`${labels}.resourceAccess`)}</p> : null}
             </>, overviewLink('entitlements', t(`${labels}.viewMappings`))) : null}
+            {canManageEnrollment ? row(t(labels + '.defaultTeams'), false, <p>{t(labels + '.defaultTeamsHelp')}</p>, (
+              <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'namespace-enrollment' }}
+                data-testid="organization-onboarding-default-teams"
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'h-auto min-h-8 max-w-full whitespace-normal text-left' })}>
+                {t(labels + '.manageDefaultTeams')}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </Link>
+            )) : null}
           </ul>
         </Card>
       ) : null}

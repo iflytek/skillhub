@@ -19,18 +19,20 @@ type Props = {
   scope: EnrollmentScope
   onClose: () => void
   returnFocus: () => void
-} & ({ action: 'create'; policy?: undefined; enabled?: undefined } | {
+} & ({ action: 'create'; policy?: undefined; enabled?: undefined; predecessor?: ManagedEnrollmentPolicy } | {
   action: RuleAction
   policy: ManagedEnrollmentPolicy
   enabled: boolean
+  predecessor?: undefined
 })
 
 export function RuleDialog(props: Props) {
-  const { scope, policy, action, onClose, returnFocus } = props
+  const { scope, policy, action, predecessor, onClose, returnFocus } = props
   const { t, i18n } = useTranslation()
   const formId = useId()
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const [baseVersion] = useState(policy?.version)
+  const [predecessorVersion] = useState(predecessor?.version)
   const [audience, setAudience] = useState<Audience | undefined>(() =>
     policy?.audience ?? (scope.organizationId === undefined ? undefined : 'ORGANIZATION'))
   const [targets, setTargets] = useState<EnrollmentTarget[]>(policy?.targets ?? [])
@@ -41,7 +43,7 @@ export function RuleDialog(props: Props) {
   const [targetPage, setTargetPage] = useState(0)
   const configuring = action === 'create' || action === 'edit'
   const previewing = action === 'archive' || action === 'edit'
-  const changed = policy?.version !== baseVersion
+  const changed = policy?.version !== baseVersion || predecessor?.version !== predecessorVersion
   const sourceQuery = useQuery({
     queryKey: [...scope.queryKey, 'sources', i18n.resolvedLanguage],
     queryFn: ({ signal }) => scope.api.sources(signal),
@@ -61,7 +63,10 @@ export function RuleDialog(props: Props) {
       const targetNamespaceIds = targets.flatMap((target) => typeof target.id === 'number' ? [target.id] : [])
       const sources = audience === 'EXTERNAL_SOURCES' ? sourceIds : []
       if (action === 'create' && audience) {
-        await scope.api.create({ audience, targetNamespaceIds, sourceIds: sources, role: 'MEMBER', confirmAllAccounts: audience === 'ALL_ACCOUNTS' && confirmAll })
+        await scope.api.create({
+          audience, targetNamespaceIds, sourceIds: sources, role: 'MEMBER', confirmAllAccounts: audience === 'ALL_ACCOUNTS' && confirmAll,
+          ...(predecessor && { predecessorPolicyId: predecessor.id, predecessorPolicyVersion: predecessorVersion }),
+        })
       } else if (policy && baseVersion !== undefined) {
         if (action === 'enable') await scope.api.enable(policy.id, { version: baseVersion })
         else if (action === 'pause') await scope.api.pause(policy.id, { version: baseVersion })
@@ -114,7 +119,7 @@ export function RuleDialog(props: Props) {
   const busy = save.isPending || preview.isPending
   const error = preview.error || save.error
   const resuming = action === 'enable' && policy.status === 'PAUSED'
-  const titleKey = resuming ? 'resume' : action
+  const titleKey = predecessor ? 'createSuccessor' : resuming ? 'resume' : action
   const expired = usePreviewExpired(impact?.expiresAt)
   const validConfig = !!audience && targets.length > 0
     && (audience !== 'EXTERNAL_SOURCES' || sourceIds.length > 0 && (action === 'edit' || sourceQuery.isSuccess))
@@ -134,6 +139,12 @@ export function RuleDialog(props: Props) {
       <form id={formId} className="flex min-w-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); submit() }}>
         {configuring && !impact ? (
           <fieldset disabled={busy || changed} className="flex min-w-0 flex-col gap-4">
+            {predecessor ? (
+              <p className="text-sm">
+                <span className="font-medium">{t('namespaceEnrollment.replacement.predecessor')}</span>{' · '}
+                {t('namespaceEnrollment.ruleRevision', { id: predecessor.id, version: predecessorVersion })}
+              </p>
+            ) : null}
             {action === 'create' && scope.organizationId === undefined ? (
               <fieldset className="min-w-0">
                 <legend className="mb-1 text-sm font-semibold">{t('namespaceEnrollment.audience.label')}</legend>
