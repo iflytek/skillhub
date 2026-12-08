@@ -2,7 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
-import { getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
+import { getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
 import { SessionBootstrapEntry } from '@/features/auth/session-bootstrap-entry'
@@ -28,7 +28,8 @@ export function LoginPage() {
   const bootstrapConfig = getSessionBootstrapRuntimeConfig()
   const enterpriseOidcConfig = getEnterpriseOidcRuntimeConfig()
   const enterpriseLdapEnabled = getEnterpriseLdapRuntimeConfig().enabled
-  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled
+  const enterpriseCasEnabled = getEnterpriseCasRuntimeConfig().enabled
+  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled || enterpriseCasEnabled
   const enterpriseUnavailable = search.enterpriseError === 'unavailable'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -220,6 +221,7 @@ export function LoginPage() {
         {enterpriseEnabled ? (
           <div hidden={effectiveLoginMode !== 'organization'}>
             <EnterpriseLoginEntry returnTo={returnTo} oidcEnabled={enterpriseOidcConfig.enabled} ldapEnabled={enterpriseLdapEnabled}
+              casEnabled={enterpriseCasEnabled}
               active={effectiveLoginMode === 'organization'} />
           </div>
         ) : null}

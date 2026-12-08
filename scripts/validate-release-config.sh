@@ -346,6 +346,17 @@ reject_patterns SPRING_MAIL_PASSWORD "TODO_*" "todo_*" "replace*"
 validate_boolean SESSION_COOKIE_SECURE
 validate_boolean BOOTSTRAP_ADMIN_ENABLED
 validate_boolean SKILLHUB_TRUST_FORWARDED_PROTO
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
+if [ "${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:-false}" = "true" ]; then
+  require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+  require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+  case "${SKILLHUB_PUBLIC_BASE_URL:-}" in
+    https://*) ;;
+    *) error "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled" ;;
+  esac
+fi
 validate_boolean SKILLHUB_BUILTIN_SKILLS_ENABLED
 validate_boolean SKILLHUB_HANDOVER_ENABLED
 validate_boolean SKILLHUB_OWNERSHIP_CONVERSION_ENABLED

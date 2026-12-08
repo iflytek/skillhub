@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 public class IdentitySessionOriginService {
     public static final String LDAP_PROVIDER_PREFIX = "enterprise-ldap:";
     public static final String LDAP_ASSURANCE = "ldap.user_bind";
+    public static final String CAS_PROVIDER_PREFIX = "enterprise-cas:";
+    public static final String CAS_ASSURANCE = "cas.service_ticket";
 
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
@@ -28,23 +30,29 @@ public class IdentitySessionOriginService {
     public void record(String sessionId, String userId, Organization organization,
                        OrganizationMembership membership, String connectionId,
                        EnterpriseIdentityAssociation association) {
-        record(sessionId, userId, organization, membership, connectionId, association, "oidc.id_token");
+        record(sessionId, userId, organization, membership, connectionId, association, "oidc.id_token", null);
     }
 
     public void recordLdap(String sessionId, String userId, Organization organization,
                            OrganizationMembership membership, String connectionId,
                            EnterpriseIdentityAssociation association) {
-        record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE);
+        record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE, null);
+    }
+
+    public void recordCas(String sessionId, String userId, Organization organization,
+                          OrganizationMembership membership, String connectionId,
+                          EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, association, CAS_ASSURANCE, connectionRevokedAt);
     }
 
     private void record(String sessionId, String userId, Organization organization,
                         OrganizationMembership membership, String connectionId,
-                        EnterpriseIdentityAssociation association, String assurance) {
+                        EnterpriseIdentityAssociation association, String assurance, Instant casConnectionRevokedAt) {
         Instant now = clock.instant();
         origins.save(IdentitySessionOrigin.create(
                 UUID.randomUUID().toString(), hash(sessionId), userId, organization.getId(), membership.getId(),
                 connectionId, association.externalIdentityId(), now, assurance,
-                organization.getAuthorityVersion(), membership.getAuthorityVersion()));
+                organization.getAuthorityVersion(), membership.getAuthorityVersion(), casConnectionRevokedAt));
     }
 
     static String hash(String sessionId) {

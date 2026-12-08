@@ -1990,6 +1990,76 @@
       "REVOKED": "해제됨"
     }
   },
+  "organizationCas": {
+    "protocol": "CAS",
+    "create": "CAS 연결 추가",
+    "version": "CAS 프로토콜 버전",
+    "versions": {
+      "CAS_2_0": "CAS 2.0",
+      "CAS_3_0": "CAS 3.0"
+    },
+    "fields": {
+      "authority": "승인된 CAS 인증 영역",
+      "serverUrl": "CAS 서버 기본 URL",
+      "subjectAttribute": "고정 식별자 속성(선택 사항)"
+    },
+    "principal": "CAS 사용자 식별자(principal)",
+    "subjectHint": "변경되거나 재할당되지 않는 CAS 사용자 식별자만 사용하세요. 그 외에는 CAS 3.0을 선택하고 단일 값을 반환하는 불변 속성을 입력하세요.",
+    "revisionHint": "인증 영역이나 사용자 식별 규칙을 변경하려면 새 연결을 만드세요.",
+    "callback": "CAS 서비스 콜백 URL",
+    "callbackHint": "이 URL의 출처와 경로를 CAS 서버에 정확히 등록하고 동적 state 매개변수를 허용하세요.",
+    "copyCallback": "콜백 URL 복사",
+    "callbackCopied": "콜백 URL을 복사했습니다",
+    "copyError": "콜백 URL을 복사하지 못했습니다. URL을 선택하여 직접 복사하세요.",
+    "liveTestHint": "연결 테스트는 CAS 엔드포인트를 확인합니다. 활성화한 후 테스트 계정으로 실제 로그인하여 콜백과 식별자를 확인하세요.",
+    "probeError": "승인된 CAS 서버 URL, 프로토콜 버전, TLS 구성을 확인하세요.",
+    "open": "CAS 계정 연결",
+    "openFor": "{{organizationName}}의 CAS 계정 연결",
+    "prepareDescription": "현재 SkillHub 비밀번호를 확인한 후 {{organizationName}}의 CAS로 이동합니다. 연결 전에 확인된 계정을 검토할 수 있습니다.",
+    "connection": "CAS 연결",
+    "chooseConnection": "CAS 연결 선택",
+    "prepare": "CAS로 계속",
+    "prepareError": "계정 연결을 시작하지 못했습니다. SkillHub 비밀번호를 확인하고 다시 시도하세요.",
+    "optionsError": "CAS 연결 옵션을 불러오지 못했습니다.",
+    "linkTitle": "CAS 계정 연결 확인",
+    "signInTitle": "CAS 로그인 확인",
+    "account": "CAS 계정",
+    "platformAccount": "현재 SkillHub 계정",
+    "linkDescription": "아래에서 확인한 CAS 계정을 현재 SkillHub 계정에 연결합니다. 현재 SkillHub 세션은 계속 유지됩니다.",
+    "signInDescription": "계속하면 아래 CAS 계정으로 로그인합니다. 취소하면 현재 SkillHub 세션이 유지됩니다.",
+    "changeAccountHint": "CAS 계정이 다르면 취소한 다음 CAS 제공자에서 계정을 전환하고 다시 시작하세요.",
+    "logoutHint": "SkillHub에서 로그아웃해도 CAS 세션이 남을 수 있습니다. 다음 로그인 시 CAS가 해당 세션을 재사용할 수 있습니다.",
+    "linkAction": "이 CAS 계정 연결",
+    "signInAction": "CAS 로그인 계속",
+    "linkUnavailable": "CAS 계정 연결을 완료하지 못했습니다. 내 조직으로 돌아가 다시 시작하세요.",
+    "linkResult": {
+      "linked": "CAS 계정을 연결했습니다. 현재 SkillHub 세션은 계속 유지됩니다.",
+      "restart": "CAS 계정 연결을 취소했습니다. 필요한 경우 CAS 제공자에서 계정을 변경한 후 다시 시작하세요.",
+      "unavailable": "CAS 계정 연결을 완료하지 못했습니다. 내 조직에서 다시 시작하세요."
+    }
+  },
+  "organizationCasRegistration": {
+    "title": "CAS 최초 로그인 등록",
+    "add": "CAS 식별자 등록",
+    "description": "신뢰할 수 있는 계정 기록에서 정확한 고정 식별자를 입력하세요. 대기 중인 멤버십을 선택하거나 표시 이름을 입력해 새 멤버십을 만드세요.",
+    "subject": "정확한 CAS 식별자",
+    "subjectError": "제어 문자나 앞뒤 공백 및 보이지 않는 서식 문자 없이 최대 1,024자의 식별자를 입력하세요.",
+    "displayName": "멤버 표시 이름",
+    "empty": "이 연결에 등록된 CAS 식별자가 없습니다.",
+    "registered": "최초 로그인을 위한 CAS 식별자가 등록되었습니다.",
+    "registerError": "CAS 식별자를 등록하지 못했습니다. 현재 연결과 멤버십을 확인한 후 다시 시도하세요.",
+    "revokeDescription": "CAS 식별자 “{{subject}}”로는 더 이상 이 등록을 사용해 멤버십을 활성화할 수 없습니다.",
+    "revoked": "CAS 등록을 취소했습니다.",
+    "revokeError": "CAS 등록을 취소하지 못했습니다. 목록을 새로 고침하고 다시 시도하세요."
+  },
+  "organizationCasBinding": {
+    "title": "연결된 CAS 계정",
+    "empty": "이 연결에 연결된 CAS 계정이 없습니다.",
+    "revokeTitle": "이 CAS 계정 연결을 해제할까요?",
+    "revokeDescription": "{{name}} 님은 이 연결을 통한 CAS 로그인과 기존 CAS 세션의 접근 권한을 잃게 됩니다.",
+    "revoked": "CAS 계정 연결이 해제되었습니다.",
+    "revokeError": "CAS 계정 연결을 해제하지 못했습니다. 목록을 새로 고침하고 다시 시도하세요."
+  },
   "organizationDirectoryConnections": {
     "title": "Directory provisioning",
     "description": "Sync organization members with SCIM 2.0.",

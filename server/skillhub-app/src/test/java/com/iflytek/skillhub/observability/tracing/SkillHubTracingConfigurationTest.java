@@ -6,10 +6,14 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,6 +25,25 @@ class SkillHubTracingConfigurationTest {
                     "spring.flyway.enabled=false",
                     "spring.jpa.hibernate.ddl-auto=none"
             );
+
+    @Test
+    void httpTraceOmitsCasTicketQueriesAndConfirmationAttemptPaths() {
+        var convention = new SkillHubTracingConfiguration().requestObservationConvention(new ObservationProperties());
+        String callbackPath = "/portal/api/v1/auth/enterprise/cas/public-handle/callback";
+        var callback = new MockHttpServletRequest("GET", callbackPath);
+        callback.setContextPath("/portal");
+        callback.setQueryString("ticket=ST-private&state=private-state");
+        var confirmation = new MockHttpServletRequest("POST",
+                "/portal/api/v1/auth/enterprise/confirmation/private-attempt/continue");
+        confirmation.setContextPath("/portal");
+
+        assertThat(convention.getHighCardinalityKeyValues(new ServerRequestObservationContext(
+                callback, new MockHttpServletResponse())).toString())
+                .contains(callbackPath).doesNotContain("ST-private", "private-state");
+        assertThat(convention.getHighCardinalityKeyValues(new ServerRequestObservationContext(
+                confirmation, new MockHttpServletResponse())).toString())
+                .contains("/api/v1/auth/enterprise/confirmation/[redacted]").doesNotContain("private-attempt");
+    }
 
     @Test
     void noneModeShouldUseNoopTracerAndNoOtelSdk() {

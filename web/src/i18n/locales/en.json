@@ -2002,6 +2002,76 @@
       "REVOKED": "Revoked"
     }
   },
+  "organizationCas": {
+    "protocol": "CAS",
+    "create": "Add CAS connection",
+    "version": "CAS protocol version",
+    "versions": {
+      "CAS_2_0": "CAS 2.0",
+      "CAS_3_0": "CAS 3.0"
+    },
+    "fields": {
+      "authority": "Approved CAS realm",
+      "serverUrl": "CAS server base URL",
+      "subjectAttribute": "Stable subject attribute (optional)"
+    },
+    "principal": "CAS principal",
+    "subjectHint": "Use the CAS principal only if it is permanent and never reassigned. Otherwise, choose CAS 3.0 and enter an immutable attribute that returns one value.",
+    "revisionHint": "Create a new connection to change the approved realm or how CAS identifies users.",
+    "callback": "CAS Service callback",
+    "callbackHint": "Register this exact origin and path with your CAS server. Allow the dynamic state parameter.",
+    "copyCallback": "Copy callback URL",
+    "callbackCopied": "Callback URL copied",
+    "copyError": "Could not copy the callback URL. Select and copy it manually.",
+    "liveTestHint": "The connection test checks the CAS endpoint. After activation, verify the callback and subject with a real sign-in using a test account.",
+    "probeError": "Check the approved CAS server URL, protocol version, and TLS configuration.",
+    "open": "Link CAS account",
+    "openFor": "Link CAS account for {{organizationName}}",
+    "prepareDescription": "Verify your current SkillHub password to continue to CAS for {{organizationName}}. You’ll review the verified account before linking it.",
+    "connection": "CAS connection",
+    "chooseConnection": "Choose a CAS connection",
+    "prepare": "Continue to CAS",
+    "prepareError": "Could not start linking. Check your SkillHub password and try again.",
+    "optionsError": "Could not load CAS linking options.",
+    "linkTitle": "Confirm your CAS account link",
+    "signInTitle": "Confirm your CAS sign-in",
+    "account": "CAS account",
+    "platformAccount": "Current SkillHub account",
+    "linkDescription": "Link the verified CAS account below to your current SkillHub account. Your SkillHub session stays active.",
+    "signInDescription": "Continue to sign in as the CAS account below. Cancelling keeps any current SkillHub session.",
+    "changeAccountHint": "If this is the wrong CAS account, cancel, switch accounts with your CAS provider, then start again.",
+    "logoutHint": "Signing out of SkillHub may leave your CAS session active. CAS may reuse that session the next time you sign in.",
+    "linkAction": "Link this CAS account",
+    "signInAction": "Continue CAS sign-in",
+    "linkUnavailable": "Could not finish linking this CAS account. Return to My organizations and start again.",
+    "linkResult": {
+      "linked": "CAS account linked. Your SkillHub session is unchanged.",
+      "restart": "CAS linking was cancelled. Switch accounts with your CAS provider if needed, then start again.",
+      "unavailable": "Could not finish linking the CAS account. Start again from My organizations."
+    }
+  },
+  "organizationCasRegistration": {
+    "title": "CAS first sign-in registrations",
+    "add": "Register CAS subject",
+    "description": "Enter the exact stable subject from a trusted identity record. Choose a pending membership or enter a display name to create one.",
+    "subject": "Exact CAS subject",
+    "subjectError": "Enter a subject of at most 1,024 characters, without control characters or surrounding whitespace or invisible formatting.",
+    "displayName": "Member display name",
+    "empty": "No CAS subjects are registered for this connection.",
+    "registered": "CAS subject registered for first sign-in.",
+    "registerError": "Could not register this CAS subject. Check the current connection and membership, then try again.",
+    "revokeDescription": "The CAS subject “{{subject}}” will no longer be able to claim a membership through this registration.",
+    "revoked": "CAS registration revoked.",
+    "revokeError": "Could not revoke the CAS registration. Refresh the list and try again."
+  },
+  "organizationCasBinding": {
+    "title": "Linked CAS accounts",
+    "empty": "No CAS accounts are linked through this connection.",
+    "revokeTitle": "Revoke this CAS link?",
+    "revokeDescription": "{{name}} will lose CAS sign-in and existing CAS session access through this connection.",
+    "revoked": "CAS account link revoked.",
+    "revokeError": "Could not revoke the CAS link. Refresh the list and try again."
+  },
   "organizationDirectoryConnections": {
     "title": "Directory provisioning",
     "description": "Sync organization members with SCIM 2.0. Provisioning stays separate from login connections and skill permissions.",

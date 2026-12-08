@@ -55,19 +55,23 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
   const unavailable = !attempt || confirmation.isError || action.isError
     || (confirmation.isSuccess && !confirmation.data?.organizationName)
   const linking = confirmation.data?.linking === true
-  const linkUnavailable = unavailable && (linking || attempt?.startsWith('b') === true)
+  const isCas = confirmation.data?.protocol === 'CAS' || (unavailable && /^[cl]/.test(attempt ?? ''))
+  const linkUnavailable = unavailable && (linking || /^[bl]/.test(attempt ?? ''))
+  const linkMode = linking || linkUnavailable
   const busy = action.isPending || action.isSuccess
 
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        {t(linking || linkUnavailable ? 'organizationOidcLink.confirmTitle' : 'login.organizationConfirmation.title')}
+        {t(isCas ? (linkMode ? 'organizationCas.linkTitle' : 'organizationCas.signInTitle')
+          : linkMode ? 'organizationOidcLink.confirmTitle' : 'login.organizationConfirmation.title')}
       </h1>
 
       {unavailable ? (
         <>
           <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
-            {t(linkUnavailable ? 'organizationOidcLink.confirmUnavailable' : 'login.organizationConfirmation.unavailable')}
+            {t(linkUnavailable ? (isCas ? 'organizationCas.linkUnavailable' : 'organizationOidcLink.confirmUnavailable')
+              : 'login.organizationConfirmation.unavailable')}
           </p>
           {linkUnavailable ? (
             <Link to="/dashboard/organizations" replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
@@ -83,30 +87,45 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
         <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t(linking ? 'organizationOidcLink.confirmDescription' : 'login.organizationConfirmation.description')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(isCas ? (linking ? 'organizationCas.linkDescription' : 'organizationCas.signInDescription')
+              : linking ? 'organizationOidcLink.confirmDescription' : 'login.organizationConfirmation.description')}
+          </p>
           <dl className="divide-y divide-border rounded-lg border border-border bg-muted/30 px-4">
             <div className="space-y-1 py-3">
               <dt className="text-xs text-muted-foreground">{t('login.organizationConfirmation.organization')}</dt>
               <dd dir="auto" className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{confirmation.data?.organizationName}</dd>
             </div>
             <div className="space-y-1 py-3">
-              <dt className="text-xs text-muted-foreground">{t('login.organizationConfirmation.account')}</dt>
+              <dt className="text-xs text-muted-foreground">{t(isCas ? 'organizationCas.account' : 'login.organizationConfirmation.account')}</dt>
               <dd dir="auto" className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                 {confirmation.data?.accountName || t('login.organizationConfirmation.unknownAccount')}
               </dd>
             </div>
+            {isCas && linking ? (
+              <div className="space-y-1 py-3">
+                <dt className="text-xs text-muted-foreground">{t('organizationCas.platformAccount')}</dt>
+                <dd dir="auto" className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
+                  {confirmation.data?.platformAccountName || t('login.organizationConfirmation.unknownAccount')}
+                </dd>
+              </div>
+            ) : null}
           </dl>
+          {isCas ? <p className="text-sm text-muted-foreground">{t('organizationCas.changeAccountHint')}</p> : null}
           <div aria-busy={busy} className="space-y-2">
             <Button size="lg" className="h-11 w-full xl:h-10" type="button" disabled={busy} onClick={() => submit('continue')}>
               {busy && action.variables === 'continue' ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : null}
-              {t(linking ? 'organizationOidcLink.confirmAction' : 'login.organizationConfirmation.continue')}
+              {t(isCas ? (linking ? 'organizationCas.linkAction' : 'organizationCas.signInAction')
+                : linking ? 'organizationOidcLink.confirmAction' : 'login.organizationConfirmation.continue')}
               {!(busy && action.variables === 'continue') ? <ArrowRight aria-hidden="true" className="h-4 w-4" /> : null}
             </Button>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="outline" size="lg" className="h-11 xl:h-10" type="button" disabled={busy} onClick={() => submit('switch-account')}>
-                {busy && action.variables === 'switch-account' ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : null}
-                {t('login.organizationConfirmation.switchAccount')}
-              </Button>
+            <div className={isCas ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-2'}>
+              {!isCas ? (
+                <Button variant="outline" size="lg" className="h-11 xl:h-10" type="button" disabled={busy} onClick={() => submit('switch-account')}>
+                  {busy && action.variables === 'switch-account' ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : null}
+                  {t('login.organizationConfirmation.switchAccount')}
+                </Button>
+              ) : null}
               <Button variant="ghost" size="lg" className="h-11 xl:h-10" type="button" disabled={busy} onClick={() => submit('cancel')}>
                 {busy && action.variables === 'cancel' ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : null}
                 {t('login.organizationConfirmation.cancel')}

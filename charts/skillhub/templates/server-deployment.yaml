@@ -364,6 +364,14 @@ spec:
                 configMapKeyRef:
                   name: {{ include "skillhub.fullname" . }}-config
                   key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+              value: {{ .Values.server.enterpriseCas.enabled | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+              value: {{ .Values.server.enterpriseCas.selfLinkEnabled | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+              value: {{ join "," .Values.server.enterpriseCas.allowedOrganizations | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+              value: {{ join "," .Values.server.enterpriseCas.approvedEndpoints | quote }}
             - name: DEVICE_AUTH_VERIFICATION_URI
               valueFrom:
                 configMapKeyRef:

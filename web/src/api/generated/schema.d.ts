@@ -4091,6 +4091,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasLoginConnectionRevisions"];
+        put?: never;
+        post: operations["createCasLoginConnectionRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasRegistrations"];
+        put?: never;
+        post: operations["createCasRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeCasBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/ldap": {
         parameters: {
             query?: never;
@@ -4101,6 +4149,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createLdapLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/cas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCasLoginConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4309,6 +4373,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/cas-self-link/{connectionId}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareCasSelfLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8749,6 +8829,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/management": {
         parameters: {
             query?: never;
@@ -8888,6 +9000,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["resourceTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/cas-self-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCasSelfLinkOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9048,6 +9176,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["enterpriseLoginConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/cas/{publicHandle}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startEnterpriseCasLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/cas/{publicHandle}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["enterpriseCasCallback"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10017,6 +10177,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeOidcPreauthorization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeCasRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12385,6 +12561,13 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        CasLoginConnectionSettings: {
+            authority: string;
+            serverUrl: string;
+            /** @enum {string} */
+            version: "CAS_2_0" | "CAS_3_0";
+            subjectAttribute?: string;
+        };
         LoginConnectionHealthResponse: {
             status?: string;
             failureReason?: string;
@@ -12405,6 +12588,7 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             protocol?: string;
+            casCallbackUrl?: string;
         };
         LoginConnectionRevisionResponse: {
             id?: string;
@@ -12416,6 +12600,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             ldapConfiguration?: components["schemas"]["Settings"];
+            casConfiguration?: components["schemas"]["CasLoginConnectionSettings"];
         };
         Settings: {
             authority: string;
@@ -12524,9 +12709,23 @@ export interface components {
         LinkAttemptRequest: {
             attempt: string;
         };
+        CasLoginConnectionRevision: {
+            expectedRevisionId: string;
+            configuration: components["schemas"]["CasLoginConnectionSettings"];
+        };
+        CasRegistrationRequest: {
+            expectedRevisionId: string;
+            subject: string;
+            membershipId?: string;
+            displayName?: string;
+        };
         Create: {
             displayName: string;
             configuration: components["schemas"]["Settings"];
+        };
+        CasLoginConnectionCreate: {
+            displayName: string;
+            configuration: components["schemas"]["CasLoginConnectionSettings"];
         };
         FeishuDirectorySourceRequest: {
             groupId: string;
@@ -12601,6 +12800,24 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             bootstrapToken?: string;
+        };
+        PrepareCasSelfLinkRequest: {
+            /** Format: password */
+            currentPassword: string;
+        };
+        ApiResponsePrepareCasSelfLinkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PrepareCasSelfLinkResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PrepareCasSelfLinkResponse: {
+            authorizationUrl?: string;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -12700,7 +12917,7 @@ export interface components {
             displayName?: string;
             actionUrl?: string;
             /** @enum {string} */
-            protocol?: "OIDC" | "LDAP";
+            protocol?: "OIDC" | "LDAP" | "CAS";
         };
         OrganizationLoginOptions: {
             slug?: string;
@@ -15892,6 +16109,34 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponsePageResponseCasRegistrationListItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseCasRegistrationListItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CasRegistrationListItem: {
+            id?: string;
+            membershipId?: string;
+            displayName?: string;
+            subject?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        PageResponseCasRegistrationListItem: {
+            items?: components["schemas"]["CasRegistrationListItem"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
         ApiResponseLoginConnectionManagementResponse: {
             /** Format: int32 */
             code?: number;
@@ -15906,6 +16151,7 @@ export interface components {
         LoginConnectionManagementResponse: {
             enabled?: boolean;
             ldapEnabled?: boolean;
+            casEnabled?: boolean;
         };
         ApiResponseListLinkOption: {
             /** Format: int32 */
@@ -16092,6 +16338,21 @@ export interface components {
             /** Format: int32 */
             itemsPerPage?: number;
         };
+        ApiResponseListCasSelfLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CasSelfLinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CasSelfLinkOption: {
+            connectionId?: string;
+            displayName?: string;
+        };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
             code?: number;
@@ -16150,6 +16411,9 @@ export interface components {
             organizationName: string;
             accountName?: string | null;
             linking: boolean;
+            /** @enum {string} */
+            protocol: "OIDC" | "CAS";
+            platformAccountName?: string;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -25337,6 +25601,140 @@ export interface operations {
             };
         };
     };
+    listCasLoginConnectionRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    createCasLoginConnectionRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listCasRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createCasRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
+    revokeCasBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     createLdapLoginConnection: {
         parameters: {
             query?: never;
@@ -25349,6 +25747,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createCasLoginConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasLoginConnectionCreate"];
             };
         };
         responses: {
@@ -25779,6 +26203,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
+                };
+            };
+        };
+    };
+    prepareCasSelfLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareCasSelfLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePrepareCasSelfLinkResponse"];
                 };
             };
         };
@@ -32667,6 +33118,58 @@ export interface operations {
             };
         };
     };
+    listCasRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
+    listCasBindings: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
     getLoginConnectionManagement: {
         parameters: {
             query?: never;
@@ -32874,6 +33377,28 @@ export interface operations {
                     "application/scim+json": {
                         [key: string]: Record<string, never>;
                     }[];
+                };
+            };
+        };
+    };
+    getCasSelfLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListCasSelfLinkOption"];
                 };
             };
         };
@@ -33094,6 +33619,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationResponse"];
                 };
+            };
+        };
+    };
+    startEnterpriseCasLogin: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enterpriseCasCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -34485,6 +35052,30 @@ export interface operations {
             path: {
                 organizationId: string;
                 claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeCasRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
             };
             cookie?: never;
         };

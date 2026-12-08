@@ -29,19 +29,22 @@ public class EnterpriseLoginDiscoveryService {
     private final AuthMethodCatalog publicMethods;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final EnterpriseLdapConnectionService ldapConnections;
+    private final EnterpriseCasConnectionService casConnections;
 
     public EnterpriseLoginDiscoveryService(
             OrganizationRepository organizations,
             LoginConnectionRepository connections,
             AuthMethodCatalog publicMethods,
             EnterpriseIdentityRolloutProperties rollout,
-            EnterpriseLdapConnectionService ldapConnections
+            EnterpriseLdapConnectionService ldapConnections,
+            EnterpriseCasConnectionService casConnections
     ) {
         this.organizations = organizations;
         this.connections = connections;
         this.publicMethods = publicMethods;
         this.rollout = rollout;
         this.ldapConnections = ldapConnections;
+        this.casConnections = casConnections;
     }
 
     public EnterpriseLoginDiscoveryResponse discover(String rawIdentifier, String returnTo) {
@@ -81,6 +84,17 @@ public class EnterpriseLoginDiscoveryService {
                 var active = ldapConnections.requireActive(organizationId, connection.getId());
                 return Optional.of(new LoginOption(active.displayName(),
                         "/api/v1/auth/enterprise/ldap/" + active.publicHandle() + "/login", LoginOption.Protocol.LDAP));
+            } catch (DomainNotFoundException unavailable) {
+                return Optional.empty();
+            }
+        }
+        if (LoginConnection.CAS_ADAPTER_KEY.equals(connection.getAdapterKey())) {
+            try {
+                var active = casConnections.requireActive(organizationId, connection.getId());
+                String safeReturnTo = EnterpriseCasAuthService.safeReturnTo(returnTo);
+                return Optional.of(new LoginOption(active.displayName(),
+                        startUrl("cas/" + active.publicHandle(), "/".equals(safeReturnTo) ? null : safeReturnTo),
+                        LoginOption.Protocol.CAS));
             } catch (DomainNotFoundException unavailable) {
                 return Optional.empty();
             }

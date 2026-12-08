@@ -15,6 +15,7 @@ import org.springframework.util.AntPathMatcher;
  */
 @Component
 public class RouteSecurityPolicyRegistry {
+    private static final String ENTERPRISE_CONFIRMATION_PREFIX = "/api/v1/auth/enterprise/confirmation/";
 
     private static final List<RouteAuthorizationPolicy> AUTHORIZATION_POLICIES = List.of(
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/health"),
@@ -36,6 +37,8 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/enterprise/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/cas-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/cas-self-link/*/prepare"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
@@ -348,6 +351,8 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/auth/enterprise/**",
             "ANY /api/v1/organizations/*/directory-connections/*/scim/v2/**",
+            "GET /api/v1/organizations/*/cas-self-link/options",
+            "POST /api/v1/organizations/*/cas-self-link/*/prepare",
             "ANY /api/v1/admin/**",
             "GET /api/web/github-repositories",
             "GET /api/web/github-repositories/*",
@@ -425,6 +430,15 @@ public class RouteSecurityPolicyRegistry {
         return uri;
     }
 
+    public static boolean isEnterpriseConfirmationPath(String path) {
+        return path != null && path.startsWith(ENTERPRISE_CONFIRMATION_PREFIX);
+    }
+
+    public static String diagnosticRequestTarget(HttpServletRequest request) {
+        return isEnterpriseConfirmationPath(requestPath(request))
+                ? ENTERPRISE_CONFIRMATION_PREFIX + "[redacted]" : request.getRequestURI();
+    }
+
     public static boolean isDirectoryScimPath(String path) {
         return path != null
                 && path.startsWith("/api/v1/organizations/")
@@ -456,9 +470,10 @@ public class RouteSecurityPolicyRegistry {
 
     public boolean shouldIgnoreCsrf(String method, String path, String authorizationHeader, boolean hasSessionCookie) {
         // Enterprise credential and confirmation actions use browser CSRF protection.
-        if (path != null && (path.startsWith("/api/v1/auth/enterprise/confirmation/")
+        if (path != null && (isEnterpriseConfirmationPath(path)
                 || path.startsWith("/api/v1/auth/enterprise/ldap/")
-                || (path.startsWith("/api/v1/organizations/") && path.contains("/ldap-link/")))) {
+                || (path.startsWith("/api/v1/organizations/")
+                        && (path.contains("/ldap-link/") || path.contains("/cas-self-link/"))))) {
             return false;
         }
         if (!hasSessionCookie && authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {

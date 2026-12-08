@@ -13,7 +13,8 @@ public record LoginConnectionResponse(
         LoginConnectionHealthResponse health,
         Instant createdAt,
         Instant updatedAt,
-        String protocol
+        String protocol,
+        String casCallbackUrl
 ) {
     public record LoginConnectionRevisionResponse(
             String id,
@@ -22,7 +23,8 @@ public record LoginConnectionResponse(
             String clientId,
             boolean secretConfigured,
             Instant createdAt,
-            LdapLoginConnectionRequest.Settings ldapConfiguration
+            LdapLoginConnectionRequest.Settings ldapConfiguration,
+            CasLoginConnectionRequest.Settings casConfiguration
     ) {
     }
 

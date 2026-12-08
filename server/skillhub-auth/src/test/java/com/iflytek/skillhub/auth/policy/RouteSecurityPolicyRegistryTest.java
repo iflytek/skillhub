@@ -22,6 +22,22 @@ class RouteSecurityPolicyRegistryTest {
     private final RouteSecurityPolicyRegistry registry = new RouteSecurityPolicyRegistry();
 
     @Test
+    void casPublicEntryAndSessionOnlyWritesHaveSeparateSecurityRules() {
+        String cas = "/api/v1/auth/enterprise/cas/public-handle";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", cas + "/start"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", cas + "/callback"));
+
+        String prepare = "/api/v1/organizations/org/cas-self-link/connection/prepare";
+        String confirmation = "/api/v1/auth/enterprise/confirmation/cas-attempt/continue";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED, registry.accessLevel("POST", prepare));
+        for (String path : List.of(prepare, confirmation)) {
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, null));
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer fixture"));
+            assertFalse(registry.authorizeApiToken("POST", path, ALL_SCOPES).allowed());
+        }
+    }
+
+    @Test
     void repositoryInstallPlansArePublicReadsButBearerTokensRequireReadCapability() {
         for (String prefix : List.of("/api/web", "/api/cli/v1")) {
             String route = prefix + "/github-repositories/42/install-plan";

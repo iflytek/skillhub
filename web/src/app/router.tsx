@@ -306,7 +306,7 @@ const organizationLoginConfirmationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login/organization-confirmation',
   validateSearch: (search: Record<string, unknown>) => ({
-    attempt: typeof search.attempt === 'string' && search.attempt.length === 44 && /^[ab][A-Za-z0-9_-]{43}$/.test(search.attempt)
+    attempt: typeof search.attempt === 'string' && /^[abcl][A-Za-z0-9_-]{43}$/.test(search.attempt)
       ? search.attempt
       : undefined,
   }),
@@ -581,13 +581,24 @@ const dashboardNamespaceSettingsRoute = createRoute({
   component: NamespaceSettingsPage,
 })
 
+type OrganizationLinkStatus = 'linked' | 'restart' | 'unavailable'
+
+function parseOrganizationLinkStatus(value: unknown): OrganizationLinkStatus | undefined {
+  return value === 'linked' || value === 'restart' || value === 'unavailable' ? value : undefined
+}
+
+type OrganizationListSearch = {
+  oidcLink?: OrganizationLinkStatus
+  casLink?: OrganizationLinkStatus
+}
+
 const dashboardOrganizationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { oidcLink?: 'linked' | 'restart' | 'unavailable' } => ({
-    oidcLink: search.oidcLink === 'linked' || search.oidcLink === 'restart' || search.oidcLink === 'unavailable'
-      ? search.oidcLink : undefined,
+  validateSearch: (search: Record<string, unknown>): OrganizationListSearch => ({
+    oidcLink: parseOrganizationLinkStatus(search.oidcLink),
+    casLink: parseOrganizationLinkStatus(search.casLink),
   }),
   component: OrganizationsPage,
 })

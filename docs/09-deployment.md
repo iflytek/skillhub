@@ -793,6 +793,35 @@ skillhub:
 
 详细行为见 [LDAP / AD 登录规范](../openspec/changes/add-enterprise-ldap-login/specs/enterprise-ldap-login/spec.md)。
 
+### 8.6 组织 CAS 登录
+
+组织 CAS 默认关闭。所有服务端实例都支持 V147、V148 和 CAS 会话来源后，再为指定组织启用。若从 V147 试点版本升级，曾暂停过的连接上的旧会话需重新登录。开启前确认公共 HTTPS 地址和子路径、CAS 服务端信任证书及出站网络策略。
+
+在 Compose 的 `.env.release` 中设置：
+
+```dotenv
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/skillhub
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-organization-id
+SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas
+```
+
+身份核心名单使用实际组织 ID，CAS 名单使用组织短名。多个批准项用逗号分隔，每项填写身份域和完整 CAS 基址。自助关联另需 `SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED=true`。Helm 使用 `server.enterpriseCas` 中的 `enabled`、`selfLinkEnabled`、`allowedOrganizations`、`approvedEndpoints`，通过 `server.extraEnv` 设置身份核心模式和名单。Kustomize 在 `skillhub-config` 设置 `enterprise-cas-*` 和 `public-base-url`，在 overlay 注入身份核心环境变量，并同步外部网关及 Web 子路径。私有 CAS 信任链应安装在部署方管理的 JVM TrustStore 中。
+
+1. 组织身份管理员创建 CAS 草稿，选择 CAS 2.0 或 3.0，并设定稳定身份标识。只有上游保证 principal 不变且不复用时才以 principal 为标识。CAS 3.0 可选择恰好一个不可变属性，例如企业的持久用户 ID。核对 Casdoor 的 `user.Name` 与实际放行属性再选择规则。
+2. 从连接管理页复制公开 Service 回调。在 Apereo CAS 的 Service Registry 或 Casdoor 应用的 Redirect URIs 注册该连接专用路径。允许 SkillHub 追加 `state`。在可配置匹配规则的上游限制协议、主机、端口、回调路径及允许的查询参数。Casdoor 的完整 URL 规则可以匹配子域且忽略查询串，故应使用部署方控制的专用 HTTPS 主机，确保其他上游应用无法为此 Service 签发身份域外的票据。
+3. 探测通过后激活版本。探测验证 TLS、端点和 CAS 拒绝响应结构。另用隔离员工登录验证上游 Service 注册和 subject 实际可用。
+4. 由具备权限的管理员从企业身份记录获取员工的精确 subject，登记到所选组织的待首登成员。已有平台账号的员工从「我的组织」重验本地密码、完成 CAS 校验并确认绑定。CAS 邮箱只用于检测账号冲突。
+5. 验首登、重复登录、撤销成员或绑定、暂停并恢复连接。用同一员工核对平台账号及组织授权。SkillHub 退出结束本地会话。换 CAS 账号时可先结束上游浏览器会话，再回到 SkillHub 发起登录。
+
+入口代理、APM 或负载均衡须从 CAS 回调访问日志和 Referer 记录中移除票据及事务参数。启用前用一次性测试账号检查部署日志链路。短期止损可暂停连接，恢复后旧会话需要重新登录。全局停用前暂停现有 CAS 连接，保证恢复开关时旧会话仍已撤销。
+
+回退到不识别 CAS 的服务端前，先隔离流量、暂停连接并确保旧版本使用新的隔离会话存储或旧 CAS 会话已全部失效。核对旧版本对保留的 CAS 修订、绑定和审计记录的读取行为。不要仅靠更换镜像回退。
+
+详细行为见 [组织 CAS 登录规范](../openspec/changes/add-organization-cas-login/specs/enterprise-cas-login/spec.md)。
+
 ## 9 裸金属上线清单
 
 推荐顺序：

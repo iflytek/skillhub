@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.federation.association.OrganizationCasIdentityLinkedEvent;
 import com.iflytek.skillhub.auth.federation.association.OrganizationOidcIdentityLinkedEvent;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
@@ -25,6 +26,14 @@ public class OrganizationOidcSelfLinkAuditListener {
     public void record(OrganizationOidcIdentityLinkedEvent event) {
         String detail = mapper.createObjectNode().put("bindingId", event.bindingId()).toString();
         audit.recordOrganizationLoginConnection(event.actorUserId(), "OIDC_IDENTITY_LINKED",
+                event.organizationId(), event.connectionId(), requestIds.current(), true, detail);
+    }
+
+    @EventListener
+    public void record(OrganizationCasIdentityLinkedEvent event) {
+        String detail = mapper.createObjectNode().put("bindingId", event.bindingId()).toString();
+        audit.recordOrganizationLoginConnection(event.actorUserId(),
+                event.firstLogin() ? "CAS_FIRST_LOGIN_BOUND" : "CAS_IDENTITY_LINKED",
                 event.organizationId(), event.connectionId(), requestIds.current(), true, detail);
     }
 }

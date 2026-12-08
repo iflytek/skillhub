@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
+import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
@@ -49,6 +50,10 @@ public class LoginConnectionRevision {
     @Column(name = "ldap_config", columnDefinition = "jsonb")
     private LdapConnectionConfiguration ldapConfiguration;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "cas_config", columnDefinition = "jsonb")
+    private CasConnectionConfiguration casConfiguration;
+
     @Column(name = "secret_binding_version")
     private Long secretBindingVersion;
 
@@ -74,6 +79,13 @@ public class LoginConnectionRevision {
                                                      Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.ldapConfiguration = Objects.requireNonNull(configuration);
+        return result;
+    }
+
+    public static LoginConnectionRevision createCas(String connectionId, long revision,
+                                                    CasConnectionConfiguration configuration, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, null, actorId, now);
+        result.casConfiguration = Objects.requireNonNull(configuration);
         return result;
     }
 
@@ -106,6 +118,10 @@ public class LoginConnectionRevision {
 
     public LdapConnectionConfiguration getLdapConfiguration() {
         return ldapConfiguration;
+    }
+
+    public CasConnectionConfiguration getCasConfiguration() {
+        return casConfiguration;
     }
 
     public Long getSecretBindingVersion() {

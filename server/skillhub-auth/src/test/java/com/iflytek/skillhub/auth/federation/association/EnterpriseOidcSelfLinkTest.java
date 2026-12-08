@@ -283,6 +283,42 @@ class EnterpriseOidcSelfLinkTest {
         verify(accounts, times(1)).findByEmailIgnoreCase(email);
     }
 
+    @Test
+    void casEmailConflictLeavesTheExactPreauthorizationUnconsumed() {
+        var cas = assertion(SubjectType.CAS);
+        var coordinate = ExternalIdentityCoordinate.from(cas);
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                "pending", "Employee", null, NOW);
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), coordinate, NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        String email = "employee@example.com";
+        when(accounts.findByEmailIgnoreCase(email)).thenReturn(Optional.of(account));
+
+        assertRejected(() -> service.associateCasWithAuthorityCheck(cas, email, authority),
+                EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
+        assertThat(claim.isActive()).isTrue();
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void casSelfLinkAuditsItsBindingWithoutTriggeringDefaultEnrollment() {
+        var cas = assertion(SubjectType.CAS);
+        var coordinate = ExternalIdentityCoordinate.from(cas);
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        service.linkVerifiedActor(cas, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority);
+
+        var saved = ArgumentCaptor.forClass(ExternalIdentity.class);
+        verify(bindings).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().coordinate()).isEqualTo(coordinate);
+        assertThat(saved.getValue().getUserId()).isEqualTo(ACTOR);
+        verify(events).publishEvent(new OrganizationCasIdentityLinkedEvent(
+                ACTOR, ORGANIZATION, CONNECTION, saved.getValue().getId(), false));
+        verify(events, never()).publishEvent(any(NamespaceEnrollmentIdentityEvent.EnterpriseBinding.class));
+    }
+
     private void link() {
         service.linkVerifiedActor(
                 assertion, ACTOR, membership.getId(), membership.getAuthorityVersion(), PROOF_EXPIRY, authority);

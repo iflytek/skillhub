@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
@@ -43,7 +44,7 @@ class IdentitySessionOriginGuardTest {
         IdentitySessionOrigin origin = IdentitySessionOrigin.create("origin-1",
                 IdentitySessionOriginService.hash("session-1"), "user-1", "org-1", "membership-1",
                 "connection-1", "external-1", Instant.parse("2026-11-26T00:00:00Z"),
-                "oidc.id_token", 1, 1);
+                "oidc.id_token", 1, 1, null);
         when(origins.findBySessionKeyHash(IdentitySessionOriginService.hash("session-1")))
                 .thenReturn(Optional.of(origin));
         Organization organization = mock(Organization.class);
@@ -52,7 +53,8 @@ class IdentitySessionOriginGuardTest {
         when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
 
         IdentitySessionOriginGuard guard = new IdentitySessionOriginGuard(origins, organizations, memberships,
-                connections, externalIdentities, new LdapAccessProperties(), ignored -> IdentityCoreMode.LEGACY);
+                connections, externalIdentities, new LdapAccessProperties(), new CasAccessProperties(),
+                ignored -> IdentityCoreMode.LEGACY);
 
         assertThat(guard.isAllowed(session, principal)).isFalse();
     }
@@ -62,7 +64,8 @@ class IdentitySessionOriginGuardTest {
         IdentitySessionOriginGuard guard = new IdentitySessionOriginGuard(
                 mock(IdentitySessionOriginRepository.class), mock(OrganizationRepository.class),
                 mock(OrganizationMembershipRepository.class), mock(LoginConnectionRepository.class),
-                mock(ExternalIdentityRepository.class), new LdapAccessProperties(), ignored -> IdentityCoreMode.LEGACY);
+                mock(ExternalIdentityRepository.class), new LdapAccessProperties(), new CasAccessProperties(),
+                ignored -> IdentityCoreMode.LEGACY);
         PlatformPrincipal principal = new PlatformPrincipal("user-1", "User", null, null,
                 "github", java.util.Set.of("USER"));
 
@@ -95,7 +98,7 @@ class IdentitySessionOriginGuardTest {
 
     @Test
     void ldapSessionNeedsItsOwnOriginAndCurrentOrganizationRollout() {
-        var fixture = fixture(true);
+        var fixture = fixture("ldap");
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
         assertThat(fixture.guard().isAllowed(null, fixture.principal())).isFalse();
         var wrongConnection = new PlatformPrincipal("user-1", "User", null, null,
@@ -107,18 +110,51 @@ class IdentitySessionOriginGuardTest {
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
     }
 
-    private static Fixture fixture() {
-        return fixture(false);
+    @Test
+    void casOriginIsRevokedEvenWhenConnectionResumesBeforeNextRequest() {
+        var fixture = fixture("cas");
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
+
+        Instant revokedAt = Instant.parse("2026-11-25T23:59:00Z");
+        when(fixture.connection().getCasRevokedAt()).thenReturn(revokedAt);
+
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+
+        var renewed = fixture("cas", revokedAt);
+        when(renewed.connection().getCasRevokedAt()).thenReturn(revokedAt);
+        assertThat(renewed.guard().isAllowed(renewed.session(), renewed.principal())).isTrue();
     }
 
-    private static Fixture fixture(boolean ldap) {
+    @Test
+    void casAccessRequiresCasBindingAndCurrentOrganizationRollout() {
+        var fixture = fixture("cas");
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
+        assertThat(fixture.guard().isAllowed(null, fixture.principal())).isFalse();
+
+        when(fixture.externalIdentity().getSubjectType()).thenReturn("oidc");
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+
+        when(fixture.externalIdentity().getSubjectType()).thenReturn("cas");
+        fixture.casAccess().setAllowedOrganizations(Set.of("another-org"));
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+    }
+
+    private static Fixture fixture() {
+        return fixture("oidc");
+    }
+
+    private static Fixture fixture(String protocol) {
+        return fixture(protocol, null);
+    }
+
+    private static Fixture fixture(String protocol, Instant connectionRevokedAt) {
         HttpSession session = mock(HttpSession.class);
         when(session.getId()).thenReturn("session-1");
         when(session.getAttribute("enterprise.organizationId")).thenReturn("org-1");
         when(session.getAttribute("enterprise.membershipId")).thenReturn("membership-1");
         when(session.getAttribute("enterprise.connectionId")).thenReturn("connection-1");
         PlatformPrincipal principal = new PlatformPrincipal("user-1", "User", null, null,
-                ldap ? "enterprise-ldap:connection-1" : "enterprise-oidc:connection-1", Set.of("USER"));
+                "enterprise-" + protocol + ":connection-1", Set.of("USER"));
 
         IdentitySessionOriginRepository origins = mock(IdentitySessionOriginRepository.class);
         OrganizationRepository organizations = mock(OrganizationRepository.class);
@@ -128,7 +164,11 @@ class IdentitySessionOriginGuardTest {
         IdentitySessionOrigin origin = IdentitySessionOrigin.create("origin-1",
                 IdentitySessionOriginService.hash("session-1"), "user-1", "org-1", "membership-1",
                 "connection-1", "external-1", Instant.parse("2026-11-26T00:00:00Z"),
-                ldap ? IdentitySessionOriginService.LDAP_ASSURANCE : "oidc.id_token", 1, 1);
+                switch (protocol) {
+                    case "ldap" -> IdentitySessionOriginService.LDAP_ASSURANCE;
+                    case "cas" -> IdentitySessionOriginService.CAS_ASSURANCE;
+                    default -> "oidc.id_token";
+                }, 1, 1, connectionRevokedAt);
         when(origins.findBySessionKeyHash(IdentitySessionOriginService.hash("session-1")))
                 .thenReturn(Optional.of(origin));
 
@@ -152,22 +192,25 @@ class IdentitySessionOriginGuardTest {
 
         ExternalIdentity externalIdentity = mock(ExternalIdentity.class);
         when(externalIdentity.isActive()).thenReturn(true);
-        if (ldap) {
+        if (!"oidc".equals(protocol)) {
             when(connection.getActiveRevisionId()).thenReturn("revision-1");
-            when(connection.getAdapterKey()).thenReturn(LoginConnection.LDAP_ADAPTER_KEY);
+            when(connection.getAdapterKey()).thenReturn(protocol);
             when(externalIdentity.getUserId()).thenReturn("user-1");
             when(externalIdentity.getConnectionId()).thenReturn("connection-1");
-            when(externalIdentity.getSubjectType()).thenReturn("ldap_entry_uuid");
+            when(externalIdentity.getSubjectType()).thenReturn("cas".equals(protocol) ? "cas" : "ldap_entry_uuid");
         }
         when(externalIdentities.findByOrganizationIdAndId("org-1", "external-1"))
                 .thenReturn(Optional.of(externalIdentity));
 
         LdapAccessProperties ldapAccess = new LdapAccessProperties();
-        ldapAccess.setEnabled(ldap);
+        ldapAccess.setEnabled("ldap".equals(protocol));
         ldapAccess.setAllowedOrganizations(Set.of("acme"));
+        CasAccessProperties casAccess = new CasAccessProperties();
+        casAccess.setEnabled("cas".equals(protocol));
+        casAccess.setAllowedOrganizations(Set.of("acme"));
         IdentitySessionOriginGuard guard = new IdentitySessionOriginGuard(origins, organizations, memberships,
-                connections, externalIdentities, ldapAccess, ignored -> IdentityCoreMode.ACTIVE);
-        return new Fixture(session, principal, membership, connection, externalIdentity, guard, ldapAccess);
+                connections, externalIdentities, ldapAccess, casAccess, ignored -> IdentityCoreMode.ACTIVE);
+        return new Fixture(session, principal, membership, connection, externalIdentity, guard, ldapAccess, casAccess);
     }
 
     private record Fixture(
@@ -177,6 +220,7 @@ class IdentitySessionOriginGuardTest {
             LoginConnection connection,
             ExternalIdentity externalIdentity,
             IdentitySessionOriginGuard guard,
-            LdapAccessProperties ldapAccess
+            LdapAccessProperties ldapAccess,
+            CasAccessProperties casAccess
     ) {}
 }

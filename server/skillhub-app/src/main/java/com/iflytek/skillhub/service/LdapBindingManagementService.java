@@ -51,27 +51,51 @@ public class LdapBindingManagementService {
     @Transactional(readOnly = true)
     public PageResponse<LdapBindingResponse> list(String organizationId, String connectionId, String actorId,
                                                   int page, int size) {
+        return list(organizationId, connectionId, actorId, page, size, LoginConnection.LDAP_ADAPTER_KEY);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<LdapBindingResponse> listCas(String organizationId, String connectionId, String actorId,
+                                                     int page, int size) {
+        return list(organizationId, connectionId, actorId, page, size, LoginConnection.CAS_ADAPTER_KEY);
+    }
+
+    private PageResponse<LdapBindingResponse> list(String organizationId, String connectionId, String actorId,
+                                                   int page, int size, String adapterKey) {
         authorization.requireAllowed(organizationId, actorId, VIEW_LOGIN_CONNECTIONS);
         connections.findByOrganizationIdAndId(organizationId, connectionId)
-                .filter(LoginConnection::isLdap).orElseThrow(LdapBindingManagementService::connectionNotFound);
+                .filter(connection -> adapterKey.equals(connection.getAdapterKey()))
+                .orElseThrow(LdapBindingManagementService::connectionNotFound);
         return PageResponse.from(query.list(organizationId, connectionId,
                 PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100))));
     }
 
     @Transactional
     public void revoke(String organizationId, String connectionId, String bindingId, String actorId) {
+        revoke(organizationId, connectionId, bindingId, actorId, LoginConnection.LDAP_ADAPTER_KEY);
+    }
+
+    @Transactional
+    public void revokeCas(String organizationId, String connectionId, String bindingId, String actorId) {
+        revoke(organizationId, connectionId, bindingId, actorId, LoginConnection.CAS_ADAPTER_KEY);
+    }
+
+    private void revoke(String organizationId, String connectionId, String bindingId, String actorId, String adapterKey) {
         organizations.findByIdForWrite(organizationId)
                 .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
         authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
         connections.lockByOrganizationIdAndId(organizationId, connectionId)
-                .filter(LoginConnection::isLdap).orElseThrow(LdapBindingManagementService::connectionNotFound);
+                .filter(connection -> adapterKey.equals(connection.getAdapterKey()))
+                .orElseThrow(LdapBindingManagementService::connectionNotFound);
         var identity = identities.findByOrganizationIdAndId(organizationId, bindingId)
                 .filter(value -> connectionId.equals(value.getConnectionId()))
-                .orElseThrow(() -> new DomainNotFoundException("error.ldapBinding.notFound"));
+                .orElseThrow(() -> new DomainNotFoundException(LoginConnection.CAS_ADAPTER_KEY.equals(adapterKey)
+                        ? "error.casBinding.notFound" : "error.ldapBinding.notFound"));
         if (identity.revoke(clock.instant())) {
             identities.saveAndFlush(identity);
             var detail = mapper.createObjectNode().put("bindingId", bindingId).put("userId", identity.getUserId());
-            audit.recordOrganizationLoginConnection(actorId, "LDAP_BINDING_REVOKED", organizationId, connectionId,
+            String action = LoginConnection.CAS_ADAPTER_KEY.equals(adapterKey) ? "CAS_BINDING_REVOKED" : "LDAP_BINDING_REVOKED";
+            audit.recordOrganizationLoginConnection(actorId, action, organizationId, connectionId,
                     requestIds.current(), true, detail.toString());
         }
     }

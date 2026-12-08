@@ -83,6 +83,33 @@ describe('EnterpriseLoginEntry', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/dashboard/organizations'))
   })
 
+  it.each([true, false])('offers only discovered SkillHub CAS starts when CAS is enabled (%s)', async (casEnabled) => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    const actionUrl = '/api/v1/auth/enterprise/cas/opaque/start?returnTo=%2Fdashboard'
+    discoverEnterprise.mockResolvedValue({ organizations: [{
+      slug: 'acme', displayName: 'Acme', loginOptions: [
+        { displayName: 'Acme CAS', protocol: 'CAS', actionUrl },
+        { displayName: 'Unexpected redirect', protocol: 'CAS', actionUrl: 'https://external.example/start' },
+      ],
+    }] })
+    render(<EnterpriseLoginEntry oidcEnabled={false} ldapEnabled={false} casEnabled={casEnabled} returnTo="/dashboard" />)
+    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
+
+    if (casEnabled) {
+      fireEvent.click(await screen.findByRole('button', { name: /Acme CAS/ }))
+      expect(screen.getByText('organizationCas.protocol')).toBeTruthy()
+      expect(location.href).toBe(actionUrl)
+    } else {
+      expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Acme CAS/ })).toBeNull()
+    }
+    expect(screen.queryByRole('button', { name: /Unexpected redirect/ })).toBeNull()
+    expect(screen.queryByLabelText('login.ldapPassword')).toBeNull()
+    expect(loginEnterpriseLdap).not.toHaveBeenCalled()
+  })
+
   it('keeps LDAP failures generic and returns focus to the cleared password for retry', async () => {
     loginEnterpriseLdap.mockRejectedValue(new Error('private directory diagnostic'))
     discoverEnterprise.mockResolvedValue({ organizations: [{
