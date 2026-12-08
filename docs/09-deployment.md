@@ -810,6 +810,8 @@ SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.e
 
 身份核心名单使用实际组织 ID，CAS 名单使用组织短名。多个批准项用逗号分隔，每项填写身份域和完整 CAS 基址。自助关联另需 `SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED=true`。Helm 使用 `server.enterpriseCas` 中的 `enabled`、`selfLinkEnabled`、`allowedOrganizations`、`approvedEndpoints`，通过 `server.extraEnv` 设置身份核心模式和名单。Kustomize 在 `skillhub-config` 设置 `enterprise-cas-*` 和 `public-base-url`，在 overlay 注入身份核心环境变量，并同步外部网关及 Web 子路径。私有 CAS 信任链应安装在部署方管理的 JVM TrustStore 中。
 
+启用 CAS 前运行 `make validate-release-config`，核对身份核心为 `ACTIVE`、两种组织名单、批准项 HTTPS 基址格式和公共 HTTPS 地址。Helm 渲染时也会检查启用 CAS 所需的公共 HTTPS 地址。随后核对批准端点的实际 DNS、证书信任和上游注册。
+
 1. 组织身份管理员创建 CAS 草稿，选择 CAS 2.0 或 3.0，并设定稳定身份标识。只有上游保证 principal 不变且不复用时才以 principal 为标识。CAS 3.0 可选择恰好一个不可变属性，例如企业的持久用户 ID。核对 Casdoor 的 `user.Name` 与实际放行属性再选择规则。
 2. 从连接管理页复制公开 Service 回调。在 Apereo CAS 的 Service Registry 或 Casdoor 应用的 Redirect URIs 注册该连接专用路径。允许 SkillHub 追加 `state`。在可配置匹配规则的上游限制协议、主机、端口、回调路径及允许的查询参数。Casdoor 的完整 URL 规则可以匹配子域且忽略查询串，故应使用部署方控制的专用 HTTPS 主机，确保其他上游应用无法为此 Service 签发身份域外的票据。
 3. 探测通过后激活版本。探测验证 TLS、端点和 CAS 拒绝响应结构。另用隔离员工登录验证上游 Service 注册和 subject 实际可用。

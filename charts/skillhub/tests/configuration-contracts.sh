@@ -114,6 +114,17 @@ if grep -Fq 'name: OAUTH2_DINGTALK_REDIRECT_URI' "$TMP_DIR/default.yaml"; then
   fail "default Helm rendering must omit an empty DingTalk redirect URI so Spring can derive baseUrl"
 fi
 
+for base in '' 'http://skills.example.com'; do
+  assert_rejected cas-public-url --set server.enterpriseCas.enabled=true --set-string "publicBaseUrl=$base"
+  grep -Fq 'publicBaseUrl must use HTTPS when server.enterpriseCas.enabled=true' "$TMP_DIR/cas-public-url.err"
+done
+render cas-enabled "$CHART_DIR" --set server.enterpriseCas.enabled=true \
+  --set-string publicBaseUrl=https://skills.example.com >"$TMP_DIR/cas-enabled.yaml"
+for flag in SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED; do
+  grep -A1 -F "name: $flag" "$TMP_DIR/cas-enabled.yaml" | grep -Fq 'value: "true"'
+  grep -A1 -F "name: $flag" "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
+done
+
 render feishu-redirect "$CHART_DIR" \
   --set-string oauth2.feishu.redirectUri=https://skills.example.com/login/oauth2/code/feishu \
   --show-only templates/server-deployment.yaml >"$TMP_DIR/feishu-redirect.yaml"

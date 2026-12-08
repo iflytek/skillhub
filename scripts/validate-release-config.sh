@@ -98,6 +98,32 @@ validate_url() {
   esac
 }
 
+validate_cas_approved_endpoints() {
+  entries=${SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES:-}
+  [ -z "$entries" ] && return 0
+  if ! printf '%s\n' "$entries" | LC_ALL=C awk -F, '
+    NR != 1 { exit 1 }
+    {
+      for (i = 1; i <= NF; i++) {
+        entry = $i
+        sub(/^[[:blank:]]+/, "", entry)
+        sub(/[[:blank:]]+$/, "", entry)
+        if (entry !~ /^[A-Za-z0-9][A-Za-z0-9._-]*=[Hh][Tt][Tt][Pp][Ss]:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]+)?(\/[A-Za-z0-9._~+=-]+)*\/?$/) exit 1
+        if (index(entry, "=") > 129 || length(entry) - index(entry, "=") > 512) exit 1
+        url = substr(entry, index(entry, "=") + 9)
+        if (url ~ /\/[.][.]?(\/|$)/) exit 1
+        sub(/\/.*/, "", url)
+        if (match(url, /:[0-9]+$/)) {
+          port = substr(url, RSTART + 1)
+          if (port ~ /^0/ || port + 0 > 65535) exit 1
+        }
+      }
+    }
+  '; then
+    error "SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES must contain comma-separated identity-domain=https://CAS-base entries"
+  fi
+}
+
 validate_device_auth_verification_uri() {
   device_uri=${DEVICE_AUTH_VERIFICATION_URI:-}
   # Unlike a base URL, this is a complete destination. Blank means derive it
@@ -350,8 +376,14 @@ validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
 validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
 validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
 if [ "${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:-false}" = "true" ]; then
+  case "${SKILLHUB_IDENTITY_CORE_MODE:-LEGACY}" in
+    [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
+    *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization CAS is enabled" ;;
+  esac
+  require_non_empty SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
   require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
   require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+  validate_cas_approved_endpoints
   case "${SKILLHUB_PUBLIC_BASE_URL:-}" in
     https://*) ;;
     *) error "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled" ;;
