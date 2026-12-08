@@ -97,10 +97,8 @@ spring:
             # nonce, which DingTalk rejects. DingTalkAuthorizationRequestCustomizer adds the
             # scope back to the outgoing URI without turning this into an OIDC flow.
             authorization-grant-type: authorization_code
-            # DingTalk is a confidential client that happens to carry its secret in a JSON body,
-            # which DingTalkTokenResponseClient builds. client-secret-post is the honest
-            # description; "none" would additionally make Spring apply PKCE, and the DingTalk token
-            # request sends no code_verifier to match the challenge.
+            # DingTalkTokenResponseClient authenticates using a secret in the JSON body.
+            # Its token exchange has no verifier, so the DingTalk customizer removes PKCE.
             client-authentication-method: client_secret_post
             redirect-uri: "${OAUTH2_DINGTALK_REDIRECT_URI:{baseUrl}/login/oauth2/code/{registrationId}}"
             client-name: ${OAUTH2_DINGTALK_DISPLAY_NAME:钉钉}
