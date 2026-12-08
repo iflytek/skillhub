@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
+import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,7 +15,7 @@ import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** An immutable OIDC connection draft or active snapshot, excluding secret material. */
+/** An immutable connection draft or active snapshot, excluding secret material. */
 @Entity
 @Immutable
 @Table(name = "login_connection_revision")
@@ -41,8 +42,12 @@ public class LoginConnectionRevision {
     private List<String> capabilities;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "typed_config", nullable = false, columnDefinition = "jsonb")
+    @Column(name = "typed_config", columnDefinition = "jsonb")
     private OidcConnectionConfiguration configuration;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "ldap_config", columnDefinition = "jsonb")
+    private LdapConnectionConfiguration ldapConfiguration;
 
     @Column(name = "secret_binding_version")
     private Long secretBindingVersion;
@@ -59,6 +64,21 @@ public class LoginConnectionRevision {
     public static LoginConnectionRevision create(String connectionId, long revision,
                                                  OidcConnectionConfiguration configuration,
                                                  Long secretBindingVersion, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
+        result.configuration = Objects.requireNonNull(configuration);
+        return result;
+    }
+
+    public static LoginConnectionRevision createLdap(String connectionId, long revision,
+                                                     LdapConnectionConfiguration configuration,
+                                                     Long secretBindingVersion, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
+        result.ldapConfiguration = Objects.requireNonNull(configuration);
+        return result;
+    }
+
+    private static LoginConnectionRevision baseRevision(String connectionId, long revision,
+                                                        Long secretBindingVersion, String actorId, Instant now) {
         LoginConnectionRevision result = new LoginConnectionRevision();
         result.id = UUID.randomUUID().toString();
         result.connectionId = Objects.requireNonNull(connectionId);
@@ -66,7 +86,6 @@ public class LoginConnectionRevision {
         result.adapterContractVersion = "1.0";
         result.configSchemaVersion = 1;
         result.capabilities = List.of(AdapterCapability.IDENTITY_ASSERTION.name());
-        result.configuration = Objects.requireNonNull(configuration);
         result.secretBindingVersion = secretBindingVersion;
         result.createdBy = Objects.requireNonNull(actorId);
         result.createdAt = Objects.requireNonNull(now);
@@ -83,6 +102,10 @@ public class LoginConnectionRevision {
 
     public OidcConnectionConfiguration getConfiguration() {
         return configuration;
+    }
+
+    public LdapConnectionConfiguration getLdapConfiguration() {
+        return ldapConfiguration;
     }
 
     public Long getSecretBindingVersion() {

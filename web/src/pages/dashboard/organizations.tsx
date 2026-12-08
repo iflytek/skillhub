@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
+import { getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
@@ -13,6 +13,7 @@ import { OrganizationDirectoryEmployees } from '@/features/organization/organiza
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
 import { OrganizationNamespaceEntitlements } from '@/features/organization/organization-namespace-entitlements'
 import { OrganizationOnboardingOverview } from '@/features/organization/organization-onboarding-overview'
+import { OrganizationLdapLink } from '@/features/organization/organization-ldap-link'
 import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
@@ -37,9 +38,9 @@ type MemberEditor = { kind: 'add' } | {
   availableRoles: OrganizationRole[]
 }
 
-function useOrganizationViewerId(routeUserId: string | undefined) {
+function useOrganizationViewer(routeUserId: string | undefined) {
   const { user, error } = useAuth()
-  return !error && user?.userId === routeUserId ? routeUserId : undefined
+  return routeUserId && !error && user?.userId === routeUserId ? user : undefined
 }
 
 export function OrganizationsPage() {
@@ -47,7 +48,9 @@ export function OrganizationsPage() {
   const { user } = useRouteContext({ from: '/dashboard/organizations' })
   const { oidcLink } = useSearch({ from: '/dashboard/organizations' })
   const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
-  const viewerId = useOrganizationViewerId(user?.userId)
+  const ldapEnabled = getEnterpriseLdapRuntimeConfig().enabled
+  const viewer = useOrganizationViewer(user?.userId)
+  const viewerId = viewer?.userId
   const [page, setPage] = useState(0)
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['organizations', viewerId, 'list', page],
@@ -109,6 +112,14 @@ export function OrganizationsPage() {
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />
               ) : null}
+              {ldapEnabled && viewer && organization.id && organization.status === 'ACTIVE' ? (
+                <OrganizationLdapLink
+                  key={viewer.userId}
+                  viewer={viewer}
+                  organizationId={organization.id}
+                  organizationName={organization.displayName || organization.slug || organization.id}
+                />
+              ) : null}
               {organization.id && (organization.permissions?.canViewMembers || canViewDetails) ? (
                 <Link
                   to="/dashboard/organizations/$organizationId"
@@ -148,7 +159,7 @@ export function OrganizationMembersPage() {
   const { organizationId } = useParams({ from: organizationRoute })
   const search = useSearch({ from: organizationRoute })
   const { user } = useRouteContext({ from: organizationRoute })
-  const viewerId = useOrganizationViewerId(user?.userId)
+  const viewerId = useOrganizationViewer(user?.userId)?.userId
   if (!viewerId) return null
   return <OrganizationDetailPage key={JSON.stringify([viewerId, organizationId])}
     viewerId={viewerId} organizationId={organizationId} search={search} />

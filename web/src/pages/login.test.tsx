@@ -13,6 +13,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   methods: [] as Array<{ id: string, methodType: string }>,
   bootstrapEnabled: false,
   enterpriseEnabled: false,
+  ldapEnabled: false,
   directEnabled: false,
   isError: false,
   localCapabilitiesMissing: false,
@@ -61,6 +62,7 @@ vi.mock('@/api/client', () => ({
   getDirectAuthRuntimeConfig: () => ({ enabled: authMethodsFixture.directEnabled, provider: 'local' }),
   getSessionBootstrapRuntimeConfig: () => ({ enabled: authMethodsFixture.bootstrapEnabled, provider: 'proxy' }),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: authMethodsFixture.enterpriseEnabled }),
+  getEnterpriseLdapRuntimeConfig: () => ({ enabled: authMethodsFixture.ldapEnabled }),
 }))
 
 vi.mock('@/features/auth/auth-shell', () => ({
@@ -128,6 +130,7 @@ describe('LoginPage', () => {
     authMethodsFixture.methods = []
     authMethodsFixture.bootstrapEnabled = false
     authMethodsFixture.enterpriseEnabled = false
+    authMethodsFixture.ldapEnabled = false
     authMethodsFixture.directEnabled = false
     authMethodsFixture.isError = false
     authMethodsFixture.localCapabilitiesMissing = false
@@ -181,6 +184,15 @@ describe('LoginPage', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('login.enterpriseSignInUnavailable')
     expect(screen.getByRole('button', { name: 'login.tabEnterprise' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
+  })
+
+  it('offers organization discovery when LDAP is enabled without OIDC', () => {
+    authMethodsFixture.ldapEnabled = true
+    render(<LoginPage />)
+
+    expect(screen.getByRole('button', { name: 'login.submit' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))
     expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
   })
 

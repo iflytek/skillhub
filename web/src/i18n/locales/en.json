@@ -796,6 +796,12 @@
     "enterpriseFind": "Find organization login",
     "enterpriseSearching": "Searching…",
     "enterpriseDiscoveryUnavailable": "Organization login is temporarily unavailable. Try again later.",
+    "ldapProtocol": "LDAP / Active Directory",
+    "ldapUsername": "Directory username",
+    "ldapPassword": "Directory password",
+    "ldapSignIn": "Sign in with directory account",
+    "ldapSigningIn": "Signing in…",
+    "ldapFailed": "Directory sign-in failed. Check your credentials and try again. If you already have a SkillHub account, use your usual sign-in method and link it in My organizations.",
     "organizationConfirmation": {
       "title": "Confirm your organization account",
       "description": "Check the organization and account you are about to sign in with.",
@@ -1882,6 +1888,13 @@
     "probePassed": "Connection test passed",
     "probeFailed": "Connection test failed",
     "probeRequired": "Test required",
+    "configurationDetails": "Connection configuration",
+    "feedback": {
+      "activate": "Connection version activated",
+      "resume": "Connection resumed",
+      "suspend": "Connection paused",
+      "disable": "Connection disabled"
+    },
     "status": {
       "DRAFT": "Draft",
       "ACTIVE": "Active",
@@ -1899,6 +1912,94 @@
       "suspend": "Pause this connection?",
       "resume": "Resume this connection?",
       "disable": "Disable this connection?"
+    }
+  },
+  "organizationLdapConnection": {
+    "create": "Add LDAP / Active Directory connection",
+    "directoryType": "Directory type",
+    "types": {
+      "OPENLDAP": "OpenLDAP",
+      "ACTIVE_DIRECTORY": "Active Directory"
+    },
+    "fields": {
+      "authority": "Approved directory realm",
+      "url": "Directory URL",
+      "baseDn": "Search base DN",
+      "loginAttribute": "Login attribute (optional)",
+      "bindDn": "Service account DN"
+    },
+    "secret": "Service account password",
+    "writeSecret": "Enter service password",
+    "secretHint": "Check the directory and service account for this version before entering the password.",
+    "history": "Version history",
+    "historyVersion": "Previous version",
+    "chooseVersion": "Choose a version",
+    "historyError": "Could not load version history.",
+    "historyEmpty": "No other versions on this page.",
+    "version": "Version {{revision}}",
+    "activateDescription": "{{name}} will use version {{revision}} for new sign-ins.",
+    "probeError": "Check the approved directory URL, TLS settings, search base, and service account credentials."
+  },
+  "organizationLdapRegistration": {
+    "title": "LDAP first sign-in registrations",
+    "add": "Register directory user",
+    "description": "Choose a pending membership or create one for this employee, then look up their exact directory username.",
+    "member": "Organization membership",
+    "newMember": "Create a pending membership",
+    "noCandidates": "No existing account-less pending memberships are available.",
+    "candidatesError": "Could not load pending memberships.",
+    "displayName": "Directory display name",
+    "lookup": "Look up directory user",
+    "review": "Review directory user",
+    "backToEdit": "Back to editing",
+    "confirm": "Confirm registration",
+    "registered": "Directory user registered for first sign-in.",
+    "empty": "No directory users registered for this connection.",
+    "listError": "Could not load registrations.",
+    "lookupError": "Could not find an eligible directory user. Check the exact username and try again.",
+    "confirmError": "Could not register this directory user. Look up the user again.",
+    "revoke": "Revoke registration",
+    "revokeTitle": "Revoke this registration?",
+    "revokeDescription": "{{name}} will no longer be able to claim this membership through this registration.",
+    "revoked": "Registration revoked.",
+    "revokeError": "Could not revoke this registration. Refresh the list and try again.",
+    "status": {
+      "PENDING": "Awaiting first sign-in",
+      "CONSUMED": "Claimed",
+      "REVOKED": "Revoked"
+    }
+  },
+  "organizationLdapLink": {
+    "open": "Link LDAP account",
+    "openFor": "Link LDAP account for {{organizationName}}",
+    "description": "Verify your directory account for {{organizationName}} and the password for your current SkillHub account.",
+    "connection": "Directory connection",
+    "selectConnection": "Choose a directory connection",
+    "currentPassword": "Current SkillHub password",
+    "prepare": "Verify accounts",
+    "review": "Confirm the directory account",
+    "reviewAccount": "Link {{accountName}} from {{connectionName}} to your current SkillHub account.",
+    "platformAccount": "Current SkillHub account: {{accountName}}",
+    "confirm": "Confirm link",
+    "linked": "LDAP account linked.",
+    "unavailable": "Linking is unavailable for this organization. Contact your organization administrator if you need access.",
+    "prepareError": "Could not verify these accounts. Check both passwords and try again.",
+    "confirmError": "Could not confirm the link. Verify your accounts again.",
+    "cancelError": "Could not confirm cancellation. Start again if you still want to link your account."
+  },
+  "organizationLdapBinding": {
+    "title": "Linked LDAP accounts",
+    "empty": "No LDAP accounts are linked through this connection.",
+    "listError": "Could not load linked accounts.",
+    "revoke": "Revoke link",
+    "revokeTitle": "Revoke this LDAP link?",
+    "revokeDescription": "{{name}} will lose LDAP sign-in and existing LDAP session access for this organization.",
+    "revoked": "LDAP link revoked.",
+    "revokeError": "Could not revoke the LDAP link. Refresh the list and try again.",
+    "status": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "REVOKED": "Revoked"
     }
   },
   "organizationDirectoryConnections": {

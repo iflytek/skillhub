@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -25,9 +26,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionProbe;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
+import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentity;
@@ -164,6 +168,8 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired OrganizationMembershipRepository memberships;
     @Autowired LoginConnectionRepository connections;
     @Autowired EnterpriseOidcProperties settings;
+    @Autowired LdapAccessProperties ldapSettings;
+    @Autowired LoginConnectionSecretReader secretReader;
     @Autowired DirectoryProvisioningProperties directory;
     @Autowired EnterpriseIdentityRolloutProperties rollout;
     @Autowired IdentityCoreProperties core;
@@ -175,7 +181,97 @@ class EnterpriseConnectionControllerIntegrationTest {
     @MockBean ObjectStorageService storage;
     @MockBean SearchRebuildService searchRebuild;
     @MockBean OidcConnectionProbe probe;
+    @MockBean LdapDirectoryClient ldapClient;
     @SpyBean AuditLogService audit;
+
+    @Test
+    void managesOnlyApprovedLdapRevisionsWithTheirOwnEncryptedCredentialAndRetestsRollback() throws Exception {
+        Tenant tenant = tenant();
+        Tenant outsider = tenant();
+        String approved = "ldaps://directory.example.test:636";
+        String startTls = "ldap://directory.example.test:389";
+        var configuration = mapper.createObjectNode().put("authority", "directory-fixture").put("url", approved)
+                .put("directoryType", "OPENLDAP").put("baseDn", "dc=example,dc=test")
+                .put("bindDn", "cn=reader,dc=example,dc=test");
+        var body = mapper.createObjectNode().put("displayName", "Company LDAP");
+        body.set("configuration", configuration);
+        submit(tenant.identity(), tenant.base() + "/ldap", body.toString()).andExpect(status().isNotFound());
+
+        ldapSettings.setEnabled(true);
+        ldapSettings.setAllowedOrganizations(Set.of(organizations.findById(tenant.id()).orElseThrow().getSlug()));
+        ldapSettings.setApprovedEndpoints(Map.of("directory-fixture", Set.of(approved, startTls),
+                "another-realm", Set.of(startTls)));
+        try {
+            submit(outsider.identity(), outsider.base() + "/ldap", body.toString()).andExpect(status().isNotFound());
+            configuration.put("url", "ldaps://unapproved.example.test:636");
+            submit(tenant.identity(), tenant.base() + "/ldap", body.toString()).andExpect(status().isBadRequest());
+            configuration.put("url", approved);
+            var draft = data(submit(tenant.identity(), tenant.base() + "/ldap", body.toString()));
+            String id = draft.path("id").asText();
+            String path = tenant.base() + "/" + id;
+            assertThat(draft.path("protocol").asText()).isEqualTo("LDAP");
+            assertThat(draft.path("latestRevision").path("ldapConfiguration").path("loginAttribute").asText())
+                    .isEqualTo("uid");
+
+            submit(tenant.identity(), revision(path, latestId(draft)) + "/secret", secretBody())
+                    .andExpect(status().isForbidden());
+            var withSecret = data(submit(tenant.secrets(), revision(path, latestId(draft)) + "/secret", secretBody()));
+            String first = latestId(withSecret);
+            assertThat(withSecret.toString()).doesNotContain(FAKE_CREDENTIAL, "ciphertext");
+            assertThat(secretReader.read(tenant.id(), id, 1)).isEmpty();
+            assertThat(secretReader.readLdap(outsider.id(), id, 1)).isEmpty();
+            String confirmed = "{\"confirmed\":true}";
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed).andExpect(status().isConflict());
+            submit(tenant.identity(), revision(path, first) + "/test", null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.success").value(true));
+            verify(ldapClient).probe(any(), eq(FAKE_CREDENTIAL));
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed).andExpect(status().isOk());
+
+            var change = mapper.createObjectNode().put("expectedRevisionId", first);
+            change.set("configuration", configuration.put("url", startTls).put("authority", "another-realm"));
+            submit(tenant.identity(), path + "/ldap-revisions", change.toString()).andExpect(status().isConflict());
+            configuration.put("authority", "directory-fixture");
+            String second = latestId(data(submit(tenant.identity(), path + "/ldap-revisions", change.toString())));
+            submit(tenant.identity(), revision(path, second) + "/test", null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.success").value(true));
+            submit(tenant.identity(), revision(path, second) + "/activate", confirmed)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.activeRevisionId").value(second));
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed).andExpect(status().isConflict());
+            submit(tenant.identity(), revision(path, first) + "/test", null).andExpect(status().isOk());
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.activeRevisionId").value(first))
+                    .andExpect(jsonPath("$.data.latestRevision.id").value(second));
+            mvc.perform(get(path + "/ldap-revisions").with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+
+            String privateSubject = "54da526d-614d-4e94-a496-d0d5e3a43fb2";
+            var binding = ExternalIdentity.bind(new ExternalIdentityCoordinate(Optional.of(tenant.id()), id,
+                    URI.create("urn:skillhub:ldap:directory-fixture"),
+                    new SubjectRef(new SubjectType("ldap_entry_uuid"), privateSubject)), tenant.owner(), Instant.now());
+            transaction.executeWithoutResult(tx -> entities.persist(binding));
+            String bindings = path + "/ldap-bindings";
+            var listed = data(mvc.perform(get(bindings).with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].id").value(binding.getId()))
+                    .andExpect(jsonPath("$.data.items[0].status").value("ACTIVE")));
+            assertThat(listed.toString()).doesNotContain(privateSubject, "directory-fixture");
+            mvc.perform(get(bindings).with(authentication(auth(outsider.identity()))))
+                    .andExpect(status().isForbidden());
+            String revoke = bindings + "/" + binding.getId() + "/revoke";
+            submit(tenant.identity(), revoke, "{\"confirmed\":false}").andExpect(status().isBadRequest());
+            submit(outsider.identity(), revoke, confirmed).andExpect(status().isForbidden());
+            submit(tenant.identity(), revoke, confirmed).andExpect(status().isOk());
+            submit(tenant.identity(), revoke, confirmed).andExpect(status().isOk());
+            mvc.perform(get(bindings).with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].status").value("REVOKED"));
+            verify(audit).recordOrganizationLoginConnection(eq(tenant.identity()), eq("LDAP_BINDING_REVOKED"),
+                    eq(tenant.id()), eq(id), any(), eq(true), anyString());
+        } finally {
+            ldapSettings.setEnabled(false);
+            ldapSettings.setAllowedOrganizations(Set.of());
+            ldapSettings.setApprovedEndpoints(Map.of());
+        }
+    }
 
     @Test
     void listsAuthorizedDirectoryEmployeesWithLiteralSearchAndStablePagination() throws Exception {

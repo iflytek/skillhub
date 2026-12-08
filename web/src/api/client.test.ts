@@ -185,6 +185,24 @@ describe('organization OIDC link API', () => {
   })
 })
 
+describe('organization LDAP sign-in API', () => {
+  it('posts only to the selected same-origin connection with CSRF and the submitted form', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=ldap-test-token' })
+    const response = { returnTo: '/dashboard/organizations' }
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ code: 0, msg: 'ok', data: response }))
+    vi.stubGlobal('fetch', fetchMock)
+    const form = { username: 'employee', password: 'directory-test-password', returnTo: '/dashboard' }
+
+    await expect(authApi.loginEnterpriseLdap('staff', form, new AbortController().signal)).resolves.toEqual(response)
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/skillhub/api/v1/auth/enterprise/ldap/staff/login', expect.objectContaining({
+      method: 'POST', cache: 'no-store', mode: 'same-origin', redirect: 'error', body: JSON.stringify(form),
+    }))
+    expect(fetchMock.mock.calls[0][1].headers.get('X-XSRF-TOKEN')).toBe('ldap-test-token')
+  })
+})
+
 describe('organization OIDC preauthorizations', () => {
   it('keeps IDs in their organization path and the exact subject in the CSRF-protected registration body', async () => {
     window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }

@@ -1,0 +1,122 @@
+package com.iflytek.skillhub.auth.connection.ldap;
+
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.INVALID_CONFIGURATION;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+
+class LdapConnectionConfigurationTest {
+    private static final String BASE_DN = "ou=people,dc=example,dc=org";
+    private static final String BIND_DN = "cn=reader,dc=example,dc=org";
+
+    @Test
+    void normalizesTransportPortsHostCaseAndDirectoryDefaults() {
+        LdapConnectionConfiguration openLdap = configuration("company.global", "LDAPS://OpenLDAP.Example/",
+                LdapDirectoryType.OPENLDAP, null);
+        LdapConnectionConfiguration activeDirectory = configuration("company.global", "ldap://ad.example",
+                LdapDirectoryType.ACTIVE_DIRECTORY, " ");
+
+        assertThat(openLdap.url()).isEqualTo("ldaps://openldap.example:636");
+        assertThat(openLdap.loginAttribute()).isEqualTo("uid");
+        assertThat(activeDirectory.url()).isEqualTo("ldap://ad.example:389");
+        assertThat(activeDirectory.loginAttribute()).isEqualTo("sAMAccountName");
+        assertThat(configuration("company.global", "ldaps://[fd00::1]:1636",
+                LdapDirectoryType.ACTIVE_DIRECTORY, "userPrincipalName").loginAttribute())
+                .isEqualTo("userPrincipalName");
+        assertThat(openLdap.toString()).doesNotContain(openLdap.url(), BIND_DN, BASE_DN);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "https://directory.example", "ldap:directory.example", "ldap:///", "ldap://dir:0", "ldaps://dir:65536",
+        "ldaps://dir:", "ldaps://dir:-1", "ldaps://dir:foo", "ldap://reader:secret@dir.example",
+        "ldap://dir.example/dc=example", "ldap://dir.example/%2f", "ldap://dir.example?bind=secret",
+        "ldap://dir.example#other", "ldap://dir.example.", "ldap://[fe80::1%25eth0]", "ldap://directory%2eexample"
+    })
+    void rejectsUnsupportedOrCredentialBearingEndpoints(String endpoint) {
+        assertThatThrownBy(() -> configuration("company", endpoint, LdapDirectoryType.OPENLDAP, null))
+                .isInstanceOfSatisfying(LdapDirectoryException.class, failure -> {
+                    assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION);
+                    assertThat(failure.getMessage()).isEqualTo("INVALID_CONFIGURATION");
+                    assertThat(failure.getCause()).isNull();
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"uid=*", "uid)(objectClass=*", "1.2.3", "uid;binary", "*", "uid.member"})
+    void rejectsFilterSyntaxInConfiguredAttribute(String attribute) {
+        assertThatThrownBy(() -> configuration("company", "ldaps://directory.example",
+                LdapDirectoryType.OPENLDAP, attribute))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+    }
+
+    @Test
+    void rejectsEmptySearchRootAndNonDnServicePrincipal() {
+        assertThatThrownBy(() -> new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.OPENLDAP, "", null, BIND_DN))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+        assertThatThrownBy(() -> new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.ACTIVE_DIRECTORY, BASE_DN, null, "reader@directory.example"))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+        assertThatThrownBy(() -> configuration("company:other", "ldaps://directory.example",
+                LdapDirectoryType.OPENLDAP, null))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+    }
+
+    @Test
+    void deploymentApprovalBindsExactOrganizationAndAuthorityEndpoint() {
+        LdapConnectionConfiguration approved = configuration("company.global", "LDAPS://Directory.Example/",
+                LdapDirectoryType.OPENLDAP, null);
+        LdapAccessProperties defaults = new LdapAccessProperties();
+        assertThat(defaults.allowsOrganization("example")).isFalse();
+        assertThat(defaults.isSelfLinkEnabled()).isFalse();
+        assertThatThrownBy(() -> defaults.validateApproval(approved))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+
+        Binder binder = new Binder(new MapConfigurationPropertySource(Map.of(
+                "skillhub.auth.enterprise.ldap.enabled", "true",
+                "skillhub.auth.enterprise.ldap.self-link-enabled", "true",
+                "skillhub.auth.enterprise.ldap.allowed-organizations[0]", "example",
+                "skillhub.auth.enterprise.ldap.approved-endpoints[company.global][0]", "ldaps://directory.example")));
+        LdapAccessProperties configured = binder.bind("skillhub.auth.enterprise.ldap",
+                Bindable.of(LdapAccessProperties.class)).get();
+        assertThat(configured.allowsOrganization("example")).isTrue();
+        assertThat(configured.allowsOrganization("Example")).isFalse();
+        assertThat(configured.allowsOrganization("example-other")).isFalse();
+        assertThat(configured.isSelfLinkEnabled()).isTrue();
+        configured.validateApproval(approved);
+
+        assertEndpointRejected(configured, "another", "ldaps://directory.example");
+        assertEndpointRejected(configured, "company.global", "ldap://directory.example:636");
+        assertEndpointRejected(configured, "company.global", "ldaps://directory.example:1636");
+        assertEndpointRejected(configured, "company.global", "ldaps://directory.example.other");
+        configured.setEnabled(false);
+        assertThat(configured.allowsOrganization("example")).isFalse();
+        assertEndpointRejected(configured, "company.global", "ldaps://directory.example");
+    }
+
+    private static void assertEndpointRejected(LdapAccessProperties properties, String authority, String endpoint) {
+        LdapConnectionConfiguration configuration = configuration(authority, endpoint, LdapDirectoryType.OPENLDAP, null);
+        assertThatThrownBy(() -> properties.validateApproval(configuration))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+    }
+
+    private static LdapConnectionConfiguration configuration(
+            String authority, String endpoint, LdapDirectoryType directoryType, String attribute) {
+        return new LdapConnectionConfiguration(authority, endpoint, directoryType, BASE_DN, attribute, BIND_DN);
+    }
+}

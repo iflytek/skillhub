@@ -450,6 +450,16 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void ldapCredentialRoutesCannotUseBearerCsrfExemption() {
+        var link = "/api/v1/organizations/org/login-connections/connection/ldap-link/";
+        for (String path : List.of("/api/v1/auth/enterprise/ldap/handle/login",
+                link + "prepare", link + "confirm", link + "cancel")) {
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, null, false));
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer token", false));
+        }
+    }
+
+    @Test
     void requestPathUsesApplicationRouteBehindForwardedPrefix() {
         MockHttpServletRequest request = new MockHttpServletRequest(
                 "GET",

@@ -83,6 +83,7 @@ public class EnterpriseLoginStartService {
             throw unavailable();
         }
         LoginConnection connection = connections.findByPublicHandle(publicHandle)
+                .filter(item -> LoginConnection.OIDC_ADAPTER_KEY.equals(item.getAdapterKey()))
                 .filter(item -> item.getStatus() == LoginConnectionStatus.ACTIVE)
                 .filter(item -> item.getActiveRevisionId() != null)
                 .orElseThrow(this::unavailable);
@@ -93,8 +94,7 @@ public class EnterpriseLoginStartService {
             throw unavailable();
         }
         if (selfLink != null && (!expectedOrganization.equals(connection.getOrganizationId())
-                || !expectedRevision.equals(connection.getActiveRevisionId())
-                || !LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey()))) {
+                || !expectedRevision.equals(connection.getActiveRevisionId()))) {
             throw OrganizationOidcSelfLinkService.unavailable();
         }
         LoginConnectionRevision revision = revisions.findById(connection.getActiveRevisionId())

@@ -2,7 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
-import { getEnterpriseOidcRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
+import { getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
 import { SessionBootstrapEntry } from '@/features/auth/session-bootstrap-entry'
@@ -27,12 +27,14 @@ export function LoginPage() {
   const loginMutation = usePasswordLogin()
   const bootstrapConfig = getSessionBootstrapRuntimeConfig()
   const enterpriseOidcConfig = getEnterpriseOidcRuntimeConfig()
+  const enterpriseLdapEnabled = getEnterpriseLdapRuntimeConfig().enabled
+  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled
   const enterpriseUnavailable = search.enterpriseError === 'unavailable'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loginMode, setLoginMode] = useState<'personal' | 'organization'>(
-    enterpriseUnavailable && enterpriseOidcConfig.enabled ? 'organization' : 'personal',
+    enterpriseUnavailable && enterpriseEnabled ? 'organization' : 'personal',
   )
   const [fieldErrors, setFieldErrors] = useState<{ username?: string, password?: string }>({})
   const returnTo = resolveAuthReturnTo(search.returnTo)
@@ -49,7 +51,7 @@ export function LoginPage() {
   const effectiveLoginMode = passwordEnabled ? loginMode : 'organization'
   const disabledMessage = search.reason === 'accountDisabled' ? t('error.auth.local.accountDisabled') : null
   const bootstrapMethod = authMethods?.find((method) => method.methodType === 'SESSION_BOOTSTRAP')
-  const hasOrganizationMethod = bootstrapConfig.enabled || enterpriseOidcConfig.enabled
+  const hasOrganizationMethod = bootstrapConfig.enabled || enterpriseEnabled
   const hasExternalMethods = authMethods?.some((method) => method.methodType === 'OAUTH_REDIRECT')
   const noLoginMethod = !passwordEnabled && !hasOrganizationMethod && !hasExternalMethods
   const configUnavailable = noLoginMethod && (localCapabilitiesError || authMethodsError)
@@ -215,9 +217,10 @@ export function LoginPage() {
           </div>
         ) : null}
 
-        {enterpriseOidcConfig.enabled ? (
+        {enterpriseEnabled ? (
           <div hidden={effectiveLoginMode !== 'organization'}>
-            <EnterpriseLoginEntry returnTo={returnTo} />
+            <EnterpriseLoginEntry returnTo={returnTo} oidcEnabled={enterpriseOidcConfig.enabled} ldapEnabled={enterpriseLdapEnabled}
+              active={effectiveLoginMode === 'organization'} />
           </div>
         ) : null}
 

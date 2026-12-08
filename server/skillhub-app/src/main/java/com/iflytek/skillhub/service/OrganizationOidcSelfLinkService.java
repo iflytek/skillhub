@@ -187,7 +187,7 @@ public class OrganizationOidcSelfLinkService {
                 && LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
     }
 
-    private static BrowserActor requireBrowserActor(HttpServletRequest request) {
+    static BrowserActor requireBrowserActor(HttpServletRequest request) {
         if (request.getHeader(HttpHeaders.AUTHORIZATION) != null
                 || !(request.getUserPrincipal() instanceof Authentication auth)
                 || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof PlatformPrincipal principal)) {
@@ -218,7 +218,7 @@ public class OrganizationOidcSelfLinkService {
         return new DomainForbiddenException("error.auth.enterprise.linkUnavailable");
     }
 
-    private record BrowserActor(String userId, String sessionHash) {}
+    record BrowserActor(String userId, String sessionHash) {}
 
     /** Server-side only. The user ID comes from the authenticated session. */
     public record ActorProof(String userId, String membershipId, long membershipAuthorityVersion,

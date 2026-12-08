@@ -767,6 +767,32 @@ V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认
 
 下载链接不受交接影响：移除或交接前签发的预签名 URL 在 `SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY`（默认 `PT10M`）内仍可用，之后的新请求按当前授权判断。
 
+### 8.5 组织 LDAP / Active Directory 登录
+
+组织 LDAP 连接默认关闭。使用本文的企业密钥封装配置，在所有服务端实例完成 V146 和应用升级后，先为指定组织启用。登录流量进入 SkillHub 的入口须使用 HTTPS。连接到目录使用 `ldaps://` 或强制 StartTLS 的 `ldap://`。私有 CA 通过部署方受管 JVM TrustStore 安装，保留主机名验证。批准的域名应由部署方管理，并用出站网络策略限制目录目标。
+
+给服务端设置 `SKILLHUB_IDENTITY_CORE_MODE=ACTIVE`、`SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST`（组织 ID）、`SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED=true` 与 `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS`（组织短名，逗号分隔）。自助绑定另需 `SKILLHUB_AUTH_ENTERPRISE_LDAP_SELF_LINK_ENABLED=true`。部署方通过 Spring 配置提供批准的目录身份域及确切端点，例如：
+
+```yaml
+skillhub:
+  auth:
+    enterprise:
+      ldap:
+        approved-endpoints:
+          company-directory:
+            - ldaps://directory.example.com:636
+            - ldap://directory.example.com:389
+```
+
+将该文件只读挂载到服务端，通过 `SPRING_CONFIG_ADDITIONAL_LOCATION` 加载。Compose 用 override 注入服务端配置和挂载。Helm 可通过 `server.extraEnv`、配置挂载及 `web.extraEnv` 注入。Web 设 `SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED=true` 显示组织目录登录；组织范围仍由服务端核验。
+
+1. 组织身份管理员创建 LDAP 草稿，选择 OpenLDAP 或 Active Directory，配置批准的身份域、端点和搜索根。默认登录属性分别为 `uid` 和 `sAMAccountName`。密钥管理员录入只读服务账号的 bind 密码。探测实际校验 TLS、服务账号和搜索根。探测通过后激活版本。
+2. 在连接的 LDAP 首登登记中精确查询员工，核对唯一结果后确认。无平台账号的员工可通过管理员逐人登记首登。已有账号的成员从「我的组织」重新验证 SkillHub 本地密码和所选 LDAP 身份后绑定，无需共享目录密码给管理员。
+3. 在同一组织核对首登、重复登录、账号冲突及停用。LDAP / AD 禁用阻止下一次认证。需要立即收回已有访问时，停用 SkillHub 成员、暂停连接或撤销绑定。LDAP 登录和绑定不触发组织默认 Namespace 入会。
+4. 切换配置时测试版本后激活。回退同一目录身份域时，从版本历史重新探测已批准版本再激活；原有身份绑定和审计保留。全局止损关闭 LDAP 开关，组织止损暂停对应连接。需要回退到不识别 LDAP 的旧应用时，先隔离流量并核对旧应用能否读取既有连接版本及会话记录。保留迁移备份及登记审计。
+
+详细行为见 [LDAP / AD 登录规范](../openspec/changes/add-enterprise-ldap-login/specs/enterprise-ldap-login/spec.md)。
+
 ## 9 裸金属上线清单
 
 推荐顺序：

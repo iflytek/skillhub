@@ -14,6 +14,9 @@ import org.springframework.stereotype.Service;
 /** Persists the verified organization context behind a browser session without storing the session id. */
 @Service
 public class IdentitySessionOriginService {
+    public static final String LDAP_PROVIDER_PREFIX = "enterprise-ldap:";
+    public static final String LDAP_ASSURANCE = "ldap.user_bind";
+
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
 
@@ -25,10 +28,22 @@ public class IdentitySessionOriginService {
     public void record(String sessionId, String userId, Organization organization,
                        OrganizationMembership membership, String connectionId,
                        EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, association, "oidc.id_token");
+    }
+
+    public void recordLdap(String sessionId, String userId, Organization organization,
+                           OrganizationMembership membership, String connectionId,
+                           EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE);
+    }
+
+    private void record(String sessionId, String userId, Organization organization,
+                        OrganizationMembership membership, String connectionId,
+                        EnterpriseIdentityAssociation association, String assurance) {
         Instant now = clock.instant();
         origins.save(IdentitySessionOrigin.create(
                 UUID.randomUUID().toString(), hash(sessionId), userId, organization.getId(), membership.getId(),
-                connectionId, association.externalIdentityId(), now, "oidc.id_token",
+                connectionId, association.externalIdentityId(), now, assurance,
                 organization.getAuthorityVersion(), membership.getAuthorityVersion()));
     }
 
