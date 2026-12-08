@@ -17,6 +17,7 @@ import org.hibernate.annotations.Immutable;
 public class LoginConnectionSecretVersion {
 
     public static final String PURPOSE = "oidc-client-secret";
+    public static final String LDAP_PURPOSE = "ldap-bind-password";
 
     @EmbeddedId
     private Id id;
@@ -48,11 +49,11 @@ public class LoginConnectionSecretVersion {
     protected LoginConnectionSecretVersion() {
     }
 
-    LoginConnectionSecretVersion(String connectionId, long version, String organizationId, String keyId,
-                                 byte[] nonce, byte[] ciphertext, String createdBy, Instant now) {
+    LoginConnectionSecretVersion(String connectionId, long version, String organizationId, String purpose,
+                                 String keyId, byte[] nonce, byte[] ciphertext, String createdBy, Instant now) {
         this.id = new Id(connectionId, version);
         this.organizationId = organizationId;
-        this.purpose = PURPOSE;
+        this.purpose = purpose;
         this.status = "AVAILABLE";
         this.keyId = keyId;
         this.nonce = nonce.clone();

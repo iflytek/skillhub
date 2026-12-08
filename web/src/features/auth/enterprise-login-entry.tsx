@@ -1,21 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
 import { authApi, ApiError } from '@/api/client'
-import type { EnterpriseLoginDiscovery } from '@/api/types'
+import type { EnterpriseLoginDiscovery, EnterpriseLoginOption } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
+import { Label } from '@/shared/ui/label'
+import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
 import { withBasePath } from '@/shared/lib/base-path'
+
+const LDAP_ACTION = /^\/api\/v1\/auth\/enterprise\/ldap\/([A-Za-z0-9_-]+)\/login$/
 
 interface EnterpriseLoginEntryProps {
   returnTo?: string
+  oidcEnabled?: boolean
+  ldapEnabled?: boolean
+  active?: boolean
 }
 
-/** Organization-first OIDC entry. It only reveals public connection labels and opaque actions. */
-export function EnterpriseLoginEntry({ returnTo }: EnterpriseLoginEntryProps) {
+export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled = true, active = true }: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
   const [identifier, setIdentifier] = useState('')
   const [result, setResult] = useState<EnterpriseLoginDiscovery | null>(null)
+  const [selectedAction, setSelectedAction] = useState<string>()
+  const options = result?.organizations.flatMap((organization) => {
+    const loginOptions = organization.loginOptions.flatMap<EnterpriseLoginOption & { handle?: string }>((option) => {
+      if (option.protocol === 'LDAP') {
+        const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
+        return handle ? [{ ...option, handle }] : []
+      }
+      return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined) ? [option] : []
+    })
+    return loginOptions.length > 0 ? [{ ...organization, loginOptions }] : []
+  })
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -25,6 +42,8 @@ export function EnterpriseLoginEntry({ returnTo }: EnterpriseLoginEntryProps) {
     if (!value) return
     setLoading(true)
     setError(false)
+    setSelectedAction(undefined)
+    setResult(null)
     try {
       setResult(await authApi.discoverEnterprise(value, returnTo))
     } catch (cause) {
@@ -38,7 +57,7 @@ export function EnterpriseLoginEntry({ returnTo }: EnterpriseLoginEntryProps) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">{t('login.enterpriseTitle')}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p>
       </div>
       <form className="space-y-3" onSubmit={discover}>
@@ -58,34 +77,102 @@ export function EnterpriseLoginEntry({ returnTo }: EnterpriseLoginEntryProps) {
         </Button>
       </form>
 
-      {error ? <p role="alert" className="text-sm text-red-600">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
-      {result && result.organizations.length === 0 ? (
+      {error ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
+      {options?.length === 0 ? (
         <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           {t('login.noEnterpriseMethods')}
         </p>
       ) : null}
-      {result?.organizations.map((organization) => (
+      {options?.map((organization) => (
         <section key={organization.slug} className="space-y-2 rounded-xl border border-border bg-muted/20 p-3" aria-label={organization.displayName}>
           <div>
             <p className="text-sm font-medium text-foreground">{organization.displayName}</p>
             <p className="text-xs text-muted-foreground">{organization.slug}</p>
           </div>
           <div className="grid gap-2">
-            {organization.loginOptions.map((option) => (
-              <Button
-                key={option.actionUrl}
-                type="button"
-                variant="outline"
-                className="w-full justify-between"
-                onClick={() => { window.location.href = withBasePath(option.actionUrl) }}
-              >
-                {option.displayName}
-                <span aria-hidden="true">→</span>
-              </Button>
-            ))}
+            {organization.loginOptions.map((option) => {
+              const isLdap = !!option.handle
+              const expanded = active && isLdap && selectedAction === option.actionUrl
+              return (
+                <div className="flex flex-col gap-3" key={option.actionUrl}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between"
+                    aria-expanded={isLdap ? expanded : undefined}
+                    onClick={() => {
+                      if (isLdap) setSelectedAction(expanded ? undefined : option.actionUrl)
+                      else window.location.href = withBasePath(option.actionUrl)
+                    }}
+                  >
+                    <span className="min-w-0 truncate">{option.displayName}</span>
+                    <span className="shrink-0" aria-hidden="true">{isLdap ? t('login.ldapProtocol') : '→'}</span>
+                  </Button>
+                  {expanded && option.handle ? <LdapSignIn publicHandle={option.handle} returnTo={returnTo} /> : null}
+                </div>
+              )
+            })}
           </div>
         </section>
       ))}
     </div>
+  )
+}
+
+function LdapSignIn({ publicHandle, returnTo }: { publicHandle: string; returnTo?: string }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const usernameInput = useRef<HTMLInputElement>(null)
+  const passwordInput = useRef<HTMLInputElement>(null)
+  const inFlight = useRef<AbortController | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    usernameInput.current?.focus()
+    return () => inFlight.current?.abort()
+  }, [])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const username = usernameInput.current?.value.trim()
+    const input = passwordInput.current
+    if (inFlight.current || !input) return
+    if (!username || !input.value) {
+      setError(true)
+      return
+    }
+    const password = input.value
+    input.value = ''
+    const controller = new AbortController()
+    inFlight.current = controller
+    setSubmitting(true)
+    setError(false)
+    try {
+      const response = await authApi.loginEnterpriseLdap(publicHandle, { username, password, returnTo }, controller.signal)
+      if (!controller.signal.aborted) window.location.assign(withBasePath(resolveAuthReturnTo(response.returnTo)))
+    } catch {
+      if (!controller.signal.aborted) {
+        inFlight.current = null
+        setSubmitting(false)
+        setError(true)
+      }
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(event) => void signIn(event)} aria-busy={submitting}>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-username`}>{t('login.ldapUsername')}</Label>
+        <Input ref={usernameInput} id={`${id}-username`} autoComplete="username" maxLength={512} required disabled={submitting} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-password`}>{t('login.ldapPassword')}</Label>
+        <Input ref={passwordInput} id={`${id}-password`} type="password" autoComplete="current-password" maxLength={4096}
+          required disabled={submitting} aria-describedby={error ? `${id}-error` : undefined} />
+      </div>
+      {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{t('login.ldapFailed')}</p> : null}
+      <Button type="submit" disabled={submitting}>{t(submitting ? 'login.ldapSigningIn' : 'login.ldapSignIn')}</Button>
+    </form>
   )
 }

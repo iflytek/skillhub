@@ -8,6 +8,7 @@ import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.AuthMethodResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse.LoginOption;
@@ -27,29 +28,28 @@ public class EnterpriseLoginDiscoveryService {
     private final LoginConnectionRepository connections;
     private final AuthMethodCatalog publicMethods;
     private final EnterpriseIdentityRolloutProperties rollout;
+    private final EnterpriseLdapConnectionService ldapConnections;
 
     public EnterpriseLoginDiscoveryService(
             OrganizationRepository organizations,
             LoginConnectionRepository connections,
             AuthMethodCatalog publicMethods,
-            EnterpriseIdentityRolloutProperties rollout
+            EnterpriseIdentityRolloutProperties rollout,
+            EnterpriseLdapConnectionService ldapConnections
     ) {
         this.organizations = organizations;
         this.connections = connections;
         this.publicMethods = publicMethods;
         this.rollout = rollout;
+        this.ldapConnections = ldapConnections;
     }
 
     public EnterpriseLoginDiscoveryResponse discover(String rawIdentifier, String returnTo) {
         List<AuthMethodResponse> fallback = publicMethods.listMethods(returnTo).stream()
                 .filter(method -> !"ENTERPRISE_REDIRECT".equals(method.methodType()))
                 .toList();
-        if (!rollout.isOidcLoginEnabled()) {
-            return new EnterpriseLoginDiscoveryResponse(fallback, List.of());
-        }
         Optional<Organization> organization = resolve(rawIdentifier)
-                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
-                .filter(item -> rollout.allowsOidcLogin(item.getId()));
+                .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE);
         if (organization.isEmpty()) {
             return new EnterpriseLoginDiscoveryResponse(fallback, List.of());
         }
@@ -57,11 +57,7 @@ public class EnterpriseLoginDiscoveryService {
         List<LoginOption> options = connections
                 .findByOrganizationIdAndStatusOrderByDisplayNameAsc(item.getId(), LoginConnectionStatus.ACTIVE)
                 .stream()
-                .filter(connection -> connection.getActiveRevisionId() != null)
-                .map(connection -> new LoginOption(
-                        connection.getDisplayName(),
-                        startUrl(connection.getPublicHandle(), returnTo)
-                ))
+                .flatMap(connection -> loginOption(item.getId(), connection, returnTo).stream())
                 .toList();
         if (options.isEmpty()) {
             return new EnterpriseLoginDiscoveryResponse(fallback, List.of());
@@ -70,6 +66,26 @@ public class EnterpriseLoginDiscoveryService {
                 fallback,
                 List.of(new OrganizationLoginOptions(item.getSlug(), item.getDisplayName(), options))
         );
+    }
+
+    private Optional<LoginOption> loginOption(String organizationId, LoginConnection connection, String returnTo) {
+        if (connection.getActiveRevisionId() == null) {
+            return Optional.empty();
+        }
+        if (LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey()) && rollout.allowsOidcLogin(organizationId)) {
+            return Optional.of(new LoginOption(connection.getDisplayName(),
+                    startUrl(connection.getPublicHandle(), returnTo), LoginOption.Protocol.OIDC));
+        }
+        if (LoginConnection.LDAP_ADAPTER_KEY.equals(connection.getAdapterKey())) {
+            try {
+                var active = ldapConnections.requireActive(organizationId, connection.getId());
+                return Optional.of(new LoginOption(active.displayName(),
+                        "/api/v1/auth/enterprise/ldap/" + active.publicHandle() + "/login", LoginOption.Protocol.LDAP));
+            } catch (DomainNotFoundException unavailable) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     private Optional<Organization> resolve(String rawIdentifier) {

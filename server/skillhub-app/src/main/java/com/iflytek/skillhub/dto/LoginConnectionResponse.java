@@ -12,7 +12,8 @@ public record LoginConnectionResponse(
         LoginConnectionRevisionResponse latestRevision,
         LoginConnectionHealthResponse health,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String protocol
 ) {
     public record LoginConnectionRevisionResponse(
             String id,
@@ -20,7 +21,8 @@ public record LoginConnectionResponse(
             String issuer,
             String clientId,
             boolean secretConfigured,
-            Instant createdAt
+            Instant createdAt,
+            LdapLoginConnectionRequest.Settings ldapConfiguration
     ) {
     }
 

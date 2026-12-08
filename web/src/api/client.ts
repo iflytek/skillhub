@@ -86,6 +86,7 @@ type RuntimeConfig = {
   authSessionBootstrapProvider?: string
   authSessionBootstrapAuto?: string
   authEnterpriseOidcEnabled?: string
+  authEnterpriseLdapEnabled?: string
   analytics?: unknown
 }
 
@@ -627,6 +628,12 @@ export function getEnterpriseOidcRuntimeConfig(): { enabled: boolean } {
   return { enabled: parseBooleanFlag(getRuntimeConfig().authEnterpriseOidcEnabled) }
 }
 
+export function getEnterpriseLdapRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseLdapEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_LDAP_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
 type ApiEnvelope<T> = {
   code: number
   msg: string
@@ -763,6 +770,12 @@ export async function getCurrentUser(): Promise<User | null> {
 export type EnterpriseLoginConfirmation = components['schemas']['EnterpriseLoginConfirmationResponse']
 export type EnterpriseLoginConfirmationAction = 'continue' | 'switch-account' | 'cancel'
 
+type JsonRequest<Operation extends { requestBody: { content: { 'application/json': unknown } } }> =
+  Operation['requestBody']['content']['application/json']
+type EnvelopeData<Operation extends { responses: { 200: { content: { '*/*': { data?: unknown } } } } }> =
+  NonNullable<Operation['responses'][200]['content']['*/*']['data']>
+type EnterpriseLdapLogin = paths['/api/v1/auth/enterprise/ldap/{publicHandle}/login']['post']
+
 export const authApi = {
   getMe: getCurrentUser,
 
@@ -804,6 +817,12 @@ export const authApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, returnTo }),
     })
+  },
+
+  loginEnterpriseLdap(publicHandle: string, request: JsonRequest<EnterpriseLdapLogin>, signal: AbortSignal) {
+    return postLdapCredentials<EnvelopeData<EnterpriseLdapLogin>>(
+      `/api/v1/auth/enterprise/ldap/${encodeURIComponent(publicHandle)}/login`, request, signal,
+    )
   },
 
   getEnterpriseLoginConfirmation(attempt: string, signal?: AbortSignal): Promise<EnterpriseLoginConfirmation> {
@@ -1373,6 +1392,21 @@ type ConnectionCredential = components['schemas']['LoginConnectionSecretRequest'
 type ConnectionProbe = components['schemas']['LoginConnectionTestResponse']
 type ConnectionConfirmation = components['schemas']['ConfirmedConnectionActionRequest']
 
+type LdapCreate = paths['/api/v1/organizations/{organizationId}/login-connections/ldap']['post']
+type LdapRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-revisions']
+export type LdapConnectionConfiguration = NonNullable<JsonRequest<LdapCreate>['configuration']>
+
+type LdapRegistrationBase = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations']
+type LdapRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/candidates']['get']
+type LdapRegistrationLookup = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/lookup']['post']
+type LdapRegistrationConfirm = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/confirm']['post']
+
+type LdapLinkOptions = paths['/api/v1/organizations/{organizationId}/ldap-link-options']['get']
+type LdapLinkPrepare = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/prepare']['post']
+type LdapBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings']['get']
+type LdapBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings/{bindingId}/revoke']['post']
+type LdapLinkConfirm = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/confirm']['post']
+
 export const organizationOidcLinkApi = {
   options(organizationId: string, signal?: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
@@ -1473,6 +1507,18 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
     method: 'POST',
     headers: await ensureCsrfHeaders(body ? { 'Content-Type': 'application/json' } : undefined),
     body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+async function postLdapCredentials<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
+  return fetchJson<T>(path, {
+    method: 'POST',
+    headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+    cache: 'no-store',
+    mode: 'same-origin',
+    redirect: 'error',
+    signal,
   })
 }
 
@@ -1594,6 +1640,17 @@ export const organizationConnectionApi = {
   revise(organizationId: string, connectionId: string, revision: ConnectionRevision) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId)}/revisions`, revision)
   },
+  createLdap(organizationId: string, body: JsonRequest<LdapCreate>) {
+    return postConnection<EnvelopeData<LdapCreate>>(`${connectionPath(organizationId)}/ldap`, body)
+  },
+  reviseLdap(organizationId: string, connectionId: string, body: JsonRequest<LdapRevisions['post']>) {
+    return postConnection<EnvelopeData<LdapRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/ldap-revisions`, body)
+  },
+  ldapRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/ldap-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
   writeSecret(organizationId: string, connectionId: string, revisionId: string, body: ConnectionCredential) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/secret`, body)
   },
@@ -1614,6 +1671,59 @@ export const organizationConnectionApi = {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId)}/${action}`, {
       confirmed: true,
     } satisfies ConnectionConfirmation)
+  },
+}
+
+function ldapRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/ldap-registrations`
+}
+
+export const organizationLdapRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRegistrationBase['get']>>(
+      `${ldapRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRegistrationCandidates>>(
+      `${ldapRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  lookup(organizationId: string, connectionId: string, body: JsonRequest<LdapRegistrationLookup>) {
+    return postConnection<EnvelopeData<LdapRegistrationLookup>>(`${ldapRegistrationPath(organizationId, connectionId)}/lookup`, body)
+  },
+  confirm(organizationId: string, connectionId: string, body: JsonRequest<LdapRegistrationConfirm>) {
+    return postConnection<EnvelopeData<LdapRegistrationConfirm>>(`${ldapRegistrationPath(organizationId, connectionId)}/confirm`, body)
+  },
+  revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return postConnection<void>(`${ldapRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}/revoke`)
+  },
+}
+
+export const organizationLdapBindingApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapBindings>>(`${connectionPath(organizationId, connectionId)}/ldap-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
+  },
+  revoke(organizationId: string, connectionId: string, bindingId: string) {
+    return postConnection<void>(`${connectionPath(organizationId, connectionId)}/ldap-bindings/${encodeURIComponent(bindingId)}/revoke`, {
+      confirmed: true,
+    } satisfies JsonRequest<LdapBindingRevoke>)
+  },
+}
+
+export const organizationLdapLinkApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapLinkOptions>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/ldap-link-options`, { signal, cache: 'no-store', mode: 'same-origin' },
+    )
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<LdapLinkPrepare>, signal: AbortSignal) {
+    return postLdapCredentials<EnvelopeData<LdapLinkPrepare>>(
+      `${connectionPath(organizationId, connectionId)}/ldap-link/prepare`, body, signal,
+    )
+  },
+  complete(organizationId: string, connectionId: string, action: 'confirm' | 'cancel', body: JsonRequest<LdapLinkConfirm>, signal: AbortSignal) {
+    return postLdapCredentials<void>(`${connectionPath(organizationId, connectionId)}/ldap-link/${action}`, body, signal)
   },
 }
 

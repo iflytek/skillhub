@@ -102,6 +102,7 @@ class EnterpriseLoginCallbackServiceTest {
         when(connection.getPublicHandle()).thenReturn("handle-1");
         when(connection.getId()).thenReturn("connection-1");
         when(connection.getOrganizationId()).thenReturn("org-1");
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
         when(connection.getActiveRevisionId()).thenReturn("revision-1");
         when(revisions.findById("revision-1")).thenReturn(Optional.of(revision));

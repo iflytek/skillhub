@@ -124,6 +124,15 @@ public class ExternalIdentity {
         }
     }
 
+    public boolean revoke(Instant now) {
+        if (status == ExternalIdentityStatus.REVOKED) {
+            return false;
+        }
+        status = ExternalIdentityStatus.REVOKED;
+        updatedAt = Objects.requireNonNull(now);
+        return true;
+    }
+
     public void requireActive() {
         if (status != ExternalIdentityStatus.ACTIVE) {
             throw new EnterpriseIdentityAssociationException(

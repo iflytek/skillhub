@@ -785,6 +785,12 @@
     "enterpriseFind": "조직 로그인 찾기",
     "enterpriseSearching": "검색 중…",
     "enterpriseDiscoveryUnavailable": "조직 로그인을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
+    "ldapProtocol": "LDAP / Active Directory",
+    "ldapUsername": "디렉터리 사용자 이름",
+    "ldapPassword": "디렉터리 비밀번호",
+    "ldapSignIn": "디렉터리 계정으로 로그인",
+    "ldapSigningIn": "로그인 중…",
+    "ldapFailed": "디렉터리 로그인에 실패했습니다. 자격 증명을 확인하고 다시 시도하세요. 기존 SkillHub 계정이 있다면 평소 방식으로 로그인한 뒤 내 조직에서 계정을 연결하세요.",
     "organizationConfirmation": {
       "title": "조직 계정 확인",
       "description": "로그인에 사용할 조직과 계정을 확인하세요.",
@@ -1887,6 +1893,92 @@
       "suspend": "이 연결을 일시 중지하시겠습니까?",
       "resume": "이 연결을 재개하시겠습니까?",
       "disable": "이 연결을 비활성화하시겠습니까?"
+    }
+  },
+  "organizationLdapConnection": {
+    "create": "LDAP / Active Directory 연결 추가",
+    "directoryType": "디렉터리 유형",
+    "types": {
+      "OPENLDAP": "OpenLDAP",
+      "ACTIVE_DIRECTORY": "Active Directory"
+    },
+    "fields": {
+      "authority": "승인된 디렉터리 영역",
+      "url": "디렉터리 URL",
+      "baseDn": "검색 기준 DN",
+      "loginAttribute": "로그인 속성(선택 사항)",
+      "bindDn": "서비스 계정 DN"
+    },
+    "secret": "서비스 계정 비밀번호",
+    "writeSecret": "서비스 계정 비밀번호 입력",
+    "secretHint": "비밀번호를 입력하기 전에 이 버전의 디렉터리와 서비스 계정을 확인하세요.",
+    "history": "버전 기록",
+    "historyVersion": "이전 버전",
+    "chooseVersion": "버전 선택",
+    "historyError": "버전 기록을 불러오지 못했습니다.",
+    "historyEmpty": "이 페이지에 다른 버전이 없습니다.",
+    "version": "버전 {{revision}}",
+    "activateDescription": "{{name}}의 새 로그인에 버전 {{revision}}이 적용됩니다.",
+    "probeError": "승인된 디렉터리 URL, TLS 설정, 검색 기준 및 서비스 계정 자격 증명을 확인하세요."
+  },
+  "organizationLdapRegistration": {
+    "title": "LDAP 첫 로그인 등록",
+    "add": "디렉터리 사용자 등록",
+    "description": "활성화 대기 중인 멤버십을 선택하거나 새로 만든 뒤 정확한 디렉터리 사용자 이름으로 검색하세요.",
+    "member": "조직 멤버십",
+    "newMember": "활성화 대기 멤버십 만들기",
+    "noCandidates": "계정이 없는 활성화 대기 멤버십이 없습니다.",
+    "candidatesError": "활성화 대기 멤버십을 불러오지 못했습니다.",
+    "displayName": "디렉터리 표시 이름",
+    "lookup": "디렉터리 사용자 검색",
+    "review": "디렉터리 사용자 확인",
+    "confirm": "등록 확인",
+    "registered": "디렉터리 사용자의 첫 로그인 등록이 완료되었습니다.",
+    "empty": "이 연결에 등록된 디렉터리 사용자가 없습니다.",
+    "listError": "등록 목록을 불러오지 못했습니다.",
+    "lookupError": "등록할 수 있는 디렉터리 사용자를 찾지 못했습니다. 정확한 사용자 이름을 확인하고 다시 시도하세요.",
+    "confirmError": "디렉터리 사용자를 등록하지 못했습니다. 사용자를 다시 검색하세요.",
+    "revoke": "등록 취소",
+    "revokeTitle": "이 등록을 취소할까요?",
+    "revokeDescription": "{{name}} 님은 이 등록을 통해 멤버십을 활성화할 수 없게 됩니다.",
+    "revoked": "등록이 취소되었습니다.",
+    "revokeError": "등록을 취소하지 못했습니다. 목록을 새로 고침하고 다시 시도하세요.",
+    "status": {
+      "PENDING": "첫 로그인 대기 중",
+      "CONSUMED": "활성화됨",
+      "REVOKED": "취소됨"
+    }
+  },
+  "organizationLdapLink": {
+    "open": "LDAP 계정 연결",
+    "openFor": "{{organizationName}}의 LDAP 계정 연결",
+    "description": "{{organizationName}}의 디렉터리 계정과 현재 SkillHub 계정의 비밀번호를 확인하세요.",
+    "connection": "디렉터리 연결",
+    "selectConnection": "디렉터리 연결 선택",
+    "currentPassword": "현재 SkillHub 비밀번호",
+    "prepare": "계정 확인",
+    "review": "디렉터리 계정 확인",
+    "reviewAccount": "{{connectionName}}의 {{accountName}} 계정을 현재 SkillHub 계정에 연결합니다.",
+    "confirm": "계정 연결 확인",
+    "linked": "LDAP 계정이 연결되었습니다.",
+    "unavailable": "이 조직에서 계정을 연결할 수 없습니다. 액세스가 필요한 경우 조직 관리자에게 문의하세요.",
+    "prepareError": "계정을 확인하지 못했습니다. 두 비밀번호를 확인하고 다시 시도하세요.",
+    "confirmError": "계정 연결을 완료하지 못했습니다. 계정을 다시 확인하세요.",
+    "cancelError": "취소 여부를 확인하지 못했습니다. 계정을 연결하려면 처음부터 다시 시도하세요."
+  },
+  "organizationLdapBinding": {
+    "title": "연결된 LDAP 계정",
+    "empty": "이 연결에 연결된 LDAP 계정이 없습니다.",
+    "listError": "연결된 계정을 불러오지 못했습니다.",
+    "revoke": "계정 연결 해제",
+    "revokeTitle": "이 LDAP 계정 연결을 해제할까요?",
+    "revokeDescription": "{{name}} 님은 이 조직에 LDAP로 로그인하거나 기존 LDAP 세션으로 액세스할 수 없게 됩니다.",
+    "revoked": "LDAP 계정 연결이 해제되었습니다.",
+    "revokeError": "LDAP 계정 연결을 해제하지 못했습니다. 목록을 새로 고침하고 다시 시도하세요.",
+    "status": {
+      "ACTIVE": "활성",
+      "SUSPENDED": "일시 중지",
+      "REVOKED": "해제됨"
     }
   },
   "organizationDirectoryConnections": {

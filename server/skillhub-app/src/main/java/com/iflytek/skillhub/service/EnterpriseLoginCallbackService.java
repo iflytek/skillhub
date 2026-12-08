@@ -288,7 +288,9 @@ public class EnterpriseLoginCallbackService {
     }
 
     private static boolean isActiveRevision(LoginConnection connection, String revisionId) {
-        return connection.getStatus() == LoginConnectionStatus.ACTIVE && revisionId.equals(connection.getActiveRevisionId());
+        return LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+                && connection.getStatus() == LoginConnectionStatus.ACTIVE
+                && revisionId.equals(connection.getActiveRevisionId());
     }
 
     private static IdentityAssertion assertion(

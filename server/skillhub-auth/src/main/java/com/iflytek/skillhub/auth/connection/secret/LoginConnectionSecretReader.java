@@ -24,9 +24,17 @@ public class LoginConnectionSecretReader {
     }
 
     public Optional<String> read(String organizationId, String connectionId, long version) {
+        return read(organizationId, connectionId, version, LoginConnectionSecretVersion.PURPOSE);
+    }
+
+    public Optional<String> readLdap(String organizationId, String connectionId, long version) {
+        return read(organizationId, connectionId, version, LoginConnectionSecretVersion.LDAP_PURPOSE);
+    }
+
+    private Optional<String> read(String organizationId, String connectionId, long version, String purpose) {
         return repository.findById(new LoginConnectionSecretVersion.Id(connectionId, version))
                 .filter(secret -> organizationId.equals(secret.getOrganizationId()))
-                .filter(secret -> LoginConnectionSecretVersion.PURPOSE.equals(secret.getPurpose()))
+                .filter(secret -> purpose.equals(secret.getPurpose()))
                 .filter(secret -> "AVAILABLE".equals(secret.getStatus()))
                 .map(this::decrypt);
     }
@@ -40,10 +48,10 @@ public class LoginConnectionSecretReader {
                     new GCMParameterSpec(AUTHENTICATION_TAG_BITS, secret.getNonce()));
             cipher.updateAAD(LoginConnectionSecretService.bindingContext(
                     secret.getOrganizationId(), secret.getId().getConnectionId(),
-                    secret.getId().getBindingVersion(), secret.getKeyId()));
+                    secret.getId().getBindingVersion(), secret.getKeyId(), secret.getPurpose()));
             return new String(cipher.doFinal(secret.getCiphertext()), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalStateException invalid) {
-            throw new IllegalStateException("OIDC secret unavailable");
+            throw new IllegalStateException("Login connection secret unavailable");
         } finally {
             if (key != null) {
                 Arrays.fill(key, (byte) 0);

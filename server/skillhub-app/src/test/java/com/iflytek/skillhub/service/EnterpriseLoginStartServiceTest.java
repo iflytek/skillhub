@@ -56,6 +56,7 @@ class EnterpriseLoginStartServiceTest {
         revision = mock(LoginConnectionRevision.class);
         configuration = new OidcConnectionConfiguration("https://idp.example.test", "client-1");
         when(connections.findByPublicHandle("conn-public")).thenReturn(Optional.of(connection));
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
         when(connection.getPublicHandle()).thenReturn("conn-public");
         when(connection.getId()).thenReturn("conn-1");
@@ -109,7 +110,6 @@ class EnterpriseLoginStartServiceTest {
 
     @Test
     void selfLinkRetainsTheActorAndRequiresFreshIdentityProviderAuthentication() {
-        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof",
                 Instant.parse("2026-11-30T10:40:00Z"));
 
@@ -151,7 +151,6 @@ class EnterpriseLoginStartServiceTest {
 
     @Test
     void selfLinkRejectsTheConnectionIfItsRevisionOrOrganizationChangedAfterPasswordVerification() {
-        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
 
         assertThatThrownBy(() -> service.startSelfLink("conn-public", "org-1", "previous-revision", proof))
@@ -166,6 +165,15 @@ class EnterpriseLoginStartServiceTest {
         EnterpriseLoginStartService.StartResult result = service.start("conn-public", "https://example.invalid", false);
 
         assertThat(result.transaction().returnTo()).isEqualTo("/");
+    }
+
+    @Test
+    void ldapHandleCannotStartAnOidcRedirect() {
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.LDAP_ADAPTER_KEY);
+
+        assertThatThrownBy(() -> service.start("conn-public", "/dashboard", false))
+                .isInstanceOf(IllegalStateException.class);
+        org.mockito.Mockito.verifyNoInteractions(revisions, oidc);
     }
 
     @Test

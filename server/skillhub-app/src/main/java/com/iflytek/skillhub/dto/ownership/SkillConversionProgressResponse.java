@@ -2,6 +2,7 @@ package com.iflytek.skillhub.dto.ownership;
 
 import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversion;
 import com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionItem;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.List;
@@ -22,6 +23,7 @@ public record SkillConversionProgressResponse(
         long pendingItems,
         List<Item> items) {
 
+    @Schema(name = "SkillConversionProgressItem")
     public record Item(
             Long itemId,
             Long skillId,

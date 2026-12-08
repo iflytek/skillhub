@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
+import { getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
@@ -13,6 +13,7 @@ import { OrganizationDirectoryEmployees } from '@/features/organization/organiza
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
 import { OrganizationNamespaceEntitlements } from '@/features/organization/organization-namespace-entitlements'
 import { OrganizationOnboardingOverview } from '@/features/organization/organization-onboarding-overview'
+import { OrganizationLdapLink } from '@/features/organization/organization-ldap-link'
 import { OrganizationOidcLink } from '@/features/organization/organization-oidc-link'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
@@ -47,6 +48,7 @@ export function OrganizationsPage() {
   const { user } = useRouteContext({ from: '/dashboard/organizations' })
   const { oidcLink } = useSearch({ from: '/dashboard/organizations' })
   const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
+  const ldapEnabled = getEnterpriseLdapRuntimeConfig().enabled
   const viewerId = useOrganizationViewerId(user?.userId)
   const [page, setPage] = useState(0)
   const { data, isPending, error, refetch } = useQuery({
@@ -105,6 +107,14 @@ export function OrganizationsPage() {
                   key={viewerId}
                   viewerId={viewerId}
                   hasLinkedOidc={organization.hasLinkedOidc === true}
+                  organizationId={organization.id}
+                  organizationName={organization.displayName || organization.slug || organization.id}
+                />
+              ) : null}
+              {ldapEnabled && viewerId && organization.id && organization.status === 'ACTIVE' ? (
+                <OrganizationLdapLink
+                  key={viewerId}
+                  viewerId={viewerId}
                   organizationId={organization.id}
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />

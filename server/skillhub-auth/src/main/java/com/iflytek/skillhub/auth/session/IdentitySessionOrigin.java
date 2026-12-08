@@ -78,6 +78,7 @@ public class IdentitySessionOrigin {
     public String getMembershipId() { return membershipId; }
     public String getLoginConnectionId() { return loginConnectionId; }
     public String getExternalIdentityId() { return externalIdentityId; }
+    public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }
     public long getMembershipAuthorityVersion() { return membershipAuthorityVersion; }
 }

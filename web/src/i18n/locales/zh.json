@@ -795,6 +795,12 @@
     "enterpriseFind": "查找组织登录",
     "enterpriseSearching": "正在查找…",
     "enterpriseDiscoveryUnavailable": "暂时无法获取组织登录入口，请稍后重试。",
+    "ldapProtocol": "LDAP / Active Directory",
+    "ldapUsername": "目录用户名",
+    "ldapPassword": "目录密码",
+    "ldapSignIn": "使用目录账号登录",
+    "ldapSigningIn": "正在登录…",
+    "ldapFailed": "目录登录失败。请核对凭证后重试。如果已有 SkillHub 账号，请用原有方式登录，然后在「我的组织」中绑定。",
     "organizationConfirmation": {
       "title": "确认组织账号",
       "description": "请核对本次登录使用的组织和账号。",
@@ -1897,6 +1903,92 @@
       "suspend": "暂停这个连接？",
       "resume": "恢复这个连接？",
       "disable": "禁用这个连接？"
+    }
+  },
+  "organizationLdapConnection": {
+    "create": "新增 LDAP / Active Directory 连接",
+    "directoryType": "目录类型",
+    "types": {
+      "OPENLDAP": "OpenLDAP",
+      "ACTIVE_DIRECTORY": "Active Directory"
+    },
+    "fields": {
+      "authority": "已核准的目录身份域",
+      "url": "目录地址",
+      "baseDn": "搜索基准 DN",
+      "loginAttribute": "登录属性（可选）",
+      "bindDn": "服务账号 DN"
+    },
+    "secret": "服务账号密码",
+    "writeSecret": "录入服务账号密码",
+    "secretHint": "请先核对这个版本的目录和服务账号，再录入密码。",
+    "history": "版本历史",
+    "historyVersion": "历史版本",
+    "chooseVersion": "选择一个版本",
+    "historyError": "无法加载版本历史。",
+    "historyEmpty": "本页没有其他版本。",
+    "version": "版本 {{revision}}",
+    "activateDescription": "「{{name}}」之后将使用版本 {{revision}} 处理新的登录请求。",
+    "probeError": "请核对已核准的目录地址、TLS 设置、搜索基准和服务账号凭证。"
+  },
+  "organizationLdapRegistration": {
+    "title": "LDAP 首次登录登记",
+    "add": "登记目录用户",
+    "description": "选择现有待激活成员，或为员工创建待激活成员，然后使用完整的目录用户名进行查找。",
+    "member": "组织成员资格",
+    "newMember": "创建待激活成员",
+    "noCandidates": "暂无可使用的无账号待激活成员。",
+    "candidatesError": "无法加载待激活成员。",
+    "displayName": "目录显示名称",
+    "lookup": "查找目录用户",
+    "review": "核对目录用户",
+    "confirm": "确认登记",
+    "registered": "已完成目录用户首次登录登记。",
+    "empty": "此连接暂无目录用户登记。",
+    "listError": "无法加载登记记录。",
+    "lookupError": "未找到符合条件的目录用户。请核对完整用户名后重试。",
+    "confirmError": "无法登记该目录用户，请重新查找。",
+    "revoke": "撤销登记",
+    "revokeTitle": "撤销这项登记？",
+    "revokeDescription": "「{{name}}」将无法通过这项登记认领该成员资格。",
+    "revoked": "登记已撤销。",
+    "revokeError": "无法撤销登记，请刷新列表后重试。",
+    "status": {
+      "PENDING": "等待首次登录",
+      "CONSUMED": "已认领",
+      "REVOKED": "已撤销"
+    }
+  },
+  "organizationLdapLink": {
+    "open": "绑定 LDAP 账号",
+    "openFor": "为「{{organizationName}}」绑定 LDAP 账号",
+    "description": "验证「{{organizationName}}」的目录账号和当前 SkillHub 账号的密码。",
+    "connection": "目录连接",
+    "selectConnection": "选择目录连接",
+    "currentPassword": "当前 SkillHub 密码",
+    "prepare": "验证账号",
+    "review": "确认要绑定的目录账号",
+    "reviewAccount": "将「{{connectionName}}」的账号「{{accountName}}」绑定到当前 SkillHub 账号。",
+    "confirm": "确认绑定",
+    "linked": "LDAP 账号已绑定。",
+    "unavailable": "此组织暂不可绑定。如需访问，请联系组织管理员。",
+    "prepareError": "账号验证失败，请核对两个密码后重试。",
+    "confirmError": "无法确认绑定，请重新验证账号。",
+    "cancelError": "无法确认取消。如果仍需绑定，请重新开始。"
+  },
+  "organizationLdapBinding": {
+    "title": "已绑定的 LDAP 账号",
+    "empty": "此连接暂无已绑定的 LDAP 账号。",
+    "listError": "无法加载已绑定的账号。",
+    "revoke": "撤销绑定",
+    "revokeTitle": "撤销此 LDAP 绑定？",
+    "revokeDescription": "「{{name}}」将无法通过此 LDAP 连接登录，现有 LDAP 会话也将失去对此组织的访问权限。",
+    "revoked": "LDAP 绑定已撤销。",
+    "revokeError": "无法撤销 LDAP 绑定，请刷新列表后重试。",
+    "status": {
+      "ACTIVE": "已生效",
+      "SUSPENDED": "已暂停",
+      "REVOKED": "已撤销"
     }
   },
   "organizationDirectoryConnections": {

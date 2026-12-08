@@ -20,6 +20,7 @@ import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
+import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.OrganizationDomainRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
@@ -229,6 +230,57 @@ class EnterpriseOidcSelfLinkTest {
         verify(authority, times(2)).run();
         verify(transactions, times(2)).rollback(any());
         verifyNoInteractions(events);
+    }
+
+    @Test
+    void releasedLdapReservationCannotLogInAndAllowsExplicitLinkWithoutEnrollment() {
+        var ldap = assertion(new SubjectType("ldap_entry_uuid"));
+        var ldapCoordinate = ExternalIdentityCoordinate.from(ldap);
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                "pending", "Employee", null, NOW);
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), ldapCoordinate, NOW);
+        when(claims.findByCoordinate(ldapCoordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        assertRejected(() -> service.linkVerifiedActor(ldap, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority), EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
+
+        claim.revoke(NOW);
+        assertRejected(() -> service.associateLdapWithAuthorityCheck(ldap, null, authority),
+                EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        service.linkVerifiedActor(ldap, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority);
+        var saved = ArgumentCaptor.forClass(ExternalIdentity.class);
+        verify(bindings).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getUserId()).isEqualTo(ACTOR);
+        assertThat(saved.getValue().coordinate()).isEqualTo(ldapCoordinate);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void ldapEmailCollisionBlocksAnExactFirstLoginClaimButAllowsAnExistingBinding() {
+        var ldap = assertion(new SubjectType("ad_object_guid"));
+        var ldapCoordinate = ExternalIdentityCoordinate.from(ldap);
+        String email = "employee@example.com";
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                "pending", "Employee", null, NOW);
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), ldapCoordinate, NOW);
+        when(claims.findByCoordinate(ldapCoordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        when(accounts.findByEmailIgnoreCase(email)).thenReturn(Optional.of(account));
+        assertRejected(() -> service.associateLdapWithAuthorityCheck(ldap, email, authority),
+                EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
+        assertThat(claim.isActive()).isTrue();
+        verify(accounts, never()).save(any());
+
+        claim.revoke(NOW);
+        when(bindings.findByCoordinate(ldapCoordinate)).thenReturn(Optional.of(ExternalIdentity.bind(ldapCoordinate, ACTOR, NOW)));
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        when(accounts.findById(ACTOR)).thenReturn(Optional.of(account));
+        when(memberships.findCurrentByOrganizationIdAndUserId(ORGANIZATION, ACTOR)).thenReturn(Optional.of(membership));
+        assertThat(service.associateLdapWithAuthorityCheck(ldap, email, authority).userId()).isEqualTo(ACTOR);
+        verify(accounts, times(1)).findByEmailIgnoreCase(email);
     }
 
     private void link() {

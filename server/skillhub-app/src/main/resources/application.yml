@@ -249,6 +249,11 @@ skillhub:
       active-key-id: ${SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID:}
       keys: ${SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS:}
   auth:
+    enterprise:
+      ldap:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED:false}
+        self-link-enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_SELF_LINK_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS:}
     initial-settings:
       password-login-enabled: ${SKILLHUB_AUTH_INITIAL_PASSWORD_LOGIN_ENABLED:true}
       self-registration-enabled: ${SKILLHUB_AUTH_INITIAL_SELF_REGISTRATION_ENABLED:true}

@@ -39,6 +39,16 @@ public class LoginConnectionSecretService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public long write(String organizationId, String connectionId, String actorId, byte[] secret, Instant now) {
+        return write(organizationId, connectionId, actorId, secret, now, LoginConnectionSecretVersion.PURPOSE);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long writeLdap(String organizationId, String connectionId, String actorId, byte[] secret, Instant now) {
+        return write(organizationId, connectionId, actorId, secret, now, LoginConnectionSecretVersion.LDAP_PURPOSE);
+    }
+
+    private long write(String organizationId, String connectionId, String actorId, byte[] secret,
+                       Instant now, String purpose) {
         if (secret == null || secret.length == 0 || secret.length > MAX_SECRET_BYTES) {
             throw new DomainBadRequestException("error.loginConnection.secret.invalid");
         }
@@ -53,10 +63,10 @@ public class LoginConnectionSecretService {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey, "AES"),
                     new GCMParameterSpec(AUTHENTICATION_TAG_BITS, nonce));
-            cipher.updateAAD(bindingContext(organizationId, connectionId, version, keyId));
+            cipher.updateAAD(bindingContext(organizationId, connectionId, version, keyId, purpose));
             byte[] ciphertext = cipher.doFinal(secret);
             repository.saveAndFlush(new LoginConnectionSecretVersion(connectionId, version,
-                    organizationId, keyId, nonce, ciphertext, actorId, now));
+                    organizationId, purpose, keyId, nonce, ciphertext, actorId, now));
             return version;
         } catch (GeneralSecurityException | IllegalStateException unavailable) {
             throw new DomainConflictException("error.loginConnection.secret.unavailable");
@@ -68,8 +78,12 @@ public class LoginConnectionSecretService {
     }
 
     static byte[] bindingContext(String organizationId, String connectionId, long version, String keyId) {
+        return bindingContext(organizationId, connectionId, version, keyId, LoginConnectionSecretVersion.PURPOSE);
+    }
+
+    static byte[] bindingContext(String organizationId, String connectionId, long version, String keyId, String purpose) {
         return String.join("\u0000", "login-connection-secret-v1", organizationId, connectionId,
-                LoginConnectionSecretVersion.PURPOSE, Long.toString(version), keyId)
+                purpose, Long.toString(version), keyId)
                 .getBytes(StandardCharsets.UTF_8);
     }
 }

@@ -132,10 +132,21 @@ public class EnterpriseIdentityAssociationService {
     ) {
         Objects.requireNonNull(policySettings, "policySettings must not be null");
         return Objects.requireNonNull(withAssociationRetry(assertion, checkAuthority,
-                () -> associateInTransaction(assertion, policySettings)), "association result must not be null");
+                () -> associateInTransaction(assertion, policySettings, null)), "association result must not be null");
     }
 
-    /** Binds a verified OIDC subject to the employee who already proved ownership of their account. */
+    /** The unverified directory email can block duplicate account creation only. */
+    public EnterpriseIdentityAssociation associateLdapWithAuthorityCheck(
+            IdentityAssertion assertion, String directoryEmail, Runnable checkAuthority
+    ) {
+        if (!isLdapSubject(assertion.subject().type().value())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
+                assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail));
+    }
+
+    /** Binds a verified external subject to the employee who already proved ownership of their account. */
     public void linkVerifiedActor(
             IdentityAssertion assertion, String actorUserId, String membershipId,
             long expectedMembershipAuthorityVersion, Instant proofExpiresAt, Runnable checkAuthority
@@ -192,8 +203,9 @@ public class EnterpriseIdentityAssociationService {
             IdentityAssertion assertion, String actorUserId, String membershipId,
             long expectedMembershipAuthorityVersion, Instant proofExpiresAt
     ) {
+        boolean ldap = isLdapSubject(assertion.subject().type().value());
         if (activation.modeFor(assertion.organizationId()) != IdentityCoreMode.ACTIVE
-                || !SubjectType.OIDC.equals(assertion.subject().type())) {
+                || !(ldap || SubjectType.OIDC.equals(assertion.subject().type()))) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         String organizationId = assertion.organizationId().orElseThrow();
@@ -213,6 +225,9 @@ public class EnterpriseIdentityAssociationService {
 
         Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
         preProvisionedSubjects.findByCoordinate(coordinate).ifPresent(claim -> {
+            if (ldap && claim.isFirstLoginOnly() && !claim.isActive() && !claim.isConsumed()) {
+                return; // An administrator withdrew the unused LDAP reservation.
+            }
             boolean alreadyLinked = claim.isConsumed() && existing.isPresent();
             if ((!claim.isActive() && !alreadyLinked) || !membershipId.equals(claim.getMembershipId())
                     || (claim.isFirstLoginOnly() && !alreadyLinked)) {
@@ -235,14 +250,17 @@ public class EnterpriseIdentityAssociationService {
         }
         ExternalIdentity linked = externalIdentities.saveAndFlush(
                 ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
-        publishEnrollmentIdentity(linked, membershipId, false);
-        events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
-                actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
+        if (!ldap) {
+            publishEnrollmentIdentity(linked, membershipId, false);
+            events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
+                    actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
+        }
     }
 
     private EnterpriseIdentityAssociation associateInTransaction(
             IdentityAssertion assertion,
-            IdentityCorrelationPolicySettings policySettings
+            IdentityCorrelationPolicySettings policySettings,
+            String directoryEmail
     ) {
         ExternalIdentityCoordinate coordinate = ExternalIdentityCoordinate.from(assertion);
         ExternalIdentityLoginModule loginModule = new ExternalIdentityLoginModule(
@@ -257,7 +275,7 @@ public class EnterpriseIdentityAssociationService {
                 case PRE_PROVISIONED_SUBJECT -> claimPreProvisionedMembership(
                         assertion,
                         coordinate,
-                        matched.target()
+                        matched.target(), directoryEmail
                 );
                 case VERIFIED_EMAIL -> claimVerifiedEmailMembership(
                         assertion,
@@ -358,7 +376,8 @@ public class EnterpriseIdentityAssociationService {
     private EnterpriseIdentityAssociation claimPreProvisionedMembership(
             IdentityAssertion assertion,
             ExternalIdentityCoordinate coordinate,
-            IdentityCorrelationTarget target
+            IdentityCorrelationTarget target,
+            String directoryEmail
     ) {
         String organizationId = coordinate.organizationId().orElseThrow();
         PreProvisionedLoginSubject claim = preProvisionedSubjects.findByCoordinate(coordinate)
@@ -382,7 +401,8 @@ public class EnterpriseIdentityAssociationService {
                         .filter(identity -> membership.getUserId().equals(identity.getUserId())).isPresent()) {
             return useExactBinding(coordinate);
         }
-        if (!claim.isActive()) {
+        boolean ldap = isLdapSubject(coordinate.subject().type().value());
+        if (!claim.isActive() || (ldap && !claim.isFirstLoginOnly())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
         }
 
@@ -390,6 +410,10 @@ public class EnterpriseIdentityAssociationService {
         boolean accountCreated;
         UserAccount account;
         if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null) {
+            if (ldap && directoryEmail != null && !directoryEmail.isBlank()
+                    && accounts.findByEmailIgnoreCase(directoryEmail.strip()).isPresent()) {
+                throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
+            }
             account = createAccount(assertion, membership);
             if (membership.getSourceType() == MembershipSourceType.DIRECTORY
                     && SubjectType.OIDC.equals(coordinate.subject().type())) {
@@ -537,8 +561,15 @@ public class EnterpriseIdentityAssociationService {
     }
 
     private void publishEnrollmentIdentity(ExternalIdentity identity, String membershipId, boolean accountCreated) {
+        if (isLdapSubject(identity.getSubjectType())) {
+            return;
+        }
         events.publishEvent(new NamespaceEnrollmentIdentityEvent.EnterpriseBinding(identity.getUserId(),
                 identity.getOrganizationId(), membershipId, identity.getId(), accountCreated));
+    }
+
+    private static boolean isLdapSubject(String type) {
+        return "ldap_entry_uuid".equals(type) || "ad_object_guid".equals(type);
     }
 
     private UserAccount createAccount(

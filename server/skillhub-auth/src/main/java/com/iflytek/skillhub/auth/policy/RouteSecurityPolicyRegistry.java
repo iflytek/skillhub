@@ -455,8 +455,10 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public boolean shouldIgnoreCsrf(String method, String path, String authorizationHeader, boolean hasSessionCookie) {
-        // A pending account confirmation uses a browser cookie even before a session exists.
-        if (path != null && path.startsWith("/api/v1/auth/enterprise/confirmation/")) {
+        // Enterprise credential and confirmation actions use browser CSRF protection.
+        if (path != null && (path.startsWith("/api/v1/auth/enterprise/confirmation/")
+                || path.startsWith("/api/v1/auth/enterprise/ldap/")
+                || (path.startsWith("/api/v1/organizations/") && path.contains("/ldap-link/")))) {
             return false;
         }
         if (!hasSessionCookie && authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
