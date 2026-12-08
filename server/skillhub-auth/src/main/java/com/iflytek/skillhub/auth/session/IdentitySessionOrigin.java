@@ -37,6 +37,8 @@ public class IdentitySessionOrigin {
     private long organizationAuthorityVersion;
     @Column(name = "membership_authority_version", nullable = false)
     private long membershipAuthorityVersion;
+    @Column(name = "cas_connection_revoked_at")
+    private Instant casConnectionRevokedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
     @Column(name = "created_at", nullable = false)
@@ -55,7 +57,7 @@ public class IdentitySessionOrigin {
                                                String loginConnectionId, String externalIdentityId,
                                                Instant authenticatedAt, String assurance,
                                                long organizationAuthorityVersion,
-                                               long membershipAuthorityVersion) {
+                                               long membershipAuthorityVersion, Instant casConnectionRevokedAt) {
         IdentitySessionOrigin origin = new IdentitySessionOrigin();
         origin.id = id;
         origin.sessionKeyHash = sessionKeyHash;
@@ -68,6 +70,7 @@ public class IdentitySessionOrigin {
         origin.assurance = assurance;
         origin.organizationAuthorityVersion = organizationAuthorityVersion;
         origin.membershipAuthorityVersion = membershipAuthorityVersion;
+        origin.casConnectionRevokedAt = casConnectionRevokedAt;
         origin.createdAt = authenticatedAt;
         origin.updatedAt = authenticatedAt;
         return origin;
@@ -78,7 +81,7 @@ public class IdentitySessionOrigin {
     public String getMembershipId() { return membershipId; }
     public String getLoginConnectionId() { return loginConnectionId; }
     public String getExternalIdentityId() { return externalIdentityId; }
-    public Instant getAuthenticatedAt() { return authenticatedAt; }
+    public Instant getCasConnectionRevokedAt() { return casConnectionRevokedAt; }
     public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }
     public long getMembershipAuthorityVersion() { return membershipAuthorityVersion; }

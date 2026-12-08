@@ -30,29 +30,29 @@ public class IdentitySessionOriginService {
     public void record(String sessionId, String userId, Organization organization,
                        OrganizationMembership membership, String connectionId,
                        EnterpriseIdentityAssociation association) {
-        record(sessionId, userId, organization, membership, connectionId, association, "oidc.id_token");
+        record(sessionId, userId, organization, membership, connectionId, association, "oidc.id_token", null);
     }
 
     public void recordLdap(String sessionId, String userId, Organization organization,
                            OrganizationMembership membership, String connectionId,
                            EnterpriseIdentityAssociation association) {
-        record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE);
+        record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE, null);
     }
 
     public void recordCas(String sessionId, String userId, Organization organization,
                           OrganizationMembership membership, String connectionId,
-                          EnterpriseIdentityAssociation association) {
-        record(sessionId, userId, organization, membership, connectionId, association, CAS_ASSURANCE);
+                          EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, association, CAS_ASSURANCE, connectionRevokedAt);
     }
 
     private void record(String sessionId, String userId, Organization organization,
                         OrganizationMembership membership, String connectionId,
-                        EnterpriseIdentityAssociation association, String assurance) {
+                        EnterpriseIdentityAssociation association, String assurance, Instant casConnectionRevokedAt) {
         Instant now = clock.instant();
         origins.save(IdentitySessionOrigin.create(
                 UUID.randomUUID().toString(), hash(sessionId), userId, organization.getId(), membership.getId(),
                 connectionId, association.externalIdentityId(), now, assurance,
-                organization.getAuthorityVersion(), membership.getAuthorityVersion()));
+                organization.getAuthorityVersion(), membership.getAuthorityVersion(), casConnectionRevokedAt));
     }
 
     static String hash(String sessionId) {

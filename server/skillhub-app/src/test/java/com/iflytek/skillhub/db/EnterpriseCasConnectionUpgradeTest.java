@@ -90,6 +90,14 @@ class EnterpriseCasConnectionUpgradeTest {
                 """);
         assertThat(newConnection).containsEntry("status", "DRAFT").containsEntry("active_revision_id", null)
                 .containsEntry("cas_revoked_at", null).containsEntry("subject_attribute", "employeeId");
+
+        flyway.target("148").load().migrate();
+
+        assertExistingLogin(jdbc, "oidc", "https://idp.example.test");
+        assertExistingLogin(jdbc, "ldap", "urn:skillhub:ldap:directory");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM identity_session_origin WHERE cas_connection_revoked_at IS NULL
+                """, Integer.class)).isEqualTo(2);
     }
 
     private static void insertConnection(JdbcTemplate jdbc, String protocol, String adapter) {

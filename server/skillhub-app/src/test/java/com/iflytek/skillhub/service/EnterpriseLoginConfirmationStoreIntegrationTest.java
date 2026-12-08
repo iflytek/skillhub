@@ -260,7 +260,8 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
 
     @Test
     void casConfirmedLoginCreatesAnOriginOnlyAfterExplicitDecisionAndForTheAssociatedAccount() {
-        var fixture = new CasFlowFixture();
+        Instant connectionRevokedAt = CasFlowFixture.NOW.minusSeconds(60);
+        var fixture = new CasFlowFixture(connectionRevokedAt);
         var cas = fixture.service(store);
         var browser = browser("prior-user");
         String oldSession = browser.getSession().getId();
@@ -301,7 +302,7 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
                     assertThat(user.oauthProvider()).isEqualTo("enterprise-cas:connection");
                 });
         verify(fixture.sessionOrigins).recordCas(browser.getSession().getId(), "employee", fixture.organization,
-                fixture.member, "connection", result);
+                fixture.member, "connection", result, connectionRevokedAt);
         assertThatThrownBy(() -> cas.confirm(ticket.attempt(), ticket.binding(), browser))
                 .isInstanceOf(DomainBadRequestException.class);
     }
@@ -398,11 +399,16 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
         private final ExternalIdentityRepository identities = mock(ExternalIdentityRepository.class);
 
         private CasFlowFixture() {
+            this(null);
+        }
+
+        private CasFlowFixture(Instant connectionRevokedAt) {
             access.setEnabled(true);
             access.setSelfLinkEnabled(true);
             access.setAllowedOrganizations(Set.of("acme"));
             access.setPublicBaseUrl("https://skillhub.example.test/portal/");
-            var snapshot = new ActiveConnection("org", "connection", "revision", "cas-handle", "Company CAS", CONFIG, null);
+            var snapshot = new ActiveConnection("org", "connection", "revision", "cas-handle", "Company CAS", CONFIG,
+                    connectionRevokedAt);
             when(connections.requireActive("cas-handle")).thenReturn(snapshot);
             when(connections.requireActive("org", "connection")).thenReturn(snapshot);
             when(connections.coordinate(eq(snapshot), eq("exact-subject"))).thenReturn(new ExternalIdentityCoordinate(

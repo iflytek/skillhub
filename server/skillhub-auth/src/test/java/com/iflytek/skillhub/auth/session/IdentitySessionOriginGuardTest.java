@@ -44,7 +44,7 @@ class IdentitySessionOriginGuardTest {
         IdentitySessionOrigin origin = IdentitySessionOrigin.create("origin-1",
                 IdentitySessionOriginService.hash("session-1"), "user-1", "org-1", "membership-1",
                 "connection-1", "external-1", Instant.parse("2026-11-26T00:00:00Z"),
-                "oidc.id_token", 1, 1);
+                "oidc.id_token", 1, 1, null);
         when(origins.findBySessionKeyHash(IdentitySessionOriginService.hash("session-1")))
                 .thenReturn(Optional.of(origin));
         Organization organization = mock(Organization.class);
@@ -115,9 +115,14 @@ class IdentitySessionOriginGuardTest {
         var fixture = fixture("cas");
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
 
-        when(fixture.connection().getCasRevokedAt()).thenReturn(Instant.parse("2026-11-26T00:01:00Z"));
+        Instant revokedAt = Instant.parse("2026-11-25T23:59:00Z");
+        when(fixture.connection().getCasRevokedAt()).thenReturn(revokedAt);
 
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+
+        var renewed = fixture("cas", revokedAt);
+        when(renewed.connection().getCasRevokedAt()).thenReturn(revokedAt);
+        assertThat(renewed.guard().isAllowed(renewed.session(), renewed.principal())).isTrue();
     }
 
     @Test
@@ -139,6 +144,10 @@ class IdentitySessionOriginGuardTest {
     }
 
     private static Fixture fixture(String protocol) {
+        return fixture(protocol, null);
+    }
+
+    private static Fixture fixture(String protocol, Instant connectionRevokedAt) {
         HttpSession session = mock(HttpSession.class);
         when(session.getId()).thenReturn("session-1");
         when(session.getAttribute("enterprise.organizationId")).thenReturn("org-1");
@@ -159,7 +168,7 @@ class IdentitySessionOriginGuardTest {
                     case "ldap" -> IdentitySessionOriginService.LDAP_ASSURANCE;
                     case "cas" -> IdentitySessionOriginService.CAS_ASSURANCE;
                     default -> "oidc.id_token";
-                }, 1, 1);
+                }, 1, 1, connectionRevokedAt);
         when(origins.findBySessionKeyHash(IdentitySessionOriginService.hash("session-1")))
                 .thenReturn(Optional.of(origin));
 

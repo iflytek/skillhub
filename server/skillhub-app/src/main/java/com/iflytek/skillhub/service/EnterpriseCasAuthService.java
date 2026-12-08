@@ -284,7 +284,8 @@ public class EnterpriseCasAuthService {
                 sessionStarted[0] = true;
                 sessions.establishSession(principal, request);
                 var session = request.getSession();
-                sessionOrigins.recordCas(session.getId(), account.getId(), organization, member, active.connectionId(), association);
+                sessionOrigins.recordCas(session.getId(), account.getId(), organization, member, active.connectionId(),
+                        association, active.revokedAt());
                 session.setAttribute("enterprise.organizationId", active.organizationId());
                 session.setAttribute("enterprise.membershipId", member.getId());
                 session.setAttribute("enterprise.connectionId", active.connectionId());

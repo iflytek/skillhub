@@ -95,8 +95,7 @@ public class IdentitySessionOriginGuard {
         }
         if (cas && (!LoginConnection.CAS_ADAPTER_KEY.equals(connection.getAdapterKey())
                     || connection.getActiveRevisionId() == null
-                    || (connection.getCasRevokedAt() != null
-                        && !origin.getAuthenticatedAt().isAfter(connection.getCasRevokedAt())))) {
+                    || !Objects.equals(origin.getCasConnectionRevokedAt(), connection.getCasRevokedAt()))) {
             return false;
         }
         return externalIdentities.findByOrganizationIdAndId(organizationId, origin.getExternalIdentityId())
