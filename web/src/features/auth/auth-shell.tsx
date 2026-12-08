@@ -54,7 +54,7 @@ export function AuthShell({ children, className }: AuthShellProps) {
           <p className="absolute bottom-9 left-12 z-10 whitespace-pre-line text-[10px] font-medium uppercase leading-4 tracking-[0.28em] text-slate-500 dark:text-slate-400 2xl:left-16">{t('authShell.shortTagline')}</p>
         </aside>
 
-        <div className="flex min-h-svh items-start justify-center px-5 pb-8 pt-20 sm:px-10 xl:px-12 xl:py-24">
+        <div className="flex min-h-svh min-w-0 items-start justify-center px-5 pb-8 pt-20 sm:px-10 xl:px-12 xl:py-24">
           <div className="w-full max-w-[500px]">
             {children}
           </div>

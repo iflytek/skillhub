@@ -46,7 +46,10 @@ export function OrganizationLdapRegistrations({ organizationId, connectionId, vi
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id={headingId} ref={heading} tabIndex={-1} className="text-sm font-semibold">{t('organizationLdapRegistration.title')}</h4>
+        <h4 id={headingId} ref={heading} tabIndex={-1}
+          className="w-fit max-w-full break-words rounded-sm text-sm font-semibold focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-ring">
+          {t('organizationLdapRegistration.title')}
+        </h4>
         {activeRevisionId ? (
           <RegistrationDialog key={activeRevisionId} organizationId={organizationId} connectionId={connectionId} queryKey={queryKey} onRegistered={() => {
             setPage(0)
@@ -121,11 +124,15 @@ function RegistrationDialog({ organizationId, connectionId, queryKey, onRegister
   const pending = useRef(false)
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending.current) onOpenChange(next) }}>
-      <DialogTrigger asChild><Button size="sm" variant="outline">{t('organizationLdapRegistration.add')}</Button></DialogTrigger>
-      <DialogContent hideClose>
-        <DialogHeader>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal py-2 sm:min-h-7">
+          {t('organizationLdapRegistration.add')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent hideClose className="max-h-[calc(100dvh-2rem)] grid-cols-1 p-4 sm:p-6">
+        <DialogHeader className="text-left">
           <DialogTitle>{t('organizationLdapRegistration.add')}</DialogTitle>
-          <DialogDescription>{t('organizationLdapRegistration.description')}</DialogDescription>
+          <DialogDescription className="text-muted-foreground">{t('organizationLdapRegistration.description')}</DialogDescription>
         </DialogHeader>
         {open ? <RegistrationForm organizationId={organizationId} connectionId={connectionId} queryKey={queryKey} pending={pending}
           onClose={() => onOpenChange(false)} onRegistered={onRegistered} /> : null}
@@ -145,6 +152,8 @@ function RegistrationForm({ organizationId, connectionId, queryKey, pending, onC
   const { t } = useTranslation()
   const id = useId()
   const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const usernameInput = useRef<HTMLInputElement>(null)
+  const hasReviewed = useRef(false)
   const [page, setPage] = useState(0)
   const [username, setUsername] = useState('')
   const [membershipId, setMembershipId] = useState(NEW_MEMBER)
@@ -158,7 +167,14 @@ function RegistrationForm({ organizationId, connectionId, queryKey, pending, onC
   })
   const selected = candidates.isSuccess ? candidates.data.items?.find((candidate) => candidate.membershipId === membershipId) : undefined
   const totalPages = Math.ceil((candidates.data?.total ?? 0) / PAGE_SIZE)
-  useEffect(() => { if (review) reviewHeading.current?.focus() }, [review])
+  useEffect(() => {
+    if (review) {
+      hasReviewed.current = true
+      reviewHeading.current?.focus()
+    } else if (hasReviewed.current) {
+      usernameInput.current?.focus()
+    }
+  }, [review])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -218,7 +234,10 @@ function RegistrationForm({ organizationId, connectionId, queryKey, pending, onC
       <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} aria-busy={busy}>
         {review ? (
           <div className="flex flex-col gap-2">
-            <h3 ref={reviewHeading} tabIndex={-1} className="font-medium">{t('organizationLdapRegistration.review')}</h3>
+            <h3 ref={reviewHeading} tabIndex={-1}
+              className="w-fit max-w-full break-words rounded-sm font-medium focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-ring">
+              {t('organizationLdapRegistration.review')}
+            </h3>
             <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
               <dt className="text-muted-foreground">{t('login.ldapUsername')}</dt><dd className="break-all">{review.loginName}</dd>
               {review.displayName ? <><dt className="text-muted-foreground">{t('organizationLdapRegistration.displayName')}</dt><dd className="break-words">{review.displayName}</dd></> : null}
@@ -228,11 +247,17 @@ function RegistrationForm({ organizationId, connectionId, queryKey, pending, onC
         ) : (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-username`}>{t('login.ldapUsername')}</Label>
-            <Input id={`${id}-username`} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" required maxLength={512} disabled={busy} />
+            <Input id={`${id}-username`} ref={usernameInput} value={username} onChange={(event) => setUsername(event.target.value)}
+              autoComplete="off" required maxLength={512} disabled={busy} />
           </div>
         )}
         {error ? <p role="alert" className="break-words text-sm text-destructive">{error}</p> : null}
-        <DialogFooter>
+        <DialogFooter className="flex-col items-stretch sm:flex-wrap sm:justify-end [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:py-2">
+          {review ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setReview(undefined)}>
+              {t('organizationLdapRegistration.backToEdit')}
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('dialog.cancel')}</Button>
           <Button type="submit" disabled={busy || (!review && (!username.trim() || (membershipId !== NEW_MEMBER && !selected)))}>
             {t(busy ? 'dialog.processing' : review ? 'organizationLdapRegistration.confirm' : 'organizationLdapRegistration.lookup')}

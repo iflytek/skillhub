@@ -2,16 +2,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { organizationLdapLinkApi } from '@/api/client'
+import type { User } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-type Props = { viewerId: string; organizationId: string; organizationName: string }
+type Props = { viewer: Pick<User, 'userId' | 'displayName' | 'email'>; organizationId: string; organizationName: string }
 type Review = { attempt: string; accountName: string; connectionId: string; connectionName: string }
 
-export function OrganizationLdapLink({ viewerId, organizationId, organizationName }: Props) {
+export function OrganizationLdapLink({ viewer, organizationId, organizationName }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const id = useId()
@@ -27,7 +28,8 @@ export function OrganizationLdapLink({ viewerId, organizationId, organizationNam
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState<'linked' | 'cancelError'>()
-  const queryKey = ['organizations', viewerId, 'ldapLinkOptions', organizationId] as const
+  const queryKey = ['organizations', viewer.userId, 'ldapLinkOptions', organizationId] as const
+  const platformAccount = viewer.displayName.trim() || viewer.email?.trim()
   const options = useQuery({
     queryKey,
     queryFn: ({ signal }) => organizationLdapLinkApi.options(organizationId, signal),
@@ -128,31 +130,40 @@ export function OrganizationLdapLink({ viewerId, organizationId, organizationNam
         }}>
           {connections.length > 0 ? (
             <DialogTrigger asChild>
-              <Button variant="outline" size="sm" aria-label={t('organizationLdapLink.openFor', { organizationName })}>
+              <Button variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal py-2 sm:min-h-7"
+                aria-label={t('organizationLdapLink.openFor', { organizationName })}>
                 {t('organizationLdapLink.open')}
               </Button>
             </DialogTrigger>
           ) : null}
-          <DialogContent hideClose onCloseAutoFocus={(event) => {
+          <DialogContent hideClose className="max-h-[calc(100dvh-2rem)] grid-cols-1 p-4 sm:p-6" onCloseAutoFocus={(event) => {
             if (noticeElement.current) {
               event.preventDefault()
               noticeElement.current.focus()
             }
           }}>
-            <DialogHeader>
+            <DialogHeader className="text-left">
               <DialogTitle>{t('organizationLdapLink.open')}</DialogTitle>
-              <DialogDescription className="break-words">{t('organizationLdapLink.description', { organizationName })}</DialogDescription>
+              <DialogDescription className="break-words text-muted-foreground">{t('organizationLdapLink.description', { organizationName })}</DialogDescription>
             </DialogHeader>
             {review ? (
               <div className="flex flex-col gap-4" aria-busy={pending}>
-                <div>
-                  <h3 ref={confirmation} tabIndex={-1} className="font-medium">{t('organizationLdapLink.review')}</h3>
-                  <p className="mt-1 break-all text-sm text-muted-foreground">
+                <div className="flex flex-col gap-2">
+                  <h3 ref={confirmation} tabIndex={-1}
+                    className="w-fit max-w-full break-words rounded-sm font-medium focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-ring">
+                    {t('organizationLdapLink.review')}
+                  </h3>
+                  <p className="break-words text-sm text-muted-foreground">
                     {t('organizationLdapLink.reviewAccount', { accountName: review.accountName, connectionName: review.connectionName })}
                   </p>
+                  {platformAccount ? (
+                    <p className="break-words text-sm font-medium">
+                      {t('organizationLdapLink.platformAccount', { accountName: platformAccount })}
+                    </p>
+                  ) : null}
                 </div>
                 {!reviewAvailable ? <p role="alert" className="text-sm text-destructive">{t('organizationLdapLink.unavailable')}</p> : null}
-                <DialogFooter>
+                <DialogFooter className="flex-col items-stretch sm:flex-wrap sm:justify-end [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:py-2">
                   <Button type="button" variant="outline" disabled={pending} onClick={() => void complete('cancel')}>{t('dialog.cancel')}</Button>
                   <Button type="button" disabled={pending || !reviewAvailable} onClick={() => void complete('confirm')}>
                     {t(pending ? 'dialog.processing' : 'organizationLdapLink.confirm')}
@@ -194,7 +205,7 @@ export function OrganizationLdapLink({ viewerId, organizationId, organizationNam
                   </Fragment>
                 ) : null}
                 {error ? <p role="alert" className="text-sm text-destructive">{t(error)}</p> : null}
-                <DialogFooter>
+                <DialogFooter className="flex-col items-stretch sm:flex-wrap sm:justify-end [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:py-2">
                   <Button type="button" variant="outline" disabled={pending} onClick={close}>{t('dialog.cancel')}</Button>
                   <Button type="submit" disabled={pending || !selected}>{t(pending ? 'dialog.processing' : 'organizationLdapLink.prepare')}</Button>
                 </DialogFooter>

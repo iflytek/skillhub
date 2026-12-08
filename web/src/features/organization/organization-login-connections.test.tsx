@@ -27,6 +27,7 @@ vi.mock('react-i18next', async () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
+import { toast } from '@/shared/lib/toast'
 import { OrganizationLoginConnections } from './organization-login-connections'
 
 const fixture = {
@@ -74,7 +75,7 @@ function renderConnections(canManage: boolean, canWriteSecret: boolean) {
 
 async function showDetails() {
   fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
-  await screen.findByText(fixture.latestRevision.issuer)
+  await screen.findByText('organizationConnections.configurationDetails')
 }
 
 beforeEach(() => {
@@ -121,7 +122,7 @@ describe('OrganizationLoginConnections', () => {
 
     expect(await screen.findByText('organizationConnections.revisionUnavailable')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'organizations.retry' }))
-    expect(await screen.findByText(fixture.latestRevision.issuer)).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'organizationConnections.draftRevision' })).toBeTruthy()
     expect(screen.queryByText('organizationConnections.revisionUnavailable')).toBeNull()
   })
 
@@ -166,29 +167,42 @@ describe('OrganizationLoginConnections', () => {
   })
 
   it('waits for a passing test of the same revision before offering activation', async () => {
-    api.get.mockResolvedValue({ ...fixture, latestRevision: { ...fixture.latestRevision, secretConfigured: true } })
+    let primary = { ...fixture, latestRevision: { ...fixture.latestRevision, secretConfigured: true }, lastTestedRevisionId: '', activeRevisionId: '' }
+    const other = { ...fixture, id: 'connection-b', displayName: 'Other sign-in' }
+    api.list.mockResolvedValue({ items: [fixture, other], total: 2 })
+    api.get.mockImplementation(async (_organizationId, connectionId) => connectionId === other.id ? other : primary)
     api.test.mockImplementation(async () => {
-      api.get.mockResolvedValue({
-        ...fixture,
-        lastTestedRevisionId: fixture.latestRevision.id,
-        latestRevision: { ...fixture.latestRevision, secretConfigured: true },
-      })
-      return { success: true }
+      primary = { ...primary, lastTestedRevisionId: fixture.latestRevision.id }
+      return { success: true, revisionId: fixture.latestRevision.id }
     })
-    api.activate.mockResolvedValue({ ...fixture, status: 'ACTIVE' })
+    api.activate.mockImplementation(async () => {
+      primary = { ...primary, status: 'ACTIVE', activeRevisionId: primary.latestRevision.id }
+      return primary
+    })
     renderConnections(true, false)
-    await showDetails()
+    const primaryRow = within((await screen.findByText(fixture.displayName)).closest('li')!)
+    const otherRow = within(screen.getByText(other.displayName).closest('li')!)
+    fireEvent.click(await primaryRow.findByRole('button', { name: 'organizationConnections.details' }))
+    await primaryRow.findByRole('button', { name: 'organizationConnections.test' })
 
     expect(screen.queryByRole('button', { name: 'organizationConnections.writeSecret' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.test' }))
     await waitFor(() => expect(api.test).toHaveBeenCalledExactlyOnceWith('org-a', fixture.id, fixture.latestRevision.id))
+    await waitFor(() => expect(primaryRow.getByRole('status').textContent).toBe('organizationConnections.probePassed'))
+    expect(toast.success).not.toHaveBeenCalled()
 
     fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.action.activate' }))
     const dialog = within(await screen.findByRole('dialog'))
     expect(api.activate).not.toHaveBeenCalled()
     fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.action.activate' }))
     await waitFor(() => expect(api.activate).toHaveBeenCalledExactlyOnceWith('org-a', fixture.id, fixture.latestRevision.id))
+    expect(await primaryRow.findByText('organizationConnections.feedback.activate')).toBeTruthy()
+    expect(primaryRow.getByRole('status').textContent).toBe('organizationConnections.feedback.activate')
+    expect(toast.success).not.toHaveBeenCalled()
+    fireEvent.click(otherRow.getByRole('button', { name: 'organizationConnections.details' }))
+    await otherRow.findByRole('region', { name: 'organizationConnections.draftRevision' })
+    expect(otherRow.queryByText('organizationConnections.feedback.activate')).toBeNull()
   })
 
   it('shows active and draft configurations separately and scopes probe errors to the draft', async () => {
@@ -204,11 +218,16 @@ describe('OrganizationLoginConnections', () => {
 
     const active = within(screen.getByRole('region', { name: 'organizationConnections.activeRevision' }))
     const draft = within(screen.getByRole('region', { name: 'organizationConnections.draftRevision' }))
-    expect(active.getByText(activeRevision.issuer)).toBeTruthy()
+    const configuration = screen.getByText('organizationConnections.configurationDetails')
+    const disclosure = configuration.closest('details')!
+    expect(disclosure.open).toBe(false)
+    fireEvent.click(configuration)
+    expect(disclosure.open).toBe(true)
+    expect(within(disclosure).getByText(activeRevision.issuer)).toBeTruthy()
+    expect(within(disclosure).getByText(fixture.latestRevision.issuer)).toBeTruthy()
     expect(active.getByText('organizationConnections.secretReady')).toBeTruthy()
     expect(active.getByRole('button', { name: 'organizationConnections.action.suspend' })).toBeTruthy()
     expect(active.queryByText('organizationConnections.probeFailed')).toBeNull()
-    expect(draft.getByText(fixture.latestRevision.issuer)).toBeTruthy()
     expect(draft.getByText('organizationConnections.secretMissing')).toBeTruthy()
     expect(draft.getByText('organizationConnections.probeFailure.unavailable')).toBeTruthy()
     expect(draft.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
@@ -258,13 +277,19 @@ describe('OrganizationLoginConnections', () => {
     await waitFor(() => expect(api.resume).toHaveBeenCalledExactlyOnceWith('org-a', fixture.id, activeRevision.id))
     expect(api.activate).not.toHaveBeenCalled()
     expect(await screen.findByRole('region', { name: 'organizationConnections.activeRevision' })).toBeTruthy()
+    expect(await screen.findByText('organizationConnections.feedback.resume')).toBeTruthy()
     const draft = within(screen.getByRole('region', { name: 'organizationConnections.draftRevision' }))
     expect(draft.getByText('organizationConnections.probeFailure.invalidMetadata')).toBeTruthy()
     expect(draft.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
   })
 
-  it('shows the terminal effect before confirming a disable', async () => {
-    api.changeStatus.mockResolvedValue({ ...fixture, status: 'DISABLED' })
+  it('explains the terminal effect and keeps a failed disable visible until retried', async () => {
+    api.changeStatus.mockRejectedValueOnce(new Error('Unable to update connection'))
+      .mockImplementation(async () => {
+        const disabled = { ...fixture, status: 'DISABLED' }
+        api.get.mockResolvedValue(disabled)
+        return disabled
+      })
     renderConnections(true, false)
     await showDetails()
 
@@ -273,7 +298,17 @@ describe('OrganizationLoginConnections', () => {
     expect(dialog.getByText('organizationConnections.disableImpact')).toBeTruthy()
     expect(api.changeStatus).not.toHaveBeenCalled()
     fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.action.disable' }))
-    await waitFor(() => expect(api.changeStatus).toHaveBeenCalledExactlyOnceWith('org-a', fixture.id, 'disable'))
+    await waitFor(() => expect(dialog.getByRole('status').textContent).toContain('Unable to update connection'))
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(api.changeStatus).toHaveBeenCalledExactlyOnceWith('org-a', fixture.id, 'disable')
+    fireEvent.click(dialog.getByRole('button', { name: 'dialog.cancel' }))
+    expect(await screen.findByText(/Unable to update connection/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.action.disable' }))
+    const retry = within(await screen.findByRole('dialog'))
+    expect(retry.queryByText(/Unable to update connection/)).toBeNull()
+    fireEvent.click(retry.getByRole('button', { name: 'organizationConnections.action.disable' }))
+    expect(await screen.findByText('organizationConnections.feedback.disable')).toBeTruthy()
+    expect(screen.queryByText(/Unable to update connection/)).toBeNull()
   })
 
   it('creates a typed LDAP draft when only LDAP management is enabled', async () => {
@@ -313,7 +348,10 @@ describe('OrganizationLoginConnections', () => {
     fireEvent.keyDown(await screen.findByRole('combobox', { name: 'organizationLdapConnection.historyVersion' }), { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('option', { name: 'organizationLdapConnection.version' }))
     const historical = within(await screen.findByRole('region', { name: 'organizationLdapConnection.version' }))
-    expect(historical.getByText(previous.ldapConfiguration.url)).toBeTruthy()
+    const previousConfiguration = screen.getByText(previous.ldapConfiguration.url).closest('details')!
+    expect(previousConfiguration.open).toBe(false)
+    fireEvent.click(within(previousConfiguration).getByText('organizationConnections.configurationDetails'))
+    expect(previousConfiguration.open).toBe(true)
     expect(historical.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
     fireEvent.click(historical.getByRole('button', { name: 'organizationConnections.test' }))
     await waitFor(() => expect(api.test).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id))
@@ -336,6 +374,11 @@ describe('OrganizationLoginConnections', () => {
     })
     renderConnections(true, false)
     fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
+    const registration = await screen.findByRole('region', { name: 'organizationLdapRegistration.title' })
+    const configuration = screen.getByText('organizationConnections.configurationDetails')
+    const history = screen.getByRole('button', { name: 'organizationLdapConnection.history' })
+    expect(registration.compareDocumentPosition(configuration) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(registration.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'organizationLdapRegistration.add' }))
     const dialog = within(await screen.findByRole('dialog'))
     await waitFor(() => expect(dialog.queryByRole('status')).toBeNull())

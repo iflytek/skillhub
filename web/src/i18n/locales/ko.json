@@ -1876,6 +1876,13 @@
     "probePassed": "연결 테스트 성공",
     "probeFailed": "연결 테스트 실패",
     "probeRequired": "테스트 필요",
+    "configurationDetails": "연결 구성",
+    "feedback": {
+      "activate": "연결 버전이 활성화되었습니다",
+      "resume": "연결이 재개되었습니다",
+      "suspend": "연결이 일시 중지되었습니다",
+      "disable": "연결이 비활성화되었습니다"
+    },
     "status": {
       "DRAFT": "초안",
       "ACTIVE": "활성",
@@ -1932,6 +1939,7 @@
     "displayName": "디렉터리 표시 이름",
     "lookup": "디렉터리 사용자 검색",
     "review": "디렉터리 사용자 확인",
+    "backToEdit": "편집으로 돌아가기",
     "confirm": "등록 확인",
     "registered": "디렉터리 사용자의 첫 로그인 등록이 완료되었습니다.",
     "empty": "이 연결에 등록된 디렉터리 사용자가 없습니다.",
@@ -1959,6 +1967,7 @@
     "prepare": "계정 확인",
     "review": "디렉터리 계정 확인",
     "reviewAccount": "{{connectionName}}의 {{accountName}} 계정을 현재 SkillHub 계정에 연결합니다.",
+    "platformAccount": "현재 SkillHub 계정: {{accountName}}",
     "confirm": "계정 연결 확인",
     "linked": "LDAP 계정이 연결되었습니다.",
     "unavailable": "이 조직에서 계정을 연결할 수 없습니다. 액세스가 필요한 경우 조직 관리자에게 문의하세요.",

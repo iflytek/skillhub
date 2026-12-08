@@ -1888,6 +1888,13 @@
     "probePassed": "Connection test passed",
     "probeFailed": "Connection test failed",
     "probeRequired": "Test required",
+    "configurationDetails": "Connection configuration",
+    "feedback": {
+      "activate": "Connection version activated",
+      "resume": "Connection resumed",
+      "suspend": "Connection paused",
+      "disable": "Connection disabled"
+    },
     "status": {
       "DRAFT": "Draft",
       "ACTIVE": "Active",
@@ -1944,6 +1951,7 @@
     "displayName": "Directory display name",
     "lookup": "Look up directory user",
     "review": "Review directory user",
+    "backToEdit": "Back to editing",
     "confirm": "Confirm registration",
     "registered": "Directory user registered for first sign-in.",
     "empty": "No directory users registered for this connection.",
@@ -1971,6 +1979,7 @@
     "prepare": "Verify accounts",
     "review": "Confirm the directory account",
     "reviewAccount": "Link {{accountName}} from {{connectionName}} to your current SkillHub account.",
+    "platformAccount": "Current SkillHub account: {{accountName}}",
     "confirm": "Confirm link",
     "linked": "LDAP account linked.",
     "unavailable": "Linking is unavailable for this organization. Contact your organization administrator if you need access.",

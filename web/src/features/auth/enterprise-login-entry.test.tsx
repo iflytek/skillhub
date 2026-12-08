@@ -83,7 +83,7 @@ describe('EnterpriseLoginEntry', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/dashboard/organizations'))
   })
 
-  it('keeps LDAP failures generic and discards the attempted password', async () => {
+  it('keeps LDAP failures generic and returns focus to the cleared password for retry', async () => {
     loginEnterpriseLdap.mockRejectedValue(new Error('private directory diagnostic'))
     discoverEnterprise.mockResolvedValue({ organizations: [{
       slug: 'acme', displayName: 'Acme', loginOptions: [
@@ -101,6 +101,8 @@ describe('EnterpriseLoginEntry', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('login.ldapFailed')
     expect(password.value).toBe('')
+    expect(document.activeElement).toBe(password)
+    expect(screen.getByLabelText<HTMLInputElement>('login.ldapUsername').value).toBe('employee')
     expect(screen.queryByText('private directory diagnostic')).toBeNull()
   })
 })

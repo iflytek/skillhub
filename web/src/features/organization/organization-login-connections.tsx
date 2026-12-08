@@ -17,6 +17,7 @@ import { OrganizationLdapBindings } from './organization-ldap-bindings'
 import { OrganizationLdapRegistrations } from './organization-ldap-registrations'
 
 const PAGE_SIZE = 20
+const touchAction = 'min-h-11 sm:min-h-0'
 
 type Draft = NonNullable<OrganizationLoginConnection['latestRevision']>
 type Protocol = 'OIDC' | 'LDAP'
@@ -45,6 +46,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const historySelectId = useId()
   const [editor, setEditor] = useState<ConnectionEditor | null>(null)
   const [confirmation, setConfirmation] = useState<LifecycleAction | null>(null)
+  const [feedbackAction, setFeedbackAction] = useState<'probe' | LifecycleAction['kind']>()
   const heading = useRef<HTMLHeadingElement>(null)
   const dialogTrigger = useRef<HTMLButtonElement | null>(null)
   const queryKey = ['organizations', viewerId, 'detail', organizationId, 'login-connections'] as const
@@ -103,15 +105,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const probe = useMutation({
     mutationFn: ({ connectionId, revisionId }: { connectionId: string; revisionId: string }) =>
       organizationConnectionApi.test(organizationId, connectionId, revisionId),
-    onSuccess: async (result) => {
-      await refresh()
-      if (result.success) toast.success(t('organizationConnections.probePassed'))
-      else toast.error(t('organizationConnections.probeFailed'))
-    },
-    onError: async () => {
-      await refresh()
-      toast.error(t('organizationConnections.probeFailed'))
-    },
+    onSettled: refresh,
+    meta: { skipGlobalErrorHandler: true },
   })
   const lifecycle = useMutation({
     mutationFn: (action: LifecycleAction) => {
@@ -123,15 +118,22 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       }
       return organizationConnectionApi.changeStatus(organizationId, action.connectionId, action.kind)
     },
-    onSuccess: async () => {
-      await refresh()
-      toast.success(t('organizationConnections.saved'))
-    },
-    onError: async (error) => {
-      await refresh()
-      toast.error(t('organizations.failed'), error.message)
-    },
+    onSettled: refresh,
+    meta: { skipGlobalErrorHandler: true },
   })
+  const actionPending = probe.isPending || lifecycle.isPending
+  const probeFeedback = canManage && feedbackAction === 'probe' && probe.variables?.connectionId === selected
+    && (probe.isSuccess || probe.isError)
+    ? { failed: probe.isError || probe.data?.success === false }
+    : undefined
+  const lifecycleFeedback = canManage && lifecycle.variables?.connectionId === selected
+    && feedbackAction === lifecycle.variables?.kind ? lifecycle.variables : undefined
+  const lifecycleError = lifecycleFeedback && lifecycle.error
+    ? `${t(`organizationConnections.action.${lifecycleFeedback.kind}`)} · ${t('organizations.failed')} ${lifecycle.error.message}`
+    : undefined
+  const resultMessage = probeFeedback ? t(probeFeedback.failed ? 'organizationConnections.probeFailed' : 'organizationConnections.probePassed')
+    : lifecycleFeedback && lifecycle.isSuccess && lifecycleFeedback !== visibleConfirmation ? t(`organizationConnections.feedback.${lifecycleFeedback.kind}`)
+      : undefined
   const openEditor = (next: ConnectionEditor, trigger: HTMLButtonElement) => {
     dialogTrigger.current = trigger
     setEditor(next)
@@ -152,7 +154,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const historyItems = history.isSuccess ? history.data?.items?.filter((revision) => revision.id && revision.id !== activeId && revision.id !== draftId) ?? [] : []
   const historic = historyItems.find((revision) => revision.id === historyRevisionId)
   const historyPages = Math.ceil((history.data?.total ?? 0) / PAGE_SIZE)
-  const previousProbe = historic?.id && probe.data?.revisionId === historic.id ? probe.data : undefined
+  const previousProbe = probe.variables?.connectionId === selected && historic?.id && probe.data?.revisionId === historic.id ? probe.data : undefined
   const historyProbe = {
     failed: previousProbe?.success === false,
     passed: !!historic?.id && historic.id === connection?.lastTestedRevisionId && previousProbe?.success !== false,
@@ -163,12 +165,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     if (!canManage || !selected || !revisionId || connection?.status === 'DISABLED') return null
     return (
       <>
-        <Button size="sm" variant="outline" disabled={!revision.secretConfigured || probe.isPending}
-          onClick={() => probe.mutate({ connectionId: selected, revisionId })}>
+        <Button size="sm" variant="outline" className={touchAction} disabled={!revision.secretConfigured || actionPending}
+          onClick={() => {
+            setFeedbackAction('probe')
+            probe.mutate({ connectionId: selected, revisionId })
+          }}>
           {t(probe.isPending ? 'dialog.processing' : 'organizationConnections.test')}
         </Button>
         {passed && activeId !== revisionId ? (
-          <Button size="sm" aria-haspopup="dialog" disabled={probe.isPending}
+          <Button size="sm" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
             onClick={(event) => openConfirmation({ kind: 'activate', connectionId: selected, name: connectionName,
               revisionId, revision: protocol === 'LDAP' ? revision.revision : undefined }, event.currentTarget)}>
             {t('organizationConnections.action.activate')}
@@ -180,30 +185,32 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const latestProbe = { failed: failedProbe, passed: passedProbe, failureReason: connection?.health?.failureReason }
   const latestControls = selected && draft && draftId && connection?.status !== 'DISABLED' ? (
     <>
-      {canManage ? <Button size="sm" variant="outline" aria-haspopup="dialog" disabled={probe.isPending}
+      {revisionControls(draft, passedProbe)}
+      {canManage ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'revise', protocol, connectionId: selected, draft }, event.currentTarget)}>
         {t('organizationConnections.edit')}
       </Button> : null}
-      {canWriteSecret ? <Button size="sm" variant="outline" aria-haspopup="dialog" disabled={probe.isPending}
+      {canWriteSecret ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft }, event.currentTarget)}>
         {t(protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
       </Button> : null}
-      {revisionControls(draft, passedProbe)}
     </>
   ) : null
   const suspend = canManage && selected && activeId && connection?.status === 'ACTIVE' ? (
-    <Button size="sm" variant="outline" aria-haspopup="dialog" disabled={probe.isPending}
+    <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
       onClick={(event) => openConfirmation({ kind: 'suspend', connectionId: selected, name: connectionName }, event.currentTarget)}>
       {t('organizationConnections.action.suspend')}
     </Button>
   ) : null
   const resume = canManage && selected && activeId && connection?.status === 'SUSPENDED' ? (
-    <Button size="sm" aria-haspopup="dialog" disabled={probe.isPending}
+    <Button size="sm" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
       onClick={(event) => openConfirmation({ kind: 'resume', connectionId: selected, name: connectionName, revisionId: activeId }, event.currentTarget)}>
       {t('organizationConnections.action.resume')}
     </Button>
   ) : null
   const activeControls = suspend ?? resume
+  const activeHeading = t(connection?.status === 'ACTIVE' ? 'organizationConnections.activeRevision' : 'organizationConnections.previousRevision', { revision: active?.revision })
+  const draftHeading = t('organizationConnections.draftRevision', { revision: draft?.revision })
 
   return (
     <section className="space-y-4">
@@ -215,13 +222,13 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         {canManage && (oidcEnabled || ldapEnabled) ? (
           <div className="flex flex-wrap gap-2">
             {oidcEnabled ? (
-              <Button aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
+              <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
                 <Plus className="size-4" aria-hidden="true" />
                 {t('organizationConnections.create')}
               </Button>
             ) : null}
             {ldapEnabled ? (
-              <Button variant={oidcEnabled ? 'outline' : 'default'} aria-haspopup="dialog"
+              <Button variant={oidcEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
                 onClick={(event) => openEditor({ kind: 'create', protocol: 'LDAP' }, event.currentTarget)}>
                 <Plus className="size-4" aria-hidden="true" />
                 {t('organizationLdapConnection.create')}
@@ -258,9 +265,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
                   </div>
                   {(item.adapterKey === 'ldap' ? ldapEnabled : oidcEnabled) && (canManage || canWriteSecret) && item.id ? (
-                    <Button size="sm" variant="outline" aria-expanded={item.id === selected} disabled={probe.isPending}
+                    <Button size="sm" variant="outline" className={touchAction} aria-expanded={item.id === selected} disabled={actionPending}
                       onClick={() => {
-                        probe.reset()
                         setShowHistory(false)
                         setHistoryPage(0)
                         setHistoryRevisionId(undefined)
@@ -271,7 +277,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                   ) : null}
                 </div>
                 {canOpen && !!selected && item.id === selected ? (
-                  <div className="space-y-4 rounded-lg border border-border/70 bg-muted/30 p-4">
+                  <div className="space-y-4 border-t border-border/60 pt-4">
+                    <div role="status" className={!resultMessage ? 'sr-only' : probeFeedback?.failed ? 'break-words text-sm text-destructive' : 'break-words text-sm'}>
+                      {resultMessage}
+                    </div>
+                    {lifecycleError && lifecycleFeedback !== visibleConfirmation ? <p className="break-words text-sm text-destructive">{lifecycleError}</p> : null}
                     {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
                     {detail.error ? (
                       <div className="flex flex-wrap items-center gap-3">
@@ -288,17 +298,10 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     ) : null}
                     {connection && (draft || active) ? (
                       <>
-                        <div className="flex justify-end">
-                          <Button size="sm" variant="ghost" disabled={detail.isFetching || probe.isPending}
-                            onClick={() => void detail.refetch()}>
-                            <RefreshCw className="size-3.5" aria-hidden="true" />
-                            {t('organizationConnections.refresh')}
-                          </Button>
-                        </div>
-                        <div className={active && draft && !activeIsLatest ? 'grid gap-3 xl:grid-cols-2' : undefined}>
+                        <div className="divide-y divide-border/60 [&>section+section]:mt-4 [&>section+section]:pt-4">
                           {active ? (
                             <ConnectionRevisionDetails
-                              heading={t(connection.status === 'ACTIVE' ? 'organizationConnections.activeRevision' : 'organizationConnections.previousRevision', { revision: active.revision })}
+                              heading={activeHeading}
                               revision={active}
                               probe={activeIsLatest ? latestProbe : undefined}
                               controls={activeIsLatest && latestControls ? <>{latestControls}{activeControls}</> : activeControls}
@@ -306,13 +309,34 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                           ) : null}
                           {draft && !activeIsLatest ? (
                             <ConnectionRevisionDetails
-                              heading={t('organizationConnections.draftRevision', { revision: draft.revision })}
+                              heading={draftHeading}
                               revision={draft}
                               probe={latestProbe}
                               controls={latestControls}
                             />
                           ) : null}
                         </div>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Button size="sm" variant="ghost" disabled={detail.isFetching || actionPending}
+                            onClick={() => void detail.refetch()}>
+                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                            {t('organizationConnections.refresh')}
+                          </Button>
+                          {canManage && connection.status !== 'DISABLED' ? (
+                            <Button size="sm" variant="ghost" className={`${touchAction} text-destructive hover:text-destructive`} aria-haspopup="dialog" disabled={actionPending}
+                              onClick={(event) => openConfirmation({ kind: 'disable', connectionId: selected, name: connectionName }, event.currentTarget)}>
+                              {t('organizationConnections.action.disable')}
+                            </Button>
+                          ) : null}
+                        </div>
+                        {protocol === 'LDAP' && canManage ? (
+                          <OrganizationLdapRegistrations key={selected} organizationId={organizationId} connectionId={selected}
+                            viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
+                        ) : null}
+                        <ConfigurationDisclosure>
+                          {active ? <RevisionConfiguration revision={active} heading={draft && !activeIsLatest ? activeHeading : undefined} /> : null}
+                          {draft && !activeIsLatest ? <RevisionConfiguration revision={draft} heading={active ? draftHeading : undefined} /> : null}
+                        </ConfigurationDisclosure>
                         {protocol === 'LDAP' && (draft?.revision ?? 0) > 1 ? (
                           <section className="flex flex-col gap-3 border-t border-border pt-3">
                             <Button size="sm" variant="outline" className="self-start" aria-expanded={showHistory}
@@ -347,24 +371,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                                     onPageChange={(next) => { setHistoryPage(next); setHistoryRevisionId(undefined) }} />
                                 ) : null}
                                 {historic ? (
-                                  <ConnectionRevisionDetails heading={t('organizationLdapConnection.version', { revision: historic.revision })}
-                                    revision={historic} probe={historyProbe} controls={revisionControls(historic, historyProbe.passed)} />
+                                  <>
+                                    <ConnectionRevisionDetails heading={t('organizationLdapConnection.version', { revision: historic.revision })}
+                                      revision={historic} probe={historyProbe} controls={revisionControls(historic, historyProbe.passed)} />
+                                    <ConfigurationDisclosure><RevisionConfiguration revision={historic} /></ConfigurationDisclosure>
+                                  </>
                                 ) : null}
                               </>
                             ) : null}
                           </section>
-                        ) : null}
-                        {protocol === 'LDAP' && canManage ? (
-                          <OrganizationLdapRegistrations key={selected} organizationId={organizationId} connectionId={selected}
-                            viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
-                        ) : null}
-                        {canManage && connection.status !== 'DISABLED' ? (
-                          <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
-                            <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" aria-haspopup="dialog" disabled={probe.isPending}
-                              onClick={(event) => openConfirmation({ kind: 'disable', connectionId: selected, name: connectionName }, event.currentTarget)}>
-                              {t('organizationConnections.action.disable')}
-                            </Button>
-                          </div>
                         ) : null}
                       </>
                     ) : null}
@@ -404,17 +419,25 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           open
           onOpenChange={(open) => { if (!open) setConfirmation(null) }}
           title={t(`organizationConnections.confirm.${visibleConfirmation.kind}`)}
-          description={visibleConfirmation.kind === 'disable'
-            ? t('organizationConnections.disableImpact', { name: visibleConfirmation.name })
-            : visibleConfirmation.kind === 'resume'
-              ? t('organizationConnections.resumeImpact', { name: visibleConfirmation.name })
-              : visibleConfirmation.kind === 'activate' && visibleConfirmation.revision !== undefined
-                ? t('organizationLdapConnection.activateDescription', { name: visibleConfirmation.name, revision: visibleConfirmation.revision })
-                : visibleConfirmation.name}
+          description={(
+            <>
+              {visibleConfirmation.kind === 'disable'
+                ? t('organizationConnections.disableImpact', { name: visibleConfirmation.name })
+                : visibleConfirmation.kind === 'resume'
+                  ? t('organizationConnections.resumeImpact', { name: visibleConfirmation.name })
+                  : visibleConfirmation.kind === 'activate' && visibleConfirmation.revision !== undefined
+                    ? t('organizationLdapConnection.activateDescription', { name: visibleConfirmation.name, revision: visibleConfirmation.revision })
+                    : visibleConfirmation.name}
+              <span role="status" className={lifecycleFeedback === visibleConfirmation && lifecycleError ? 'mt-2 block break-words text-destructive' : 'sr-only'}>
+                {lifecycleFeedback === visibleConfirmation ? lifecycleError : undefined}
+              </span>
+            </>
+          )}
           confirmText={t(`organizationConnections.action.${visibleConfirmation.kind}`)}
           variant={visibleConfirmation.kind === 'disable' ? 'destructive' : 'default'}
           onCloseAutoFocus={restoreFocus}
           onConfirm={async () => {
+            setFeedbackAction(visibleConfirmation.kind)
             try {
               await lifecycle.mutateAsync(visibleConfirmation)
             } catch { return false }
@@ -459,6 +482,37 @@ function DirectoryConfigurationDetails({ configuration }: { configuration: LdapC
   )
 }
 
+function ConfigurationDisclosure({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <details className="border-t border-border/60">
+      <summary className="cursor-pointer rounded-sm py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        {t('organizationConnections.configurationDetails')}
+      </summary>
+      <div className="space-y-4 pb-2">{children}</div>
+    </details>
+  )
+}
+
+function RevisionConfiguration({ revision, heading }: { revision: Draft; heading?: string }) {
+  const { t } = useTranslation()
+  return (
+    <div className="min-w-0 space-y-2">
+      {heading ? <h5 className="text-sm font-medium">{heading}</h5> : null}
+      <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
+        {revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
+          <>
+            <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
+            <dd className="break-all">{revision.issuer}</dd>
+            <dt className="text-muted-foreground">{t('organizationConnections.clientId')}</dt>
+            <dd className="break-all">{revision.clientId}</dd>
+          </>
+        )}
+      </dl>
+    </div>
+  )
+}
+
 function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
   heading: string
   revision: Draft
@@ -469,17 +523,9 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
   const headingId = useId()
   const failureHint = probe?.failed ? (revision.ldapConfiguration ? 'organizationLdapConnection.probeError' : probeFailureHint(probe.failureReason)) : undefined
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-3 rounded-md border border-border/60 bg-background p-3">
+    <section aria-labelledby={headingId} className="min-w-0 space-y-3">
       <h4 id={headingId} className="text-sm font-semibold">{heading}</h4>
       <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
-        {revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
-          <>
-            <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
-            <dd className="break-all">{revision.issuer}</dd>
-            <dt className="text-muted-foreground">{t('organizationConnections.clientId')}</dt>
-            <dd className="break-all">{revision.clientId}</dd>
-          </>
-        )}
         <dt className="text-muted-foreground">{t(revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
         <dd>{t(revision.secretConfigured ? 'organizationConnections.secretReady' : 'organizationConnections.secretMissing')}</dd>
         {probe ? (
@@ -570,25 +616,17 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pendingRef.current) onClose() }}>
-      <DialogContent hideClose={pending} onCloseAutoFocus={restoreFocus}>
-        <DialogHeader className="text-left">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-4 sm:gap-5 sm:p-6"
+        hideClose={pending} onCloseAutoFocus={restoreFocus}>
+        <DialogHeader className="pr-8 text-left">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t(editor.kind === 'secret'
             ? (isLdap ? 'organizationLdapConnection.secretHint' : 'organizationConnections.secretHint') : 'organizationConnections.draftHint')}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        <form id={`${id}-form`} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1" onSubmit={(event) => void submit(event)}>
           {editor.kind === 'secret' ? (
             <>
-              <dl className="grid gap-x-3 gap-y-2 rounded-lg bg-muted/60 p-3 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
-                {editor.draft.ldapConfiguration ? <DirectoryConfigurationDetails configuration={editor.draft.ldapConfiguration} /> : (
-                  <>
-                    <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
-                    <dd className="break-all">{editor.draft.issuer}</dd>
-                    <dt className="text-muted-foreground">{t('organizationConnections.clientId')}</dt>
-                    <dd className="break-all">{editor.draft.clientId}</dd>
-                  </>
-                )}
-              </dl>
+              <div className="rounded-lg bg-muted/60 p-3"><RevisionConfiguration revision={editor.draft} /></div>
               <div className="space-y-2">
                 <Label htmlFor={`${id}-secret`}>{t(isLdap ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</Label>
                 <Input ref={secretInput} id={`${id}-secret`} type="password" autoComplete="new-password" required
@@ -641,17 +679,19 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
               )}
             </>
           )}
+        </form>
+        <div className="space-y-2 border-t border-border/60 pt-3">
           {stale || error ? <p id={`${id}-error`} role="alert" className="break-words text-sm text-destructive">
             {stale ? t('organizationConnections.staleDraft') : error}
           </p> : null}
-          <DialogFooter className="flex-row justify-end">
-            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{t('dialog.cancel')}</Button>
-            <Button type="submit" disabled={blocked || (editor.kind !== 'secret' && (!configurationReady
+          <DialogFooter className="flex-row flex-wrap justify-end">
+            <Button type="button" variant="outline" className={touchAction} disabled={pending} onClick={onClose}>{t('dialog.cancel')}</Button>
+            <Button type="submit" form={`${id}-form`} className={touchAction} disabled={blocked || (editor.kind !== 'secret' && (!configurationReady
               || (editor.kind === 'create' && !displayName.trim())))}>
               {t(pending ? 'dialog.processing' : editor.kind === 'secret' ? secretAction : 'organizationConnections.saveDraft')}
             </Button>
           </DialogFooter>
-        </form>
+        </div>
       </DialogContent>
     </Dialog>
   )

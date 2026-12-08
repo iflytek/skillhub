@@ -7,7 +7,13 @@ import { OrganizationLdapLink } from './organization-ldap-link'
 
 const api = vi.hoisted(() => ({ options: vi.fn(), prepare: vi.fn(), complete: vi.fn() }))
 vi.mock('@/api/client', () => ({ organizationLdapLinkApi: api }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({
+  t: (key: string, values?: { accountName: string; connectionName?: string }) => {
+    if (key === 'organizationLdapLink.reviewAccount') return `${values?.accountName} from ${values?.connectionName}`
+    if (key === 'organizationLdapLink.platformAccount') return `Current SkillHub account: ${values?.accountName}`
+    return key
+  },
+}) }))
 
 let client: QueryClient
 beforeEach(() => {
@@ -24,7 +30,8 @@ afterEach(() => {
 
 function renderLink() {
   render(<QueryClientProvider client={client}>
-    <OrganizationLdapLink viewerId="employee-a" organizationId="organization-a" organizationName="Team A" />
+    <OrganizationLdapLink viewer={{ userId: 'employee-a', displayName: 'SkillHub Employee', email: 'staff@example.org' }}
+      organizationId="organization-a" organizationName="Team A" />
   </QueryClientProvider>)
 }
 
@@ -52,7 +59,12 @@ it.each(['confirm', 'cancel'] as const)('uses %s for the same prepared organizat
   }, expect.any(AbortSignal))
   expect(directoryPassword.value).toBe('')
   expect(currentPassword.value).toBe('')
-  await dialog.findByRole('heading', { name: 'organizationLdapLink.review' })
+  const review = await dialog.findByRole('heading', { name: 'organizationLdapLink.review' })
+  expect(document.activeElement).toBe(review)
+  expect(dialog.getByText('Employee A from Staff directory')).toBeTruthy()
+  expect(dialog.getByText('Current SkillHub account: SkillHub Employee')).toBeTruthy()
+  expect(dialog.queryByLabelText('login.ldapPassword')).toBeNull()
+  expect(dialog.queryByLabelText('organizationLdapLink.currentPassword')).toBeNull()
   expect(api.complete).not.toHaveBeenCalled()
   fireEvent.click(dialog.getByRole('button', { name: action === 'confirm' ? 'organizationLdapLink.confirm' : 'dialog.cancel' }))
 

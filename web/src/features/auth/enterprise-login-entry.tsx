@@ -86,10 +86,10 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
       {options?.map((organization) => (
         <section key={organization.slug} className="space-y-2 rounded-xl border border-border bg-muted/20 p-3" aria-label={organization.displayName}>
           <div>
-            <p className="text-sm font-medium text-foreground">{organization.displayName}</p>
-            <p className="text-xs text-muted-foreground">{organization.slug}</p>
+            <p className="break-words text-sm font-medium text-foreground">{organization.displayName}</p>
+            <p className="break-words text-xs text-muted-foreground">{organization.slug}</p>
           </div>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {organization.loginOptions.map((option) => {
               const isLdap = !!option.handle
               const expanded = active && isLdap && selectedAction === option.actionUrl
@@ -98,15 +98,15 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full justify-between"
+                    className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-2 xl:min-h-9"
                     aria-expanded={isLdap ? expanded : undefined}
                     onClick={() => {
                       if (isLdap) setSelectedAction(expanded ? undefined : option.actionUrl)
                       else window.location.href = withBasePath(option.actionUrl)
                     }}
                   >
-                    <span className="min-w-0 truncate">{option.displayName}</span>
-                    <span className="shrink-0" aria-hidden="true">{isLdap ? t('login.ldapProtocol') : '→'}</span>
+                    <span className="min-w-0 max-w-full break-words sm:flex-1">{option.displayName}</span>
+                    <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden="true">{isLdap ? t('login.ldapProtocol') : '→'}</span>
                   </Button>
                   {expanded && option.handle ? <LdapSignIn publicHandle={option.handle} returnTo={returnTo} /> : null}
                 </div>
@@ -132,6 +132,15 @@ function LdapSignIn({ publicHandle, returnTo }: { publicHandle: string; returnTo
     usernameInput.current?.focus()
     return () => inFlight.current?.abort()
   }, [])
+
+  useEffect(() => {
+    if (!error) return
+    const password = passwordInput.current
+    if (!password || (document.activeElement !== document.body && !password.form?.contains(document.activeElement))) return
+    const username = usernameInput.current
+    if (username?.value.trim()) password.focus()
+    else username?.focus()
+  }, [error])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -172,7 +181,7 @@ function LdapSignIn({ publicHandle, returnTo }: { publicHandle: string; returnTo
           required disabled={submitting} aria-describedby={error ? `${id}-error` : undefined} />
       </div>
       {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{t('login.ldapFailed')}</p> : null}
-      <Button type="submit" disabled={submitting}>{t(submitting ? 'login.ldapSigningIn' : 'login.ldapSignIn')}</Button>
+      <Button className="min-h-11 xl:min-h-9" type="submit" disabled={submitting}>{t(submitting ? 'login.ldapSigningIn' : 'login.ldapSignIn')}</Button>
     </form>
   )
 }

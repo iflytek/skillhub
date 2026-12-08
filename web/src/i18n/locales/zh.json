@@ -1886,6 +1886,13 @@
     "probePassed": "连接测试通过",
     "probeFailed": "连接测试失败",
     "probeRequired": "等待测试",
+    "configurationDetails": "连接配置",
+    "feedback": {
+      "activate": "连接版本已启用",
+      "resume": "连接已恢复",
+      "suspend": "连接已暂停",
+      "disable": "连接已禁用"
+    },
     "status": {
       "DRAFT": "草稿",
       "ACTIVE": "已启用",
@@ -1942,6 +1949,7 @@
     "displayName": "目录显示名称",
     "lookup": "查找目录用户",
     "review": "核对目录用户",
+    "backToEdit": "返回编辑",
     "confirm": "确认登记",
     "registered": "已完成目录用户首次登录登记。",
     "empty": "此连接暂无目录用户登记。",
@@ -1969,6 +1977,7 @@
     "prepare": "验证账号",
     "review": "确认要绑定的目录账号",
     "reviewAccount": "将「{{connectionName}}」的账号「{{accountName}}」绑定到当前 SkillHub 账号。",
+    "platformAccount": "当前 SkillHub 账号：{{accountName}}",
     "confirm": "确认绑定",
     "linked": "LDAP 账号已绑定。",
     "unavailable": "此组织暂不可绑定。如需访问，请联系组织管理员。",

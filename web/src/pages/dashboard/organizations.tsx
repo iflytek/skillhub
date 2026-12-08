@@ -38,9 +38,9 @@ type MemberEditor = { kind: 'add' } | {
   availableRoles: OrganizationRole[]
 }
 
-function useOrganizationViewerId(routeUserId: string | undefined) {
+function useOrganizationViewer(routeUserId: string | undefined) {
   const { user, error } = useAuth()
-  return !error && user?.userId === routeUserId ? routeUserId : undefined
+  return routeUserId && !error && user?.userId === routeUserId ? user : undefined
 }
 
 export function OrganizationsPage() {
@@ -49,7 +49,8 @@ export function OrganizationsPage() {
   const { oidcLink } = useSearch({ from: '/dashboard/organizations' })
   const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
   const ldapEnabled = getEnterpriseLdapRuntimeConfig().enabled
-  const viewerId = useOrganizationViewerId(user?.userId)
+  const viewer = useOrganizationViewer(user?.userId)
+  const viewerId = viewer?.userId
   const [page, setPage] = useState(0)
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['organizations', viewerId, 'list', page],
@@ -111,10 +112,10 @@ export function OrganizationsPage() {
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />
               ) : null}
-              {ldapEnabled && viewerId && organization.id && organization.status === 'ACTIVE' ? (
+              {ldapEnabled && viewer && organization.id && organization.status === 'ACTIVE' ? (
                 <OrganizationLdapLink
-                  key={viewerId}
-                  viewerId={viewerId}
+                  key={viewer.userId}
+                  viewer={viewer}
                   organizationId={organization.id}
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />
@@ -158,7 +159,7 @@ export function OrganizationMembersPage() {
   const { organizationId } = useParams({ from: organizationRoute })
   const search = useSearch({ from: organizationRoute })
   const { user } = useRouteContext({ from: organizationRoute })
-  const viewerId = useOrganizationViewerId(user?.userId)
+  const viewerId = useOrganizationViewer(user?.userId)?.userId
   if (!viewerId) return null
   return <OrganizationDetailPage key={JSON.stringify([viewerId, organizationId])}
     viewerId={viewerId} organizationId={organizationId} search={search} />
