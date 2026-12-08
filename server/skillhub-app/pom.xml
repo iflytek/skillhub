@@ -196,6 +196,8 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <!-- H2 2.4.240 retains the closed DDL session for enum IN checks. -->
+            <version>2.5.252</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -231,6 +233,7 @@
                             <groups>process-global-otel-context</groups>
                             <includes>
                                 <include>**/BusinessLogs*Test.java</include>
+                                <include>**/ContextPropagationConfigurationTest.java</include>
                                 <include>**/SkillHubTracingConfigurationTest.java</include>
                             </includes>
                             <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
