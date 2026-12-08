@@ -10,7 +10,16 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
         same-site: lax
 
+springdoc:
+  api-docs:
+    version: OPENAPI_3_0
+
 spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+    codecs:
+      preferred-json-mapper: jackson2
   messages:
     basename: messages
     fallback-to-system-locale: false
@@ -45,9 +54,9 @@ spring:
       password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
       database: ${SPRING_DATA_REDIS_DATABASE:0}
   session:
-    store-type: redis
-    redis:
-      namespace: ${SESSION_REDIS_NAMESPACE:skillhub:session}
+    data:
+      redis:
+        namespace: ${spring.session.redis.namespace:${SESSION_REDIS_NAMESPACE:skillhub:session}}
   security:
     oauth2:
       client:
@@ -137,6 +146,12 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  ai:
+    enabled: ${SKILLHUB_AI_ENABLED:false}
+    base-url: ${SKILLHUB_AI_BASE_URL:}
+    model: ${SKILLHUB_AI_MODEL:}
+    api-key: ${SKILLHUB_AI_API_KEY:}
+    timeout: ${SKILLHUB_AI_TIMEOUT:30s}
   handover:
     enabled: ${SKILLHUB_HANDOVER_ENABLED:false}
   ownership-conversion:
@@ -409,10 +424,13 @@ management:
       enabled: false
     propagation:
       type: W3C
-  otlp:
+  opentelemetry:
     tracing:
-      timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
-      compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
+      export:
+        otlp:
+          endpoint: ${management.otlp.tracing.endpoint:}
+          timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
+          compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
   health:
     mail:
       enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}

@@ -495,7 +495,7 @@ password defaults.
   <img src="./docs/skillhub/public/diagrams/architecture-overview.png" alt="SkillHub system architecture" width="900" />
 </div>
 
-**Backend (Spring Boot 3.2.3, Java 21):**
+**Backend (Spring Boot 4.1.3, Java 21, optional Spring AI 2.0.3):**
 - Multi-module Maven project with clean architecture
 - Modules: app, domain, auth, search, storage, infra
 - PostgreSQL with Flyway migrations (16 by default, 17 verified)

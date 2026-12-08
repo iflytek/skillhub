@@ -386,7 +386,7 @@ public class DirectoryScimAppService {
     public void validateRequestSize(long contentLength) {
         if (contentLength > properties.getMaxRequestBytes()) {
             throw new ScimProtocolException(
-                    HttpStatus.REQUEST_ENTITY_TOO_LARGE, "invalidValue", "SCIM request body is too large");
+                    HttpStatus.CONTENT_TOO_LARGE, "invalidValue", "SCIM request body is too large");
         }
     }
 

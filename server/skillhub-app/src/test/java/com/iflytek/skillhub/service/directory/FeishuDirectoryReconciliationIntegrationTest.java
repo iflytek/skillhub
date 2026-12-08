@@ -35,10 +35,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -91,9 +91,9 @@ class FeishuDirectoryReconciliationIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
     @Autowired FeishuDirectoryProperties properties;
-    @MockBean FeishuDirectoryClient provider;
-    @MockBean ObjectStorageService storage;
-    @MockBean SearchRebuildService searchRebuild;
+    @MockitoBean FeishuDirectoryClient provider;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SearchRebuildService searchRebuild;
 
     @Test
     void previewsAppliesAndRemovesOnlyItsOwnGroupEdge() throws Exception {

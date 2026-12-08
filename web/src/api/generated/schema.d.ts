@@ -369,8 +369,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preferences_2"];
-        put: operations["preferences"];
+        get: operations["preferences"];
+        put: operations["preferences_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -385,8 +385,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preferences_3"];
-        put: operations["preferences_1"];
+        get: operations["preferences_2"];
+        put: operations["preferences_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -772,7 +772,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read managed site presentation settings */
-        get: operations["current_5"];
+        get: operations["current"];
         /** Update site presentation settings */
         put: operations["update"];
         post?: never;
@@ -789,7 +789,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_6"];
+        get: operations["current_1"];
         put: operations["update_1"];
         post?: never;
         delete?: never;
@@ -805,7 +805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_7"];
+        get: operations["current_2"];
         put: operations["update_2"];
         post?: never;
         delete?: never;
@@ -922,7 +922,7 @@ export interface paths {
             cookie?: never;
         };
         /** 读取平台技能采集控制状态 */
-        get: operations["get_2"];
+        get: operations["get"];
         /** 暂停或恢复平台技能采集 */
         put: operations["update_3"];
         post?: never;
@@ -977,7 +977,7 @@ export interface paths {
          * 读取官方 GitHub 深度探索配置
          * @description 配置启用与采集服务在线及执行状态独立
          */
-        get: operations["get_3"];
+        get: operations["get_1"];
         /** 按配置版本更新官方 GitHub 深度探索设置 */
         put: operations["update_4"];
         post?: never;
@@ -2008,9 +2008,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_2"];
+        get: operations["current_3"];
         put?: never;
-        post: operations["submit_2"];
+        post: operations["submit"];
         delete: operations["delete"];
         options?: never;
         head?: never;
@@ -2024,9 +2024,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_3"];
+        get: operations["current_4"];
         put?: never;
-        post: operations["submit_1_1"];
+        post: operations["submit_1"];
         delete: operations["delete_1"];
         options?: never;
         head?: never;
@@ -2554,7 +2554,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit"];
+        post: operations["submit_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2570,7 +2570,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit_1"];
+        post: operations["submit_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2840,7 +2840,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_2"];
+        get: operations["status"];
         put?: never;
         post: operations["create"];
         delete: operations["revoke"];
@@ -2856,7 +2856,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_3"];
+        get: operations["status_1"];
         put?: never;
         post: operations["create_1"];
         delete: operations["revoke_1"];
@@ -3039,7 +3039,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_6"];
+        get: operations["list"];
         put?: never;
         /** 为团队登记 GitHub 公开仓库 */
         post: operations["create_2"];
@@ -3057,7 +3057,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_7"];
+        get: operations["list_1"];
         put?: never;
         /** 为团队登记 GitHub 公开仓库 */
         post: operations["create_3"];
@@ -3436,7 +3436,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_2"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -4210,7 +4210,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_5"];
         delete?: never;
@@ -5125,7 +5125,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_2"];
+        get: operations["listLabels"];
         put?: never;
         post: operations["createLabel"];
         delete?: never;
@@ -5244,7 +5244,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看系统级公开 GitHub 凭证的脱敏状态 */
-        get: operations["list_14"];
+        get: operations["list_4"];
         put?: never;
         /** 加密保存系统级公开 GitHub 凭证 */
         post: operations["create_6"];
@@ -5644,7 +5644,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5660,7 +5660,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5676,7 +5676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current"];
+        get: operations["current_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5692,7 +5692,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_1"];
+        get: operations["current_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6156,7 +6156,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels"];
+        get: operations["listLabels_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6172,7 +6172,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_1"];
+        get: operations["listLabels_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6220,7 +6220,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status"];
+        get: operations["status_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6236,7 +6236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_1"];
+        get: operations["status_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6287,7 +6287,7 @@ export interface paths {
         get: operations["getSkillDetail"];
         put?: never;
         post?: never;
-        delete: operations["deleteSkill_1"];
+        delete: operations["deleteSkill"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6303,7 +6303,7 @@ export interface paths {
         get: operations["getSkillDetail_1"];
         put?: never;
         post?: never;
-        delete: operations["deleteSkill"];
+        delete: operations["deleteSkill_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6673,7 +6673,7 @@ export interface paths {
             cookie?: never;
         };
         /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_2"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6690,7 +6690,7 @@ export interface paths {
             cookie?: never;
         };
         /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_3"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6998,7 +6998,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7014,7 +7014,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7158,7 +7158,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7174,7 +7174,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8254,7 +8254,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8270,7 +8270,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8369,7 +8369,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read public site presentation settings */
-        get: operations["current_4"];
+        get: operations["current_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9128,7 +9128,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9540,7 +9540,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看 GitHub 发现规则与精选入口 */
-        get: operations["list_13"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10558,7 +10558,6 @@ export interface components {
             familyName?: string;
         };
         ScimUserRequest: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
             schemas?: string[];
             externalId?: string;
             userName?: string;
@@ -10566,6 +10565,7 @@ export interface components {
             active?: boolean;
             name?: components["schemas"]["ScimName"];
             emails?: components["schemas"]["ScimEmail"][];
+            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
         };
         ScimMeta: {
             resourceType?: string;
@@ -10575,7 +10575,6 @@ export interface components {
             version?: string;
         };
         ScimUserResource: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
             schemas?: string[];
             id?: string;
             externalId?: string;
@@ -10584,12 +10583,13 @@ export interface components {
             active?: boolean;
             name?: components["schemas"]["ScimName"];
             emails?: components["schemas"]["ScimEmail"][];
+            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
             meta?: components["schemas"]["ScimMeta"];
         };
         ScimGroupMemberRequest: {
-            $ref?: string;
             value: string;
             type?: string;
+            $ref?: string;
         };
         ScimGroupRequest: {
             schemas?: string[];
@@ -12632,12 +12632,15 @@ export interface components {
         LocalRegisterRequest: {
             username: string;
             password: string;
+            /** Format: email */
             email: string;
         };
         PasswordResetRequestDto: {
+            /** Format: email */
             email: string;
         };
         PasswordResetConfirmRequest: {
+            /** Format: email */
             email: string;
             code: string;
             newPassword: string;
@@ -12943,7 +12946,31 @@ export interface components {
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
-        JsonNode: Record<string, never>;
+        JsonNode: {
+            array?: boolean;
+            empty?: boolean;
+            null?: boolean;
+            float?: boolean;
+            number?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            int?: boolean;
+            long?: boolean;
+            short?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            containerNode?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            object?: boolean;
+            pojo?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+        };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
             repositoryName: string;
@@ -13059,8 +13086,8 @@ export interface components {
             value?: (string | components["schemas"]["ScimGroupMemberRequest"][] | components["schemas"]["ScimGroupPatchFields"]) | null;
         };
         ScimGroupPatchRequest: {
-            Operations: components["schemas"]["ScimGroupPatchOperation"][];
             schemas?: string[];
+            Operations: components["schemas"]["ScimGroupPatchOperation"][];
         };
         ApiResponseListSkillSuiteVersionSummaryResponse: {
             /** Format: int32 */
@@ -14984,8 +15011,8 @@ export interface components {
             newValue?: string;
         };
         FixSuggestion: {
-            patches?: components["schemas"]["FilePatch"][];
             description?: string;
+            patches?: components["schemas"]["FilePatch"][];
         };
         ValidationFindingResponse: {
             /** Format: int64 */
@@ -16073,7 +16100,6 @@ export interface components {
             errorArgs?: string[];
         };
         ScimListResponse: {
-            Resources?: components["schemas"]["ScimUserResource"][];
             schemas?: string[];
             /** Format: int32 */
             totalResults?: number;
@@ -16081,9 +16107,9 @@ export interface components {
             startIndex?: number;
             /** Format: int32 */
             itemsPerPage?: number;
+            Resources?: components["schemas"]["ScimUserResource"][];
         };
         ScimGroupListResponse: {
-            Resources?: components["schemas"]["ScimGroupResource"][];
             schemas?: string[];
             /** Format: int64 */
             totalResults?: number;
@@ -16091,6 +16117,7 @@ export interface components {
             startIndex?: number;
             /** Format: int32 */
             itemsPerPage?: number;
+            Resources?: components["schemas"]["ScimGroupResource"][];
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -18108,7 +18135,7 @@ export interface operations {
             };
         };
     };
-    preferences_2: {
+    preferences: {
         parameters: {
             query?: never;
             header?: never;
@@ -18128,7 +18155,7 @@ export interface operations {
             };
         };
     };
-    preferences: {
+    preferences_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -18152,7 +18179,7 @@ export interface operations {
             };
         };
     };
-    preferences_3: {
+    preferences_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -18172,7 +18199,7 @@ export interface operations {
             };
         };
     };
-    preferences_1: {
+    preferences_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -19242,7 +19269,7 @@ export interface operations {
             };
         };
     };
-    current_5: {
+    current: {
         parameters: {
             query?: never;
             header?: never;
@@ -19286,7 +19313,7 @@ export interface operations {
             };
         };
     };
-    current_6: {
+    current_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -19330,7 +19357,7 @@ export interface operations {
             };
         };
     };
-    current_7: {
+    current_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -19609,7 +19636,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get: {
         parameters: {
             query?: never;
             header?: never;
@@ -19705,7 +19732,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21339,7 +21366,7 @@ export interface operations {
             };
         };
     };
-    current_2: {
+    current_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -21362,7 +21389,7 @@ export interface operations {
             };
         };
     };
-    submit_2: {
+    submit: {
         parameters: {
             query?: never;
             header?: never;
@@ -21416,7 +21443,7 @@ export interface operations {
             };
         };
     };
-    current_3: {
+    current_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -21439,7 +21466,7 @@ export interface operations {
             };
         };
     };
-    submit_1_1: {
+    submit_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -22453,7 +22480,7 @@ export interface operations {
             };
         };
     };
-    submit: {
+    submit_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22477,7 +22504,7 @@ export interface operations {
             };
         };
     };
-    submit_1: {
+    submit_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -22943,7 +22970,7 @@ export interface operations {
             };
         };
     };
-    status_2: {
+    status: {
         parameters: {
             query?: never;
             header?: never;
@@ -23013,7 +23040,7 @@ export interface operations {
             };
         };
     };
-    status_3: {
+    status_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23341,7 +23368,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list: {
         parameters: {
             query?: never;
             header?: never;
@@ -23389,7 +23416,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -24081,7 +24108,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_2: {
         parameters: {
             query?: {
                 page?: number;
@@ -25527,7 +25554,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -27063,7 +27090,7 @@ export interface operations {
             };
         };
     };
-    listLabels_2: {
+    listLabels: {
         parameters: {
             query?: never;
             header?: never;
@@ -27251,7 +27278,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -27882,7 +27909,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -27907,7 +27934,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -27932,7 +27959,7 @@ export interface operations {
             };
         };
     };
-    current: {
+    current_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -27954,7 +27981,7 @@ export interface operations {
             };
         };
     };
-    current_1: {
+    current_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -28766,7 +28793,7 @@ export interface operations {
             };
         };
     };
-    listLabels: {
+    listLabels_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28789,7 +28816,7 @@ export interface operations {
             };
         };
     };
-    listLabels_1: {
+    listLabels_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -28862,7 +28889,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    status_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -28885,7 +28912,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    status_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -28981,7 +29008,7 @@ export interface operations {
             };
         };
     };
-    deleteSkill_1: {
+    deleteSkill: {
         parameters: {
             query?: {
                 ownerId?: string;
@@ -29031,7 +29058,7 @@ export interface operations {
             };
         };
     };
-    deleteSkill: {
+    deleteSkill_1: {
         parameters: {
             query?: {
                 ownerId?: string;
@@ -29590,7 +29617,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_7: {
         parameters: {
             query: {
                 status: string;
@@ -29616,7 +29643,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_8: {
         parameters: {
             query: {
                 status: string;
@@ -30062,7 +30089,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -30084,7 +30111,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -30276,7 +30303,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_9: {
         parameters: {
             query?: {
                 category?: string;
@@ -30300,7 +30327,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_10: {
         parameters: {
             query?: {
                 category?: string;
@@ -31896,7 +31923,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_11: {
         parameters: {
             query?: {
                 status?: string;
@@ -31920,7 +31947,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_12: {
         parameters: {
             query?: {
                 status?: string;
@@ -32075,7 +32102,7 @@ export interface operations {
             };
         };
     };
-    current_4: {
+    current_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -33191,7 +33218,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: {
                 status?: string;
@@ -33806,7 +33833,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;
