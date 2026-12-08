@@ -498,8 +498,65 @@ expect_fail "$missing_cas_approval_env" "SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_E
 
 ready_cas_env="$tmp/ready-cas.env"
 cp "$missing_cas_approval_env" "$ready_cas_env"
-printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas' >>"$ready_cas_env"
+cat >>"$ready_cas_env" <<'EOF'
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id, north-id
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme, north
+SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas, secondary=https://[2001:db8::1]:8443/cas/app=skillhub, ipv4=https://192.0.2.1/cas, dual=https://[::ffff:192.0.2.1]/cas
+EOF
 "$SCRIPT" "$ready_cas_env" >/dev/null
+
+for mode in '' LEGACY SHADOW; do
+  inactive_cas_env="$tmp/inactive-cas.env"
+  cp "$ready_cas_env" "$inactive_cas_env"
+  printf 'SKILLHUB_IDENTITY_CORE_MODE=%s\n' "$mode" >>"$inactive_cas_env"
+  expect_fail "$inactive_cas_env" 'SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE'
+done
+
+unlisted_cas_env="$tmp/unlisted-cas.env"
+for allowlist in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS; do
+  for value in '' '   ' ', ,' ',acme' 'acme, ,north' 'acme,'; do
+    cp "$ready_cas_env" "$unlisted_cas_env"
+    printf '%s=%s\n' "$allowlist" "$value" >>"$unlisted_cas_env"
+    expect_fail "$unlisted_cas_env" "$allowlist is required"
+  done
+done
+
+for entry in \
+  'https://sso.example.com/cas' \
+  'bad authority=https://sso.example.com' \
+  'company-cas=http://sso.example.com' \
+  'company-cas=https:///cas' \
+  'company-cas=https://cas..example.org/cas' \
+  'company-cas=https://cas.-example.org/cas' \
+  'company-cas=https://cas.example-.org/cas' \
+  'company-cas=https://cas.example.123/cas' \
+  'company-cas=https://999.1.1.1/cas' \
+  'company-cas=https://[:]/cas' \
+  'company-cas=https://[2001:db8::1::2]/cas' \
+  'company-cas=https://[:2001:db8::1]/cas' \
+  'company-cas=https://[1:2:3:4:5:6:7:xyz]/cas' \
+  'company-cas=https://[::ffff:999.0.2.1]/cas' \
+  'company-cas=https://sso.example.com:65536/cas' \
+  'company-cas=https://sso.example.com/cas/../other' \
+  'company-cas=https://sso.example.com/cas?query' \
+  'company-cas=https://sso.example.com/cas#fragment' \
+  'company-cas=https://sso.example.com/cas,'; do
+  malformed_cas_env="$tmp/malformed-cas.env"
+  cp "$ready_cas_env" "$malformed_cas_env"
+  printf 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=%s\n' "$entry" >>"$malformed_cas_env"
+  expect_fail "$malformed_cas_env" 'must contain comma-separated identity-domain=https://CAS-base entries'
+done
+
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://user:fixture-secret@sso.example.com' >>"$malformed_cas_env"
+if diagnostic=$("$SCRIPT" "$malformed_cas_env" 2>&1); then
+  fail 'CAS endpoint validation must reject credentials in an approved URL'
+fi
+[[ $diagnostic == *'must contain comma-separated identity-domain=https://CAS-base entries'* ]] \
+  || fail 'expected an approved CAS endpoint validation error'
+if [[ $diagnostic == *fixture-secret* ]]; then
+  fail 'CAS endpoint validation must not print credentials from an invalid URL'
+fi
 
 insecure_cas_env="$tmp/insecure-cas.env"
 cp "$ready_cas_env" "$insecure_cas_env"

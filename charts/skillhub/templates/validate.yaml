@@ -32,6 +32,9 @@
 {{- fail (printf "publicBaseUrl must not contain a query ('?') or fragment ('#'); it is concatenated with paths like /cli/auth and /.well-known/clawhub.json: %s" .Values.publicBaseUrl) -}}
 {{- end -}}
 {{- end -}}
+{{- if and .Values.server.enterpriseCas.enabled (not (hasPrefix "https://" .Values.publicBaseUrl)) -}}
+{{- fail "publicBaseUrl must use HTTPS when server.enterpriseCas.enabled=true" -}}
+{{- end -}}
 
 {{- $webBasePath := .Values.web.basePath | default "" -}}
 {{- if and (ne $webBasePath "") (ne $webBasePath "/") -}}
