@@ -500,8 +500,9 @@ ready_cas_env="$tmp/ready-cas.env"
 cp "$missing_cas_approval_env" "$ready_cas_env"
 cat >>"$ready_cas_env" <<'EOF'
 SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
-SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
-SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas, secondary=https://[2001:db8::1]:8443/cas/app=skillhub
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id, north-id
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme, north
+SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas, secondary=https://[2001:db8::1]:8443/cas/app=skillhub, ipv4=https://192.0.2.1/cas, dual=https://[::ffff:192.0.2.1]/cas
 EOF
 "$SCRIPT" "$ready_cas_env" >/dev/null
 
@@ -513,15 +514,29 @@ for mode in '' LEGACY SHADOW; do
 done
 
 unlisted_cas_env="$tmp/unlisted-cas.env"
-cp "$ready_cas_env" "$unlisted_cas_env"
-printf '%s\n' 'SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=' >>"$unlisted_cas_env"
-expect_fail "$unlisted_cas_env" 'SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST is required'
+for allowlist in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS; do
+  for value in '' '   ' ', ,'; do
+    cp "$ready_cas_env" "$unlisted_cas_env"
+    printf '%s=%s\n' "$allowlist" "$value" >>"$unlisted_cas_env"
+    expect_fail "$unlisted_cas_env" "$allowlist is required"
+  done
+done
 
 for entry in \
   'https://sso.example.com/cas' \
   'bad authority=https://sso.example.com' \
   'company-cas=http://sso.example.com' \
   'company-cas=https:///cas' \
+  'company-cas=https://cas..example.org/cas' \
+  'company-cas=https://cas.-example.org/cas' \
+  'company-cas=https://cas.example-.org/cas' \
+  'company-cas=https://cas.example.123/cas' \
+  'company-cas=https://999.1.1.1/cas' \
+  'company-cas=https://[:]/cas' \
+  'company-cas=https://[2001:db8::1::2]/cas' \
+  'company-cas=https://[:2001:db8::1]/cas' \
+  'company-cas=https://[1:2:3:4:5:6:7:xyz]/cas' \
+  'company-cas=https://[::ffff:999.0.2.1]/cas' \
   'company-cas=https://sso.example.com:65536/cas' \
   'company-cas=https://sso.example.com/cas/../other' \
   'company-cas=https://sso.example.com/cas?query' \
