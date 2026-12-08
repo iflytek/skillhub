@@ -9,6 +9,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class IdentityAssociationModelTest {
 
@@ -33,6 +34,28 @@ class IdentityAssociationModelTest {
 
         assertThat(identity.coordinate()).isEqualTo(coordinate);
         assertThat(claim.coordinate()).isEqualTo(coordinate);
+    }
+
+    @Test
+    void recordsTheFirstAuthenticationForAnImportedBindingAndKeepsTheLatestTime() {
+        var coordinate = new ExternalIdentityCoordinate(Optional.of("org"), "connection",
+                URI.create("https://idp.example"), new SubjectRef(SubjectType.OIDC, "employee-42"));
+        var identity = ExternalIdentity.bind(coordinate, "user-1", NOW);
+        ReflectionTestUtils.setField(identity, "lastAuthenticatedAt", null);
+
+        var firstLogin = NOW.plusSeconds(10);
+        identity.recordAuthentication(firstLogin);
+        assertThat(identity.getLastAuthenticatedAt()).isEqualTo(firstLogin);
+        assertThat(identity.getUpdatedAt()).isEqualTo(firstLogin);
+
+        identity.recordAuthentication(NOW);
+        assertThat(identity.getLastAuthenticatedAt()).isEqualTo(firstLogin);
+        assertThat(identity.getUpdatedAt()).isEqualTo(firstLogin);
+
+        var nextLogin = firstLogin.plusSeconds(1);
+        identity.recordAuthentication(nextLogin);
+        assertThat(identity.getLastAuthenticatedAt()).isEqualTo(nextLogin);
+        assertThat(identity.getUpdatedAt()).isEqualTo(nextLogin);
     }
 
     @Test
