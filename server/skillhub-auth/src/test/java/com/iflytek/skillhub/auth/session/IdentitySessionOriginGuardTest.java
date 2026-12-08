@@ -43,7 +43,7 @@ class IdentitySessionOriginGuardTest {
         ExternalIdentityRepository externalIdentities = mock(ExternalIdentityRepository.class);
         IdentitySessionOrigin origin = IdentitySessionOrigin.create("origin-1",
                 IdentitySessionOriginService.hash("session-1"), "user-1", "org-1", "membership-1",
-                "connection-1", "external-1", Instant.parse("2026-11-26T00:00:00Z"),
+                "connection-1", null, "external-1", Instant.parse("2026-11-26T00:00:00Z"),
                 "oidc.id_token", 1, 1, null);
         when(origins.findBySessionKeyHash(IdentitySessionOriginService.hash("session-1")))
                 .thenReturn(Optional.of(origin));
@@ -163,7 +163,7 @@ class IdentitySessionOriginGuardTest {
         ExternalIdentityRepository externalIdentities = mock(ExternalIdentityRepository.class);
         IdentitySessionOrigin origin = IdentitySessionOrigin.create("origin-1",
                 IdentitySessionOriginService.hash("session-1"), "user-1", "org-1", "membership-1",
-                "connection-1", "external-1", Instant.parse("2026-11-26T00:00:00Z"),
+                "connection-1", null, "external-1", Instant.parse("2026-11-26T00:00:00Z"),
                 switch (protocol) {
                     case "ldap" -> IdentitySessionOriginService.LDAP_ASSURANCE;
                     case "cas" -> IdentitySessionOriginService.CAS_ASSURANCE;

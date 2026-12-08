@@ -15669,6 +15669,15 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
             activeRevisionTested: boolean;
+            /** @enum {string} */
+            protocol: "OIDC" | "LDAP" | "CAS";
+            publiclyAvailable: boolean;
+            /** Format: int64 */
+            activeRevisionNumber?: number;
+            /** @enum {string} */
+            activeProbeStatus: "SUCCEEDED" | "FAILED" | "UNTESTED";
+            /** Format: date-time */
+            activeRevisionLastSuccessfulLoginAt?: string;
             /** Format: date-time */
             lastSuccessfulLoginAt?: string;
         };
@@ -15698,6 +15707,7 @@ export interface components {
             available?: boolean;
             canManage?: boolean;
             canRotateSecrets?: boolean;
+            shareableOrganizationSlug?: string;
             connections?: components["schemas"]["OrganizationOnboardingOverviewConnection"][];
         };
         OrganizationOnboardingOverviewMapping: {

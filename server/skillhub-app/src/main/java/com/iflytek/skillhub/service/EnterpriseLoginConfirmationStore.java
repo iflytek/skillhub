@@ -102,6 +102,21 @@ public class EnterpriseLoginConfirmationStore {
         casValue(CAS_CONFIRMATION_PREFIX, attempt, binding, true);
     }
 
+    PendingCas consumeCasLoginConfirmation(String attempt, String binding) {
+        if (isCasSelfLink(attempt)) {
+            throw unavailable();
+        }
+        // Keep storage errors retryable for a browser discarding an uncertain login attempt.
+        String value = boundCasValue(CAS_CONFIRMATION_PREFIX, attempt, binding, true);
+        try {
+            var pending = mapper.readValue(value, PendingCas.class);
+            requireCasPurpose(attempt, pending.selfLink());
+            return pending;
+        } catch (JsonProcessingException failure) {
+            throw unavailable();
+        }
+    }
+
     public static boolean isCasToken(String value) {
         return value != null && value.length() == TOKEN_LENGTH + 1
                 && (value.startsWith("c") || isCasSelfLink(value)) && opaqueToken(value.substring(1));
@@ -137,20 +152,24 @@ public class EnterpriseLoginConfirmationStore {
     }
 
     private String casValue(String prefix, String token, String binding, boolean consume) {
+        try {
+            return boundCasValue(prefix, token, binding, consume);
+        } catch (DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    private String boundCasValue(String prefix, String token, String binding, boolean consume) {
         if (!isCasToken(token) || !opaqueToken(binding)) {
             throw unavailable();
         }
         String key = casKey(prefix, token);
         String proof = proofPrefix(binding);
-        try {
-            String value = consume ? redis.execute(CONSUME_SCRIPT, List.of(key), proof) : readBoundValue(key, proof);
-            if (value == null) {
-                throw unavailable();
-            }
-            return value;
-        } catch (DataAccessException failure) {
+        String value = consume ? redis.execute(CONSUME_SCRIPT, List.of(key), proof) : readBoundValue(key, proof);
+        if (value == null) {
             throw unavailable();
         }
+        return value;
     }
 
     private String readBoundValue(String key, String proof) {

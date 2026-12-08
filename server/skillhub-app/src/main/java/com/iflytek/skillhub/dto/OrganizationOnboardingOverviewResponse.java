@@ -25,6 +25,7 @@ public record OrganizationOnboardingOverviewResponse(
             Boolean available,
             Boolean canManage,
             Boolean canRotateSecrets,
+            String shareableOrganizationSlug,
             List<Connection> connections
     ) {}
 
@@ -35,8 +36,17 @@ public record OrganizationOnboardingOverviewResponse(
             @Schema(requiredMode = REQUIRED) String displayName,
             @Schema(requiredMode = REQUIRED) LoginConnectionStatus status,
             @Schema(requiredMode = REQUIRED) boolean activeRevisionTested,
+            @Schema(requiredMode = REQUIRED) LoginProtocol protocol,
+            @Schema(requiredMode = REQUIRED) boolean publiclyAvailable,
+            Long activeRevisionNumber,
+            @Schema(requiredMode = REQUIRED) ActiveProbeStatus activeProbeStatus,
+            Instant activeRevisionLastSuccessfulLoginAt,
             Instant lastSuccessfulLoginAt
     ) {}
+
+    public enum LoginProtocol { OIDC, LDAP, CAS }
+
+    public enum ActiveProbeStatus { SUCCEEDED, FAILED, UNTESTED }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "OrganizationOnboardingOverviewDirectory")

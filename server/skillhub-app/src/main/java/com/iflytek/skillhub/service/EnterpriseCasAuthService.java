@@ -14,7 +14,6 @@ import com.iflytek.skillhub.auth.federation.association.ExternalIdentityReposito
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
-import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.rbac.PlatformRoleDefaults;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
@@ -46,7 +45,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +61,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class EnterpriseCasAuthService {
     private static final Logger log = LoggerFactory.getLogger(EnterpriseCasAuthService.class);
     private static final String ORGANIZATIONS = OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION;
-    private static final Pattern DOT_SEGMENT = Pattern.compile("(?:^|/)\\.{1,2}(?:/|$)");
 
     private final EnterpriseCasConnectionService connections;
     private final LoginConnectionRepository connectionRows;
@@ -111,7 +108,8 @@ public class EnterpriseCasAuthService {
 
     public StartResult start(String publicHandle, String returnTo) {
         requireAssociations();
-        return start(connections.requireActive(publicHandle), safeReturnTo(returnTo), null);
+        var active = connections.requireActive(publicHandle);
+        return start(active, EnterpriseLoginReturnTarget.resolve(returnTo, access.callbackBasePath()), null);
     }
 
     public List<CasSelfLinkOption> linkOptions(String organizationId, HttpServletRequest request) {
@@ -235,25 +233,29 @@ public class EnterpriseCasAuthService {
                         });
                 return ORGANIZATIONS + "?casLink=linked";
             }
+            String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), access.callbackBasePath());
             var association = associationService.associateCasWithAuthorityCheck(pending.assertion(),
                     pending.assertedEmail(), () -> connections.lockCurrent(active));
             issueSession(active, association, request);
-            return pending.returnTo();
+            return destination;
         } catch (DomainNotFoundException | EnterpriseIdentityAssociationException rejected) {
             throw unavailable();
         }
     }
 
     public String cancel(String attempt, String binding, HttpServletRequest request) {
-        var pending = browserProofs.readCasConfirmation(attempt, binding);
-        requireCurrent(pending.scope());
-        requireLinkProof(pending.scope().organizationId(), pending.selfLink(), request);
-        browserProofs.consumeCasConfirmation(attempt, binding);
-        if (pending.selfLink() != null) {
+        if (EnterpriseLoginConfirmationStore.isCasSelfLink(attempt)) {
+            var pending = browserProofs.readCasConfirmation(attempt, binding);
+            requireCurrent(pending.scope());
+            requireLinkProof(pending.scope().organizationId(), pending.selfLink(), request);
+            browserProofs.consumeCasConfirmation(attempt, binding);
             return ORGANIZATIONS + "?casLink=restart";
         }
+        var pending = browserProofs.consumeCasLoginConfirmation(attempt, binding);
+        requireCurrent(pending.scope());
         return UriComponentsBuilder.fromPath("/login").queryParam("returnTo", "{returnTo}")
-                .encode().buildAndExpand(pending.returnTo()).toUriString();
+                .encode().buildAndExpand(EnterpriseLoginReturnTarget.resolve(pending.returnTo(), access.callbackBasePath()))
+                .toUriString();
     }
 
     private void issueSession(ActiveConnection active, EnterpriseIdentityAssociation association,
@@ -284,11 +286,11 @@ public class EnterpriseCasAuthService {
                 sessionStarted[0] = true;
                 sessions.establishSession(principal, request);
                 var session = request.getSession();
-                sessionOrigins.recordCas(session.getId(), account.getId(), organization, member, active.connectionId(),
-                        association, active.revokedAt());
                 session.setAttribute("enterprise.organizationId", active.organizationId());
                 session.setAttribute("enterprise.membershipId", member.getId());
                 session.setAttribute("enterprise.connectionId", active.connectionId());
+                sessionOrigins.recordCas(session.getId(), account.getId(), organization, member, active.connectionId(),
+                        active.revisionId(), association, active.revokedAt());
             });
         } catch (RuntimeException failure) {
             if (sessionStarted[0]) {
@@ -380,23 +382,6 @@ public class EnterpriseCasAuthService {
 
     private static String serviceUri(String callbackUri, String state) {
         return callbackUri + "?state=" + state;
-    }
-
-    static String safeReturnTo(String candidate) {
-        String target = OAuthLoginRedirectSupport.sanitizeReturnTo(candidate);
-        if (target == null || target.length() > 2048) {
-            return "/";
-        }
-        try {
-            String path = URI.create(target).getPath();
-            if (path != null && path.startsWith("/") && !path.startsWith("//") && path.indexOf('\\') < 0
-                    && path.codePoints().noneMatch(Character::isISOControl) && !DOT_SEGMENT.matcher(path).find()) {
-                return target;
-            }
-        } catch (IllegalArgumentException invalid) {
-            return "/";
-        }
-        return "/";
     }
 
     private static String safeLabel(String value) {

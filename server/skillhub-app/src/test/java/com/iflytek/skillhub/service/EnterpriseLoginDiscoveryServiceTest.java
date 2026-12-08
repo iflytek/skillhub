@@ -8,6 +8,7 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
@@ -44,7 +45,8 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenReturn(List.of(connection));
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class),
+                organizations, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
+                mock(EnterpriseLdapConnectionService.class),
                 mock(EnterpriseCasConnectionService.class))
                 .discover("ACME", "/dashboard");
 
@@ -73,7 +75,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         when(organizations.findBySlug("unknown")).thenReturn(Optional.empty());
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class),
+                organizations, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
+                mock(EnterpriseLdapConnectionService.class),
                 mock(EnterpriseCasConnectionService.class))
                 .discover("unknown", null);
 
@@ -107,7 +110,8 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenReturn(List.of(available, unavailable));
 
         var response = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
-                new EnterpriseIdentityRolloutProperties(), ldap, mock(EnterpriseCasConnectionService.class))
+                new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
+                ldap, mock(EnterpriseCasConnectionService.class))
                 .discover("acme", "/dashboard");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
@@ -143,7 +147,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         when(cas.requireActive("org-1", "cas-b")).thenThrow(new DomainNotFoundException("cas unavailable"));
 
         var discovery = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
-                new EnterpriseIdentityRolloutProperties(), mock(EnterpriseLdapConnectionService.class), cas);
+                new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
+                mock(EnterpriseLdapConnectionService.class), cas);
         var response = discovery.discover("acme", "/dashboard?tab=skills");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->

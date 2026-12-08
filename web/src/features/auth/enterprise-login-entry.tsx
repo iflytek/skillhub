@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
-import { authApi, ApiError } from '@/api/client'
-import type { EnterpriseLoginDiscovery, EnterpriseLoginOption } from '@/api/types'
+import { ArrowRight, Search } from 'lucide-react'
+import { authApi } from '@/api/client'
+import type { EnterpriseLoginOption } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
-import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
+import { clearEnterpriseLoginRecovery, parseOrganizationSlug, rememberEnterpriseLogin, validateEnterpriseReturnTo } from './enterprise-login-recovery'
 import { withBasePath } from '@/shared/lib/base-path'
 
+const OIDC_ACTION = /^\/api\/v1\/auth\/enterprise\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 const LDAP_ACTION = /^\/api\/v1\/auth\/enterprise\/ldap\/([A-Za-z0-9_-]+)\/login$/
 const CAS_ACTION = /^\/api\/v1\/auth\/enterprise\/cas\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 
@@ -18,72 +20,99 @@ interface EnterpriseLoginEntryProps {
   ldapEnabled?: boolean
   casEnabled?: boolean
   active?: boolean
+  organization?: string
+  requiresSignOut?: boolean
+  reauthenticateOidc?: boolean
 }
 
-export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled = true, casEnabled = false, active = true }: EnterpriseLoginEntryProps) {
+export function EnterpriseLoginEntry({
+  returnTo, oidcEnabled = true, ldapEnabled = true, casEnabled = false, active = true, organization,
+  requiresSignOut = false, reauthenticateOidc = false,
+}: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
-  const [identifier, setIdentifier] = useState('')
-  const [result, setResult] = useState<EnterpriseLoginDiscovery | null>(null)
+  const [identifier, setIdentifier] = useState(organization ?? '')
+  const [submittedIdentifier, setSubmittedIdentifier] = useState(organization)
+  const identifierInput = useRef<HTMLInputElement>(null)
   const [selectedAction, setSelectedAction] = useState<string>()
-  const options = result?.organizations.flatMap((organization) => {
+  const discovery = useQuery({
+    queryKey: ['auth', 'enterpriseDiscovery', submittedIdentifier, returnTo],
+    queryFn: () => authApi.discoverEnterprise(submittedIdentifier ?? '', returnTo),
+    enabled: active && Boolean(submittedIdentifier),
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const options = !discovery.isFetching && !discovery.isError ? discovery.data?.organizations.flatMap((organization) => {
+    if (organization.slug !== submittedIdentifier?.toLowerCase() || !parseOrganizationSlug(organization.slug)) return []
     const loginOptions = organization.loginOptions.flatMap<EnterpriseLoginOption & { handle?: string }>((option) => {
       if (option.protocol === 'LDAP') {
         const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
         return handle ? [{ ...option, handle }] : []
       }
       if (option.protocol === 'CAS') return casEnabled && CAS_ACTION.test(option.actionUrl) ? [option] : []
-      return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined) ? [option] : []
+      return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined)
+        && OIDC_ACTION.test(option.actionUrl) ? [option] : []
     })
     return loginOptions.length > 0 ? [{ ...organization, loginOptions }] : []
-  })
-  const [error, setError] = useState(false)
-  const [loading, setLoading] = useState(false)
+  }) : undefined
 
-  async function discover(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (reauthenticateOidc) identifierInput.current?.focus()
+  }, [reauthenticateOidc])
+
+  function discover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = identifier.trim()
     if (!value) return
-    setLoading(true)
-    setError(false)
+
+    if (value.toLowerCase() !== submittedIdentifier?.toLowerCase()) clearEnterpriseLoginRecovery()
     setSelectedAction(undefined)
-    setResult(null)
-    try {
-      setResult(await authApi.discoverEnterprise(value, returnTo))
-    } catch (cause) {
-      setResult(null)
-      setError(cause instanceof ApiError || cause instanceof Error)
-    } finally {
-      setLoading(false)
+    if (value === submittedIdentifier) void discovery.refetch()
+    else setSubmittedIdentifier(value)
+  }
+
+  function startRedirect(organizationSlug: string, actionUrl: string, isOidc: boolean) {
+    if (isOidc && reauthenticateOidc) {
+      const url = new URL(actionUrl, 'https://skillhub.invalid')
+      url.searchParams.set('reauthenticate', 'true')
+      actionUrl = `${url.pathname}${url.search}`
     }
+    rememberEnterpriseLogin(organizationSlug, returnTo)
+    window.location.href = withBasePath(actionUrl)
   }
 
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled || casEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2>
+        {!organization ? <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled || casEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2> : null}
         <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p>
       </div>
-      <form className="space-y-3" onSubmit={discover}>
+      <form className="space-y-3" onSubmit={discover} aria-busy={discovery.isFetching}>
         <label className="space-y-2 text-sm font-medium" htmlFor="enterprise-identifier">
           <span>{t('login.enterpriseIdentifier')}</span>
           <Input
+            ref={identifierInput}
             id="enterprise-identifier"
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
             placeholder={t('login.enterpriseIdentifierPlaceholder')}
             autoComplete="organization"
+            maxLength={64}
           />
         </label>
-        <Button className="h-11 w-full xl:h-10" disabled={loading || !identifier.trim()} type="submit">
+        <Button className="h-11 w-full xl:h-10" disabled={!identifier.trim()} type="submit">
           <Search aria-hidden="true" className="h-4 w-4" />
-          {loading ? t('login.enterpriseSearching') : t('login.enterpriseFind')}
+          {t('login.enterpriseFind')}
         </Button>
       </form>
 
-      {error ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
+      {discovery.isFetching ? <p role="status" className="text-sm text-muted-foreground">{t('login.enterpriseSearching')}</p> : null}
+      {discovery.isError ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
       {options?.length === 0 ? (
         <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          {t('login.noEnterpriseMethods')}
+          {t(organization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
         </p>
       ) : null}
       {options?.map((organization) => (
@@ -95,7 +124,7 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
           <div className="grid grid-cols-1 gap-2">
             {organization.loginOptions.map((option) => {
               const isLdap = !!option.handle
-              const expanded = active && isLdap && selectedAction === option.actionUrl
+              const expanded = active && !requiresSignOut && isLdap && selectedAction === option.actionUrl
               return (
                 <div className="flex flex-col gap-3" key={option.actionUrl}>
                   <Button
@@ -103,17 +132,20 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
                     variant="outline"
                     className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-2 xl:min-h-9"
                     aria-expanded={isLdap ? expanded : undefined}
+                    disabled={requiresSignOut}
                     onClick={() => {
                       if (isLdap) setSelectedAction(expanded ? undefined : option.actionUrl)
-                      else window.location.href = withBasePath(option.actionUrl)
+                      else startRedirect(organization.slug, option.actionUrl, option.protocol !== 'CAS')
                     }}
                   >
                     <span className="min-w-0 max-w-full break-words sm:flex-1">{option.displayName}</span>
-                    <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden={option.protocol !== 'CAS'}>
-                      {isLdap ? t('login.ldapProtocol') : option.protocol === 'CAS' ? t('organizationCas.protocol') : '→'}
-                    </span>
+                    {isLdap || option.protocol === 'CAS' ? (
+                      <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden={isLdap}>
+                        {t(isLdap ? 'login.ldapProtocol' : 'organizationCas.protocol')}
+                      </span>
+                    ) : <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />}
                   </Button>
-                  {expanded && option.handle ? <LdapSignIn publicHandle={option.handle} returnTo={returnTo} /> : null}
+                  {expanded && option.handle ? <LdapSignIn organization={organization.slug} publicHandle={option.handle} returnTo={returnTo} /> : null}
                 </div>
               )
             })}
@@ -124,7 +156,7 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
   )
 }
 
-function LdapSignIn({ publicHandle, returnTo }: { publicHandle: string; returnTo?: string }) {
+function LdapSignIn({ organization, publicHandle, returnTo }: { organization: string; publicHandle: string; returnTo?: string }) {
   const { t } = useTranslation()
   const id = useId()
   const usernameInput = useRef<HTMLInputElement>(null)
@@ -162,9 +194,13 @@ function LdapSignIn({ publicHandle, returnTo }: { publicHandle: string; returnTo
     inFlight.current = controller
     setSubmitting(true)
     setError(false)
+    rememberEnterpriseLogin(organization, returnTo)
     try {
       const response = await authApi.loginEnterpriseLdap(publicHandle, { username, password, returnTo }, controller.signal)
-      if (!controller.signal.aborted) window.location.assign(withBasePath(resolveAuthReturnTo(response.returnTo)))
+      if (!controller.signal.aborted) {
+        clearEnterpriseLoginRecovery()
+        window.location.assign(withBasePath(validateEnterpriseReturnTo(response.returnTo) ?? '/'))
+      }
     } catch {
       if (!controller.signal.aborted) {
         inFlight.current = null

@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EnterpriseLoginConfirmation } from '@/api/client'
+import { ApiError, type EnterpriseLoginConfirmation } from '@/api/client'
 import en from '@/i18n/locales/en.json'
+import { getEnterpriseLoginRecovery, rememberEnterpriseLogin } from '@/features/auth/enterprise-login-recovery'
 
 const effects = vi.hoisted(() => ({
   attempt: undefined as string | undefined,
@@ -22,6 +23,9 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/api/client', () => ({
+  ApiError: class ApiError extends Error {
+    constructor(message: string, public status: number) { super(message) }
+  },
   authApi: {
     getEnterpriseLoginConfirmation: effects.load,
     completeEnterpriseLoginConfirmation: effects.submit,
@@ -32,9 +36,14 @@ vi.mock('@/features/auth/auth-shell', () => ({
   AuthShell: ({ children }: { children: React.ReactNode }) => children,
 }))
 
-vi.mock('@/shared/lib/base-path', () => ({
-  withBasePath: (path: string) => `/skillhub${path}`,
-}))
+vi.mock(import('@/shared/lib/base-path'), async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    withBasePath: (path: string) => `/skillhub${path}`,
+    toRouterPath: (path: string) => actual.toRouterPath(path, '', '', '/skillhub/'),
+  }
+})
 
 import { OrganizationLoginConfirmationPage } from './organization-login-confirmation'
 const i18n = createInstance()
@@ -56,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  window.sessionStorage.clear()
   client.clear()
   vi.unstubAllGlobals()
 })
@@ -97,21 +107,26 @@ describe('organization login confirmation', () => {
   })
 
   it.each([
-    ['Continue sign-in', 'continue', '/dashboard/organizations?tab=members'],
-    ['Use another account', 'switch-account', '/api/v1/auth/enterprise/example/start?reauthenticate=true'],
-    ['Cancel', 'cancel', '/login?returnTo=%2Fdashboard'],
-  ])('sends the %s action and reloads to the server-selected application path', async (label, choice, redirectTo) => {
+    ['Continue sign-in', 'continue', '/dashboard/organizations?tab=members#team', '/dashboard/organizations?tab=members#team'],
+    ['Use another account', 'switch-account', '/api/v1/auth/enterprise/example/start?reauthenticate=true', '/api/v1/auth/enterprise/example/start?reauthenticate=true'],
+    ['Cancel', 'cancel', '/login?returnTo=%2Fdashboard', '/login?enterpriseResume=cancelled'],
+  ])('sends the %s action and handles its redirect under the web base path', async (label, choice, redirectTo, destination) => {
     effects.submit.mockResolvedValue({ redirectTo })
+    rememberEnterpriseLogin('nebula', '/space/team/skill?version=2#install')
     renderConfirmation()
 
     fireEvent.click(await screen.findByRole('button', { name: label }))
-    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${redirectTo}`))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${destination}`))
     expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, choice)
+    expect(getEnterpriseLoginRecovery()).toEqual(choice === 'continue' ? undefined : {
+      organization: 'nebula', returnTo: '/space/team/skill?version=2#install',
+    })
   })
 
   it('confirms binding distinctly from signing in and follows the binding result', async () => {
     effects.load.mockResolvedValue({ ...confirmation, linking: true })
     effects.submit.mockResolvedValue({ redirectTo: '/dashboard/organizations?oidcLink=linked' })
+    rememberEnterpriseLogin('ordinary', '/space/other/skill')
     renderConfirmation()
 
     expect(await screen.findByRole('heading', { name: 'Link organization account' })).toBeTruthy()
@@ -119,6 +134,7 @@ describe('organization login confirmation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm link' }))
     await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/dashboard/organizations?oidcLink=linked'))
     expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, 'continue')
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'ordinary', returnTo: '/space/other/skill' })
   })
 
   it('returns an expired binding attempt to My organizations before receiving confirmation data', async () => {
@@ -186,7 +202,7 @@ describe('organization login confirmation', () => {
     expect(effects.submit).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/login?returnTo=%2Fdashboard'))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/login?enterpriseResume=cancelled'))
     expect(effects.submit).toHaveBeenCalledExactlyOnceWith(casAttempt, 'cancel')
   })
 
@@ -224,8 +240,11 @@ describe('organization login confirmation', () => {
     expect(effects.load).not.toHaveBeenCalled()
   })
 
-  it.each(['load', 'submit'] as const)('shows only recovery instructions if %s indicates an expired attempt', async (step) => {
-    effects[step].mockRejectedValue(new Error('internal assertion detail'))
+  it.each(['load', 'submit'] as const)('cancels the exact attempt before restarting after a %s failure', async (step) => {
+    effects[step].mockRejectedValueOnce(new Error('internal assertion detail'))
+    effects.submit.mockRejectedValueOnce(new ApiError('cancel network detail', 0))
+      .mockRejectedValueOnce(new ApiError('attempt unavailable', 400))
+    rememberEnterpriseLogin('nebula', '/space/team/skill?version=2#install')
     renderConfirmation()
 
     if (step === 'submit') fireEvent.click(await screen.findByRole('button', { name: 'Continue sign-in' }))
@@ -233,17 +252,41 @@ describe('organization login confirmation', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not finish confirming/)
     expect(screen.queryByText('internal assertion detail')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Continue sign-in' })).toBeNull()
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'nebula', returnTo: '/space/team/skill?version=2#install' })
     expect(effects.replace).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign-in' }))
+    expect(await screen.findByText(/Could not close the previous sign-in attempt/)).toBeTruthy()
+    expect(screen.queryByText('cancel network detail')).toBeNull()
+    expect(effects.replace).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign-in' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/login?enterpriseError=unavailable'))
+    expect(effects.submit.mock.calls).toEqual(step === 'submit'
+      ? [[attempt, 'continue'], [attempt, 'cancel'], [attempt, 'cancel']]
+      : [[attempt, 'cancel'], [attempt, 'cancel']])
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'nebula', returnTo: '/space/team/skill?version=2#install' })
   })
 
-  it.each(['https://external.example/', '//external.example/', '/\\external.example/'])(
+  it('returns to fresh sign-in after the previous attempt is successfully canceled', async () => {
+    effects.load.mockRejectedValue(new ApiError('network error', 0))
+    effects.submit.mockResolvedValue({ redirectTo: '/login?returnTo=%2Fold-target' })
+    renderConfirmation()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to sign-in' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/login?enterpriseError=unavailable'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, 'cancel')
+  })
+  it.each(['https://external.example/', '//external.example/', '/\\external.example/', '/login', '/skillhub/login/organization-confirmation'])(
     'does not follow an unsafe redirect returned by the action',
     async (redirectTo) => {
       effects.submit.mockResolvedValue({ redirectTo })
+      rememberEnterpriseLogin('nebula', '/space/team/skill')
       renderConfirmation()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Continue sign-in' }))
       expect(await screen.findByRole('alert')).toBeTruthy()
+      expect(getEnterpriseLoginRecovery()).toBeUndefined()
       expect(effects.replace).not.toHaveBeenCalled()
     },
   )

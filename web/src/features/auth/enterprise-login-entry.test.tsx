@@ -1,7 +1,9 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseLoginEntry } from './enterprise-login-entry'
+import { getEnterpriseLoginRecovery, rememberEnterpriseLogin } from './enterprise-login-recovery'
 
 const { discoverEnterprise, loginEnterpriseLdap } = vi.hoisted(() => ({ discoverEnterprise: vi.fn(), loginEnterpriseLdap: vi.fn() }))
 
@@ -14,12 +16,20 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
+function renderEntry(props: React.ComponentProps<typeof EnterpriseLoginEntry> = {}) {
+  const client = new QueryClient()
+  return render(<EnterpriseLoginEntry {...props} />, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+}
+
 describe('EnterpriseLoginEntry', () => {
   afterEach(() => {
     cleanup()
     discoverEnterprise.mockReset()
     loginEnterpriseLdap.mockReset()
     vi.unstubAllGlobals()
+    window.sessionStorage.clear()
   })
 
   it('lists opaque organization actions after discovery', async () => {
@@ -32,7 +42,7 @@ describe('EnterpriseLoginEntry', () => {
       }],
     })
 
-    render(<EnterpriseLoginEntry returnTo="/dashboard" />)
+    renderEntry({ returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
@@ -42,7 +52,7 @@ describe('EnterpriseLoginEntry', () => {
 
   it('does not expose a backend error body when discovery fails', async () => {
     discoverEnterprise.mockRejectedValueOnce(new Error('internal detail'))
-    render(<EnterpriseLoginEntry />)
+    renderEntry()
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
@@ -61,7 +71,7 @@ describe('EnterpriseLoginEntry', () => {
         { displayName: 'Other directory', protocol: 'LDAP', actionUrl: '/api/v1/auth/enterprise/ldap/second/login' },
       ],
     }] })
-    render(<EnterpriseLoginEntry returnTo="/dashboard" />)
+    renderEntry({ returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
     expect(await screen.findByRole('button', { name: 'Acme SSO' })).toBeTruthy()
@@ -81,6 +91,7 @@ describe('EnterpriseLoginEntry', () => {
     }, expect.any(AbortSignal))
     expect(password.value).toBe('')
     await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/dashboard/organizations'))
+    expect(getEnterpriseLoginRecovery()).toBeUndefined()
   })
 
   it.each([true, false])('offers only discovered SkillHub CAS starts when CAS is enabled (%s)', async (casEnabled) => {
@@ -93,7 +104,7 @@ describe('EnterpriseLoginEntry', () => {
         { displayName: 'Unexpected redirect', protocol: 'CAS', actionUrl: 'https://external.example/start' },
       ],
     }] })
-    render(<EnterpriseLoginEntry oidcEnabled={false} ldapEnabled={false} casEnabled={casEnabled} returnTo="/dashboard" />)
+    renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled, returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
@@ -117,7 +128,7 @@ describe('EnterpriseLoginEntry', () => {
         { displayName: 'Acme LDAP', protocol: 'LDAP', actionUrl: '/api/v1/auth/enterprise/ldap/acme/login' },
       ],
     }] })
-    render(<EnterpriseLoginEntry />)
+    renderEntry()
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Acme LDAP' }))
@@ -131,5 +142,69 @@ describe('EnterpriseLoginEntry', () => {
     expect(document.activeElement).toBe(password)
     expect(screen.getByLabelText<HTMLInputElement>('login.ldapUsername').value).toBe('employee')
     expect(screen.queryByText('private directory diagnostic')).toBeNull()
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'acme', returnTo: '/' })
+  })
+
+  it('discovers the current options on entry and stores the exact handoff only after choosing a method', async () => {
+    const returnTo = '/space/team/release-notes?version=1.2.3#install'
+    const actionUrl = `/api/v1/auth/enterprise/opaque/start?returnTo=${encodeURIComponent(returnTo)}`
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    discoverEnterprise.mockResolvedValue({ organizations: [{
+      slug: 'acme', displayName: 'Acme', loginOptions: [{ displayName: 'Work account', actionUrl }],
+    }] })
+
+    renderEntry({ organization: 'acme', returnTo })
+    const workAccount = await screen.findByRole('button', { name: 'Work account' })
+    expect(screen.getByRole('region', { name: 'Acme' })).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>('login.enterpriseIdentifier').value).toBe('acme')
+    expect(discoverEnterprise).toHaveBeenCalledExactlyOnceWith('acme', returnTo)
+    expect(location.href).toBe('')
+    expect(getEnterpriseLoginRecovery()).toBeUndefined()
+
+    fireEvent.click(workAccount)
+    expect(location.href).toBe(actionUrl)
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'acme', returnTo })
+  })
+
+  it('clears recovery on organization change and ignores an older discovery response', async () => {
+    let finishOldDiscovery!: (value: unknown) => void
+    discoverEnterprise.mockReturnValueOnce(new Promise((resolve) => { finishOldDiscovery = resolve }))
+    discoverEnterprise.mockResolvedValueOnce({ organizations: [] })
+    rememberEnterpriseLogin('acme', '/space/team/skill')
+    renderEntry({ organization: 'acme', returnTo: '/space/team/skill' })
+    await waitFor(() => expect(discoverEnterprise).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'other' } })
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
+    expect(await screen.findByText('login.organizationLinkUnavailable')).toBeTruthy()
+    expect(getEnterpriseLoginRecovery()).toBeUndefined()
+
+    await act(async () => finishOldDiscovery({ organizations: [{
+      slug: 'acme', displayName: 'Acme', loginOptions: [{ displayName: 'Old account', actionUrl: '/api/v1/auth/enterprise/old/start' }],
+    }] }))
+    expect(screen.queryByRole('button', { name: 'Old account' })).toBeNull()
+  })
+
+  it('finds another organization from an unavailable link and asks OIDC to choose an account after logout', async () => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    discoverEnterprise.mockResolvedValueOnce({ organizations: [] }).mockResolvedValueOnce({ organizations: [{
+      slug: 'active-team', displayName: 'Active Team', loginOptions: [{
+        displayName: 'Work account', protocol: 'OIDC', actionUrl: '/api/v1/auth/enterprise/active/start?returnTo=%2Fskills',
+      }],
+    }] })
+    renderEntry({ organization: 'paused-team', returnTo: '/skills', reauthenticateOidc: true })
+
+    expect(await screen.findByText('login.organizationLinkUnavailable')).toBeTruthy()
+    const input = screen.getByLabelText<HTMLInputElement>('login.enterpriseIdentifier')
+    expect(input.value).toBe('paused-team')
+    expect(document.activeElement).toBe(input)
+    fireEvent.change(input, { target: { value: 'active-team' } })
+    fireEvent.submit(input.closest('form')!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Work account' }))
+
+    expect(location.href).toBe('/api/v1/auth/enterprise/active/start?returnTo=%2Fskills&reauthenticate=true')
+    expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'active-team', returnTo: '/skills' })
   })
 })

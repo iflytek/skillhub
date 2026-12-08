@@ -18,7 +18,6 @@ import com.iflytek.skillhub.auth.federation.association.ExternalIdentityReposito
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
-import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.rbac.PlatformRoleDefaults;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
@@ -138,7 +137,7 @@ public class EnterpriseLdapAuthService {
             throttle.recordFailure(THROTTLE_CATEGORY, identifier, clientIp);
             throw loginUnavailable();
         }
-        return Optional.ofNullable(OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo)).orElse("/");
+        return EnterpriseLoginReturnTarget.resolve(returnTo, request.getContextPath());
     }
 
     private void issueSession(ActiveConnection active, EnterpriseIdentityAssociation association,
@@ -169,11 +168,11 @@ public class EnterpriseLdapAuthService {
                 sessionStarted[0] = true;
                 sessions.establishSession(principal, request);
                 var session = request.getSession();
-                sessionOrigins.recordLdap(session.getId(), account.getId(), organization, member,
-                        active.connectionId(), association);
                 session.setAttribute("enterprise.organizationId", active.organizationId());
                 session.setAttribute("enterprise.membershipId", member.getId());
                 session.setAttribute("enterprise.connectionId", active.connectionId());
+                sessionOrigins.recordLdap(session.getId(), account.getId(), organization, member,
+                        active.connectionId(), active.revisionId(), association);
             });
         } catch (RuntimeException failure) {
             if (sessionStarted[0]) {

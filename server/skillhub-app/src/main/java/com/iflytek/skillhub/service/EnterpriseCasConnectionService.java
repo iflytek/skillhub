@@ -50,7 +50,7 @@ public class EnterpriseCasConnectionService {
         return requireActive(connection, organizations.findById(connection.getOrganizationId()));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = DomainNotFoundException.class)
     public ActiveConnection requireActive(String organizationId, String connectionId) {
         var connection = connections.findByOrganizationIdAndId(organizationId, connectionId)
                 .orElseThrow(EnterpriseCasConnectionService::unavailable);
