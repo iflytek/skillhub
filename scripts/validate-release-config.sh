@@ -100,11 +100,17 @@ validate_url() {
 
 require_cas_organization_list() {
   var_name=$1
-  eval "var_value=\${$var_name:-}"
-  case "$var_value" in
-    *[![:space:],]*) ;;
-    *) error "$var_name is required and must contain at least one organization" ;;
-  esac
+  eval "remaining=\${$var_name:-}"
+  while :; do
+    case "${remaining%%,*}" in
+      *[![:space:]]*) ;;
+      *) error "$var_name is required and must be a comma-separated list without blank entries"; return ;;
+    esac
+    case "$remaining" in
+      *,*) remaining=${remaining#*,} ;;
+      *) return ;;
+    esac
+  done
 }
 
 validate_cas_approved_endpoints() {

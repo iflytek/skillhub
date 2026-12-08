@@ -515,7 +515,7 @@ done
 
 unlisted_cas_env="$tmp/unlisted-cas.env"
 for allowlist in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS; do
-  for value in '' '   ' ', ,'; do
+  for value in '' '   ' ', ,' ',acme' 'acme, ,north' 'acme,'; do
     cp "$ready_cas_env" "$unlisted_cas_env"
     printf '%s=%s\n' "$allowlist" "$value" >>"$unlisted_cas_env"
     expect_fail "$unlisted_cas_env" "$allowlist is required"
