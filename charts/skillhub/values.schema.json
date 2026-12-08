@@ -487,6 +487,17 @@
               "if": { "properties": { "enabled": { "const": true } } },
               "then": { "properties": { "endpoint": { "minLength": 1 } } }
             },
+            "enterpriseCas": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "selfLinkEnabled", "allowedOrganizations", "approvedEndpoints"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "selfLinkEnabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            },
             "image": { "$ref": "#/definitions/image" },
             "dependencyWait": {
               "type": "object",
