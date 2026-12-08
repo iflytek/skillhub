@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.iflytek.skillhub.dto.OrganizationOidcLinkOptionsResponse;
+import com.iflytek.skillhub.service.EnterpriseCasAuthService;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
@@ -31,7 +32,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "skillhub.enterprise.oidc-callback-base-uri=https://skillhub.example.test/portal/")
+@SpringBootTest(properties = {
+        "skillhub.enterprise.oidc-callback-base-uri=https://skillhub.example.test/portal/",
+        "skillhub.auth.enterprise.cas.public-base-url=https://skillhub.example.test/portal/"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class EnterpriseLoginConfirmationControllerTest {
@@ -52,6 +56,9 @@ class EnterpriseLoginConfirmationControllerTest {
 
     @MockBean
     private OrganizationOidcSelfLinkService selfLinks;
+
+    @MockBean
+    private EnterpriseCasAuthService cas;
 
     @Test
     void authenticatedSelfLinkEndpointsUseCsrfAndTheExistingCallbackCookiePath() throws Exception {
@@ -143,6 +150,7 @@ class EnterpriseLoginConfirmationControllerTest {
                 .andExpect(jsonPath("$.data.organizationName").value("Example Organization"))
                 .andExpect(jsonPath("$.data.accountName").value("alice"))
                 .andExpect(jsonPath("$.data.linking").value(false))
+                .andExpect(jsonPath("$.data.protocol").value("OIDC"))
                 .andExpect(jsonPath("$.data.subject").doesNotExist());
 
         var response = mockMvc.perform(post(CONFIRM + "/continue").cookie(new Cookie(COOKIE_NAME, BINDING))
@@ -163,6 +171,107 @@ class EnterpriseLoginConfirmationControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value(401));
         }
+        verifyNoInteractions(callback);
+    }
+
+    @Test
+    void casRedirectsUsePerStateCookiesAndRemoveCallbackQueryFromTheBrowser() throws Exception {
+        String path = AUTH + "/cas/connection";
+        String state = "c" + "s".repeat(43);
+        String nextState = "c" + "t".repeat(43);
+        String attempt = "c" + "a".repeat(43);
+        String cookiePrefix = "SKILLHUB_CAS_STATE_";
+        URI callbackUri = URI.create("https://skillhub.example.test/portal" + path + "/callback");
+        URI loginUri = URI.create("https://idp.example.test/cas/login?service=trusted-callback");
+        when(cas.start("connection", "/dashboard")).thenReturn(
+                new EnterpriseCasAuthService.StartResult(loginUri, callbackUri, new Ticket(state, BINDING)),
+                new EnterpriseCasAuthService.StartResult(loginUri, callbackUri, new Ticket(nextState, BINDING)));
+        when(cas.callback(eq("connection"), eq(state), eq("ST-cas-secret"), eq(BINDING), any()))
+                .thenReturn(new EnterpriseCasAuthService.CallbackResult(callbackUri, new Ticket(attempt, BINDING)));
+
+        for (String expectedState : List.of(state, nextState)) {
+            var started = mockMvc.perform(get(path + "/start").param("returnTo", "/dashboard"))
+                    .andExpect(status().isFound()).andExpect(header().string(HttpHeaders.LOCATION, loginUri.toString()))
+                    .andReturn().getResponse();
+            assertThat(started.getHeaders(HttpHeaders.SET_COOKIE)).anySatisfy(value -> assertThat(value).contains(
+                    cookiePrefix + expectedState + "=" + BINDING, "Path=/portal" + path + "/callback",
+                    "HttpOnly", "Secure", "SameSite=Lax"));
+        }
+
+        var result = mockMvc.perform(get(path + "/callback").param("state", state).param("ticket", "ST-cas-secret")
+                        .cookie(new Cookie(cookiePrefix + state, BINDING), new Cookie(cookiePrefix + nextState, "other")))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/portal/login/organization-confirmation?attempt=" + attempt))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andReturn();
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .noneMatch(value -> value.contains(nextState) || value.contains("ST-cas-secret"))
+                .anySatisfy(value -> assertThat(value).contains(cookiePrefix + state + "=;", "Max-Age=0"))
+                .anySatisfy(value -> assertThat(value).contains("SKILLHUB_CAS_CONFIRMATION=" + BINDING,
+                        "Path=/portal" + AUTH + "/confirmation/" + attempt, "HttpOnly", "Secure", "SameSite=Lax"));
+    }
+
+    @Test
+    void casCallbackRejectsDuplicateParametersWithoutLookingUpBrowserState() throws Exception {
+        String callback = AUTH + "/cas/connection/callback";
+        String state = "c" + "s".repeat(43);
+        var cookie = new Cookie("SKILLHUB_CAS_STATE_" + state, BINDING);
+        mockMvc.perform(get(callback).param("state", state, state).param("ticket", "ST-one").cookie(cookie))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/portal/login?enterpriseError=unavailable"));
+        mockMvc.perform(get(callback).param("state", state).param("ticket", "ST-one", "ST-two").cookie(cookie))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/portal/login?enterpriseError=unavailable"));
+        verifyNoInteractions(cas);
+    }
+
+    @Test
+    void casConfirmationAndPrepareRequireCsrfAndUseTheirOwnBinding() throws Exception {
+        String attempt = "l" + "a".repeat(43);
+        String confirm = AUTH + "/confirmation/" + attempt;
+        String link = "/api/v1/organizations/org-1/cas-self-link";
+        String prepare = link + "/connection-1/prepare";
+        String state = "l" + "s".repeat(43);
+        String password = "fixture-password";
+        String json = "{\"currentPassword\":\"" + password + "\"}";
+        Cookie binding = new Cookie("SKILLHUB_CAS_CONFIRMATION", BINDING);
+
+        mockMvc.perform(get(link + "/options")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(prepare).with(user("employee")).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(confirm + "/continue").cookie(binding)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(confirm + "/cancel").cookie(binding)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(cas);
+
+        when(cas.linkOptions(eq("org-1"), any())).thenReturn(List.of(new EnterpriseCasAuthService.CasSelfLinkOption(
+                "connection-1", "Example CAS")));
+        when(cas.prepareLink(eq("org-1"), eq("connection-1"), eq(password), any())).thenReturn(
+                new EnterpriseCasAuthService.StartResult(URI.create("https://cas.example.test/login"),
+                        URI.create("https://skillhub.example.test/portal" + AUTH + "/cas/connection/callback"),
+                        new Ticket(state, BINDING)));
+        when(cas.confirmation(eq(attempt), eq(BINDING), any())).thenReturn(
+                new EnterpriseCasAuthService.Confirmation("Example Organization", "cas-user", true, "Platform User"));
+        when(cas.confirm(eq(attempt), eq(BINDING), any())).thenReturn("/dashboard/organizations?casLink=linked");
+
+        mockMvc.perform(get(link + "/options").with(user("employee"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].connectionId").value("connection-1"));
+        mockMvc.perform(post(prepare).with(user("employee")).with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorizationUrl").value("https://cas.example.test/login"))
+                .andExpect(jsonPath("$.data.currentPassword").doesNotExist());
+        mockMvc.perform(get(confirm).cookie(binding, new Cookie(COOKIE_NAME, "oidc-proof")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.protocol").value("CAS"))
+                .andExpect(jsonPath("$.data.accountName").value("cas-user"))
+                .andExpect(jsonPath("$.data.platformAccountName").value("Platform User"))
+                .andExpect(jsonPath("$.data.subject").doesNotExist());
+        var confirmed = mockMvc.perform(post(confirm + "/continue").with(csrf().asHeader()).cookie(binding))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.redirectTo").value("/dashboard/organizations?casLink=linked"))
+                .andReturn().getResponse();
+        assertThat(confirmed.getHeaders(HttpHeaders.SET_COOKIE)).anySatisfy(value -> assertThat(value).contains(
+                "SKILLHUB_CAS_CONFIRMATION=;", "Path=/portal" + confirm, "Max-Age=0"));
         verifyNoInteractions(callback);
     }
 }

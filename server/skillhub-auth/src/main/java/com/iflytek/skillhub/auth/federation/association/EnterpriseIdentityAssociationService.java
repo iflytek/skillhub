@@ -146,6 +146,17 @@ public class EnterpriseIdentityAssociationService {
                 assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail));
     }
 
+    /** The CAS email assertion can block duplicate account creation only. */
+    public EnterpriseIdentityAssociation associateCasWithAuthorityCheck(
+            IdentityAssertion assertion, String assertedEmail, Runnable checkAuthority
+    ) {
+        if (!SubjectType.CAS.equals(assertion.subject().type())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
+                assertion, IdentityCorrelationPolicySettings.disabled(), assertedEmail));
+    }
+
     /** Binds a verified external subject to the employee who already proved ownership of their account. */
     public void linkVerifiedActor(
             IdentityAssertion assertion, String actorUserId, String membershipId,
@@ -203,9 +214,10 @@ public class EnterpriseIdentityAssociationService {
             IdentityAssertion assertion, String actorUserId, String membershipId,
             long expectedMembershipAuthorityVersion, Instant proofExpiresAt
     ) {
-        boolean ldap = isLdapSubject(assertion.subject().type().value());
+        SubjectType type = assertion.subject().type();
+        boolean firstLoginOnly = usesFirstLoginRegistration(type.value());
         if (activation.modeFor(assertion.organizationId()) != IdentityCoreMode.ACTIVE
-                || !(ldap || SubjectType.OIDC.equals(assertion.subject().type()))) {
+                || !(firstLoginOnly || SubjectType.OIDC.equals(type))) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         String organizationId = assertion.organizationId().orElseThrow();
@@ -225,8 +237,8 @@ public class EnterpriseIdentityAssociationService {
 
         Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
         preProvisionedSubjects.findByCoordinate(coordinate).ifPresent(claim -> {
-            if (ldap && claim.isFirstLoginOnly() && !claim.isActive() && !claim.isConsumed()) {
-                return; // An administrator withdrew the unused LDAP reservation.
+            if (firstLoginOnly && claim.isFirstLoginOnly() && !claim.isActive() && !claim.isConsumed()) {
+                return; // An administrator withdrew the unused registration.
             }
             boolean alreadyLinked = claim.isConsumed() && existing.isPresent();
             if ((!claim.isActive() && !alreadyLinked) || !membershipId.equals(claim.getMembershipId())
@@ -250,7 +262,10 @@ public class EnterpriseIdentityAssociationService {
         }
         ExternalIdentity linked = externalIdentities.saveAndFlush(
                 ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
-        if (!ldap) {
+        if (SubjectType.CAS.equals(type)) {
+            events.publishEvent(new OrganizationCasIdentityLinkedEvent(
+                    actorUserId, organizationId, coordinate.connectionId(), linked.getId(), false));
+        } else if (!firstLoginOnly) {
             publishEnrollmentIdentity(linked, membershipId, false);
             events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
                     actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
@@ -401,8 +416,8 @@ public class EnterpriseIdentityAssociationService {
                         .filter(identity -> membership.getUserId().equals(identity.getUserId())).isPresent()) {
             return useExactBinding(coordinate);
         }
-        boolean ldap = isLdapSubject(coordinate.subject().type().value());
-        if (!claim.isActive() || (ldap && !claim.isFirstLoginOnly())) {
+        boolean firstLoginOnly = usesFirstLoginRegistration(coordinate.subject().type().value());
+        if (!claim.isActive() || (firstLoginOnly && !claim.isFirstLoginOnly())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
         }
 
@@ -410,7 +425,7 @@ public class EnterpriseIdentityAssociationService {
         boolean accountCreated;
         UserAccount account;
         if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null) {
-            if (ldap && directoryEmail != null && !directoryEmail.isBlank()
+            if (firstLoginOnly && directoryEmail != null && !directoryEmail.isBlank()
                     && accounts.findByEmailIgnoreCase(directoryEmail.strip()).isPresent()) {
                 throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
             }
@@ -448,6 +463,10 @@ public class EnterpriseIdentityAssociationService {
                     assertion.loginName().orElse(account.getDisplayName()),
                     account.getEmail()
             ));
+        }
+        if (SubjectType.CAS.equals(coordinate.subject().type())) {
+            events.publishEvent(new OrganizationCasIdentityLinkedEvent(
+                    account.getId(), organizationId, coordinate.connectionId(), identity.getId(), true));
         }
         publishEnrollmentIdentity(identity, membership.getId(), accountCreated);
         return new EnterpriseIdentityAssociation(
@@ -561,7 +580,7 @@ public class EnterpriseIdentityAssociationService {
     }
 
     private void publishEnrollmentIdentity(ExternalIdentity identity, String membershipId, boolean accountCreated) {
-        if (isLdapSubject(identity.getSubjectType())) {
+        if (usesFirstLoginRegistration(identity.getSubjectType())) {
             return;
         }
         events.publishEvent(new NamespaceEnrollmentIdentityEvent.EnterpriseBinding(identity.getUserId(),
@@ -570,6 +589,10 @@ public class EnterpriseIdentityAssociationService {
 
     private static boolean isLdapSubject(String type) {
         return "ldap_entry_uuid".equals(type) || "ad_object_guid".equals(type);
+    }
+
+    private static boolean usesFirstLoginRegistration(String type) {
+        return isLdapSubject(type) || SubjectType.CAS.value().equals(type);
     }
 
     private UserAccount createAccount(

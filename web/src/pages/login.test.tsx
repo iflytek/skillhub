@@ -14,6 +14,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   bootstrapEnabled: false,
   enterpriseEnabled: false,
   ldapEnabled: false,
+  casEnabled: false,
   directEnabled: false,
   isError: false,
   localCapabilitiesMissing: false,
@@ -63,6 +64,7 @@ vi.mock('@/api/client', () => ({
   getSessionBootstrapRuntimeConfig: () => ({ enabled: authMethodsFixture.bootstrapEnabled, provider: 'proxy' }),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: authMethodsFixture.enterpriseEnabled }),
   getEnterpriseLdapRuntimeConfig: () => ({ enabled: authMethodsFixture.ldapEnabled }),
+  getEnterpriseCasRuntimeConfig: () => ({ enabled: authMethodsFixture.casEnabled }),
 }))
 
 vi.mock('@/features/auth/auth-shell', () => ({
@@ -131,6 +133,7 @@ describe('LoginPage', () => {
     authMethodsFixture.bootstrapEnabled = false
     authMethodsFixture.enterpriseEnabled = false
     authMethodsFixture.ldapEnabled = false
+    authMethodsFixture.casEnabled = false
     authMethodsFixture.directEnabled = false
     authMethodsFixture.isError = false
     authMethodsFixture.localCapabilitiesMissing = false
@@ -314,6 +317,14 @@ describe('LoginPage', () => {
 
     expect(screen.queryByRole('button', { name: 'login.submit' })).toBeNull()
     expect(screen.getByText('systemConfig.passwordDisabled')).toBeTruthy()
+  })
+
+  it('offers organization discovery when CAS is the only enabled enterprise protocol', () => {
+    authMethodsFixture.casEnabled = true
+    render(<LoginPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))
+    expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
   })
 
   it('preserves configured session bootstrap when the method catalog is unavailable', () => {

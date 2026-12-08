@@ -44,7 +44,8 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenReturn(List.of(connection));
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class))
+                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class),
+                mock(EnterpriseCasConnectionService.class))
                 .discover("ACME", "/dashboard");
 
         assertThat(response.publicMethods()).extracting(AuthMethodResponse::methodType)
@@ -72,7 +73,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         when(organizations.findBySlug("unknown")).thenReturn(Optional.empty());
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class))
+                organizations, connections, methods, rollout, mock(EnterpriseLdapConnectionService.class),
+                mock(EnterpriseCasConnectionService.class))
                 .discover("unknown", null);
 
         assertThat(response.organizations()).isEmpty();
@@ -105,11 +107,48 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenReturn(List.of(available, unavailable));
 
         var response = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
-                new EnterpriseIdentityRolloutProperties(), ldap).discover("acme", "/dashboard");
+                new EnterpriseIdentityRolloutProperties(), ldap, mock(EnterpriseCasConnectionService.class))
+                .discover("acme", "/dashboard");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
                 assertThat(options.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
                         "Company Directory", "/api/v1/auth/enterprise/ldap/opaque/login",
                         EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.LDAP)));
+    }
+
+    @Test
+    void discoversOnlyApprovedCasConnectionsWithoutPublishingCasServerDetails() {
+        var organizations = mock(OrganizationRepository.class);
+        var connections = mock(LoginConnectionRepository.class);
+        var methods = mock(AuthMethodCatalog.class);
+        var cas = mock(EnterpriseCasConnectionService.class);
+        var organization = mock(Organization.class);
+        when(organization.getId()).thenReturn("org-1");
+        when(organization.getSlug()).thenReturn("acme");
+        when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
+        when(organizations.findBySlug("acme")).thenReturn(Optional.of(organization));
+        when(methods.listMethods("/dashboard?tab=skills")).thenReturn(List.of());
+        var approved = mock(LoginConnection.class);
+        when(approved.getId()).thenReturn("cas-a");
+        when(approved.getActiveRevisionId()).thenReturn("revision-a");
+        when(approved.getAdapterKey()).thenReturn(LoginConnection.CAS_ADAPTER_KEY);
+        var disabled = mock(LoginConnection.class);
+        when(disabled.getId()).thenReturn("cas-b");
+        when(disabled.getActiveRevisionId()).thenReturn("revision-b");
+        when(disabled.getAdapterKey()).thenReturn(LoginConnection.CAS_ADAPTER_KEY);
+        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-1", LoginConnectionStatus.ACTIVE))
+                .thenReturn(List.of(approved, disabled));
+        when(cas.requireActive("org-1", "cas-a")).thenReturn(new EnterpriseCasConnectionService.ActiveConnection(
+                "org-1", "cas-a", "revision-a", "opaque-cas", "Company CAS", null, null));
+        when(cas.requireActive("org-1", "cas-b")).thenThrow(new DomainNotFoundException("cas unavailable"));
+
+        var discovery = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
+                new EnterpriseIdentityRolloutProperties(), mock(EnterpriseLdapConnectionService.class), cas);
+        var response = discovery.discover("acme", "/dashboard?tab=skills");
+
+        assertThat(response.organizations()).singleElement().satisfies(options ->
+                assertThat(options.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
+                        "Company CAS", "/api/v1/auth/enterprise/cas/opaque-cas/start?returnTo=%2Fdashboard%3Ftab%3Dskills",
+                        EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.CAS)));
     }
 }

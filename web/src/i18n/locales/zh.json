@@ -2000,6 +2000,76 @@
       "REVOKED": "已撤销"
     }
   },
+  "organizationCas": {
+    "protocol": "CAS",
+    "create": "新增 CAS 连接",
+    "version": "CAS 协议版本",
+    "versions": {
+      "CAS_2_0": "CAS 2.0",
+      "CAS_3_0": "CAS 3.0"
+    },
+    "fields": {
+      "authority": "已核准的 CAS 身份域",
+      "serverUrl": "CAS 服务器基址",
+      "subjectAttribute": "稳定标识属性（可选）"
+    },
+    "principal": "CAS 主体名（principal）",
+    "subjectHint": "只有在 CAS 主体名永久有效且不会重新分配时，才将其用作稳定标识。否则请选择 CAS 3.0，并填写只返回一个值的不可变属性。",
+    "revisionHint": "如需变更身份域或 CAS 用户标识规则，请创建新连接。",
+    "callback": "CAS Service 回调地址",
+    "callbackHint": "在 CAS 服务器中登记此地址的来源和完整路径，并允许动态 state 参数。",
+    "copyCallback": "复制回调地址",
+    "callbackCopied": "已复制回调地址",
+    "copyError": "无法复制回调地址，请选择地址并手动复制。",
+    "liveTestHint": "连接测试仅检查 CAS 端点。激活后，请使用测试账号实际登录，验证 Service 回调和用户标识。",
+    "probeError": "请检查已核准的 CAS 服务器地址、协议版本和 TLS 配置。",
+    "open": "绑定 CAS 账号",
+    "openFor": "为 {{organizationName}} 绑定 CAS 账号",
+    "prepareDescription": "验证当前 SkillHub 密码后，前往 {{organizationName}} 的 CAS 登录。绑定前请核对验证通过的账号。",
+    "connection": "CAS 连接",
+    "chooseConnection": "选择 CAS 连接",
+    "prepare": "前往 CAS 验证",
+    "prepareError": "无法开始绑定。请核对 SkillHub 密码后重试。",
+    "optionsError": "无法加载 CAS 绑定选项。",
+    "linkTitle": "确认绑定 CAS 账号",
+    "signInTitle": "确认 CAS 登录",
+    "account": "CAS 账号",
+    "platformAccount": "当前 SkillHub 账号",
+    "linkDescription": "将下方已验证的 CAS 账号绑定到当前 SkillHub 账号。当前 SkillHub 会话将继续有效。",
+    "signInDescription": "继续后将使用下方 CAS 账号登录。取消会保留当前已有的 SkillHub 会话。",
+    "changeAccountHint": "如果 CAS 账号有误，请取消，在 CAS 服务中切换账号后重新开始。",
+    "logoutHint": "退出 SkillHub 后，上游 CAS 会话可能仍然有效。下次登录时，CAS 可能会复用该会话。",
+    "linkAction": "绑定此 CAS 账号",
+    "signInAction": "继续 CAS 登录",
+    "linkUnavailable": "无法完成 CAS 账号绑定。请返回「我的组织」后重新开始。",
+    "linkResult": {
+      "linked": "CAS 账号已绑定，当前 SkillHub 会话保持有效。",
+      "restart": "已取消 CAS 绑定。如需切换账号，请先在 CAS 服务中切换后重新开始。",
+      "unavailable": "无法完成 CAS 账号绑定。请在「我的组织」中重新开始。"
+    }
+  },
+  "organizationCasRegistration": {
+    "title": "CAS 首次登录登记",
+    "add": "登记 CAS 标识",
+    "description": "从可信身份记录中获取并填写精确的稳定标识。请选择待首登成员，或填写显示名称以创建待首登成员。",
+    "subject": "精确 CAS 标识",
+    "subjectError": "请输入不超过 1024 个字符的标识。请去掉控制字符以及首尾的空白和不可见格式字符。",
+    "displayName": "成员显示名称",
+    "empty": "此连接暂无已登记的 CAS 标识。",
+    "registered": "已登记 CAS 标识，员工可完成首次登录。",
+    "registerError": "无法登记此 CAS 标识。请检查当前连接和成员后重试。",
+    "revokeDescription": "CAS 标识「{{subject}}」将无法通过此项登记认领成员身份。",
+    "revoked": "已撤销 CAS 登记。",
+    "revokeError": "无法撤销 CAS 登记。请刷新列表后重试。"
+  },
+  "organizationCasBinding": {
+    "title": "已绑定的 CAS 账号",
+    "empty": "此连接暂无已绑定的 CAS 账号。",
+    "revokeTitle": "撤销此 CAS 绑定？",
+    "revokeDescription": "「{{name}}」将无法通过此连接登录或使用现有 CAS 会话访问组织。",
+    "revoked": "CAS 绑定已撤销。",
+    "revokeError": "无法撤销 CAS 绑定。请刷新列表后重试。"
+  },
   "organizationDirectoryConnections": {
     "title": "目录同步",
     "description": "使用 SCIM 2.0 同步组织成员。目录同步与登录连接、技能权限分开管理。",

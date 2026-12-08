@@ -4,6 +4,7 @@ import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.dto.CasLoginConnectionRequest;
 import com.iflytek.skillhub.dto.ConfirmedConnectionActionRequest;
 import com.iflytek.skillhub.dto.LdapLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionCreateRequest;
@@ -96,6 +97,34 @@ public class EnterpriseConnectionController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal
     ) {
         return ok("response.success.read", connections.ldapRevisions(organizationId, connectionId,
+                principal.userId(), page, size));
+    }
+
+    @PostMapping("/cas")
+    public ApiResponse<LoginConnectionResponse> createCasLoginConnection(
+            @PathVariable String organizationId, @Valid @RequestBody CasLoginConnectionRequest.Create request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", connections.createCas(organizationId, request, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/cas-revisions")
+    public ApiResponse<LoginConnectionResponse> createCasLoginConnectionRevision(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody CasLoginConnectionRequest.Revision request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created",
+                connections.createCasRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @GetMapping("/{connectionId}/cas-revisions")
+    public ApiResponse<PageResponse<LoginConnectionResponse.LoginConnectionRevisionResponse>> listCasLoginConnectionRevisions(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.read", connections.casRevisions(organizationId, connectionId,
                 principal.userId(), page, size));
     }
 

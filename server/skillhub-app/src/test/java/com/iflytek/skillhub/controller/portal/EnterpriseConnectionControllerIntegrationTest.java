@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,6 +27,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
+import com.iflytek.skillhub.auth.connection.cas.CasProtocolClient;
+import com.iflytek.skillhub.auth.connection.cas.CasProtocolException;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
@@ -70,11 +74,13 @@ import com.iflytek.skillhub.domain.skill.SkillFile;
 import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.service.DirectoryScimAppService;
+import com.iflytek.skillhub.service.EnterpriseCasConnectionService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.OidcPreauthorizationService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
@@ -169,6 +175,8 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired LoginConnectionRepository connections;
     @Autowired EnterpriseOidcProperties settings;
     @Autowired LdapAccessProperties ldapSettings;
+    @Autowired CasAccessProperties casSettings;
+    @Autowired EnterpriseCasConnectionService casConnections;
     @Autowired LoginConnectionSecretReader secretReader;
     @Autowired DirectoryProvisioningProperties directory;
     @Autowired EnterpriseIdentityRolloutProperties rollout;
@@ -182,7 +190,129 @@ class EnterpriseConnectionControllerIntegrationTest {
     @MockBean SearchRebuildService searchRebuild;
     @MockBean OidcConnectionProbe probe;
     @MockBean LdapDirectoryClient ldapClient;
+    @MockBean CasProtocolClient casClient;
     @SpyBean AuditLogService audit;
+
+    @Test
+    void managesApprovedCasRevisionsWithoutSecretsAndInvalidatesOldSnapshotsOnResume() throws Exception {
+        Tenant tenant = tenant();
+        Tenant outsider = tenant();
+        String authority = "corporate";
+        String endpoint = "https://cas.example.test/first";
+        String replacement = "https://cas.example.test/second";
+        String publicBase = "https://registry.example.test/skillhub";
+        var configuration = mapper.createObjectNode().put("authority", authority).put("serverUrl", endpoint)
+                .put("version", "CAS_3_0");
+        var body = mapper.createObjectNode().put("displayName", "Corporate CAS");
+        body.set("configuration", configuration);
+        String create = tenant.base() + "/cas";
+        String management = tenant.base() + "/management";
+        mvc.perform(get(management).with(authentication(auth(tenant.identity()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.casEnabled").value(false));
+        submit(tenant.identity(), create, body.toString()).andExpect(status().isNotFound());
+
+        casSettings.setEnabled(true);
+        casSettings.setAllowedOrganizations(Set.of(organizations.findById(tenant.id()).orElseThrow().getSlug()));
+        casSettings.setApprovedEndpoints(Map.of(authority, Set.of(endpoint, replacement), "other", Set.of(endpoint)));
+        casSettings.setPublicBaseUrl(publicBase);
+        var previousRollout = rollout.getOrganizationAllowlist();
+        var previousCoreMode = core.getMode();
+        rollout.setOrganizationAllowlist(Set.of(tenant.id()));
+        core.setMode(IdentityCoreMode.ACTIVE);
+        try {
+            mvc.perform(get(management).with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.casEnabled").value(true));
+            submit(outsider.identity(), outsider.base() + "/cas", body.toString()).andExpect(status().isNotFound());
+            submit(outsider.identity(), create, body.toString()).andExpect(status().isForbidden());
+            configuration.put("serverUrl", endpoint + "-unapproved");
+            submit(tenant.identity(), create, body.toString()).andExpect(status().isBadRequest());
+            configuration.put("serverUrl", endpoint);
+            configuration.put("callbackUrl", "https://untrusted.example.test/callback");
+            submit(tenant.identity(), create, body.toString()).andExpect(status().isBadRequest());
+            configuration.remove("callbackUrl");
+
+            var draft = data(submit(tenant.identity(), create, body.toString())
+                    .andExpect(jsonPath("$.data.protocol").value("CAS"))
+                    .andExpect(jsonPath("$.data.latestRevision.secretConfigured").value(false))
+                    .andExpect(jsonPath("$.data.latestRevision.casConfiguration.serverUrl").value(endpoint)));
+            String connectionId = draft.path("id").asText();
+            String path = tenant.base() + "/" + connectionId;
+            String first = latestId(draft);
+            String callback = publicBase + "/api/v1/auth/enterprise/cas/"
+                    + connections.findById(connectionId).orElseThrow().getPublicHandle() + "/callback";
+            assertThat(draft.path("casCallbackUrl").asText()).isEqualTo(callback);
+            assertThatThrownBy(() -> casConnections.requireActive(tenant.id(), connectionId))
+                    .isInstanceOf(DomainNotFoundException.class);
+            mvc.perform(get(path + "/cas-revisions").with(authentication(auth(outsider.identity()))))
+                    .andExpect(status().isForbidden());
+            submit(outsider.identity(), revision(path, first) + "/test", null).andExpect(status().isForbidden());
+            submit(tenant.secrets(), revision(path, first) + "/secret", secretBody()).andExpect(status().isNotFound());
+            submit(tenant.identity(), path + "/revisions", revisionBody(first, "https://example.test"))
+                    .andExpect(status().isNotFound());
+
+            var change = mapper.createObjectNode().put("expectedRevisionId", first);
+            change.set("configuration", configuration.put("authority", "other"));
+            submit(tenant.identity(), path + "/cas-revisions", change.toString()).andExpect(status().isConflict());
+            configuration.put("authority", authority).put("subjectAttribute", "employeeId");
+            submit(tenant.identity(), path + "/cas-revisions", change.toString()).andExpect(status().isConflict());
+            configuration.remove("subjectAttribute");
+            String confirmed = "{\"confirmed\":true}";
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed).andExpect(status().isConflict());
+            casSettings.setApprovedEndpoints(Map.of(authority, Set.of(replacement)));
+            submit(tenant.identity(), revision(path, first) + "/test", null).andExpect(status().isBadRequest());
+            verifyNoInteractions(casClient);
+
+            casSettings.setApprovedEndpoints(Map.of(authority, Set.of(endpoint, replacement)));
+            doAnswer(call -> {
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+                assertThat(call.<String>getArgument(1)).isEqualTo(callback);
+                return null;
+            }).when(casClient).probe(any(), anyString());
+            submit(tenant.identity(), revision(path, first) + "/test", null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.success").value(true));
+            submit(tenant.identity(), revision(path, first) + "/activate", confirmed).andExpect(status().isOk());
+            var active = casConnections.requireActive(tenant.id(), connectionId);
+            var coordinate = casConnections.coordinate(active, "Exact Employee");
+            assertThat(coordinate.issuer()).isEqualTo(URI.create("urn:skillhub:cas:" + authority));
+            assertThat(coordinate.subject()).isEqualTo(new SubjectRef(SubjectType.CAS, "Exact Employee"));
+
+            configuration.put("serverUrl", replacement).put("version", "CAS_2_0");
+            String second = latestId(data(submit(tenant.identity(), path + "/cas-revisions", change.toString())));
+            doThrow(new CasProtocolException(CasProtocolException.Reason.TIMEOUT)).when(casClient).probe(any(), eq(callback));
+            submit(tenant.identity(), revision(path, second) + "/test", null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.failureReason").value("TIMEOUT"));
+            submit(tenant.identity(), revision(path, second) + "/activate", confirmed).andExpect(status().isConflict());
+            mvc.perform(get(path + "/cas-revisions").with(authentication(auth(tenant.identity()))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
+            assertThat(casConnections.requireActive(active.publicHandle()).revisionId()).isEqualTo(first);
+
+            casSettings.setEnabled(false);
+            submit(tenant.identity(), path + "/suspend", confirmed).andExpect(status().isOk());
+            casSettings.setEnabled(true);
+            casSettings.setApprovedEndpoints(Map.of(authority, Set.of(replacement)));
+            submit(tenant.identity(), revision(path, first) + "/resume", confirmed).andExpect(status().isBadRequest());
+            casSettings.setApprovedEndpoints(Map.of(authority, Set.of(endpoint, replacement)));
+            submit(tenant.identity(), revision(path, first) + "/resume", confirmed).andExpect(status().isOk());
+            var resumed = casConnections.requireActive(active.publicHandle());
+            assertThat(resumed.revisionId()).isEqualTo(active.revisionId());
+            assertThat(resumed.revokedAt()).isNotNull().isNotEqualTo(active.revokedAt());
+            assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> casConnections.lockCurrent(active)))
+                    .isInstanceOf(DomainNotFoundException.class);
+            transaction.executeWithoutResult(tx -> casConnections.lockCurrent(resumed));
+            casSettings.setApprovedEndpoints(Map.of(authority, Set.of(replacement)));
+            assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> casConnections.lockCurrent(resumed)))
+                    .isInstanceOf(DomainNotFoundException.class);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM login_connection_secret_version WHERE connection_id = ?",
+                    Integer.class, connectionId)).isZero();
+        } finally {
+            casSettings.setEnabled(false);
+            casSettings.setAllowedOrganizations(Set.of());
+            casSettings.setApprovedEndpoints(Map.of());
+            casSettings.setPublicBaseUrl(null);
+            rollout.setOrganizationAllowlist(previousRollout);
+            core.setMode(previousCoreMode);
+        }
+    }
 
     @Test
     void managesOnlyApprovedLdapRevisionsWithTheirOwnEncryptedCredentialAndRetestsRollback() throws Exception {

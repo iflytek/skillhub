@@ -10,15 +10,17 @@ import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
 import { withBasePath } from '@/shared/lib/base-path'
 
 const LDAP_ACTION = /^\/api\/v1\/auth\/enterprise\/ldap\/([A-Za-z0-9_-]+)\/login$/
+const CAS_ACTION = /^\/api\/v1\/auth\/enterprise\/cas\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 
 interface EnterpriseLoginEntryProps {
   returnTo?: string
   oidcEnabled?: boolean
   ldapEnabled?: boolean
+  casEnabled?: boolean
   active?: boolean
 }
 
-export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled = true, active = true }: EnterpriseLoginEntryProps) {
+export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled = true, casEnabled = false, active = true }: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
   const [identifier, setIdentifier] = useState('')
   const [result, setResult] = useState<EnterpriseLoginDiscovery | null>(null)
@@ -29,6 +31,7 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
         const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
         return handle ? [{ ...option, handle }] : []
       }
+      if (option.protocol === 'CAS') return casEnabled && CAS_ACTION.test(option.actionUrl) ? [option] : []
       return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined) ? [option] : []
     })
     return loginOptions.length > 0 ? [{ ...organization, loginOptions }] : []
@@ -57,7 +60,7 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled || casEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p>
       </div>
       <form className="space-y-3" onSubmit={discover}>
@@ -106,7 +109,9 @@ export function EnterpriseLoginEntry({ returnTo, oidcEnabled = true, ldapEnabled
                     }}
                   >
                     <span className="min-w-0 max-w-full break-words sm:flex-1">{option.displayName}</span>
-                    <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden="true">{isLdap ? t('login.ldapProtocol') : '→'}</span>
+                    <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden={option.protocol !== 'CAS'}>
+                      {isLdap ? t('login.ldapProtocol') : option.protocol === 'CAS' ? t('organizationCas.protocol') : '→'}
+                    </span>
                   </Button>
                   {expanded && option.handle ? <LdapSignIn publicHandle={option.handle} returnTo={returnTo} /> : null}
                 </div>

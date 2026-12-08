@@ -17,6 +17,8 @@ NGINX_IMAGE="${NGINX_SMOKE_IMAGE:-nginx:1.30.7-trixie}"
 name="skillhub-base-path-smoke-$$"
 
 tmp=$(mktemp -d)
+# The bind-mounted fixtures must be readable by the unprivileged Nginx worker.
+umask 022
 cleanup() {
   docker rm -f "$name" "$name-fixed" "$name-default" "$name-trusted" >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -31,7 +33,7 @@ html="$tmp/html"
 mkdir -p "$html/assets" "$html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$html/index.html"
 printf '%s\n' 'APP_JS_MARKER' >"$html/assets/app.js"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$html/runtime-config.js.template"
 
 # The image build chmods the entrypoint scripts; here we mount a copy and make it
@@ -100,6 +102,31 @@ if [ "$cache_control" != 'no-cache, must-revalidate' ]; then
   exit 1
 fi
 
+# A failed callback proxy request and the shared confirmation page must both
+# keep authentication data out of the image's access and error logs.
+cas_callback="$base/skillhub/api/v1/auth/enterprise/cas/opaque-handle/callback?ticket=ST-cas-log-fixture&state=cas-state-log-fixture"
+cas_confirmation="$base/skillhub/api/v1/auth/enterprise/confirmation/cas-attempt-log-fixture"
+confirmation_page="$base/skillhub/login/organization-confirmation?attempt=cas-attempt-log-fixture"
+for target in "$cas_callback" "$cas_confirmation"; do
+  status=$(curl -sS -o /dev/null -w '%{http_code}' -e "$confirmation_page" "$target")
+  if [ "$status" != 502 ]; then
+    echo "CAS API route must reach the configured upstream, got HTTP $status" >&2
+    exit 1
+  fi
+done
+if ! curl -fsS -D "$tmp/cas-confirmation-headers" "$confirmation_page" | grep -Fq INDEX_HTML_MARKER; then
+  echo 'confirmation page did not serve the SPA' >&2
+  exit 1
+fi
+if ! grep -iq '^Referrer-Policy: no-referrer' "$tmp/cas-confirmation-headers"; then
+  echo 'confirmation page must suppress referrers' >&2
+  exit 1
+fi
+if docker logs "$name" 2>&1 | grep -Eq 'ST-cas-log-fixture|cas-state-log-fixture|cas-attempt-log-fixture'; then
+  echo 'Nginx logged CAS authentication material' >&2
+  exit 1
+fi
+
 # Bare prefix redirects to the trailing-slash form.
 code=$(curl -s -o /dev/null -w '%{http_code}' "$base/skillhub")
 if [ "$code" != '301' ]; then
@@ -153,7 +180,7 @@ docker rm -f "$name" >/dev/null 2>&1 || true
 default_html="$tmp/default-html"
 mkdir -p "$default_html/assets" "$default_html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$default_html/index.html"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$default_html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$default_html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$default_html/runtime-config.js.template"
 name_default="$name-default"
 docker run -d --name "$name_default" \
@@ -206,7 +233,7 @@ docker rm -f "$name_default" >/dev/null 2>&1 || true
 trusted_html="$tmp/trusted-html"
 mkdir -p "$trusted_html/assets" "$trusted_html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$trusted_html/index.html"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$trusted_html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$trusted_html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$trusted_html/runtime-config.js.template"
 name_trusted="$name-trusted"
 docker run -d --name "$name_trusted" \

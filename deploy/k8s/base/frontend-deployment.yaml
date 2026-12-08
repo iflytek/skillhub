@@ -26,6 +26,16 @@ spec:
               value: ""
             - name: SKILLHUB_WEB_API_BASE_URL
               value: ""
+            - name: SKILLHUB_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-enabled
           ports:
             - containerPort: 80
               name: http

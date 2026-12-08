@@ -488,6 +488,24 @@ OAUTH2_FEISHU_CLIENT_SECRET=release-feishu-secret
 EOF
 "$SCRIPT" "$valid_oauth_env" >/dev/null
 
+missing_cas_approval_env="$tmp/missing-cas-approval.env"
+write_env "$missing_cas_approval_env" "release-download-secret-32-bytes-minimum"
+cat >>"$missing_cas_approval_env" <<'EOF'
+SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme
+EOF
+expect_fail "$missing_cas_approval_env" "SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES is required"
+
+ready_cas_env="$tmp/ready-cas.env"
+cp "$missing_cas_approval_env" "$ready_cas_env"
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas' >>"$ready_cas_env"
+"$SCRIPT" "$ready_cas_env" >/dev/null
+
+insecure_cas_env="$tmp/insecure-cas.env"
+cp "$ready_cas_env" "$insecure_cas_env"
+printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=http://skillhub.example.com' >>"$insecure_cas_env"
+expect_fail "$insecure_cas_env" "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled"
+
 draft_env="$tmp/draft.env"
 while IFS= read -r line || [[ -n "$line" ]]; do
   case "$line" in

@@ -215,6 +215,31 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: session-cookie-secure
+            - name: SKILLHUB_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-self-link-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-allowed-organizations
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-approved-endpoints
 
             # Bootstrap Admin (non-sensitive from ConfigMap)
             - name: BOOTSTRAP_ADMIN_ENABLED

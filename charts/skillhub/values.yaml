@@ -328,6 +328,13 @@ server:
   # and the temporary restriction still applies, but nothing is converted until it is turned on.
   ownershipConversionEnabled: true
 
+  enterpriseCas:
+    enabled: false
+    selfLinkEnabled: false
+    allowedOrganizations: []
+    # Entries have the form identity-domain=https://cas.example.org/cas.
+    approvedEndpoints: []
+
   # Opt in with health,info,metrics,prometheus. No wildcard exposure.
   actuatorExposureInclude: health,info
 

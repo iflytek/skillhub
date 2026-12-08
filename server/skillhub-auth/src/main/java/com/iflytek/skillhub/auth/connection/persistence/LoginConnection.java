@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ public class LoginConnection {
 
     public static final String OIDC_ADAPTER_KEY = "oidc-standard";
     public static final String LDAP_ADAPTER_KEY = "ldap";
+    public static final String CAS_ADAPTER_KEY = "cas";
 
     @Id
     @Column(length = 64)
@@ -53,6 +55,9 @@ public class LoginConnection {
     @Column(name = "last_tested_revision_id", length = 64)
     private String lastTestedRevisionId;
 
+    @Column(name = "cas_revoked_at")
+    private Instant casRevokedAt;
+
     @Column(name = "created_by", length = 128)
     private String createdBy;
 
@@ -77,6 +82,11 @@ public class LoginConnection {
     public static LoginConnection createOrganizationLdap(String organizationId, String displayName,
                                                           String actorId, Instant now) {
         return createOrganization(organizationId, displayName, actorId, now, LDAP_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationCas(String organizationId, String displayName,
+                                                         String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, CAS_ADAPTER_KEY);
     }
 
     private static LoginConnection createOrganization(String organizationId, String displayName,
@@ -131,6 +141,7 @@ public class LoginConnection {
         }
         status = LoginConnectionStatus.SUSPENDED;
         updatedAt = Objects.requireNonNull(now);
+        recordCasRevocation(now);
     }
 
     public boolean resume(String revisionId, Instant now) {
@@ -152,6 +163,15 @@ public class LoginConnection {
         if (status != LoginConnectionStatus.DISABLED) {
             status = LoginConnectionStatus.DISABLED;
             updatedAt = Objects.requireNonNull(now);
+            recordCasRevocation(now);
+        }
+    }
+
+    private void recordCasRevocation(Instant now) {
+        if (isCas()) {
+            Instant timestamp = now.truncatedTo(ChronoUnit.MICROS);
+            casRevokedAt = casRevokedAt == null || timestamp.isAfter(casRevokedAt)
+                    ? timestamp : casRevokedAt.plus(1, ChronoUnit.MICROS);
         }
     }
 
@@ -187,6 +207,14 @@ public class LoginConnection {
 
     public boolean isLdap() {
         return LDAP_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public boolean isCas() {
+        return CAS_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public Instant getCasRevokedAt() {
+        return casRevokedAt;
     }
 
     public String getActiveRevisionId() {

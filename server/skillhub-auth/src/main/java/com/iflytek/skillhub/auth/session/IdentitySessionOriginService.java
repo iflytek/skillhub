@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 public class IdentitySessionOriginService {
     public static final String LDAP_PROVIDER_PREFIX = "enterprise-ldap:";
     public static final String LDAP_ASSURANCE = "ldap.user_bind";
+    public static final String CAS_PROVIDER_PREFIX = "enterprise-cas:";
+    public static final String CAS_ASSURANCE = "cas.service_ticket";
 
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
@@ -35,6 +37,12 @@ public class IdentitySessionOriginService {
                            OrganizationMembership membership, String connectionId,
                            EnterpriseIdentityAssociation association) {
         record(sessionId, userId, organization, membership, connectionId, association, LDAP_ASSURANCE);
+    }
+
+    public void recordCas(String sessionId, String userId, Organization organization,
+                          OrganizationMembership membership, String connectionId,
+                          EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, association, CAS_ASSURANCE);
     }
 
     private void record(String sessionId, String userId, Organization organization,

@@ -38,6 +38,8 @@ spec:
                 configMapKeyRef:
                   name: {{ include "skillhub.fullname" . }}-config
                   key: public-base-url
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
+              value: {{ .Values.server.enterpriseCas.enabled | quote }}
             - name: SKILLHUB_WEB_AUTH_DIRECT_ENABLED
               valueFrom:
                 configMapKeyRef:

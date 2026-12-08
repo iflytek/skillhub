@@ -124,6 +124,27 @@ class RequestLoggingFilterTest {
     }
 
     @Test
+    void omitsCasCallbackSecretsAndMasksConfirmationPathUnderTheWebPrefix() throws Exception {
+        var filter = new RequestLoggingFilter();
+        attachAppender();
+        String base = "/portal/api/v1/auth/enterprise";
+        var callback = new MockHttpServletRequest("GET", base + "/cas/public-handle/callback");
+        callback.setContextPath("/portal");
+        callback.setQueryString("ticket=ST-private-fixture&state=private-browser-state");
+        var confirmation = new MockHttpServletRequest("POST", base + "/confirmation/private-attempt/continue");
+        confirmation.setContextPath("/portal");
+        confirmation.addHeader("Cookie", "SKILLHUB_CAS_CONFIRMATION=private-browser-proof");
+
+        filter.doFilter(callback, new MockHttpServletResponse(), (req, res) -> {});
+        filter.doFilter(confirmation, new MockHttpServletResponse(), (req, res) -> {});
+
+        assertThat(loggedMessages()).hasSize(2).allSatisfy(message -> assertThat(message)
+                .doesNotContain("ST-private-fixture", "private-browser-state", "private-attempt", "private-browser-proof"));
+        assertThat(loggedMessages()).anySatisfy(message ->
+                assertThat(message).contains("POST /api/v1/auth/enterprise/confirmation/[redacted]"));
+    }
+
+    @Test
     void doFilterInternal_skipsGithubCredentialRoute() throws Exception {
         RequestLoggingFilter filter = new RequestLoggingFilter();
         attachAppender();

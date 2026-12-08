@@ -60,9 +60,11 @@ public class ApiTokenScopeFilter extends OncePerRequestFilter {
             return;
         }
 
+        String diagnosticPath = RouteSecurityPolicyRegistry.isEnterpriseConfirmationPath(requestPath)
+                ? RouteSecurityPolicyRegistry.diagnosticRequestTarget(request) : requestPath;
         ApiTokenAccessDeniedException exception = decision.requiredScope() != null
                 ? ApiTokenAccessDeniedException.missingScope(decision.requiredScope())
-                : ApiTokenAccessDeniedException.unsupportedEndpoint(requestPath);
+                : ApiTokenAccessDeniedException.unsupportedEndpoint(diagnosticPath);
         accessDeniedHandler.handle(request, response, exception);
     }
 

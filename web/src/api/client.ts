@@ -87,6 +87,7 @@ type RuntimeConfig = {
   authSessionBootstrapAuto?: string
   authEnterpriseOidcEnabled?: string
   authEnterpriseLdapEnabled?: string
+  authEnterpriseCasEnabled?: string
   analytics?: unknown
 }
 
@@ -634,6 +635,12 @@ export function getEnterpriseLdapRuntimeConfig(): { enabled: boolean } {
   return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
 }
 
+export function getEnterpriseCasRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseCasEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_CAS_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
 type ApiEnvelope<T> = {
   code: number
   msg: string
@@ -820,7 +827,7 @@ export const authApi = {
   },
 
   loginEnterpriseLdap(publicHandle: string, request: JsonRequest<EnterpriseLdapLogin>, signal: AbortSignal) {
-    return postLdapCredentials<EnvelopeData<EnterpriseLdapLogin>>(
+    return postEnterpriseCredentials<EnvelopeData<EnterpriseLdapLogin>>(
       `/api/v1/auth/enterprise/ldap/${encodeURIComponent(publicHandle)}/login`, request, signal,
     )
   },
@@ -1396,6 +1403,16 @@ type LdapCreate = paths['/api/v1/organizations/{organizationId}/login-connection
 type LdapRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-revisions']
 export type LdapConnectionConfiguration = NonNullable<JsonRequest<LdapCreate>['configuration']>
 
+type CasCreate = paths['/api/v1/organizations/{organizationId}/login-connections/cas']['post']
+type CasRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-revisions']
+export type CasConnectionConfiguration = NonNullable<JsonRequest<CasCreate>['configuration']>
+type CasRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations']
+type CasRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates']['get']
+type CasBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings']['get']
+type CasBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke']['post']
+type CasLinkOptions = paths['/api/v1/organizations/{organizationId}/cas-self-link/options']['get']
+type CasLinkPrepare = paths['/api/v1/organizations/{organizationId}/cas-self-link/{connectionId}/prepare']['post']
+
 type LdapRegistrationBase = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations']
 type LdapRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/candidates']['get']
 type LdapRegistrationLookup = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/lookup']['post']
@@ -1510,7 +1527,7 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
   })
 }
 
-async function postLdapCredentials<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
+async function postEnterpriseCredentials<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
   return fetchJson<T>(path, {
     method: 'POST',
     headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
@@ -1651,6 +1668,17 @@ export const organizationConnectionApi = {
       `${connectionPath(organizationId, connectionId)}/ldap-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
     )
   },
+  createCas(organizationId: string, body: JsonRequest<CasCreate>) {
+    return postConnection<EnvelopeData<CasCreate>>(`${connectionPath(organizationId)}/cas`, body)
+  },
+  reviseCas(organizationId: string, connectionId: string, body: JsonRequest<CasRevisions['post']>) {
+    return postConnection<EnvelopeData<CasRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/cas-revisions`, body)
+  },
+  casRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/cas-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
   writeSecret(organizationId: string, connectionId: string, revisionId: string, body: ConnectionCredential) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/secret`, body)
   },
@@ -1700,6 +1728,57 @@ export const organizationLdapRegistrationApi = {
   },
 }
 
+function casRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/cas-registrations`
+}
+
+export const organizationCasRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRegistrations['get']>>(
+      `${casRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRegistrationCandidates>>(
+      `${casRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<CasRegistrations['post']>) {
+    return postConnection<EnvelopeData<CasRegistrations['post']>>(casRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${casRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+export const organizationCasBindingApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasBindings>>(`${connectionPath(organizationId, connectionId)}/cas-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
+  },
+  revoke(organizationId: string, connectionId: string, bindingId: string) {
+    return postConnection<void>(`${connectionPath(organizationId, connectionId)}/cas-bindings/${encodeURIComponent(bindingId)}/revoke`, {
+      confirmed: true,
+    } satisfies JsonRequest<CasBindingRevoke>)
+  },
+}
+
+function casLinkPath(organizationId: string) {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/cas-self-link`
+}
+
+export const organizationCasLinkApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<CasLinkOptions>>(`${casLinkPath(organizationId)}/options`, { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<CasLinkPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<CasLinkPrepare>>(
+      `${casLinkPath(organizationId)}/${encodeURIComponent(connectionId)}/prepare`, body, signal,
+    )
+  },
+}
+
 export const organizationLdapBindingApi = {
   list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
     return fetchJson<EnvelopeData<LdapBindings>>(`${connectionPath(organizationId, connectionId)}/ldap-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
@@ -1718,12 +1797,12 @@ export const organizationLdapLinkApi = {
     )
   },
   prepare(organizationId: string, connectionId: string, body: JsonRequest<LdapLinkPrepare>, signal: AbortSignal) {
-    return postLdapCredentials<EnvelopeData<LdapLinkPrepare>>(
+    return postEnterpriseCredentials<EnvelopeData<LdapLinkPrepare>>(
       `${connectionPath(organizationId, connectionId)}/ldap-link/prepare`, body, signal,
     )
   },
   complete(organizationId: string, connectionId: string, action: 'confirm' | 'cancel', body: JsonRequest<LdapLinkConfirm>, signal: AbortSignal) {
-    return postLdapCredentials<void>(`${connectionPath(organizationId, connectionId)}/ldap-link/${action}`, body, signal)
+    return postEnterpriseCredentials<void>(`${connectionPath(organizationId, connectionId)}/ldap-link/${action}`, body, signal)
   },
 }
 

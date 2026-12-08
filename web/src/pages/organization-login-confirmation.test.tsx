@@ -37,9 +37,8 @@ vi.mock('@/shared/lib/base-path', () => ({
 }))
 
 import { OrganizationLoginConfirmationPage } from './organization-login-confirmation'
-
 const i18n = createInstance()
-const confirmation = { organizationName: 'Nebula', accountName: 'Alice Example', linking: false } satisfies EnterpriseLoginConfirmation
+const confirmation = { organizationName: 'Nebula', accountName: 'Alice Example', linking: false, protocol: 'OIDC' } satisfies EnterpriseLoginConfirmation
 const attempt = `a${'a'.repeat(43)}`
 let client: QueryClient
 
@@ -171,6 +170,49 @@ describe('organization login confirmation', () => {
 
     await act(async () => { resolve({ redirectTo: '/' }) })
     await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/'))
+  })
+
+  it('waits for CAS sign-in confirmation and lets users cancel without switching upstream accounts', async () => {
+    const casAttempt = `c${'a'.repeat(43)}`
+    effects.attempt = casAttempt
+    effects.load.mockResolvedValue({ ...confirmation, protocol: 'CAS' })
+    effects.submit.mockResolvedValue({ redirectTo: '/login?returnTo=%2Fdashboard' })
+    renderConfirmation()
+
+    await screen.findByRole('heading', { name: 'Confirm your CAS sign-in' })
+    expect(screen.getByRole('button', { name: 'Continue CAS sign-in' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Use another account' })).toBeNull()
+    expect(screen.getByText(/Cancelling keeps any current SkillHub session/)).toBeTruthy()
+    expect(effects.submit).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/login?returnTo=%2Fdashboard'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(casAttempt, 'cancel')
+  })
+
+  it('identifies both accounts for a CAS link and follows the link result under the web base path', async () => {
+    const casAttempt = `l${'a'.repeat(43)}`
+    effects.attempt = casAttempt
+    effects.load.mockResolvedValue({ ...confirmation, protocol: 'CAS', linking: true, platformAccountName: 'SkillHub Alice' })
+    effects.submit.mockResolvedValue({ redirectTo: '/dashboard/organizations?casLink=linked' })
+    renderConfirmation()
+
+    expect(await screen.findByText('SkillHub Alice')).toBeTruthy()
+    expect(screen.getByText('Alice Example')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Use another account' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Link this CAS account' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/dashboard/organizations?casLink=linked'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(casAttempt, 'continue')
+  })
+
+  it('sends an expired CAS link attempt back to My organizations', async () => {
+    effects.attempt = `l${'a'.repeat(43)}`
+    effects.load.mockRejectedValue(new Error('internal assertion detail'))
+    renderConfirmation()
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not finish linking this CAS account/)
+    expect(screen.getByRole('link', { name: 'Back to My organizations' }).getAttribute('href')).toBe('/dashboard/organizations')
+    expect(effects.submit).not.toHaveBeenCalled()
   })
 
   it('lets the user return to sign-in when no attempt is present without making a request', () => {
