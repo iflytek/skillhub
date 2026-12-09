@@ -400,12 +400,13 @@ describe('LoginPage', () => {
     expect(discovery.getAttribute('data-return-to')).toBe('/')
   })
 
-  it('lets the user continue with the current account to the exact safe destination', async () => {
+  it.each(['sharedLink', 'enterpriseDiscovery'])('lets the signed-in user continue to the exact safe destination from %s', async (entry) => {
     const account = { userId: 'user-1', displayName: 'Alice', platformRoles: [] } satisfies User
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     authMethodsFixture.enterpriseEnabled = true
-    authMethodsFixture.organization = 'acme'
+    if (entry === 'sharedLink') authMethodsFixture.organization = 'acme'
+    else authMethodsFixture.reason = 'enterpriseDiscovery'
     authMethodsFixture.returnTo = '/space/team/skill?version=1#install'
     authMethodsFixture.getMe.mockResolvedValue(account)
     render(<LoginPage />)

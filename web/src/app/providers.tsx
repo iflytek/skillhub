@@ -30,8 +30,8 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (query.meta?.skipGlobalErrorHandler
-        || (query.meta?.handleUnauthorizedLocally && error instanceof ApiError && error.status === 401)) {
+      if (query.meta?.skipGlobalErrorHandler || (query.meta?.handleAccessErrorsLocally
+        && error instanceof ApiError && (error.status === 401 || error.status === 403))) {
         return
       }
       handleApiError(error)

@@ -46,7 +46,7 @@ function LoginEntry({ search }: { search: LoginSearch }) {
   const recovering = enterpriseUnavailable || enterpriseCancelled
   const [recovery] = useState(() => recovering ? getEnterpriseLoginRecovery() : undefined)
   const organization = recovering ? recovery?.organization : search.organization
-  const organizationEntry = Boolean(organization) || recovering
+  const organizationEntry = Boolean(organization) || recovering || search.reason === 'enterpriseDiscovery'
   const organizationFirst = organizationEntry || search.reason === 'skillAccess'
   const returnTo = recovering ? recovery?.returnTo ?? '/'
     : organizationFirst ? validateEnterpriseReturnTo(search.returnTo) ?? '/' : resolveAuthReturnTo(search.returnTo)

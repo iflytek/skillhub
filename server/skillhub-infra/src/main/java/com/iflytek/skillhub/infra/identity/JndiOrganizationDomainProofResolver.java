@@ -75,17 +75,19 @@ public class JndiOrganizationDomainProofResolver
     }
 
     static String normalizeTxtValue(Object value) {
-        String text = String.valueOf(value).trim();
-        if (!text.contains("\"")) {
+        String text = String.valueOf(value);
+        if (text.indexOf(' ') < 0 && text.indexOf('"') < 0) {
             return text;
         }
         StringBuilder normalized = new StringBuilder(text.length());
         boolean insideQuotedSegment = false;
         for (int index = 0; index < text.length(); index++) {
             char current = text.charAt(index);
-            if (current == '\"') {
+            if (current == '\\' && index + 1 < text.length()) {
+                normalized.append(text.charAt(++index));
+            } else if (current == '"') {
                 insideQuotedSegment = !insideQuotedSegment;
-            } else if (insideQuotedSegment || !Character.isWhitespace(current)) {
+            } else if (insideQuotedSegment || current != ' ') {
                 normalized.append(current);
             }
         }

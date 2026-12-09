@@ -31,6 +31,13 @@ public class OrganizationOnboardingOverviewQueryRepository {
         this.jdbc = jdbc;
     }
 
+    public long enabledDomainCount(String organizationId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM organization_domain
+                WHERE organization_id = :organizationId AND status = 'VERIFIED' AND discovery_enabled
+                """, Map.of("organizationId", organizationId), Long.class);
+    }
+
     public List<LoginConnectionEvidence> loginConnections(String organizationId) {
         return jdbc.query("""
                 SELECT c.id, c.display_name, c.status, c.adapter_key, r.id AS active_revision_id, r.revision,

@@ -77,6 +77,7 @@ describe('router', () => {
     if (!beforeLoad) throw new Error('Expected a login route guard')
     const context = { search: { organization: 'acme', returnTo: '/skills' } } as Parameters<typeof beforeLoad>[0]
     expect(await beforeLoad(context)).toBeUndefined()
+    expect(await beforeLoad({ ...context, search: { reason: 'enterpriseDiscovery' } })).toBeUndefined()
     await expect(beforeLoad({ ...context, search: { returnTo: '/skills' } })).rejects.toSatisfy((error: unknown) => (
       isRedirect(error) && error.options.to === '/skills'
     ))
@@ -127,7 +128,7 @@ describe('router', () => {
     expect(validateSearch({ section })).toEqual({ section: 'identity', view })
   })
 
-  it.each(['first-login', 'entitlements'])('preserves a structured %s focus target on the identity section', (view) => {
+  it.each(['first-login', 'entitlements', 'domains'])('preserves a structured %s focus target on the identity section', (view) => {
     const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
     if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
     expect(validateSearch({ section: 'identity', view })).toEqual({ section: 'identity', view })

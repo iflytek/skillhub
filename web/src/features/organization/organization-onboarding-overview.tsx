@@ -98,7 +98,7 @@ function EmployeeSignInActions({ slug }: { slug: string }) {
 
 export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions, canManageEnrollment }: Props) {
   const { t, i18n } = useTranslation()
-  const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true
+  const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true || permissions?.canManageDomains === true
   const query = useQuery({
     queryKey: onboardingOverviewKey(viewerId, organizationId),
     queryFn: ({ signal }) => organizationApi.onboardingOverview(organizationId, signal),
@@ -110,6 +110,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   })
   const visible = canViewIdentity && !query.error && query.isFetchedAfterMount ? query.data : undefined
   const login = permissions?.canViewLoginConnections ? visible?.login : undefined
+  const domains = permissions?.canManageDomains ? visible?.domains : undefined
   const canManageLogin = login?.canManage && permissions?.canManageLoginConnections === true
   const shareableSlug = canManageLogin && !login?.unavailable ? login?.shareableOrganizationSlug : undefined
   const directory = permissions?.canViewDirectoryConnections ? visible?.directory : undefined
@@ -171,7 +172,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           {!denied ? <Button variant="outline" size="sm" onClick={refresh} disabled={query.isFetching}>{t('organizations.retry')}</Button> : null}
         </Card>
       ) : null}
-      {visible && !canManageEnrollment && !login && !directory && !firstLogin && !entitlements ? (
+      {visible && !canManageEnrollment && !domains && !login && !directory && !firstLogin && !entitlements ? (
         <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
       ) : null}
       {next ? (
@@ -180,7 +181,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
         </div>
       ) : null}
-      {login || directory || firstLogin || entitlements || canManageEnrollment ? (
+      {login || domains || directory || firstLogin || entitlements || canManageEnrollment ? (
         <Card className="py-0">
           <ul className="divide-y divide-border">
             {login ? row(t(`${labels}.login`), login.unavailable, <>
@@ -222,6 +223,9 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
             </>, overviewLink('login', t(login.canRotateSecrets && permissions?.canRotateLoginSecrets
               && login.connections?.some((connection) => connection.status !== 'DISABLED')
               ? `${labels}.loginSecrets` : 'organizationConnections.title'))) : null}
+            {domains ? row(t('organizationDomains.title'), domains.unavailable,
+              <p>{t('organizationDomains.enabledCount', { count: domains.enabledCount ?? 0 })}</p>,
+              overviewLink('domains', t('organizationDomains.manage'))) : null}
             {directory ? row(t('organizationDirectoryWorkspace.sourcesTitle'), directory.unavailable, <>
               {(['SCIM_2_0', 'FEISHU'] as const).map((protocol) => {
                 const scim = protocol === 'SCIM_2_0'

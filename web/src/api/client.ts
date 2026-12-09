@@ -155,7 +155,7 @@ function withCsrf(headers?: HeadersInit): HeadersInit {
   return merged
 }
 
-async function ensureCsrfHeaders(headers?: HeadersInit): Promise<HeadersInit> {
+export async function ensureCsrfHeaders(headers?: HeadersInit): Promise<HeadersInit> {
   if (!getCsrfToken()) {
     await client.GET('/api/v1/auth/providers', {
       headers: withRequestHeaders(),
@@ -818,12 +818,17 @@ export const authApi = {
       }))
   },
 
-  async discoverEnterprise(identifier: string, returnTo?: string): Promise<EnterpriseLoginDiscovery> {
-    return fetchJson<EnterpriseLoginDiscovery>('/api/v1/auth/enterprise/discovery', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, returnTo }),
+  async discoverEnterprise(body: components['schemas']['EnterpriseLoginDiscoveryRequest'], signal: AbortSignal): Promise<EnterpriseLoginDiscovery> {
+    const { data, error, response } = await client.POST('/api/v1/auth/enterprise/discovery', {
+      body, signal, cache: 'no-store', headers: withRequestHeaders(),
     })
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('Retry-After'))
+      throw Object.assign(new ApiError('error.rateLimit.exceeded', 429), {
+        retryAfterSeconds: Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined,
+      })
+    }
+    return unwrapOpenApiResponse<EnterpriseLoginDiscovery>(data, error, response)
   },
 
   loginEnterpriseLdap(publicHandle: string, request: JsonRequest<EnterpriseLdapLogin>, signal: AbortSignal) {

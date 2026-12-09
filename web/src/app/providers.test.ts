@@ -34,26 +34,32 @@ describe('App', () => {
     expect(App.name).toBe('App')
   })
 
-  it('keeps locally managed 401 responses out of global navigation and forwards other failures', async () => {
+  it('leaves access errors to the skill page and forwards unhandled failures', async () => {
     const { QueryClient: RealQueryClient } = await vi.importActual<typeof import('@tanstack/react-query')>('@tanstack/react-query')
     const queryCache = vi.mocked(QueryClient).mock.calls[0]?.[0]?.queryCache
     expect(queryCache).toBeDefined()
     const client = new RealQueryClient({ queryCache })
     const unauthorized = new ApiError('Unauthorized', 401)
+    const forbidden = new ApiError('Forbidden', 403)
     const unavailable = new ApiError('Unavailable', 503)
 
-    await expect(client.fetchQuery({
-      queryKey: ['skill', 'local-401'], queryFn: () => Promise.reject(unauthorized), meta: { handleUnauthorizedLocally: true },
-    })).rejects.toBe(unauthorized)
+    for (const error of [unauthorized, forbidden]) {
+      await expect(client.fetchQuery({
+        queryKey: ['skill', error.status], queryFn: () => Promise.reject(error), meta: { handleAccessErrorsLocally: true },
+      })).rejects.toBe(error)
+    }
     expect(handleApiError).not.toHaveBeenCalled()
 
     await expect(client.fetchQuery({
-      queryKey: ['skill', 'local-503'], queryFn: () => Promise.reject(unavailable), meta: { handleUnauthorizedLocally: true },
+      queryKey: ['skill', 'local-503'], queryFn: () => Promise.reject(unavailable), meta: { handleAccessErrorsLocally: true },
     })).rejects.toBe(unavailable)
     await expect(client.fetchQuery({
       queryKey: ['other', '401'], queryFn: () => Promise.reject(unauthorized),
     })).rejects.toBe(unauthorized)
-    expect(vi.mocked(handleApiError).mock.calls).toEqual([[unavailable], [unauthorized]])
+    await expect(client.fetchQuery({
+      queryKey: ['other', '403'], queryFn: () => Promise.reject(forbidden),
+    })).rejects.toBe(forbidden)
+    expect(vi.mocked(handleApiError).mock.calls).toEqual([[unavailable], [unauthorized], [forbidden]])
     client.clear()
   })
 })

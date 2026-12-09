@@ -2,6 +2,7 @@ package com.iflytek.skillhub.controller;
 
 import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.exception.AuthFlowException;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationActionResponse;
@@ -9,13 +10,14 @@ import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationResponse.Protocol;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryRequest;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
+import com.iflytek.skillhub.ratelimit.EnterpriseDiscoveryRateLimit;
 import com.iflytek.skillhub.service.EnterpriseCasAuthService;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -40,6 +42,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private static final String LOGIN_ERROR = "/login?enterpriseError=unavailable";
 
     private final EnterpriseLoginDiscoveryService discovery;
+    private final EnterpriseDiscoveryRateLimit discoveryRateLimit;
     private final EnterpriseLoginStartService start;
     private final EnterpriseLoginCallbackService callback;
     private final EnterpriseIdentityRolloutProperties rollout;
@@ -49,6 +52,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
             EnterpriseLoginDiscoveryService discovery,
+            EnterpriseDiscoveryRateLimit discoveryRateLimit,
             EnterpriseLoginStartService start,
             EnterpriseLoginCallbackService callback,
             EnterpriseIdentityRolloutProperties rollout,
@@ -57,6 +61,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     ) {
         super(responseFactory);
         this.discovery = discovery;
+        this.discoveryRateLimit = discoveryRateLimit;
         this.start = start;
         this.callback = callback;
         this.rollout = rollout;
@@ -66,9 +71,19 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
 
     @PostMapping("/enterprise/discovery")
     public ApiResponse<EnterpriseLoginDiscoveryResponse> discover(
-            @Valid @RequestBody EnterpriseLoginDiscoveryRequest request
+            @RequestBody EnterpriseLoginDiscoveryRequest request,
+            HttpServletRequest httpRequest, HttpServletResponse response
     ) {
-        return ok("response.success.read", discovery.discover(request.identifier(), request.returnTo()));
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (request.emailDomain() != null) {
+            discoveryRateLimit.check(httpRequest, response);
+        }
+        if ((request.identifier() == null) == (request.emailDomain() == null)
+                || (request.identifier() != null && request.identifier().isBlank())
+                || (request.emailDomain() != null && request.emailDomain().isBlank())) {
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.badRequest");
+        }
+        return ok("response.success.read", discovery.discover(request.identifier(), request.emailDomain(), request.returnTo()));
     }
 
     @GetMapping("/enterprise/{publicHandle}/start")

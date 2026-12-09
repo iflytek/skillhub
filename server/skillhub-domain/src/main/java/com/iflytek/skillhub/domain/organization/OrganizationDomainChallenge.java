@@ -2,17 +2,12 @@ package com.iflytek.skillhub.domain.organization;
 
 /** Plaintext DNS proof returned once to an authorized administrator. */
 public record OrganizationDomainChallenge(
-        String domainId,
-        String domain,
-        OrganizationDomainVerificationMethod method,
+        OrganizationDomain claim,
         String proofToken
 ) {
 
     @Override
     public String toString() {
-        return "OrganizationDomainChallenge[domainId=" + domainId
-                + ", domain=" + domain
-                + ", method=" + method
-                + ", proofToken=<redacted>]";
+        return "OrganizationDomainChallenge[domainId=" + claim.getId() + ", proofToken=<redacted>]";
     }
 }

@@ -14,10 +14,15 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OrganizationOnboardingOverviewResponse(
         Login login,
+        Domains domains,
         Directory directory,
         FirstLogin firstLogin,
         Entitlements entitlements
 ) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(name = "OrganizationOnboardingOverviewDomains")
+    public record Domains(@Schema(requiredMode = REQUIRED) boolean unavailable, Long enabledCount) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "OrganizationOnboardingOverviewLogin")
     public record Login(

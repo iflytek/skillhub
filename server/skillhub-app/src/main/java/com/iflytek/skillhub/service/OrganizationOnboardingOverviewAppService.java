@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DIRECTORY_CONNECTIONS;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DOMAINS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_NAMESPACE_ENTITLEMENTS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.ROTATE_DIRECTORY_SECRETS;
@@ -123,6 +124,10 @@ public class OrganizationOnboardingOverviewAppService {
                         clock.instant().minus(FeishuDirectoryReconciliationService.PREVIEW_LIFETIME))),
                 () -> new Directory(true, null, null, null, null, null)) : null;
 
+        var domains = policy.isAllowed(roles, MANAGE_DOMAINS) ? readSection("domains",
+                () -> new OrganizationOnboardingOverviewResponse.Domains(false, overview.enabledDomainCount(organizationId)),
+                () -> new OrganizationOnboardingOverviewResponse.Domains(true, null)) : null;
+
         FirstLogin firstLogin = loginManager ? readSection("firstLogin", () -> {
             boolean registrationEnabled = preauthorization.registrationEnabled(organizationId);
             var counts = candidates.count(organizationId, registrationEnabled);
@@ -140,7 +145,7 @@ public class OrganizationOnboardingOverviewAppService {
                     overview.entitlementMappings(organizationId, namespaceRoles, orgCanManage, superAdmin,
                             scimEnabled && directory.isGroupsEnabled(), feishuEnabled, feishuAppId));
         }, () -> new Entitlements(true, null, null)) : null;
-        return new OrganizationOnboardingOverviewResponse(login, sources, firstLogin, entitlements);
+        return new OrganizationOnboardingOverviewResponse(login, domains, sources, firstLogin, entitlements);
     }
 
     private Login loginOverview(String organizationId, boolean canManage, boolean canRotateSecrets) {
