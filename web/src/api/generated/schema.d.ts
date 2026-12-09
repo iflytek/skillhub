@@ -666,6 +666,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set public email discovery for a verified domain */
+        put: operations["setOrganizationDomainDiscovery"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users/{membershipId}": {
         parameters: {
             query?: never;
@@ -4165,6 +4182,75 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createCasLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization domain claims */
+        get: operations["listOrganizationDomains"];
+        put?: never;
+        /** Claim an organization domain */
+        post: operations["createOrganizationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the current DNS TXT challenge */
+        post: operations["verifyOrganizationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a new DNS TXT challenge */
+        post: operations["reissueOrganizationDomainChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable and release a domain claim */
+        post: operations["disableOrganizationDomain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10720,6 +10806,33 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        OrganizationDomainDiscoveryRequest: {
+            enabled: boolean;
+        };
+        ApiResponseOrganizationDomainResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDomainResponse: {
+            id: string;
+            domain: string;
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "DISABLED";
+            /** Format: int64 */
+            version: number;
+            discoveryEnabled: boolean;
+            /** Format: date-time */
+            challengeExpiresAt?: string;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
         ScimEmail: {
             value?: string;
             type?: string;
@@ -12727,6 +12840,29 @@ export interface components {
             displayName: string;
             configuration: components["schemas"]["CasLoginConnectionSettings"];
         };
+        OrganizationDomainCreateRequest: {
+            domain: string;
+        };
+        ApiResponseOrganizationDomainChallengeResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainChallengeResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDomainChallengeResponse: {
+            claim: components["schemas"]["OrganizationDomainResponse"];
+            recordName?: string;
+            recordValue?: string;
+        };
+        OrganizationDomainReissueRequest: {
+            /** Format: int64 */
+            version: number;
+        };
         FeishuDirectorySourceRequest: {
             groupId: string;
         };
@@ -12887,8 +13023,10 @@ export interface components {
         LoginResponse: {
             returnTo?: string;
         };
+        /** @description Provide exactly one selector: the organization short name or the domain from a work email address. */
         EnterpriseLoginDiscoveryRequest: {
-            identifier: string;
+            identifier?: string;
+            emailDomain?: string;
             returnTo?: string;
         };
         ApiResponseEnterpriseLoginDiscoveryResponse: {
@@ -15583,6 +15721,7 @@ export interface components {
             canViewManagement?: boolean;
             canViewRoles?: boolean;
             canViewDomains?: boolean;
+            canManageDomains?: boolean;
             canViewMembers?: boolean;
             canViewLoginConnections?: boolean;
             canManageLoginConnections?: boolean;
@@ -15689,6 +15828,11 @@ export interface components {
             canRotateSecrets?: boolean;
             sources?: components["schemas"]["OrganizationOnboardingOverviewSource"][];
         };
+        OrganizationOnboardingOverviewDomains: {
+            unavailable: boolean;
+            /** Format: int64 */
+            enabledCount?: number;
+        };
         OrganizationOnboardingOverviewEntitlements: {
             unavailable: boolean;
             canManage?: boolean;
@@ -15724,6 +15868,7 @@ export interface components {
         };
         OrganizationOnboardingOverviewResponse: {
             login?: components["schemas"]["OrganizationOnboardingOverviewLogin"];
+            domains?: components["schemas"]["OrganizationOnboardingOverviewDomains"];
             directory?: components["schemas"]["OrganizationOnboardingOverviewDirectory"];
             firstLogin?: components["schemas"]["OrganizationOnboardingOverviewFirstLogin"];
             entitlements?: components["schemas"]["OrganizationOnboardingOverviewEntitlements"];
@@ -16177,6 +16322,17 @@ export interface components {
         LinkOption: {
             connectionId?: string;
             displayName?: string;
+        };
+        ApiResponseListOrganizationDomainResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponseFeishuDirectoryIndex: {
             /** Format: int32 */
@@ -19144,6 +19300,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    setOrganizationDomainDiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
                 };
             };
         };
@@ -25793,6 +25976,127 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    createOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    verifyOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    reissueOrganizationDomainChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainReissueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    disableOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
                 };
             };
         };

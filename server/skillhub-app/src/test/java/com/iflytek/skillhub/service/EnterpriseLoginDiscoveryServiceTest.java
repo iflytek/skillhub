@@ -2,6 +2,7 @@ package com.iflytek.skillhub.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
@@ -10,6 +11,7 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.domain.organization.Organization;
+import com.iflytek.skillhub.domain.organization.OrganizationDomainLookupService;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
@@ -20,6 +22,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class EnterpriseLoginDiscoveryServiceTest {
+    private final OrganizationDomainLookupService domains = mock(OrganizationDomainLookupService.class);
+
     @Test
     void onlyReturnsOpaqueHandleForAllowlistedActiveOrganization() {
         OrganizationRepository organizations = mock(OrganizationRepository.class);
@@ -45,10 +49,10 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenReturn(List.of(connection));
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
+                organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
                 mock(EnterpriseCasConnectionService.class))
-                .discover("ACME", "/dashboard");
+                .discover("ACME", null, "/dashboard");
 
         assertThat(response.publicMethods()).extracting(AuthMethodResponse::methodType)
                 .containsExactly("PASSWORD");
@@ -60,6 +64,7 @@ class EnterpriseLoginDiscoveryServiceTest {
                         "/api/v1/auth/enterprise/opaque-handle/start?returnTo=%2Fdashboard");
             });
         });
+        verifyNoInteractions(domains);
     }
 
     @Test
@@ -75,10 +80,10 @@ class EnterpriseLoginDiscoveryServiceTest {
         when(organizations.findBySlug("unknown")).thenReturn(Optional.empty());
 
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
-                organizations, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
+                organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
                 mock(EnterpriseCasConnectionService.class))
-                .discover("unknown", null);
+                .discover("unknown", null, null);
 
         assertThat(response.organizations()).isEmpty();
         assertThat(response.publicMethods()).hasSize(1);
@@ -109,10 +114,10 @@ class EnterpriseLoginDiscoveryServiceTest {
         when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-1", LoginConnectionStatus.ACTIVE))
                 .thenReturn(List.of(available, unavailable));
 
-        var response = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
+        var response = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
                 ldap, mock(EnterpriseCasConnectionService.class))
-                .discover("acme", "/dashboard");
+                .discover("acme", null, "/dashboard");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
                 assertThat(options.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
@@ -146,14 +151,63 @@ class EnterpriseLoginDiscoveryServiceTest {
                 "org-1", "cas-a", "revision-a", "opaque-cas", "Company CAS", null, null));
         when(cas.requireActive("org-1", "cas-b")).thenThrow(new DomainNotFoundException("cas unavailable"));
 
-        var discovery = new EnterpriseLoginDiscoveryService(organizations, connections, methods,
+        var discovery = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class), cas);
-        var response = discovery.discover("acme", "/dashboard?tab=skills");
+        var response = discovery.discover("acme", null, "/dashboard?tab=skills");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
                 assertThat(options.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
                         "Company CAS", "/api/v1/auth/enterprise/cas/opaque-cas/start?returnTo=%2Fdashboard%3Ftab%3Dskills",
                         EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.CAS)));
+    }
+
+    @Test
+    void emailDiscoveryUsesOnlyPublicDomainOwnershipAndReadsCurrentVisibilityOnEachLookup() {
+        var organizations = mock(OrganizationRepository.class);
+        var connections = mock(LoginConnectionRepository.class);
+        var methods = mock(AuthMethodCatalog.class);
+        var rollout = new EnterpriseIdentityRolloutProperties();
+        rollout.setOidcLoginEnabled(true);
+        rollout.setOrganizationAllowlist(java.util.Set.of("org-1"));
+        var service = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
+                rollout, id -> IdentityCoreMode.ACTIVE, mock(EnterpriseLdapConnectionService.class),
+                mock(EnterpriseCasConnectionService.class));
+        var org = mock(Organization.class);
+        when(org.getId()).thenReturn("org-1");
+        when(org.getSlug()).thenReturn("acme");
+        when(org.getDisplayName()).thenReturn("Acme");
+        when(org.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
+        when(domains.findDiscoverableOrganization("example.com")).thenReturn(Optional.empty(), Optional.of(org), Optional.empty());
+        var oidc = mock(LoginConnection.class);
+        when(oidc.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
+        when(oidc.getActiveRevisionId()).thenReturn("revision");
+        when(oidc.getPublicHandle()).thenReturn("work");
+        when(oidc.getDisplayName()).thenReturn("Staff");
+        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-1", LoginConnectionStatus.ACTIVE))
+                .thenReturn(List.of(oidc));
+        String destination = "/space/team/skill";
+        when(methods.listMethods(destination)).thenReturn(List.of(new AuthMethodResponse("local", "PASSWORD", "local", "Local", "/local")));
+
+        var hidden = service.discover(null, "example.com", destination);
+        assertThat(hidden.organizations()).isEmpty();
+        assertThat(hidden.publicMethods()).extracting(AuthMethodResponse::methodType).containsExactly("PASSWORD");
+        assertThat(service.discover(null, "example.com", destination).organizations()).singleElement().satisfies(result -> {
+            assertThat(result.slug()).isEqualTo("acme");
+            assertThat(result.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
+                    "Staff", "/api/v1/auth/enterprise/work/start?returnTo=%2Fspace%2Fteam%2Fskill",
+                    EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.OIDC));
+        });
+        assertThat(service.discover(null, "example.com", destination)).isEqualTo(hidden);
+        assertThat(service.discover(null, "branch.example.com", destination)).isEqualTo(hidden);
+        when(domains.findDiscoverableOrganization("example.com")).thenReturn(Optional.of(org));
+        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-1", LoginConnectionStatus.ACTIVE))
+                .thenReturn(List.of());
+        assertThat(service.discover(null, "example.com", destination)).isEqualTo(hidden);
+        when(org.getStatus()).thenReturn(OrganizationStatus.SUSPENDED);
+        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-1", LoginConnectionStatus.ACTIVE))
+                .thenReturn(List.of(oidc));
+        assertThat(service.discover(null, "example.com", destination)).isEqualTo(hidden);
+        verifyNoInteractions(organizations);
     }
 }

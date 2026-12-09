@@ -265,7 +265,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
         jdbc.update("UPDATE login_connection SET status = 'ACTIVE' WHERE id = ?", connection);
         core.setMode(IdentityCoreMode.LEGACY);
         assertThat(data(request(tenant, tenant.admin())).path("login").path("available").asBoolean()).isFalse();
-        assertThat(discovery.discover(slug(tenant), null).organizations()).isEmpty();
+        assertThat(discovery.discover(slug(tenant), null, null).organizations()).isEmpty();
         oidc.setEnabled(false);
         assertThat(data(request(tenant, tenant.secrets())).path("login").path("canRotateSecrets").asBoolean()).isFalse();
     }
@@ -335,18 +335,18 @@ class OrganizationOnboardingOverviewIntegrationTest {
         assertThat(noApproval.path("available").asBoolean()).isTrue();
         assertThat(noApproval.has("shareableOrganizationSlug")).isFalse();
         assertThat(row(noApproval.path("connections"), casId).path("publiclyAvailable").asBoolean()).isFalse();
-        assertThat(discovery.discover(slug(casOnly), null).organizations()).isEmpty();
+        assertThat(discovery.discover(slug(casOnly), null, null).organizations()).isEmpty();
 
         rollout.setOrganizationAllowlist(Set.of(mixed.id()));
         JsonNode noCore = data(request(ldapOnly, ldapOnly.admin())).path("login");
         assertThat(noCore.path("available").asBoolean()).isFalse();
         assertThat(row(noCore.path("connections"), ldapId).path("publiclyAvailable").asBoolean()).isFalse();
         assertThat(noCore.has("shareableOrganizationSlug")).isFalse();
-        assertThat(discovery.discover(slug(ldapOnly), null).organizations()).isEmpty();
+        assertThat(discovery.discover(slug(ldapOnly), null, null).organizations()).isEmpty();
     }
 
     private void assertDiscoveredProtocols(Tenant tenant, String... protocols) {
-        assertThat(discovery.discover(slug(tenant), null).organizations()).singleElement().satisfies(org ->
+        assertThat(discovery.discover(slug(tenant), null, null).organizations()).singleElement().satisfies(org ->
                 assertThat(org.loginOptions()).extracting(option -> option.protocol().name())
                         .containsExactlyInAnyOrder(protocols));
     }
@@ -634,7 +634,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
         JsonNode populated = data(request(tenant, tenant.admin()));
         assertThat(populated.path("firstLogin").path("eligibleCount").asInt()).isEqualTo(12);
         assertThat(populated.path("entitlements").path("mappings")).hasSize(12);
-        assertThat(before).isEqualTo(5);
+        assertThat(before).isEqualTo(6);
         assertThat(summaryStatements()).isEqualTo(before);
     }
 
@@ -647,6 +647,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
                         && invocation.getArgument(1) instanceof SqlParameterSource
                         && invocation.getArgument(0) instanceof String sql
                         && (sql.contains("last_applied_at") || sql.contains("identity_session_origin")
+                        || sql.contains("FROM organization_domain")
                         || sql.contains("has_received_members") || sql.contains("SELECT EXISTS (SELECT 1 FROM namespace")))
                 .count();
         long counts = mockingDetails(jdbc).getInvocations().stream()

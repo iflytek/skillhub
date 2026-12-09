@@ -1,18 +1,30 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronDown, Search } from 'lucide-react'
-import { authApi } from '@/api/client'
+import { ApiError, authApi } from '@/api/client'
 import type { EnterpriseLoginOption } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { clearEnterpriseLoginRecovery, parseOrganizationSlug, rememberEnterpriseLogin, validateEnterpriseReturnTo } from './enterprise-login-recovery'
 import { withBasePath } from '@/shared/lib/base-path'
+import { normalizeEnterpriseDomain } from '@/shared/lib/enterprise-domain'
 
 const OIDC_ACTION = /^\/api\/v1\/auth\/enterprise\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 const LDAP_ACTION = /^\/api\/v1\/auth\/enterprise\/ldap\/([A-Za-z0-9_-]+)\/login$/
 const CAS_ACTION = /^\/api\/v1\/auth\/enterprise\/cas\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
+
+function domainFromWorkEmail(input: string): string | undefined {
+  const parts = input.trim().split('@')
+  if (parts.length !== 2) return undefined
+  const [local, domain] = parts
+  if (!/^[\p{L}\p{N}\p{M}.!#$%&'*+/=?^_`{|}~-]+$/u.test(local)
+    || local.startsWith('.') || local.endsWith('.') || local.includes('..') || domain !== domain.trim()) return undefined
+  const localBytes = new TextEncoder().encode(local).length
+  const normalized = normalizeEnterpriseDomain(domain)
+  return normalized && localBytes <= 64 && localBytes + 1 + normalized.length <= 254 ? normalized : undefined
+}
 
 interface EnterpriseLoginEntryProps {
   returnTo?: string
@@ -25,11 +37,19 @@ interface EnterpriseLoginEntryProps {
   reauthenticateOidc?: boolean
 }
 
-export function EnterpriseLoginEntry({
-  returnTo, oidcEnabled = true, ldapEnabled = true, casEnabled = false, active = true, organization,
+export function EnterpriseLoginEntry(props: EnterpriseLoginEntryProps) {
+  return props.active === false ? null : <EnterpriseLookup key={props.organization} {...props} />
+}
+
+function EnterpriseLookup({
+  returnTo: destination, oidcEnabled = true, ldapEnabled = true, casEnabled = false, organization,
   requiresSignOut = false, reauthenticateOidc = false,
 }: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
+  const returnTo = validateEnterpriseReturnTo(destination)
+  const [mode, setMode] = useState<'emailDomain' | 'identifier'>(organization ? 'identifier' : 'emailDomain')
+  const emailMode = mode === 'emailDomain'
+  const [invalid, setInvalid] = useState(false)
   const [identifier, setIdentifier] = useState(organization ?? '')
   const [submittedIdentifier, setSubmittedIdentifier] = useState(organization)
   const identifierInput = useRef<HTMLInputElement>(null)
@@ -39,18 +59,21 @@ export function EnterpriseLoginEntry({
   const resultsId = useId()
   const [selectedAction, setSelectedAction] = useState<string>()
   const discovery = useQuery({
-    queryKey: ['auth', 'enterpriseDiscovery', submittedIdentifier, returnTo],
-    queryFn: () => authApi.discoverEnterprise(submittedIdentifier ?? '', returnTo),
-    enabled: active && Boolean(submittedIdentifier),
+    queryKey: ['auth', 'enterpriseDiscovery', mode, submittedIdentifier, returnTo],
+    queryFn: submittedIdentifier ? ({ signal }) => authApi.discoverEnterprise(
+      emailMode ? { emailDomain: submittedIdentifier, returnTo } : { identifier: submittedIdentifier, returnTo }, signal,
+    ) : skipToken,
     gcTime: 0,
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     meta: { skipGlobalErrorHandler: true },
   })
-  const searching = discovery.isFetching && identifier.trim().toLowerCase() === submittedIdentifier?.toLowerCase()
-  const options = !discovery.isFetching && !discovery.isError ? discovery.data?.organizations.flatMap((organization) => {
-    if (organization.slug !== submittedIdentifier?.toLowerCase() || !parseOrganizationSlug(organization.slug)) return []
+  const searching = discovery.isFetching
+  const linkedOrganization = !!organization && !emailMode && submittedIdentifier === organization
+  const options = submittedIdentifier && !searching && !discovery.isError ? discovery.data?.organizations.flatMap((organization) => {
+    if (!parseOrganizationSlug(organization.slug) || (!emailMode && organization.slug !== submittedIdentifier)) return []
     const loginOptions = organization.loginOptions.flatMap<EnterpriseLoginOption & { handle?: string }>((option) => {
       if (option.protocol === 'LDAP') {
         const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
@@ -75,15 +98,39 @@ export function EnterpriseLoginEntry({
 
   function discover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const value = identifier.trim()
-    if (!value || searching) return
-
-    if (value.toLowerCase() !== submittedIdentifier?.toLowerCase()) clearEnterpriseLoginRecovery()
+    if (searching) return
+    const value = emailMode ? domainFromWorkEmail(identifier) : parseOrganizationSlug(identifier.trim().toLowerCase())
+    if (!value) {
+      setInvalid(true)
+      identifierInput.current?.focus()
+      return
+    }
+    if (value !== submittedIdentifier) clearEnterpriseLoginRecovery()
     setSelectedAction(undefined)
     focusResults.current = true
     if (value === submittedIdentifier) void discovery.refetch()
     else setSubmittedIdentifier(value)
   }
+
+  function changeInput(value: string) {
+    setIdentifier(value)
+    setSubmittedIdentifier(undefined)
+    setSelectedAction(undefined)
+    setInvalid(false)
+    focusResults.current = false
+    clearEnterpriseLoginRecovery()
+  }
+
+  function switchMode() {
+    changeInput('')
+    setMode(emailMode ? 'identifier' : 'emailDomain')
+    identifierInput.current?.focus()
+  }
+
+  const error = discovery.error
+  const rateLimited = error instanceof ApiError && error.status === 429
+  const retrySeconds = rateLimited && 'retryAfterSeconds' in error && typeof error.retryAfterSeconds === 'number'
+    ? error.retryAfterSeconds : undefined
 
   function startRedirect(organizationSlug: string, actionUrl: string, isOidc: boolean) {
     if (isOidc && reauthenticateOidc) {
@@ -107,7 +154,7 @@ export function EnterpriseLoginEntry({
           <div className="grid grid-cols-1 gap-2">
             {organization.loginOptions.map((option, index) => {
               const isLdap = !!option.handle
-              const expanded = active && !requiresSignOut && isLdap && selectedAction === option.actionUrl
+              const expanded = !requiresSignOut && isLdap && selectedAction === option.actionUrl
               const protocolId = `${resultsId}-protocol-${index}`
               return (
                 <div className="flex flex-col gap-3" key={option.actionUrl}>
@@ -140,25 +187,36 @@ export function EnterpriseLoginEntry({
           </div>
         </section>
       ))}
-      <form ref={lookup} className="space-y-2 border-t border-border pt-3" onSubmit={discover} aria-busy={searching}>
-        <Label htmlFor="enterprise-identifier">{t('login.enterpriseIdentifier')}</Label>
+      <form ref={lookup} noValidate className="space-y-2 border-t border-border pt-3" onSubmit={discover} aria-busy={searching}>
+        <Label htmlFor="enterprise-identifier">{t(emailMode ? 'login.enterpriseEmail' : 'login.enterpriseIdentifier')}</Label>
         <div className="flex flex-wrap gap-2">
           <Input ref={identifierInput} id="enterprise-identifier" value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)} placeholder={t('login.enterpriseIdentifierPlaceholder')}
-            autoComplete="organization" maxLength={64} className="h-11 min-w-32 flex-1" />
+            type={emailMode ? 'email' : 'text'} inputMode={emailMode ? 'email' : 'text'} autoComplete="off"
+            spellCheck={false} autoCapitalize="none" maxLength={emailMode ? 320 : 64}
+            aria-invalid={invalid || undefined} aria-describedby={invalid ? `${resultsId}-error` : undefined}
+            onChange={(event) => changeInput(event.target.value)}
+            placeholder={emailMode ? 'name@example.com' : t('login.enterpriseIdentifierPlaceholder')} className="h-11 min-w-32 flex-1" />
           <Button variant={options?.length ? 'outline' : 'default'} className="h-auto min-h-11 max-w-full whitespace-normal"
             disabled={!identifier.trim()} aria-disabled={searching || undefined} type="submit">
             <Search aria-hidden="true" className="size-4 shrink-0" />
             {t(searching ? 'login.enterpriseSearching' : 'login.enterpriseFind')}
           </Button>
         </div>
-        {!options?.length ? <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p> : null}
+        {invalid ? <p id={`${resultsId}-error`} role="alert" className="text-sm text-destructive">
+          {t(emailMode ? 'login.enterpriseEmailInvalid' : 'login.enterpriseIdentifierInvalid')}
+        </p> : null}
+        <Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal px-0" onClick={switchMode}>
+          {t(linkedOrganization ? 'login.enterpriseFindOther' : emailMode ? 'login.enterpriseUseShortName' : 'login.enterpriseUseEmail')}
+        </Button>
       </form>
       {searching ? <p role="status" className="sr-only">{t('login.enterpriseSearching')}</p> : null}
-      {discovery.isError ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
+      {discovery.isError ? <p role="alert" className="text-sm text-destructive">
+        {rateLimited ? t(retrySeconds ? 'login.enterpriseRateLimitedSeconds' : 'login.enterpriseRateLimited', { seconds: retrySeconds })
+          : t('login.enterpriseDiscoveryUnavailable')}
+      </p> : null}
       {options?.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {t(organization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
+          {t(linkedOrganization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
         </p>
       ) : null}
     </div>

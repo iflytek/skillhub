@@ -20,6 +20,11 @@ public class OrganizationDomainLookupService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<Organization> findDiscoverableOrganization(String domain) {
+        return domainRepository.findDiscoverableOrganization(OrganizationDomain.normalize(domain));
+    }
+
+    @Transactional(readOnly = true)
     public Optional<OrganizationDomain> findActiveVerifiedOwnership(String domain) {
         String normalized = OrganizationDomain.normalize(domain);
         return domainRepository.findVerifiedByDomain(normalized)

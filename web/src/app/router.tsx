@@ -295,8 +295,8 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
   beforeLoad: (context) => {
-    const { organization, enterpriseError, enterpriseResume } = context.search
-    if (!organization && !enterpriseError && !enterpriseResume) return redirectAuthenticated(context)
+    const { organization, enterpriseError, enterpriseResume, reason } = context.search
+    if (!organization && !enterpriseError && !enterpriseResume && reason !== 'enterpriseDiscovery') return redirectAuthenticated(context)
   },
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     returnTo: isSafeAuthReturnTo(search.returnTo) ? search.returnTo : undefined,
@@ -611,7 +611,7 @@ const dashboardOrganizationsRoute = createRoute({
 
 export type OrganizationDetailSearch = {
   section?: 'members' | 'identity' | 'employees' | 'namespace-enrollment'
-  view?: 'login' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
+  view?: 'login' | 'domains' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
   membershipId?: string
   mappingId?: string
   runId?: string
@@ -657,7 +657,7 @@ const dashboardOrganizationMembersRoute = createRoute({
     if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
     if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
     if (section === 'identity') {
-      const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history', 'first-login', 'entitlements'])
+      const view = allowedSearchValue(search.view, ['login', 'domains', 'directory', 'feishu-history', 'first-login', 'entitlements'])
       const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
       return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
     }

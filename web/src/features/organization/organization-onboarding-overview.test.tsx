@@ -78,6 +78,7 @@ async function setup(organizationId = 'alpha', basepath = '/') {
   const loginRoute = createRoute({ getParentRoute: () => root, path: '/login' })
   const history = createMemoryHistory({ initialEntries: [`${basepath.replace(/\/$/, '')}/dashboard/organizations/${organizationId}`] })
   const router = createRouter({ routeTree: root.addChildren([route, loginRoute]), history, basepath })
+  await router.load()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <I18nextProvider i18n={translations}>

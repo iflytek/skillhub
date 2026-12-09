@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
 import { EnterpriseLoginEntry } from './enterprise-login-entry'
 import { getEnterpriseLoginRecovery, rememberEnterpriseLogin } from './enterprise-login-recovery'
 
@@ -16,8 +17,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-function renderEntry(props: React.ComponentProps<typeof EnterpriseLoginEntry> = {}) {
-  const client = new QueryClient()
+function renderEntry(props: React.ComponentProps<typeof EnterpriseLoginEntry> = {}, client = new QueryClient()) {
   return render(<EnterpriseLoginEntry {...props} />, {
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   })
@@ -32,7 +32,7 @@ describe('EnterpriseLoginEntry', () => {
     window.sessionStorage.clear()
   })
 
-  it('lists opaque organization actions after discovery', async () => {
+  it('submits only the normalized domain and focuses the differently named organization before its actions', async () => {
     discoverEnterprise.mockResolvedValueOnce({
       publicMethods: [],
       organizations: [{
@@ -42,8 +42,10 @@ describe('EnterpriseLoginEntry', () => {
       }],
     })
 
-    renderEntry({ returnTo: '/dashboard' })
-    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    const client = new QueryClient()
+    renderEntry({ returnTo: '/dashboard' }, client)
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee+research@EXAMPLE.COM' } })
+    expect(discoverEnterprise).not.toHaveBeenCalled()
     screen.getByRole('button', { name: 'login.enterpriseFind' }).focus()
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
@@ -52,13 +54,19 @@ describe('EnterpriseLoginEntry', () => {
     expect(screen.getByRole('button', { name: 'Acme SSO' }).getAttribute('aria-describedby')).toBe(
       screen.getByText('organizationOnboardingOverview.protocol.OIDC').id,
     )
-    expect(discoverEnterprise).toHaveBeenCalledWith('acme', '/dashboard')
+    expect(discoverEnterprise).toHaveBeenCalledExactlyOnceWith({ emailDomain: 'example.com', returnTo: '/dashboard' }, expect.any(AbortSignal))
+    expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.queryKey))).not.toContain('employee')
+    expect(getEnterpriseLoginRecovery()).toBeUndefined()
+    expect(window.location.href).not.toContain('employee')
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'another@example.com' } })
+    expect(screen.queryByRole('button', { name: 'Acme SSO' })).toBeNull()
+    expect(discoverEnterprise).toHaveBeenCalledTimes(1)
   })
 
   it('does not expose a backend error body when discovery fails', async () => {
     discoverEnterprise.mockRejectedValueOnce(new Error('internal detail'))
     renderEntry()
-    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('login.enterpriseDiscoveryUnavailable'))
@@ -77,7 +85,7 @@ describe('EnterpriseLoginEntry', () => {
       ],
     }] })
     renderEntry({ returnTo: '/dashboard' })
-    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
     expect(await screen.findByRole('button', { name: 'Acme SSO' })).toBeTruthy()
     expect(screen.queryByLabelText('login.ldapPassword')).toBeNull()
@@ -110,7 +118,7 @@ describe('EnterpriseLoginEntry', () => {
       ],
     }] })
     renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled, returnTo: '/dashboard' })
-    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
     if (casEnabled) {
@@ -134,7 +142,7 @@ describe('EnterpriseLoginEntry', () => {
       ],
     }] })
     renderEntry()
-    fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Acme LDAP' }))
     fireEvent.change(screen.getByLabelText('login.ldapUsername'), { target: { value: 'employee' } })
@@ -163,7 +171,7 @@ describe('EnterpriseLoginEntry', () => {
     const workAccount = await screen.findByRole('button', { name: 'Work account' })
     expect(screen.getByRole('region', { name: 'Acme' })).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('login.enterpriseIdentifier').value).toBe('acme')
-    expect(discoverEnterprise).toHaveBeenCalledExactlyOnceWith('acme', returnTo)
+    expect(discoverEnterprise).toHaveBeenCalledExactlyOnceWith({ identifier: 'acme', returnTo }, expect.any(AbortSignal))
     expect(location.href).toBe('')
     expect(getEnterpriseLoginRecovery()).toBeUndefined()
 
@@ -182,7 +190,7 @@ describe('EnterpriseLoginEntry', () => {
 
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'other' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
-    expect(await screen.findByText('login.organizationLinkUnavailable')).toBeTruthy()
+    expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()
     expect(getEnterpriseLoginRecovery()).toBeUndefined()
 
     await act(async () => finishOldDiscovery({ organizations: [{
@@ -211,5 +219,69 @@ describe('EnterpriseLoginEntry', () => {
 
     expect(location.href).toBe('/api/v1/auth/enterprise/active/start?returnTo=%2Fskills&reauthenticate=true')
     expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'active-team', returnTo: '/skills' })
+  })
+
+  it.each(['employee', 'employee@@example.com', 'employee.@example.com', 'employee@localhost', 'one two@example.com'])('keeps invalid address %s local and focuses its explanation', (value) => {
+    renderEntry()
+    const input = screen.getByLabelText('login.enterpriseEmail')
+    fireEvent.change(input, { target: { value } })
+    fireEvent.submit(input.closest('form')!)
+    expect(screen.getByRole('alert').textContent).toBe('login.enterpriseEmailInvalid')
+    expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    expect(document.activeElement).toBe(input)
+    expect(discoverEnterprise).not.toHaveBeenCalled()
+  })
+
+  it('clears the address on a mode change and ignores a late email result while correcting the short name', async () => {
+    let settle!: (value: unknown) => void
+    discoverEnterprise.mockReturnValueOnce(new Promise(resolve => { settle = resolve }))
+    discoverEnterprise.mockResolvedValueOnce({ organizations: [] })
+    renderEntry({ returnTo: '/space/team/skill' })
+    const email = screen.getByLabelText('login.enterpriseEmail')
+    fireEvent.change(email, { target: { value: 'sales@example.com' } })
+    fireEvent.submit(email.closest('form')!)
+    await waitFor(() => expect(discoverEnterprise).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseUseShortName' }))
+    const shortName = screen.getByLabelText<HTMLInputElement>('login.enterpriseIdentifier')
+    expect(shortName.value).toBe('')
+    expect(document.activeElement).toBe(shortName)
+    fireEvent.change(shortName, { target: { value: 'other' } })
+    fireEvent.submit(shortName.closest('form')!)
+    expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()
+    expect(discoverEnterprise).toHaveBeenLastCalledWith({ identifier: 'other', returnTo: '/space/team/skill' }, expect.any(AbortSignal))
+    await act(async () => settle({ organizations: [{ slug: 'acme', displayName: 'Acme', loginOptions: [
+      { displayName: 'Late method', actionUrl: '/api/v1/auth/enterprise/late/start' },
+    ] }] }))
+    expect(screen.queryByRole('button', { name: 'Late method' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseUseEmail' }))
+    expect(screen.getByLabelText<HTMLInputElement>('login.enterpriseEmail').value).toBe('')
+  })
+
+  it('keeps focus outside the form when a lookup finishes', async () => {
+    let settle!: (value: unknown) => void
+    discoverEnterprise.mockReturnValueOnce(new Promise(resolve => { settle = resolve }))
+    renderEntry()
+    const input = screen.getByLabelText('login.enterpriseEmail')
+    fireEvent.change(input, { target: { value: 'sales@example.com' } })
+    input.focus()
+    fireEvent.submit(input.closest('form')!)
+    input.blur()
+    await act(async () => settle({ organizations: [{ slug: 'acme', displayName: 'Acme', loginOptions: [
+      { displayName: 'Staff', actionUrl: '/api/v1/auth/enterprise/staff/start' },
+    ] }] }))
+    expect(await screen.findByRole('button', { name: 'Staff' })).toBeTruthy()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('offers the short-name alternative when the server asks the user to retry later', async () => {
+    discoverEnterprise.mockRejectedValueOnce(Object.assign(new ApiError('rate limit', 429), { status: 429, retryAfterSeconds: 30 }))
+    renderEntry()
+    const input = screen.getByLabelText('login.enterpriseEmail')
+    fireEvent.change(input, { target: { value: 'employee@example.com' } })
+    fireEvent.submit(input.closest('form')!)
+    expect((await screen.findByRole('alert')).textContent).toBe('login.enterpriseRateLimitedSeconds')
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseUseShortName' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('login.enterpriseIdentifier'))
   })
 })

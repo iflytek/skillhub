@@ -1,11 +1,12 @@
 package com.iflytek.skillhub.domain.organization;
 
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import java.time.Clock;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.Objects;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,14 @@ public class OrganizationDomainService {
         this.tokenService = tokenService;
     }
 
+    public record Change(OrganizationDomain claim, boolean changed) {}
+
+    @Transactional(readOnly = true)
+    public List<OrganizationDomain> list(String organizationId, String actorUserId) {
+        requireAdministrator(organizationId, actorUserId);
+        return domainRepository.findAllByOrganizationIdOrderByDomainAsc(organizationId);
+    }
+
     @Transactional
     public OrganizationDomainChallenge issueChallenge(
             String organizationId,
@@ -38,92 +47,74 @@ public class OrganizationDomainService {
             String actorUserId,
             Instant occurredAt
     ) {
-        String scopedOrganizationId = requireNonBlank(organizationId, "organizationId");
-        String requiredActorUserId = requireNonBlank(actorUserId, "actorUserId");
-        String normalizedDomain = OrganizationDomain.normalize(domain);
-        OrganizationDomainVerificationMethod requiredMethod =
-                Objects.requireNonNull(method, "method");
-        Instant challengeTime = Objects.requireNonNull(occurredAt, "occurredAt");
-
-        authorizationService.requireAllowed(
-                scopedOrganizationId,
-                requiredActorUserId,
-                OrganizationAdministrativeAction.MANAGE_DOMAINS
-        );
-        requireActiveOrganization(scopedOrganizationId);
-        rejectVerifiedOwner(scopedOrganizationId, normalizedDomain);
-
+        lockForMutation(organizationId, actorUserId);
+        String normalized = OrganizationDomain.normalize(domain);
+        var existing = domainRepository.findByOrganizationIdAndDomain(organizationId, normalized);
+        if (existing.isPresent()) {
+            OrganizationDomain claim = existing.get();
+            if (claim.getStatus() == OrganizationDomainStatus.DISABLED) {
+                return replaceChallenge(claim, method, occurredAt);
+            }
+            return new OrganizationDomainChallenge(claim, null);
+        }
         OrganizationDomainChallengeToken token = tokenService.issue();
-        OrganizationDomain claim = domainRepository
-                .findByOrganizationIdAndDomain(scopedOrganizationId, normalizedDomain)
-                .map(existing -> {
-                    existing.reissueChallenge(
-                            requiredMethod,
-                            token.digest(),
-                            challengeTime
-                    );
-                    return existing;
-                })
-                .orElseGet(() -> OrganizationDomain.claim(
-                        scopedOrganizationId,
-                        normalizedDomain,
-                        requiredMethod,
-                        token.digest(),
-                        challengeTime
-                ));
-        OrganizationDomain saved = domainRepository.save(claim);
-        return new OrganizationDomainChallenge(
-                saved.getId(),
-                saved.getDomain(),
-                saved.getVerificationMethod(),
-                token.plaintext()
-        );
+        OrganizationDomain claim = OrganizationDomain.claim(organizationId, normalized, method, token.digest(), occurredAt);
+        return new OrganizationDomainChallenge(domainRepository.save(claim), token.plaintext());
     }
 
     @Transactional
-    public OrganizationDomain verify(
-            String organizationId,
-            String domainId,
-            String observedProof,
-            String actorUserId,
-            Instant occurredAt
-    ) {
-        return verifyAny(
-                organizationId,
-                domainId,
-                Collections.singletonList(observedProof),
-                actorUserId,
-                occurredAt
-        );
+    public OrganizationDomainChallenge reissueChallenge(
+            String organizationId, String domainId, long expectedVersion, String actorUserId, Instant occurredAt) {
+        lockForMutation(organizationId, actorUserId);
+        OrganizationDomain claim = getClaim(organizationId, domainId);
+        if (claim.getVersion() != expectedVersion) {
+            // Replaying the previous rotation must not invalidate the value already handed to DNS.
+            if (expectedVersion >= 0 && claim.getVersion() - 1 == expectedVersion
+                    && claim.getStatus() == OrganizationDomainStatus.PENDING) {
+                return new OrganizationDomainChallenge(claim, null);
+            }
+            throw challengeChanged();
+        }
+        return replaceChallenge(claim, OrganizationDomainVerificationMethod.DNS_TXT, occurredAt);
+    }
+
+    private OrganizationDomainChallenge replaceChallenge(
+            OrganizationDomain claim, OrganizationDomainVerificationMethod method, Instant occurredAt) {
+        OrganizationDomainChallengeToken token = tokenService.issue();
+        claim.reissueChallenge(method, token.digest(), occurredAt);
+        return new OrganizationDomainChallenge(domainRepository.save(claim), token.plaintext());
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizationDomain prepareVerification(
+            String organizationId, String domainId, String actorUserId, Instant occurredAt) {
+        requireAdministrator(organizationId, actorUserId);
+        OrganizationDomain claim = getClaim(organizationId, domainId);
+        if (claim.getStatus() != OrganizationDomainStatus.VERIFIED) {
+            claim.requireLiveChallenge(occurredAt);
+        }
+        return claim;
     }
 
     @Transactional
-    public OrganizationDomain verifyAny(
+    public Change verifyAny(
             String organizationId,
             String domainId,
+            long expectedVersion,
             Iterable<String> observedProofs,
             String actorUserId,
-            Instant occurredAt
+            Clock clock
     ) {
-        String scopedOrganizationId = requireNonBlank(organizationId, "organizationId");
-        String requiredDomainId = requireNonBlank(domainId, "domainId");
-        String requiredActorUserId = requireNonBlank(actorUserId, "actorUserId");
-
-        authorizationService.requireAllowed(
-                scopedOrganizationId,
-                requiredActorUserId,
-                OrganizationAdministrativeAction.MANAGE_DOMAINS
-        );
-        requireActiveOrganization(scopedOrganizationId);
-        OrganizationDomain claim = getClaim(scopedOrganizationId, requiredDomainId);
+        lockForMutation(organizationId, actorUserId);
+        OrganizationDomain claim = getClaim(organizationId, domainId);
         if (claim.getStatus() == OrganizationDomainStatus.VERIFIED) {
-            return claim;
+            return new Change(claim, false);
         }
-        if (claim.getStatus() != OrganizationDomainStatus.PENDING) {
-            throw new DomainBadRequestException(
-                    "error.organization.domain.transition.invalid"
-            );
+        if (claim.getVersion() != expectedVersion) {
+            throw challengeChanged();
         }
+        Instant occurredAt = clock.instant();
+        claim.requireLiveChallenge(occurredAt);
         boolean matched = false;
         if (observedProofs != null) {
             for (String observedProof : observedProofs) {
@@ -138,46 +129,37 @@ public class OrganizationDomainService {
                     "error.organization.domain.proof-mismatch"
             );
         }
-        rejectVerifiedOwner(scopedOrganizationId, claim.getDomain());
-        claim.verify(Objects.requireNonNull(occurredAt, "occurredAt"));
-        return domainRepository.save(claim);
+        claim.verify(occurredAt);
+        // The partial unique index arbitrates competing owners in different organization transactions.
+        return new Change(domainRepository.save(claim), true);
     }
 
     @Transactional
-    public OrganizationDomain disable(
+    public Change disable(
             String organizationId,
             String domainId,
             String actorUserId,
             Instant occurredAt
     ) {
-        String scopedOrganizationId = requireNonBlank(organizationId, "organizationId");
-        String requiredDomainId = requireNonBlank(domainId, "domainId");
-        String requiredActorUserId = requireNonBlank(actorUserId, "actorUserId");
-
-        authorizationService.requireAllowed(
-                scopedOrganizationId,
-                requiredActorUserId,
-                OrganizationAdministrativeAction.MANAGE_DOMAINS
-        );
-        requireActiveOrganization(scopedOrganizationId);
-        OrganizationDomain claim = getClaim(scopedOrganizationId, requiredDomainId);
-        if (!claim.disable(Objects.requireNonNull(occurredAt, "occurredAt"))) {
-            return claim;
-        }
-        return domainRepository.save(claim);
+        lockForMutation(organizationId, actorUserId);
+        OrganizationDomain claim = getClaim(organizationId, domainId);
+        return saveChange(claim, claim.disable(occurredAt));
     }
 
-    private void rejectVerifiedOwner(String organizationId, String domain) {
-        domainRepository.findVerifiedByDomain(domain).ifPresent(owner -> {
-            if (owner.getOrganizationId().equals(organizationId)) {
-                throw new DomainConflictException(
-                        "error.organization.domain.already-verified"
-                );
-            }
-            throw new DomainConflictException(
-                    "error.organization.domain.ownership-conflict"
-            );
-        });
+    @Transactional
+    public Change setDiscovery(
+            String organizationId, String domainId, boolean enabled, String actorUserId, Instant occurredAt) {
+        lockForMutation(organizationId, actorUserId);
+        OrganizationDomain claim = getClaim(organizationId, domainId);
+        return saveChange(claim, claim.setDiscoveryEnabled(enabled, occurredAt));
+    }
+
+    private Change saveChange(OrganizationDomain claim, boolean changed) {
+        return new Change(changed ? domainRepository.save(claim) : claim, changed);
+    }
+
+    private DomainConflictException challengeChanged() {
+        return new DomainConflictException("error.organization.domain.challenge.changed");
     }
 
     private OrganizationDomain getClaim(String organizationId, String domainId) {
@@ -187,15 +169,16 @@ public class OrganizationDomainService {
                 ));
     }
 
-    private Organization requireActiveOrganization(String organizationId) {
-        Organization organization = organizationRepository.findById(organizationId)
-                .orElseThrow(() -> new DomainNotFoundException(
-                        "error.organization.not-found"
-                ));
-        if (organization.getStatus() != OrganizationStatus.ACTIVE) {
-            throw new DomainConflictException("error.organization.inactive");
-        }
-        return organization;
+    private void lockForMutation(String organizationId, String actorUserId) {
+        // Role, membership and lifecycle changes use this same parent row. Authorize after the lock.
+        organizationRepository.findByIdForWrite(requireNonBlank(organizationId, "organizationId"))
+                .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
+        requireAdministrator(organizationId, actorUserId);
+    }
+
+    private void requireAdministrator(String organizationId, String actorUserId) {
+        authorizationService.requireAllowed(requireNonBlank(organizationId, "organizationId"),
+                requireNonBlank(actorUserId, "actorUserId"), OrganizationAdministrativeAction.MANAGE_DOMAINS);
     }
 
     private static String requireNonBlank(String value, String field) {
