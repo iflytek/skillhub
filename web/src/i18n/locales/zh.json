@@ -1820,6 +1820,8 @@
   },
   "organizationDomains": {
     "tooLongForProof": "此域名过长，无法发布所需的 DNS 验证记录。",
+    "discoveryUnavailable": "邮箱发现需要使用受支持的邮箱域名。组织仍保留已验证的域名归属，员工可使用组织登录链接。",
+    "proofUnavailable": "只有受支持的邮箱域名才能生成新的 DNS 验证值。请添加员工邮箱中实际使用的完整域名。",
     "title": "企业域名",
     "manage": "管理域名",
     "enabledCount": "已开启邮箱发现的域名数：{{count}}",

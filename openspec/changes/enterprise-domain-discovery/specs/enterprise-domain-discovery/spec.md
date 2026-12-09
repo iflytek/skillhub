@@ -23,6 +23,11 @@
 - **WHEN** 管理员提交 IP、通配符、单标签、非法名称，或用等价大小写、国际化表示重复添加已存在的域名
 - **THEN** 无效名称返回字段错误。等价名称使用同一规范化记录，重复添加不隐式换发挑战或改变已验证状态。
 
+#### Scenario: Historical claim cannot receive a new TXT challenge
+
+- **WHEN** 旧版待验证或已停用记录的存储值不符合当前邮箱域名规则，或加上验证前缀后超过 DNS 记录名长度上限
+- **THEN** 管理页面说明无法为该名称签发新挑战，不提供换发或重新申请操作。管理员仍可停用待验证记录，或另行添加符合条件的完整域名。
+
 ### Requirement: Current DNS proof establishes unique domain ownership
 
 系统 SHALL 由服务端查询指定 DNS TXT 记录，只接受当前未过期挑战的完整值。签发、验证、换发和停用 SHALL 使用现有租户边界与数据库唯一归属规则。
@@ -42,6 +47,11 @@
 - **WHEN** TXT 尚未传播、值不匹配、只出现旧挑战，或解析超时与暂时失败
 - **THEN** 保持 `PENDING` 并返回可重试反馈。DNS 无法联系与未找到匹配记录有不同的管理员提示。
 
+#### Scenario: Administrator exceeds the DNS verification budget
+
+- **WHEN** 同一管理员在限流窗口内发起的 DNS 验证请求超出配额，默认每 60 秒 10 次
+- **THEN** 系统在查询 DNS 前返回 HTTP 429，保留挑战和归属状态。切换组织或域名不会重置该管理员的配额，其他管理员拥有各自的配额。
+
 #### Scenario: Challenge expires or changes during verification
 
 - **WHEN** 72 小时挑战已过期，或管理员在 DNS 查询期间换发、停用域名或失去操作权限
@@ -54,7 +64,17 @@
 
 ### Requirement: Administrators explicitly control public email discovery
 
-系统 SHALL 区分域名已验证和允许邮箱发现。新记录及升级前的记录默认关闭。只有有效组织中的 `VERIFIED` 域名可由有权限管理员开启发现。系统 SHALL 审计挑战签发、换发、验证成功、发现开关变更和域名停用，日志不得包含 TXT 值或摘要。
+系统 SHALL 区分域名已验证和允许邮箱发现。新记录及升级前的记录默认关闭。只有有效组织中已验证、且按当前邮箱域名规则规范化后与存储值完全一致的域名，才可由有权限管理员开启发现。系统 SHALL 审计挑战签发、换发、验证成功、发现开关变更和域名停用，日志不得包含 TXT 值或摘要。
+
+#### Scenario: Historical ownership remains usable for identity correlation
+
+- **WHEN** 身份关联流程按历史 ASCII 规则查找有效组织已有的 `VERIFIED` 域名，例如 `corp`
+- **THEN** 系统按原归属键精确返回对应记录，保留验证时间。组织停用或域名归属释放后，查询不再返回该归属。
+
+#### Scenario: Historical verified domain is ineligible for email discovery
+
+- **WHEN** 已验证域名不符合当前邮箱域名格式，或规范化会改变存储的归属键
+- **THEN** 服务端拒绝开启发现，不改变归属或开关。管理员页面按服务端返回的资格说明原因，不提供开启操作，仍可关闭已开启的开关或停用域名。新申请和公开查询沿用当前邮箱域名规则。
 
 #### Scenario: Administrator opts in a verified domain
 
@@ -68,7 +88,7 @@
 
 #### Scenario: Disabled domain is claimed again
 
-- **WHEN** 原组织或另一组织申请已停用的域名
+- **WHEN** 原组织或另一组织申请符合当前签发条件的已停用域名
 - **THEN** 必须用新挑战重新验证，旧 TXT 与旧发现开关均不能复用。
 
 ### Requirement: Employees find an organization by exact email domain

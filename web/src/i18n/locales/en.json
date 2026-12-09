@@ -1823,6 +1823,8 @@
   "organizationDomains": {
     "title": "Enterprise domains",
     "tooLongForProof": "This domain is too long to publish the required DNS verification record.",
+    "discoveryUnavailable": "Email discovery requires a supported email domain. Your organization keeps verified ownership and employees can use its sign-in link.",
+    "proofUnavailable": "New DNS verification values require a supported email domain. Add the full domain used in your employees’ email addresses.",
     "manage": "Manage domains",
     "enabledCount": "Domains with email discovery enabled: {{count}}",
     "add": "Add domain",

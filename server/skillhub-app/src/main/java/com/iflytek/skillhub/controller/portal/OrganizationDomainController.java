@@ -9,6 +9,7 @@ import com.iflytek.skillhub.dto.OrganizationDomainCreateRequest;
 import com.iflytek.skillhub.dto.OrganizationDomainDiscoveryRequest;
 import com.iflytek.skillhub.dto.OrganizationDomainReissueRequest;
 import com.iflytek.skillhub.dto.OrganizationDomainResponse;
+import com.iflytek.skillhub.ratelimit.RateLimit;
 import com.iflytek.skillhub.service.OrganizationDomainAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -57,6 +58,7 @@ public class OrganizationDomainController extends BaseApiController {
     }
 
     @PostMapping("/{domainId}/verify")
+    @RateLimit(category = "organization-domain-verify", authenticated = 10, windowSeconds = 60)
     @Operation(operationId = "verifyOrganizationDomain", summary = "Check the current DNS TXT challenge")
     public ApiResponse<OrganizationDomainResponse> verify(@PathVariable String organizationId,
             @PathVariable String domainId, @AuthenticationPrincipal PlatformPrincipal principal) {

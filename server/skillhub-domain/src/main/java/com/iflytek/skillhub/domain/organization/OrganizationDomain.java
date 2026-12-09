@@ -14,6 +14,7 @@ import jakarta.persistence.Version;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -26,6 +27,8 @@ public class OrganizationDomain {
     private static final IDNA IDN = IDNA.getUTS46Instance(IDNA.USE_STD3_RULES
             | IDNA.CHECK_BIDI | IDNA.CHECK_CONTEXTJ | IDNA.CHECK_CONTEXTO | IDNA.NONTRANSITIONAL_TO_ASCII);
     private static final Pattern NUMERIC_LAST_LABEL = Pattern.compile("(?:[0-9]+|0x[0-9a-f]*)");
+    private static final Pattern OWNERSHIP_LABEL = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?");
+    private static final Pattern IPV4_LIKE = Pattern.compile("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}");
     private static final Duration CHALLENGE_LIFETIME = Duration.ofHours(72);
     private static final String VERIFICATION_PREFIX = "_skillhub-verification.";
     private static final int MAX_DNS_NAME_LENGTH = 253;
@@ -114,16 +117,41 @@ public class OrganizationDomain {
         );
     }
 
-    /** Normalizes and validates the exact host name accepted for ownership claims. */
-    public static String normalize(String value) {
+    /** Existing verified-email associations use the original ASCII ownership key, including single labels. */
+    public static String normalizeOwnershipKey(String value) {
         if (value == null) {
             throw invalidDomain();
+        }
+        String key = value.trim().toLowerCase(Locale.ROOT);
+        if (key.isEmpty() || key.length() > MAX_DNS_NAME_LENGTH || IPV4_LIKE.matcher(key).matches()) {
+            throw invalidDomain();
+        }
+        for (String label : key.split("\\.", -1)) {
+            if (!OWNERSHIP_LABEL.matcher(label).matches()) {
+                throw invalidDomain();
+            }
+        }
+        return key;
+    }
+
+    /** Canonical IDNA key used by new claims and public discovery. */
+    public static String normalize(String value) {
+        String normalized = discoveryKey(value);
+        if (normalized == null) {
+            throw invalidDomain();
+        }
+        return normalized;
+    }
+
+    private static String discoveryKey(String value) {
+        if (value == null) {
+            return null;
         }
         IDNA.Info info = new IDNA.Info();
         StringBuilder ascii = IDN.nameToASCII(value.strip(), new StringBuilder(), info);
         // Interior double hyphens in legacy ASCII host labels remain valid DNS names.
         if (info.getErrors().stream().anyMatch(error -> error != IDNA.Error.HYPHEN_3_4)) {
-            throw invalidDomain();
+            return null;
         }
         if (!ascii.isEmpty() && ascii.charAt(ascii.length() - 1) == '.') {
             ascii.setLength(ascii.length() - 1);
@@ -132,9 +160,13 @@ public class OrganizationDomain {
         int lastDot = normalized.lastIndexOf('.');
         if (lastDot < 1 || normalized.length() > MAX_DNS_NAME_LENGTH
                 || NUMERIC_LAST_LABEL.matcher(normalized).region(lastDot + 1, normalized.length()).matches()) {
-            throw invalidDomain();
+            return null;
         }
         return normalized;
+    }
+
+    public boolean isEmailDiscoveryEligible() {
+        return domain.equals(discoveryKey(domain));
     }
 
     public boolean verify(Instant occurredAt) {
@@ -174,6 +206,9 @@ public class OrganizationDomain {
             throw invalidTransition();
         }
         Instant changeTime = requireCurrentOrLater(occurredAt);
+        if (!isEmailDiscoveryEligible()) {
+            throw invalidDomain();
+        }
         requirePublishableRecordName();
         Objects.requireNonNull(method, "verificationMethod");
         requireNonBlank(challengeDigest, "challengeDigest");
@@ -211,6 +246,9 @@ public class OrganizationDomain {
     boolean setDiscoveryEnabled(boolean enabled, Instant occurredAt) {
         if (enabled && status != OrganizationDomainStatus.VERIFIED) {
             throw invalidTransition();
+        }
+        if (enabled && !isEmailDiscoveryEligible()) {
+            throw new DomainBadRequestException("error.organization.domain.discovery.ineligible");
         }
         if (discoveryEnabled == enabled) {
             return false;

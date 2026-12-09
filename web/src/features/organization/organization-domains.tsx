@@ -21,6 +21,7 @@ const rowLayout = 'grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.25fr)
 const control = 'h-auto min-h-11 max-w-full whitespace-normal py-1 text-start lg:min-h-9 aria-disabled:cursor-wait aria-disabled:opacity-50'
 const queryOptions = { retry: false, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always', meta: { skipGlobalErrorHandler: true } } as const
 const denied = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403)
+const maxProofDomainLength = 253 - '_skillhub-verification.'.length
 
 export function OrganizationDomains({ viewerId, organizationId, organizationName, canViewLogin }: {
   viewerId: string; organizationId: string; organizationName: string; canViewLogin: boolean
@@ -43,7 +44,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
   const addButton = useRef<HTMLButtonElement>(null)
   const addInput = useRef<HTMLInputElement>(null)
   const rows = list.isFetchedAfterMount && !list.error ? list.data : undefined
-  const needsMethods = confirm?.kind === 'enable' || rows?.some((claim) => claim.discoveryEnabled) === true
+  const needsMethods = confirm?.kind === 'enable' || rows?.some((claim) => claim.discoveryEnabled && claim.emailDiscoveryEligible) === true
   const overview = useQuery({ ...queryOptions, queryKey: overviewKey, enabled: needsMethods,
     queryFn: ({ signal }) => organizationApi.onboardingOverview(organizationId, signal) })
   const login = overview.data?.login
@@ -51,7 +52,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
     ? (login.connections ?? []).filter((connection) => connection.publiclyAvailable) : undefined
   const previewMethods = overview.fetchStatus === 'idle' ? methods : undefined
   const normalized = form === null ? undefined : normalizeEnterpriseDomain(form)
-  const tooLongForProof = normalized && `_skillhub-verification.${normalized}`.length > 253
+  const tooLongForProof = normalized && normalized.length > maxProofDomainLength
     && !rows?.some((claim) => claim.domain === normalized && claim.status !== 'DISABLED')
 
   const mutation = useMutation({
@@ -176,6 +177,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
               {rows.map((claim) => {
                 const pending = claim.status === 'PENDING'
                 const verified = claim.status === 'VERIFIED'
+                const canIssueProof = claim.emailDiscoveryEligible && claim.domain.length <= maxProofDomainLength
                 const expired = !claim.challengeExpiresAt || Date.parse(claim.challengeExpiresAt) <= Date.now()
                 const currentProof = pending && proof?.claim.id === claim.id && proof.claim.version === claim.version ? proof : undefined
                 const confirmButton = (kind: Confirmation['kind'], variant: 'default' | 'outline' | 'ghost') => (
@@ -190,15 +192,19 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
                     <div className="flex min-w-0 flex-wrap gap-2">
                       {pending && !expired ? <Button size="sm" className={control} aria-disabled={busy} onClick={() => run({ kind: 'verify', claim })}>{t('organizationDomains.verify')}</Button> : null}
                       {currentProof ? <Button size="sm" variant="outline" className={control} disabled={busy} aria-describedby={`domain-handoff-${claim.id}`} onClick={() => { setProof(undefined); setNotice(''); rowHeading(claim.id)?.focus() }}>{t('organizationDomains.later')}</Button> : null}
-                      {pending ? confirmButton('reissue', expired ? 'default' : 'outline') : null}
-                      {verified ? confirmButton(claim.discoveryEnabled ? 'turnOff' : 'enable', claim.discoveryEnabled ? 'outline' : 'default') : null}
-                      {claim.status !== 'DISABLED' ? confirmButton('disable', 'ghost') : <Button size="sm" variant="outline" className={control} aria-disabled={busy} onClick={() => run({ kind: 'create', domain: claim.domain, rowId: claim.id })}>{t('organizationDomains.reclaim')}</Button>}
+                      {pending && canIssueProof ? confirmButton('reissue', expired ? 'default' : 'outline') : null}
+                      {verified && claim.discoveryEnabled ? confirmButton('turnOff', 'outline') : null}
+                      {verified && !claim.discoveryEnabled && claim.emailDiscoveryEligible ? confirmButton('enable', 'default') : null}
+                      {claim.status !== 'DISABLED' ? confirmButton('disable', 'ghost') : null}
+                      {claim.status === 'DISABLED' && canIssueProof ? <Button size="sm" variant="outline" className={control} aria-disabled={busy} onClick={() => run({ kind: 'create', domain: claim.domain, rowId: claim.id })}>{t('organizationDomains.reclaim')}</Button> : null}
                     </div>
                   </div>
-                  {pending ? <p className="text-sm text-muted-foreground">{expired ? t('organizationDomains.expired') : <>{t('organizationDomains.expires')} {timestamp(claim.challengeExpiresAt!)}</>}</p> : null}
+                  {pending && (!expired || canIssueProof) ? <p className="text-sm text-muted-foreground">{expired ? t('organizationDomains.expired') : <>{t('organizationDomains.expires')} {timestamp(claim.challengeExpiresAt!)}</>}</p> : null}
                   {verified && claim.verifiedAt ? <p className="text-sm text-muted-foreground">{t('organizationDomains.verifiedAt')} {timestamp(claim.verifiedAt)}</p> : null}
+                  {verified && !claim.emailDiscoveryEligible ? <p className="text-sm text-muted-foreground">{t('organizationDomains.discoveryUnavailable')}</p> : null}
+                  {!verified && !canIssueProof ? <p className="text-sm text-muted-foreground">{t(claim.emailDiscoveryEligible ? 'organizationDomains.tooLongForProof' : 'organizationDomains.proofUnavailable')}</p> : null}
                   {currentProof ? <DomainProof key={claim.version} proof={currentProof} /> : null}
-                  {claim.discoveryEnabled ? <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                  {claim.discoveryEnabled && claim.emailDiscoveryEligible ? <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                     <Link to="/login" search={{ reason: 'enterpriseDiscovery' }} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm', className: control })}>
                       {t('organizationDomains.tryDiscovery')}<span className="sr-only"> {t('organizationOnboardingOverview.opensInNewTab')}</span>
                     </Link>

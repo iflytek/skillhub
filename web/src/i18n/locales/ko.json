@@ -1810,6 +1810,8 @@
   },
   "organizationDomains": {
     "tooLongForProof": "도메인이 너무 길어 필요한 DNS 확인 레코드를 게시할 수 없습니다.",
+    "discoveryUnavailable": "이메일 검색에는 지원되는 형식의 이메일 도메인이 필요합니다. 조직의 도메인 소유권은 계속 유지되며 직원은 조직 로그인 링크를 사용할 수 있습니다.",
+    "proofUnavailable": "새 DNS 확인 값은 지원되는 이메일 도메인에만 발급됩니다. 직원 이메일 주소에 사용되는 전체 도메인을 추가하세요.",
     "title": "기업 도메인",
     "manage": "도메인 관리",
     "enabledCount": "이메일 검색을 허용한 도메인 수: {{count}}",

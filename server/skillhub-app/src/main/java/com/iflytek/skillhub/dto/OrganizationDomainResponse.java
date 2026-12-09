@@ -15,11 +15,13 @@ public record OrganizationDomainResponse(
         @Schema(requiredMode = REQUIRED) OrganizationDomainStatus status,
         @Schema(requiredMode = REQUIRED) long version,
         @Schema(requiredMode = REQUIRED) boolean discoveryEnabled,
+        @Schema(requiredMode = REQUIRED) boolean emailDiscoveryEligible,
         Instant challengeExpiresAt,
         Instant verifiedAt
 ) {
     public static OrganizationDomainResponse from(OrganizationDomain claim) {
         return new OrganizationDomainResponse(claim.getId(), claim.getDomain(), claim.getStatus(),
-                claim.getVersion(), claim.isDiscoveryEnabled(), claim.getChallengeExpiresAt(), claim.getVerifiedAt());
+                claim.getVersion(), claim.isDiscoveryEnabled(), claim.isEmailDiscoveryEligible(),
+                claim.getChallengeExpiresAt(), claim.getVerifiedAt());
     }
 }

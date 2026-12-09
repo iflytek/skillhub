@@ -26,7 +26,7 @@ public class OrganizationDomainLookupService {
 
     @Transactional(readOnly = true)
     public Optional<OrganizationDomain> findActiveVerifiedOwnership(String domain) {
-        String normalized = OrganizationDomain.normalize(domain);
+        String normalized = OrganizationDomain.normalizeOwnershipKey(domain);
         return domainRepository.findVerifiedByDomain(normalized)
                 .filter(claim -> claim.getStatus() == OrganizationDomainStatus.VERIFIED)
                 .filter(claim -> organizationRepository.findById(claim.getOrganizationId())

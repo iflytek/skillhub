@@ -685,7 +685,7 @@ public class EnterpriseIdentityAssociationService {
             return Optional.empty();
         }
         try {
-            return Optional.of(OrganizationDomain.normalize(email.substring(separator + 1)));
+            return Optional.of(OrganizationDomain.normalizeOwnershipKey(email.substring(separator + 1)));
         } catch (DomainBadRequestException invalidDomain) {
             return Optional.empty();
         }

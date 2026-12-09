@@ -10828,6 +10828,7 @@ export interface components {
             /** Format: int64 */
             version: number;
             discoveryEnabled: boolean;
+            emailDiscoveryEligible: boolean;
             /** Format: date-time */
             challengeExpiresAt?: string;
             /** Format: date-time */

@@ -17,7 +17,7 @@ vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: '
 const copy = en.organizationDomains
 const path = '/dashboard/organizations/$organizationId' as const
 const domainView = { section: 'identity', view: 'domains' } as const
-const pending: DomainClaim = { id: 'claim-1', domain: 'xn--bcher-kva.example', version: 1, status: 'PENDING', discoveryEnabled: false, challengeExpiresAt: '2099-01-01T00:00:00Z' }
+const pending: DomainClaim = { id: 'claim-1', domain: 'xn--bcher-kva.example', version: 1, status: 'PENDING', discoveryEnabled: false, emailDiscoveryEligible: true, challengeExpiresAt: '2099-01-01T00:00:00Z' }
 const verified: DomainClaim = { ...pending, version: 2, status: 'VERIFIED', verifiedAt: '2026-01-01T00:00:00Z', challengeExpiresAt: undefined }
 const challenge: DomainChallenge = { claim: pending, recordName: `_skillhub-verification.${pending.domain}`, recordValue: 'synthetic-test-txt' }
 const login: NonNullable<OrganizationOnboardingOverviewResponse['login']> = {
@@ -67,6 +67,65 @@ describe('organization domain management', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', en.organizations.noSectionAccess)
     expect(screen.queryByRole('heading', { name: verified.domain })).toBeNull()
     expect(screen.queryByRole('button', { name: copy.add })).toBeNull()
+  })
+
+  it.each(['corp', 'xn--ab-0ea.example'])('explains why the verified domain %s cannot enable discovery', async (domain) => {
+    claims = [{ ...verified, domain, emailDiscoveryEligible: false }]
+    await setup()
+    await screen.findByRole('heading', { name: domain })
+    expect(row(domain).getByText(copy.status.VERIFIED)).toBeTruthy()
+    expect(row(domain).getByText(copy.discoveryUnavailable)).toBeTruthy()
+    expect(row(domain).queryByRole('button', { name: copy.enable })).toBeNull()
+    expect(row(domain).getByRole('button', { name: copy.disable })).toBeTruthy()
+  })
+
+  it.each([
+    { domain: 'corp', emailDiscoveryEligible: false, reason: copy.proofUnavailable },
+    { domain: Array(4).fill('a'.repeat(58)).join('.'), emailDiscoveryEligible: true, reason: copy.tooLongForProof },
+  ])('explains unavailable DNS challenges for $domain during and after a claim', async ({ domain, emailDiscoveryEligible, reason }) => {
+    const historical = { ...pending, domain, emailDiscoveryEligible, challengeExpiresAt: undefined }
+    claims = [historical]
+    vi.spyOn(organizationDomainApi, 'disable').mockResolvedValue({ ...historical, status: 'DISABLED', version: 2 })
+    await setup()
+    await screen.findByRole('heading', { name: domain })
+    expect(row(domain).getByText(reason)).toBeTruthy()
+    expect(row(domain).queryByText(copy.expired)).toBeNull()
+    expect(row(domain).queryByRole('button', { name: copy.reissue })).toBeNull()
+    await open(copy.disable)
+    confirm(copy.disable)
+    await screen.findByText(copy.status.DISABLED)
+    expect(row(domain).getByText(reason)).toBeTruthy()
+    expect(row(domain).queryByRole('button', { name: copy.reclaim })).toBeNull()
+  })
+
+  it('requires an explicit eligibility flag from the server before offering to publish', async () => {
+    const oldResponse = { ...verified }
+    Reflect.deleteProperty(oldResponse, 'emailDiscoveryEligible')
+    claims = [oldResponse]
+    await setup()
+    await screen.findByRole('heading', { name: verified.domain })
+    expect(row().queryByRole('button', { name: copy.enable })).toBeNull()
+    expect(row().getByRole('button', { name: copy.disable })).toBeTruthy()
+  })
+
+  it('can turn off discovery and release an ineligible historical claim', async () => {
+    const legacy = { ...verified, domain: 'corp', emailDiscoveryEligible: false, discoveryEnabled: true }
+    claims = [legacy]
+    const discovery = vi.spyOn(organizationDomainApi, 'discovery').mockResolvedValue({ ...legacy, discoveryEnabled: false, version: 3 })
+    const disable = vi.spyOn(organizationDomainApi, 'disable').mockResolvedValue({ ...legacy, status: 'DISABLED', discoveryEnabled: false, version: 4 })
+    await setup()
+    await screen.findByRole('heading', { name: legacy.domain })
+    expect(row(legacy.domain).queryByRole('link', { name: new RegExp(copy.tryDiscovery) })).toBeNull()
+    await open(copy.turnOff)
+    confirm(copy.turnOff)
+    await screen.findByText(copy.off)
+    expect(discovery).toHaveBeenCalledWith('acme', legacy.id, false)
+    expect(row(legacy.domain).getByText(copy.status.VERIFIED)).toBeTruthy()
+    expect(row(legacy.domain).queryByRole('button', { name: copy.enable })).toBeNull()
+    await open(copy.disable)
+    confirm(copy.disable)
+    await screen.findByText(copy.status.DISABLED)
+    expect(disable).toHaveBeenCalledWith('acme', legacy.id)
   })
 
   it('requires a successful visibility preview before enabling discovery', async () => {
