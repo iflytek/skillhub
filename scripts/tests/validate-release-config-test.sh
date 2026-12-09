@@ -183,8 +183,9 @@ SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
 grep -Fq 'https://skillhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
   || fail "compose must derive the default Feishu redirect URI from SKILLHUB_PUBLIC_BASE_URL"
 
-# The Debian nginx runtime provides curl but not wget. Keep the release Compose
-# probe aligned with the tool available in the release web image.
+# Compose overrides the image HEALTHCHECK. Debian nginx provides curl but not
+# wget, and the Debian python scanner image provides python but neither tool.
+# Keep each release probe aligned with the executable available in its image.
 compose_healthchecks="$tmp/compose-healthchecks.json"
 SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
   docker compose -f "$REPO_ROOT/compose.release.yml" config --format json \
@@ -194,10 +195,20 @@ import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as source:
-    healthcheck = json.load(source)["services"]["web"]["healthcheck"]["test"]
+    healthchecks = json.load(source)["services"]
 
-expected = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
-assert healthcheck == expected, healthcheck
+expected_web = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
+web_healthcheck = healthchecks["web"]["healthcheck"]["test"]
+assert web_healthcheck == expected_web, web_healthcheck
+
+expected_scanner = [
+    "CMD",
+    "python",
+    "-c",
+    "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()",
+]
+scanner_healthcheck = healthchecks["skill-scanner"]["healthcheck"]["test"]
+assert scanner_healthcheck == expected_scanner, scanner_healthcheck
 PY
 
 # Preserve empty device overrides so the backend derives /device from the public
