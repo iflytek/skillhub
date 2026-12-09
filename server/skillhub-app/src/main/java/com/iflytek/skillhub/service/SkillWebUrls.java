@@ -16,7 +16,8 @@ public final class SkillWebUrls {
     }
 
     String basePathOr(String fallback) {
-        return base == null ? fallback : URI.create(base).getPath();
+        String path = base == null ? "" : URI.create(base).getPath();
+        return path.isEmpty() ? fallback : path;
     }
 
     public String detail(String namespace, String slug) {

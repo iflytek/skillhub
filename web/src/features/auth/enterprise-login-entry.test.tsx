@@ -44,9 +44,14 @@ describe('EnterpriseLoginEntry', () => {
 
     renderEntry({ returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseIdentifier'), { target: { value: 'acme' } })
+    screen.getByRole('button', { name: 'login.enterpriseFind' }).focus()
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Acme SSO' })).toBeTruthy())
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Acme' }))
+    expect(screen.getByRole('button', { name: 'Acme SSO' }).getAttribute('aria-describedby')).toBe(
+      screen.getByText('organizationOnboardingOverview.protocol.OIDC').id,
+    )
     expect(discoverEnterprise).toHaveBeenCalledWith('acme', '/dashboard')
   })
 

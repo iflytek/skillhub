@@ -33,6 +33,10 @@ export function EnterpriseLoginEntry({
   const [identifier, setIdentifier] = useState(organization ?? '')
   const [submittedIdentifier, setSubmittedIdentifier] = useState(organization)
   const identifierInput = useRef<HTMLInputElement>(null)
+  const lookup = useRef<HTMLFormElement>(null)
+  const resultsHeading = useRef<HTMLHeadingElement>(null)
+  const focusResults = useRef(false)
+  const resultsId = useId()
   const [selectedAction, setSelectedAction] = useState<string>()
   const discovery = useQuery({
     queryKey: ['auth', 'enterpriseDiscovery', submittedIdentifier, returnTo],
@@ -63,6 +67,12 @@ export function EnterpriseLoginEntry({
     if (reauthenticateOidc) identifierInput.current?.focus()
   }, [reauthenticateOidc])
 
+  useEffect(() => {
+    if (!focusResults.current || discovery.isFetching) return
+    focusResults.current = false
+    if (lookup.current?.contains(document.activeElement)) resultsHeading.current?.focus()
+  }, [discovery.isFetching])
+
   function discover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = identifier.trim()
@@ -70,6 +80,7 @@ export function EnterpriseLoginEntry({
 
     if (value.toLowerCase() !== submittedIdentifier?.toLowerCase()) clearEnterpriseLoginRecovery()
     setSelectedAction(undefined)
+    focusResults.current = true
     if (value === submittedIdentifier) void discovery.refetch()
     else setSubmittedIdentifier(value)
   }
@@ -87,21 +98,25 @@ export function EnterpriseLoginEntry({
   return (
     <div className="space-y-4">
       {options?.map((organization) => (
-        <section key={organization.slug} className="space-y-2" aria-label={organization.displayName}>
+        <section key={organization.slug} className="space-y-2" aria-labelledby={resultsId}>
           <div className="space-y-0.5">
-            <h2 className="break-words text-base font-semibold text-foreground">{organization.displayName}</h2>
+            <h2 id={resultsId} ref={resultsHeading} tabIndex={-1}
+              className="break-words text-base font-semibold text-foreground">{organization.displayName}</h2>
             <p className="break-words text-xs text-muted-foreground">{organization.slug}</p>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            {organization.loginOptions.map((option) => {
+            {organization.loginOptions.map((option, index) => {
               const isLdap = !!option.handle
               const expanded = active && !requiresSignOut && isLdap && selectedAction === option.actionUrl
+              const protocolId = `${resultsId}-protocol-${index}`
               return (
                 <div className="flex flex-col gap-3" key={option.actionUrl}>
                   <Button
                     type="button"
                     variant="outline"
                     className="h-auto min-h-11 w-full gap-3 whitespace-normal py-2 text-left"
+                    aria-label={option.displayName}
+                    aria-describedby={protocolId}
                     aria-expanded={isLdap ? expanded : undefined}
                     disabled={requiresSignOut}
                     onClick={() => {
@@ -111,7 +126,7 @@ export function EnterpriseLoginEntry({
                   >
                     <span className="min-w-0 flex-1 break-words">
                       <span className="block">{option.displayName}</span>
-                      <span className="block text-xs text-muted-foreground" aria-hidden="true">
+                      <span id={protocolId} className="block text-xs text-muted-foreground">
                         {t(isLdap ? 'login.ldapProtocol' : option.protocol === 'CAS' ? 'organizationCas.protocol' : 'organizationOnboardingOverview.protocol.OIDC')}
                       </span>
                     </span>
@@ -125,21 +140,21 @@ export function EnterpriseLoginEntry({
           </div>
         </section>
       ))}
-      <form className="space-y-2 border-t border-border pt-3" onSubmit={discover} aria-busy={discovery.isFetching}>
+      <form ref={lookup} className="space-y-2 border-t border-border pt-3" onSubmit={discover} aria-busy={searching}>
         <Label htmlFor="enterprise-identifier">{t('login.enterpriseIdentifier')}</Label>
         <div className="flex flex-wrap gap-2">
           <Input ref={identifierInput} id="enterprise-identifier" value={identifier}
             onChange={(event) => setIdentifier(event.target.value)} placeholder={t('login.enterpriseIdentifierPlaceholder')}
             autoComplete="organization" maxLength={64} className="h-11 min-w-32 flex-1" />
           <Button variant={options?.length ? 'outline' : 'default'} className="h-auto min-h-11 max-w-full whitespace-normal"
-            disabled={!identifier.trim() || searching} type="submit">
+            disabled={!identifier.trim()} aria-disabled={searching || undefined} type="submit">
             <Search aria-hidden="true" className="size-4 shrink-0" />
             {t(searching ? 'login.enterpriseSearching' : 'login.enterpriseFind')}
           </Button>
         </div>
         {!options?.length ? <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p> : null}
       </form>
-      {discovery.isFetching ? <p role="status" className="sr-only">{t('login.enterpriseSearching')}</p> : null}
+      {searching ? <p role="status" className="sr-only">{t('login.enterpriseSearching')}</p> : null}
       {discovery.isError ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
       {options?.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
