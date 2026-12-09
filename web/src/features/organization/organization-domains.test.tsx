@@ -85,6 +85,51 @@ describe('organization domain management', () => {
     expect(discovery).not.toHaveBeenCalled()
   })
 
+  it('keeps a published row stable during refresh and waits for fresh public methods before confirmation', async () => {
+    const published = { ...verified, domain: 'published.example', id: 'published', discoveryEnabled: true }
+    claims = [published, verified]
+    publicLogin = { ...login, connections: [] }
+    await setup()
+    await screen.findByText(copy.noMethods)
+    let respond!: (value: OrganizationOnboardingOverviewResponse) => void
+    vi.mocked(organizationApi.onboardingOverview).mockImplementationOnce(() => new Promise((resolve) => { respond = resolve }))
+    fireEvent.click(row().getByRole('button', { name: copy.enable }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByRole('button', { name: copy.enable })).toHaveProperty('disabled', true)
+    expect(dialog.getByText(en.organizations.loading)).toBeTruthy()
+    expect(screen.getByText(copy.noMethods).closest('li')?.textContent).toContain(published.domain)
+    expect(screen.getAllByText(en.organizations.loading)).toHaveLength(1)
+    await act(async () => respond({ login }))
+    expect(await dialog.findByText('Employee sign-in · OIDC')).toBeTruthy()
+    expect(dialog.getByRole('button', { name: copy.enable })).toHaveProperty('disabled', false)
+    expect(screen.queryByText(copy.noMethods)).toBeNull()
+  })
+
+  it.each(['field', 'submit', 'verify'] as const)('preserves %s focus and blocks duplicate submissions through a failed request', async (origin) => {
+    claims = origin === 'verify' ? [pending] : []
+    let reject!: (error: Error) => void
+    const request = new Promise<never>((_resolve, onError) => { reject = onError })
+    const api = vi.spyOn(organizationDomainApi, origin === 'verify' ? 'verify' : 'create').mockReturnValue(request)
+    await setup()
+    if (origin !== 'verify') {
+      await open(copy.add)
+      fireEvent.change(field(), { target: { value: pending.domain } })
+    }
+    const control = origin === 'field' ? field() : await screen.findByRole('button', { name: origin === 'verify' ? copy.verify : copy.add })
+    control.focus()
+    const submit = () => origin === 'field' ? fireEvent.submit(field().form!) : fireEvent.click(control)
+    submit()
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
+    expect(control).toHaveProperty('disabled', false)
+    if (origin === 'field') expect(field().readOnly).toBe(true)
+    else expect(control.getAttribute('aria-disabled')).toBe('true')
+    submit()
+    await act(async () => reject(new ApiError('Try again', 503)))
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Try again')
+    expect(document.activeElement).toBe(control)
+    expect(api).toHaveBeenCalledTimes(1)
+  })
+
   it('hides the entry and refuses a deep link without the action permission, even if a stale overview offers it', async () => {
     mayManage = false
     const router = await setup(true)
@@ -131,16 +176,18 @@ describe('organization domain management', () => {
     await screen.findByText(challenge.recordValue!)
     expect(create).toHaveBeenCalledWith('acme', pending.domain)
     expect(row().getByText(challenge.recordName!)).toBeTruthy()
+    expect(row().getByRole('button', { name: copy.later, description: copy.oneTimeProof })).toBeTruthy()
     expect(row().getByText('TXT')).toBeTruthy()
     expect(row().getByText(copy.expires, { exact: false }).querySelector('time')?.dateTime).toBe(pending.challengeExpiresAt)
     await open(copy.copyName)
-    await screen.findByText(copy.copied)
+    await screen.findByText('Record name copied to clipboard.')
     expect(clipboardWrite).toHaveBeenLastCalledWith(challenge.recordName)
     clipboardWrite.mockRejectedValueOnce(new Error('clipboard unavailable'))
     await open(copy.copyValue)
-    await screen.findByText(copy.copyFailed)
+    await screen.findByText('Record value could not be copied.', { exact: false })
     expect(row().getByText(challenge.recordValue!)).toBeTruthy()
     await open(copy.copyDns)
+    await screen.findByText('DNS configuration copied to clipboard.')
     expect(clipboardWrite).toHaveBeenLastCalledWith(`${challenge.recordName}. IN TXT "${challenge.recordValue}" ; ${copy.expires} ${pending.challengeExpiresAt}`)
     expect(router.state.location.href).not.toContain(challenge.recordValue)
     expect(JSON.stringify(client.getQueryCache().getAll().map((q) => q.state.data))).not.toContain(challenge.recordValue)

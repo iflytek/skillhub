@@ -18,7 +18,7 @@ type Confirmation = { kind: 'reissue' | 'enable' | 'turnOff' | 'disable'; claim:
 type Action = Confirmation | { kind: 'verify'; claim: DomainClaim } | { kind: 'create'; domain: string; rowId?: string }
 type Proof = DomainChallenge & { recordName: string; recordValue: string }
 const rowLayout = 'grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-4'
-const control = 'h-auto min-h-10 max-w-full whitespace-normal py-1 text-start sm:min-h-9'
+const control = 'h-auto min-h-11 max-w-full whitespace-normal py-1 text-start lg:min-h-9 aria-disabled:cursor-wait aria-disabled:opacity-50'
 const queryOptions = { retry: false, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always', meta: { skipGlobalErrorHandler: true } } as const
 const denied = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403)
 
@@ -47,8 +47,9 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
   const overview = useQuery({ ...queryOptions, queryKey: overviewKey, enabled: needsMethods,
     queryFn: ({ signal }) => organizationApi.onboardingOverview(organizationId, signal) })
   const login = overview.data?.login
-  const methods = !overview.error && !overview.isFetching && login && !login.unavailable
+  const methods = !overview.error && login && !login.unavailable
     ? (login.connections ?? []).filter((connection) => connection.publiclyAvailable) : undefined
+  const previewMethods = overview.fetchStatus === 'idle' ? methods : undefined
   const normalized = form === null ? undefined : normalizeEnterpriseDomain(form)
   const tooLongForProof = normalized && `_skillhub-verification.${normalized}`.length > 253
     && !rows?.some((claim) => claim.domain === normalized && claim.status !== 'DISABLED')
@@ -108,6 +109,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
     mutation.reset()
     setNotice('')
     trigger.current = { button, claimId: action.claim.id }
+    if (action.kind === 'enable') void overview.refetch({ cancelRefetch: false })
     setConfirm(action)
   }
   const rowHeading = (id: string) => document.getElementById(`organization-domain-${id}`)
@@ -125,7 +127,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
   const timestamp = (value: string) => <time dateTime={value}>{formatLocalDateTime(value, i18n.language)}</time>
   const methodFeedback = overview.isFetching ? <span role="status">{t('organizations.loading')}</span>
     : <span className="flex flex-wrap items-center gap-2"><span role="alert">{t('organizationDomains.methodsFailed')}</span>
-      <Button size="sm" variant="outline" onClick={() => void overview.refetch()}>{t('organizations.retry')}</Button></span>
+      <Button size="sm" variant="outline" className={control} onClick={() => void overview.refetch()}>{t('organizations.retry')}</Button></span>
 
   return (
     <section aria-labelledby="organization-domains-heading" className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]">
@@ -137,7 +139,7 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
       </div>
       {noAccess ? <p role="alert">{t('organizations.noSectionAccess')}</p> : list.error ? (
         <div className="flex flex-wrap items-center gap-3"><p role="alert">{t('organizationDomains.listFailed')}</p>
-          <Button variant="outline" onClick={() => void list.refetch()} disabled={list.isFetching}>{t('organizations.retry')}</Button></div>
+          <Button variant="outline" className={control} onClick={() => void list.refetch()} disabled={list.isFetching}>{t('organizations.retry')}</Button></div>
       ) : !rows ? <p role="status">{t('organizations.loading')}</p> : <>
         {form !== null ? (
           <form className="grid min-w-0 max-w-xl grid-cols-1 gap-2" onSubmit={(event) => {
@@ -151,14 +153,14 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
           }}>
             <Label htmlFor="organization-domain-input">{t('organizationDomains.domain')}</Label>
             <Input autoFocus autoCapitalize="none" autoComplete="off" spellCheck={false} id="organization-domain-input" ref={addInput}
-              value={form} disabled={busy} placeholder="example.com" aria-invalid={invalid || !!formError}
+              value={form} readOnly={busy} className="min-h-11 lg:min-h-9" placeholder="example.com" aria-invalid={invalid || !!formError}
               aria-describedby={`organization-domain-hint${invalid ? ' organization-domain-invalid' : ''}${formError ? ' organization-domain-action-error' : ''}`}
               onChange={(event) => { setForm(event.target.value); setInvalid(false); if (formError) mutation.reset() }} />
             <p id="organization-domain-hint" className="text-sm text-muted-foreground">{t('organizationDomains.inputHint')}</p>
             {normalized ? <p className="break-all text-sm">{t('organizationDomains.normalized', { domain: normalized })}</p> : null}
             {invalid ? <p id="organization-domain-invalid" role="alert" className="text-sm text-destructive">{t(tooLongForProof ? 'organizationDomains.tooLongForProof' : 'organizationDomains.invalid')}</p> : null}
             {formError}
-            <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy} className={control}>{t('organizationDomains.add')}</Button>
+            <div className="flex flex-wrap gap-2"><Button type="submit" aria-disabled={busy} className={control}>{t('organizationDomains.add')}</Button>
               <Button variant="outline" type="button" disabled={busy} className={control} onClick={() => {
                 setForm(null); mutation.reset(); requestAnimationFrame(() => addButton.current?.focus())
               }}>{t('dialog.cancel')}</Button></div>
@@ -186,11 +188,11 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
                     <p className="text-sm"><span className="text-muted-foreground lg:sr-only">{t('organizationDomains.ownership')} · </span>{t(`organizationDomains.status.${claim.status}`)}</p>
                     <p className="text-sm"><span className="text-muted-foreground lg:sr-only">{t('organizationDomains.discovery')} · </span>{t(`organizationDomains.${claim.discoveryEnabled ? 'on' : 'off'}`)}</p>
                     <div className="flex min-w-0 flex-wrap gap-2">
-                      {pending && !expired ? <Button size="sm" className={control} disabled={busy} onClick={() => run({ kind: 'verify', claim })}>{t('organizationDomains.verify')}</Button> : null}
-                      {currentProof ? <Button size="sm" variant="outline" className={control} disabled={busy} onClick={() => { setProof(undefined); setNotice(''); rowHeading(claim.id)?.focus() }}>{t('organizationDomains.later')}</Button> : null}
+                      {pending && !expired ? <Button size="sm" className={control} aria-disabled={busy} onClick={() => run({ kind: 'verify', claim })}>{t('organizationDomains.verify')}</Button> : null}
+                      {currentProof ? <Button size="sm" variant="outline" className={control} disabled={busy} aria-describedby={`domain-handoff-${claim.id}`} onClick={() => { setProof(undefined); setNotice(''); rowHeading(claim.id)?.focus() }}>{t('organizationDomains.later')}</Button> : null}
                       {pending ? confirmButton('reissue', expired ? 'default' : 'outline') : null}
                       {verified ? confirmButton(claim.discoveryEnabled ? 'turnOff' : 'enable', claim.discoveryEnabled ? 'outline' : 'default') : null}
-                      {claim.status !== 'DISABLED' ? confirmButton('disable', 'ghost') : <Button size="sm" variant="outline" className={control} disabled={busy} onClick={() => run({ kind: 'create', domain: claim.domain, rowId: claim.id })}>{t('organizationDomains.reclaim')}</Button>}
+                      {claim.status !== 'DISABLED' ? confirmButton('disable', 'ghost') : <Button size="sm" variant="outline" className={control} aria-disabled={busy} onClick={() => run({ kind: 'create', domain: claim.domain, rowId: claim.id })}>{t('organizationDomains.reclaim')}</Button>}
                     </div>
                   </div>
                   {pending ? <p className="text-sm text-muted-foreground">{expired ? t('organizationDomains.expired') : <>{t('organizationDomains.expires')} {timestamp(claim.challengeExpiresAt!)}</>}</p> : null}
@@ -224,14 +226,14 @@ export function OrganizationDomains({ viewerId, organizationId, organizationName
             </DialogHeader>
             {confirm.kind === 'enable' ? <div className="grid gap-2 text-sm">
               <h3 className="font-medium">{t('organizationDomains.publicMethods')}</h3>
-              {!methods ? methodFeedback : methods.length ? <ul className="list-inside list-disc break-words">{methods.map((connection) => <li key={connection.id}>{connection.displayName} · {connection.protocol}</li>)}</ul>
+              {!previewMethods ? methodFeedback : previewMethods.length ? <ul className="list-inside list-disc break-words">{previewMethods.map((connection) => <li key={connection.id}>{connection.displayName} · {connection.protocol}</li>)}</ul>
                 : <p>{t('organizationDomains.noMethods')}</p>}
             </div> : null}
             {mutationError}
             <DialogFooter className="flex-row flex-wrap justify-end">
               <Button type="button" ref={cancel} variant="outline" disabled={busy} className={control} onClick={() => { setConfirm(undefined); mutation.reset() }}>{t('dialog.cancel')}</Button>
               <Button type="button" variant={confirm.kind === 'disable' ? 'destructive' : 'default'} className={control}
-                disabled={busy || (confirm.kind === 'enable' && !methods)} onClick={() => run(confirm)}>{busy ? t('dialog.processing') : t(`organizationDomains.${confirm.kind}`)}</Button>
+                disabled={busy || (confirm.kind === 'enable' && !previewMethods)} onClick={() => run(confirm)}>{busy ? t('dialog.processing') : t(`organizationDomains.${confirm.kind}`)}</Button>
             </DialogFooter>
           </> : null}
         </DialogContent>

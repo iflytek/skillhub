@@ -205,20 +205,18 @@ function EnterpriseLookup({
         {invalid ? <p id={`${resultsId}-error`} role="alert" className="text-sm text-destructive">
           {t(emailMode ? 'login.enterpriseEmailInvalid' : 'login.enterpriseIdentifierInvalid')}
         </p> : null}
-        <Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal px-0" onClick={switchMode}>
+        <Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal px-0 underline underline-offset-4" onClick={switchMode}>
           {t(linkedOrganization ? 'login.enterpriseFindOther' : emailMode ? 'login.enterpriseUseShortName' : 'login.enterpriseUseEmail')}
         </Button>
       </form>
-      {searching ? <p role="status" className="sr-only">{t('login.enterpriseSearching')}</p> : null}
+      <p role="status" className="sr-only">{searching ? t('login.enterpriseSearching') : ''}</p>
       {discovery.isError ? <p role="alert" className="text-sm text-destructive">
         {rateLimited ? t(retrySeconds ? 'login.enterpriseRateLimitedSeconds' : 'login.enterpriseRateLimited', { seconds: retrySeconds })
           : t('login.enterpriseDiscoveryUnavailable')}
       </p> : null}
-      {options?.length === 0 ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t(linkedOrganization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
-        </p>
-      ) : null}
+      <div role="status" className="empty:hidden text-sm text-muted-foreground">
+        {options?.length === 0 ? t(linkedOrganization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods') : null}
+      </div>
     </div>
   )
 }
