@@ -117,7 +117,8 @@ class EnterpriseLdapAuthServiceTest {
                 organizations, memberships, accounts, mock(UserRoleBindingRepository.class),
                 sessions, origins, localAuth,
                 mock(AuthFailureThrottleService.class), redis, new ObjectMapper().registerModule(new JavaTimeModule()),
-                mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC));
+                mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC),
+                new SkillWebUrls("https://skills.example/portal/"));
         var organization = mock(Organization.class);
         when(organization.getSlug()).thenReturn("acme");
         when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
@@ -182,8 +183,6 @@ class EnterpriseLdapAuthServiceTest {
         when(identities.findByOrganizationIdAndId(ORG, "identity")).thenReturn(Optional.of(identity));
         var organization = organizations.findById(ORG).orElseThrow();
         var request = new MockHttpServletRequest();
-
-        request.setContextPath("/portal");
         assertThat(service.login(SNAPSHOT.publicHandle(), "employee", LDAP_PASSWORD, target, "127.0.0.1", request))
                 .isEqualTo(expected);
 

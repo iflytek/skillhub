@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Search } from 'lucide-react'
+import { ArrowRight, ChevronDown, Search } from 'lucide-react'
 import { authApi } from '@/api/client'
 import type { EnterpriseLoginOption } from '@/api/types'
 import { Button } from '@/shared/ui/button'
@@ -44,6 +44,7 @@ export function EnterpriseLoginEntry({
     refetchOnWindowFocus: false,
     meta: { skipGlobalErrorHandler: true },
   })
+  const searching = discovery.isFetching && identifier.trim().toLowerCase() === submittedIdentifier?.toLowerCase()
   const options = !discovery.isFetching && !discovery.isError ? discovery.data?.organizations.flatMap((organization) => {
     if (organization.slug !== submittedIdentifier?.toLowerCase() || !parseOrganizationSlug(organization.slug)) return []
     const loginOptions = organization.loginOptions.flatMap<EnterpriseLoginOption & { handle?: string }>((option) => {
@@ -65,7 +66,7 @@ export function EnterpriseLoginEntry({
   function discover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = identifier.trim()
-    if (!value) return
+    if (!value || searching) return
 
     if (value.toLowerCase() !== submittedIdentifier?.toLowerCase()) clearEnterpriseLoginRecovery()
     setSelectedAction(undefined)
@@ -85,40 +86,10 @@ export function EnterpriseLoginEntry({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        {!organization ? <h2 className="text-base font-semibold text-foreground">{t(ldapEnabled || casEnabled ? 'login.tabEnterprise' : 'login.enterpriseTitle')}</h2> : null}
-        <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p>
-      </div>
-      <form className="space-y-3" onSubmit={discover} aria-busy={discovery.isFetching}>
-        <label className="space-y-2 text-sm font-medium" htmlFor="enterprise-identifier">
-          <span>{t('login.enterpriseIdentifier')}</span>
-          <Input
-            ref={identifierInput}
-            id="enterprise-identifier"
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
-            placeholder={t('login.enterpriseIdentifierPlaceholder')}
-            autoComplete="organization"
-            maxLength={64}
-          />
-        </label>
-        <Button className="h-11 w-full xl:h-10" disabled={!identifier.trim()} type="submit">
-          <Search aria-hidden="true" className="h-4 w-4" />
-          {t('login.enterpriseFind')}
-        </Button>
-      </form>
-
-      {discovery.isFetching ? <p role="status" className="text-sm text-muted-foreground">{t('login.enterpriseSearching')}</p> : null}
-      {discovery.isError ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
-      {options?.length === 0 ? (
-        <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          {t(organization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
-        </p>
-      ) : null}
       {options?.map((organization) => (
-        <section key={organization.slug} className="space-y-2 rounded-xl border border-border bg-muted/20 p-3" aria-label={organization.displayName}>
-          <div>
-            <p className="break-words text-sm font-medium text-foreground">{organization.displayName}</p>
+        <section key={organization.slug} className="space-y-2" aria-label={organization.displayName}>
+          <div className="space-y-0.5">
+            <h2 className="break-words text-base font-semibold text-foreground">{organization.displayName}</h2>
             <p className="break-words text-xs text-muted-foreground">{organization.slug}</p>
           </div>
           <div className="grid grid-cols-1 gap-2">
@@ -130,7 +101,7 @@ export function EnterpriseLoginEntry({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-2 xl:min-h-9"
+                    className="h-auto min-h-11 w-full gap-3 whitespace-normal py-2 text-left"
                     aria-expanded={isLdap ? expanded : undefined}
                     disabled={requiresSignOut}
                     onClick={() => {
@@ -138,12 +109,14 @@ export function EnterpriseLoginEntry({
                       else startRedirect(organization.slug, option.actionUrl, option.protocol !== 'CAS')
                     }}
                   >
-                    <span className="min-w-0 max-w-full break-words sm:flex-1">{option.displayName}</span>
-                    {isLdap || option.protocol === 'CAS' ? (
-                      <span className="max-w-full break-words text-xs text-muted-foreground sm:shrink-0" aria-hidden={isLdap}>
-                        {t(isLdap ? 'login.ldapProtocol' : 'organizationCas.protocol')}
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block">{option.displayName}</span>
+                      <span className="block text-xs text-muted-foreground" aria-hidden="true">
+                        {t(isLdap ? 'login.ldapProtocol' : option.protocol === 'CAS' ? 'organizationCas.protocol' : 'organizationOnboardingOverview.protocol.OIDC')}
                       </span>
-                    ) : <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                    </span>
+                    {isLdap ? <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+                      : <ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
                   </Button>
                   {expanded && option.handle ? <LdapSignIn organization={organization.slug} publicHandle={option.handle} returnTo={returnTo} /> : null}
                 </div>
@@ -152,6 +125,27 @@ export function EnterpriseLoginEntry({
           </div>
         </section>
       ))}
+      <form className="space-y-2 border-t border-border pt-3" onSubmit={discover} aria-busy={discovery.isFetching}>
+        <Label htmlFor="enterprise-identifier">{t('login.enterpriseIdentifier')}</Label>
+        <div className="flex flex-wrap gap-2">
+          <Input ref={identifierInput} id="enterprise-identifier" value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)} placeholder={t('login.enterpriseIdentifierPlaceholder')}
+            autoComplete="organization" maxLength={64} className="h-11 min-w-32 flex-1" />
+          <Button variant={options?.length ? 'outline' : 'default'} className="h-auto min-h-11 max-w-full whitespace-normal"
+            disabled={!identifier.trim() || searching} type="submit">
+            <Search aria-hidden="true" className="size-4 shrink-0" />
+            {t(searching ? 'login.enterpriseSearching' : 'login.enterpriseFind')}
+          </Button>
+        </div>
+        {!options?.length ? <p className="text-sm text-muted-foreground">{t('login.enterpriseHint')}</p> : null}
+      </form>
+      {discovery.isFetching ? <p role="status" className="sr-only">{t('login.enterpriseSearching')}</p> : null}
+      {discovery.isError ? <p role="alert" className="text-sm text-destructive">{t('login.enterpriseDiscoveryUnavailable')}</p> : null}
+      {options?.length === 0 ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t(organization ? 'login.organizationLinkUnavailable' : 'login.noEnterpriseMethods')}
+        </p>
+      ) : null}
     </div>
   )
 }

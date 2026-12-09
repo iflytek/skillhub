@@ -80,6 +80,7 @@ public class EnterpriseLdapAuthService {
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final SkillWebUrls webUrls;
 
     public EnterpriseLdapAuthService(EnterpriseLdapConnectionService connections, LoginConnectionRepository connectionRows,
                                      LdapAccessProperties ldapAccess, LdapDirectoryClient directory,
@@ -89,7 +90,8 @@ public class EnterpriseLdapAuthService {
                                      UserRoleBindingRepository roles, PlatformSessionService sessions,
                                      IdentitySessionOriginService sessionOrigins, LocalAuthService localAuth,
                                      AuthFailureThrottleService throttle, StringRedisTemplate redis,
-                                     ObjectMapper mapper, PlatformTransactionManager transactionManager, Clock clock) {
+                                     ObjectMapper mapper, PlatformTransactionManager transactionManager, Clock clock,
+                                     SkillWebUrls webUrls) {
         this.connections = connections;
         this.connectionRows = connectionRows;
         this.ldapAccess = ldapAccess;
@@ -108,6 +110,7 @@ public class EnterpriseLdapAuthService {
         this.mapper = mapper;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.webUrls = webUrls;
     }
 
     public String login(String handle, String username, String password, String returnTo, String clientIp,
@@ -137,7 +140,7 @@ public class EnterpriseLdapAuthService {
             throttle.recordFailure(THROTTLE_CATEGORY, identifier, clientIp);
             throw loginUnavailable();
         }
-        return EnterpriseLoginReturnTarget.resolve(returnTo, request.getContextPath());
+        return EnterpriseLoginReturnTarget.resolve(returnTo, webUrls.basePathOr(request.getContextPath()));
     }
 
     private void issueSession(ActiveConnection active, EnterpriseIdentityAssociation association,

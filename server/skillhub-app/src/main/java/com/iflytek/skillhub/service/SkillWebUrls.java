@@ -15,6 +15,10 @@ public final class SkillWebUrls {
         this.base = trustedBase(configuredBase);
     }
 
+    String basePathOr(String fallback) {
+        return base == null ? fallback : URI.create(base).getPath();
+    }
+
     public String detail(String namespace, String slug) {
         if (base == null || namespace == null || slug == null) return null;
         return base + "/space/" + segment(namespace) + "/" + segment(slug);

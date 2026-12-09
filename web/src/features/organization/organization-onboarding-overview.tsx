@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
-import { ArrowRight, Copy, ExternalLink, RefreshCw } from 'lucide-react'
+import { ArrowRight, Check, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, organizationApi, type OrganizationDetail, type OrganizationOnboardingOverviewResponse } from '@/api/client'
@@ -74,22 +74,24 @@ function EmployeeSignInActions({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="space-y-2">
-      <p>{t(`${labels}.employeeSignInHelp`)}</p>
+    <div className="space-y-2 border-b border-border pb-3">
       <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
         <a href={href} target="_blank" rel="noopener noreferrer" aria-describedby={newTabDescription}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: actionClassName })}>
+          className={buttonVariants({ variant: 'default', size: 'sm', className: actionClassName })}>
           {t(`${labels}.openEmployeeSignIn`)}
           <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
         </a>
         <span id={newTabDescription} className="sr-only">{t(`${labels}.opensInNewTab`)}</span>
         <Button type="button" variant="outline" size="sm" className={actionClassName}
-          aria-disabled={copyStatus === 'copying'} onClick={() => void copy()}>
-          <Copy className="size-4 shrink-0" aria-hidden="true" />{t(`${labels}.copyEmployeeSignIn`)}
+          aria-disabled={copyStatus === 'copying'} aria-busy={copyStatus === 'copying'} onClick={() => void copy()}>
+          {copyStatus === 'copied' ? <Check className="size-4 shrink-0" aria-hidden="true" />
+            : <Copy className="size-4 shrink-0" aria-hidden="true" />}
+          {t(`${labels}.copyEmployeeSignIn`)}
         </Button>
       </div>
       <div role="status" className="empty:sr-only">{copyStatus === 'copied' ? <p>{t(`${labels}.employeeSignInCopied`)}</p> : null}</div>
       {copyStatus === 'failed' ? <p role="alert" className="text-destructive">{t(`${labels}.employeeSignInCopyFailed`)}</p> : null}
+      <p>{t(`${labels}.employeeSignInHelp`)}</p>
     </div>
   )
 }
@@ -184,6 +186,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
             {login ? row(t(`${labels}.login`), login.unavailable, <>
               {!login.available ? <p>{t(`${labels}.loginUnavailable`)}</p> : null}
               {!login.available && canManageLogin ? <p>{t(`${labels}.loginUnavailableHelp`)}</p> : null}
+              {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
               {login.connections?.length ? (
                 <ul className="divide-y divide-border">
                   {login.connections.map((connection) => (
@@ -216,7 +219,6 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                   ))}
                 </ul>
               ) : <p>{t('organizationConnections.empty')}</p>}
-              {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
             </>, overviewLink('login', t(login.canRotateSecrets && permissions?.canRotateLoginSecrets
               && login.connections?.some((connection) => connection.status !== 'DISABLED')
               ? `${labels}.loginSecrets` : 'organizationConnections.title'))) : null}
