@@ -218,6 +218,11 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
         var otherConfirmation = finishCallback(secondNode, other, "ST-other", other.browserProof().binding(), browser);
         assertThat(secondNode.cancel(otherConfirmation.attempt(), otherConfirmation.binding(), browser))
                 .isEqualTo("/login?returnTo=%2F");
+
+        var looping = secondNode.start("cas-handle", "/portal/login/organization-confirmation");
+        var loopingConfirmation = finishCallback(secondNode, looping, "ST-looping", looping.browserProof().binding(), browser);
+        assertThat(secondNode.cancel(loopingConfirmation.attempt(), loopingConfirmation.binding(), browser))
+                .isEqualTo("/login?returnTo=%2F");
     }
 
     @Test
@@ -254,8 +259,27 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
                 .isInstanceOf(DomainBadRequestException.class);
         assertThatThrownBy(() -> cas.confirm(confirmation.attempt(), confirmation.binding(), browser))
                 .isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> cas.cancel(confirmation.attempt(), confirmation.binding(), browser))
+                .isInstanceOf(DomainBadRequestException.class);
+        when(fixture.connections.requireActive("cas-handle")).thenReturn(new ActiveConnection("org", "connection",
+                "revision", "cas-handle", "Company CAS", CasFlowFixture.CONFIG, null));
+        assertThatThrownBy(() -> cas.confirmation(confirmation.attempt(), confirmation.binding(), browser))
+                .isInstanceOf(DomainBadRequestException.class);
         verify(fixture.protocol, times(0)).validate(eq(CasFlowFixture.CONFIG), anyString(), eq("ST-stale"));
         verifyNoInteractions(fixture.associations, fixture.sessionOrigins);
+    }
+
+    @Test
+    void casLoginCancelKeepsRedisFailureRetryable() {
+        var fixture = new CasFlowFixture();
+        var failingRedis = mock(StringRedisTemplate.class);
+        when(failingRedis.execute(any(org.springframework.data.redis.core.script.RedisScript.class), any(), anyString()))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("fixture unavailable"));
+        var failingStore = new EnterpriseLoginConfirmationStore(new ObjectMapper(), failingRedis);
+        var cas = fixture.service(failingStore);
+
+        assertThatThrownBy(() -> cas.cancel("c" + "a".repeat(43), "b".repeat(43), browser("prior-user")))
+                .isInstanceOf(org.springframework.data.redis.RedisConnectionFailureException.class);
     }
 
     @Test
@@ -302,7 +326,7 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
                     assertThat(user.oauthProvider()).isEqualTo("enterprise-cas:connection");
                 });
         verify(fixture.sessionOrigins).recordCas(browser.getSession().getId(), "employee", fixture.organization,
-                fixture.member, "connection", result, connectionRevokedAt);
+                fixture.member, "connection", "revision", result, connectionRevokedAt);
         assertThatThrownBy(() -> cas.confirm(ticket.attempt(), ticket.binding(), browser))
                 .isInstanceOf(DomainBadRequestException.class);
     }

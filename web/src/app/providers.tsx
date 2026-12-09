@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { Toaster } from '@/shared/components/toaster'
-import { handleApiError } from '@/shared/lib/api-error'
+import { ApiError, handleApiError } from '@/shared/lib/api-error'
 import { refreshSkillPermissionsAfterForbidden } from '@/features/skill/refresh-skill-permissions'
 import { router } from './router'
 import { useSitePresentation } from '@/shared/hooks/use-site-presentation'
@@ -30,7 +30,8 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (query.meta?.skipGlobalErrorHandler) {
+      if (query.meta?.skipGlobalErrorHandler
+        || (query.meta?.handleUnauthorizedLocally && error instanceof ApiError && error.status === 401)) {
         return
       }
       handleApiError(error)

@@ -27,6 +27,8 @@ public class IdentitySessionOrigin {
     private String membershipId;
     @Column(name = "login_connection_id", nullable = false, length = 64)
     private String loginConnectionId;
+    @Column(name = "login_connection_revision_id", length = 64)
+    private String loginConnectionRevisionId;
     @Column(name = "external_identity_id", nullable = false, length = 64)
     private String externalIdentityId;
     @Column(name = "authenticated_at", nullable = false)
@@ -54,7 +56,8 @@ public class IdentitySessionOrigin {
 
     public static IdentitySessionOrigin create(String id, String sessionKeyHash, String userId,
                                                String organizationId, String membershipId,
-                                               String loginConnectionId, String externalIdentityId,
+                                               String loginConnectionId, String loginConnectionRevisionId,
+                                               String externalIdentityId,
                                                Instant authenticatedAt, String assurance,
                                                long organizationAuthorityVersion,
                                                long membershipAuthorityVersion, Instant casConnectionRevokedAt) {
@@ -65,6 +68,7 @@ public class IdentitySessionOrigin {
         origin.organizationId = organizationId;
         origin.membershipId = membershipId;
         origin.loginConnectionId = loginConnectionId;
+        origin.loginConnectionRevisionId = loginConnectionRevisionId;
         origin.externalIdentityId = externalIdentityId;
         origin.authenticatedAt = authenticatedAt;
         origin.assurance = assurance;

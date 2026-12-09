@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { ArrowRight, RefreshCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Link, useRouter } from '@tanstack/react-router'
+import { ArrowRight, Check, Copy, ExternalLink, RefreshCw } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, organizationApi, type OrganizationDetail, type OrganizationOnboardingOverviewResponse } from '@/api/client'
 import type { OrganizationDetailSearch } from '@/app/router'
+import { copyToClipboard } from '@/shared/lib/clipboard'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 
 const labels = 'organizationOnboardingOverview'
+const actionClassName = 'h-auto min-h-8 max-w-full whitespace-normal text-left'
 type View = NonNullable<OrganizationDetailSearch['view']>
 type Props = {
   viewerId: string
@@ -21,9 +23,11 @@ type Props = {
 
 function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOnboardingOverviewResponse): { view: View; label: string } | undefined {
   if (login && !login.unavailable && login.canManage) {
-    const connections = login.connections?.filter((connection) => connection.status !== 'DISABLED') ?? []
-    if (!connections.length) return { view: 'login', label: login.available ? 'setUpLogin' : 'configureLogin' }
-    if (login.available && !connections.some((connection) => connection.status === 'ACTIVE' && connection.activeRevisionTested)) {
+    if (!login.available) return { view: 'login', label: 'configureLogin' }
+    if (!login.connections?.some((connection) => connection.status !== 'DISABLED')) {
+      return { view: 'login', label: 'setUpLogin' }
+    }
+    if (!login.connections.some((connection) => connection.publiclyAvailable)) {
       return { view: 'login', label: 'reviewLogin' }
     }
   }
@@ -50,6 +54,48 @@ function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOn
   }
 }
 
+function EmployeeSignInActions({ slug }: { slug: string }) {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const newTabDescription = useId()
+  const { publicHref } = router.buildLocation({ to: '/login', search: {} })
+  const href = `${publicHref}?${new URLSearchParams({ organization: slug })}`
+  const [copyStatus, setCopyStatus] = useState<'copying' | 'copied' | 'failed'>()
+
+  const copy = async () => {
+    if (copyStatus === 'copying') return
+    setCopyStatus('copying')
+    try {
+      await copyToClipboard(new URL(href, window.location.origin).href)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('failed')
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-b border-border pb-3">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
+        <a href={href} target="_blank" rel="noopener noreferrer" aria-describedby={newTabDescription}
+          className={buttonVariants({ variant: 'default', size: 'sm', className: actionClassName })}>
+          {t(`${labels}.openEmployeeSignIn`)}
+          <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+        </a>
+        <span id={newTabDescription} className="sr-only">{t(`${labels}.opensInNewTab`)}</span>
+        <Button type="button" variant="outline" size="sm" className={actionClassName}
+          aria-disabled={copyStatus === 'copying'} aria-busy={copyStatus === 'copying'} onClick={() => void copy()}>
+          {copyStatus === 'copied' ? <Check className="size-4 shrink-0" aria-hidden="true" />
+            : <Copy className="size-4 shrink-0" aria-hidden="true" />}
+          {t(`${labels}.copyEmployeeSignIn`)}
+        </Button>
+      </div>
+      <div role="status" className="empty:sr-only">{copyStatus === 'copied' ? <p>{t(`${labels}.employeeSignInCopied`)}</p> : null}</div>
+      {copyStatus === 'failed' ? <p role="alert" className="text-destructive">{t(`${labels}.employeeSignInCopyFailed`)}</p> : null}
+      <p>{t(`${labels}.employeeSignInHelp`)}</p>
+    </div>
+  )
+}
+
 export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions, canManageEnrollment }: Props) {
   const { t, i18n } = useTranslation()
   const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true
@@ -64,11 +110,13 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   })
   const visible = canViewIdentity && !query.error && query.isFetchedAfterMount ? query.data : undefined
   const login = permissions?.canViewLoginConnections ? visible?.login : undefined
+  const canManageLogin = login?.canManage && permissions?.canManageLoginConnections === true
+  const shareableSlug = canManageLogin && !login?.unavailable ? login?.shareableOrganizationSlug : undefined
   const directory = permissions?.canViewDirectoryConnections ? visible?.directory : undefined
   const firstLogin = permissions?.canViewDirectoryConnections && permissions.canManageLoginConnections ? visible?.firstLogin : undefined
   const entitlements = permissions?.canViewDirectoryConnections ? visible?.entitlements : undefined
   const next = nextStep({
-    login: login && { ...login, canManage: login.canManage && permissions?.canManageLoginConnections === true },
+    login: login && { ...login, canManage: canManageLogin },
     directory: directory && { ...directory, canManage: directory.canManage && permissions?.canManageDirectoryConnections === true },
     firstLogin,
     entitlements,
@@ -79,7 +127,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' = 'ghost') => (
     <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={view === 'first-login'
       ? { section: 'employees' } : { section: 'identity', view }}
-      className={buttonVariants({ variant, size: 'sm', className: 'h-auto min-h-8 max-w-full whitespace-normal text-left' })}>
+      className={buttonVariants({ variant, size: 'sm', className: actionClassName })}>
       {label}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
     </Link>
   )
@@ -137,22 +185,40 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           <ul className="divide-y divide-border">
             {login ? row(t(`${labels}.login`), login.unavailable, <>
               {!login.available ? <p>{t(`${labels}.loginUnavailable`)}</p> : null}
-              {!login.connections?.length ? <p>{t('organizationConnections.empty')}</p> : null}
-              {login.connections?.map((connection) => (
-                <div key={connection.id} className="space-y-1">
-                  <p><span className="font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</span>
-                    {' · '}{status('organizationConnections.status', connection.status)}</p>
-                  {connection.status === 'ACTIVE' ? (
-                    <p>{t(`${labels}.${connection.activeRevisionTested ? 'activeTested' : 'activeUntested'}`)}</p>
-                  ) : null}
-                  <p>{connection.lastSuccessfulLoginAt ? <>
-                    {t(`${labels}.lastLogin`)} {' '}{timestamp(connection.lastSuccessfulLoginAt)}
-                  </> : t(`${labels}.noLogin`)}</p>
-                  {login.available && connection.status === 'ACTIVE' && connection.lastSuccessfulLoginAt ? (
-                    <p>{t(`${labels}.versionLoginUnconfirmed`)}</p>
-                  ) : null}
-                </div>
-              ))}
+              {!login.available && canManageLogin ? <p>{t(`${labels}.loginUnavailableHelp`)}</p> : null}
+              {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
+              {login.connections?.length ? (
+                <ul className="divide-y divide-border">
+                  {login.connections.map((connection) => (
+                    <li key={connection.id} className="space-y-2 py-3 first:pt-0">
+                      <div>
+                        <h4 className="font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</h4>
+                        <p>
+                          {status(`${labels}.protocol`, connection.protocol)} {' · '}
+                          {status('organizationConnections.status', connection.status)} {' · '}
+                          {t(`${labels}.${connection.publiclyAvailable ? 'availableToEmployees' : 'unavailableToEmployees'}`)}
+                        </p>
+                      </div>
+                      <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>dt]:font-medium [&>dd+dt]:mt-1 sm:[&>dd+dt]:mt-0">
+                        <dt>{t(`${labels}.activeRevision`)}</dt>
+                        <dd>{connection.activeRevisionNumber ?? t(`${labels}.noActiveRevision`)}</dd>
+                        {connection.activeRevisionNumber != null ? (
+                          <>
+                            <dt>{t(`${labels}.activeProbe`)}</dt>
+                            <dd>{status(`${labels}.probeStatus`, connection.activeProbeStatus)}</dd>
+                            <dt>{t(`${labels}.activeRevisionLogin`)}</dt>
+                            <dd>{connection.activeRevisionLastSuccessfulLoginAt
+                              ? timestamp(connection.activeRevisionLastSuccessfulLoginAt)
+                              : t(`${labels}.${connection.publiclyAvailable ? 'awaitingTestLogin' : 'noRevisionLogin'}`)}</dd>
+                          </>
+                        ) : null}
+                        <dt>{t(`${labels}.lastLogin`)}</dt>
+                        <dd>{connection.lastSuccessfulLoginAt ? timestamp(connection.lastSuccessfulLoginAt) : t(`${labels}.noLogin`)}</dd>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>{t('organizationConnections.empty')}</p>}
             </>, overviewLink('login', t(login.canRotateSecrets && permissions?.canRotateLoginSecrets
               && login.connections?.some((connection) => connection.status !== 'DISABLED')
               ? `${labels}.loginSecrets` : 'organizationConnections.title'))) : null}
@@ -212,7 +278,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
             {canManageEnrollment ? row(t(labels + '.defaultTeams'), false, <p>{t(labels + '.defaultTeamsHelp')}</p>, (
               <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'namespace-enrollment' }}
                 data-testid="organization-onboarding-default-teams"
-                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'h-auto min-h-8 max-w-full whitespace-normal text-left' })}>
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: actionClassName })}>
                 {t(labels + '.manageDefaultTeams')}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
               </Link>
             )) : null}

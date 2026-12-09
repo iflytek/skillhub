@@ -11,7 +11,6 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
-import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
@@ -110,10 +109,10 @@ public class EnterpriseLoginStartService {
         String nonce = token(32);
         String verifier = token(48);
         String binding = token(32);
-        String safeReturnTo = OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo);
+        String safeReturnTo = EnterpriseLoginReturnTarget.resolve(returnTo, rollout.callbackBasePath());
         EnterpriseLoginTransaction transaction = new EnterpriseLoginTransaction(
                 state, publicHandle, connection.getId(), connection.getOrganizationId(), revision.getId(),
-                nonce, verifier, binding, callback.toString(), safeReturnTo == null ? "/" : safeReturnTo, selfLink);
+                nonce, verifier, binding, callback.toString(), safeReturnTo, selfLink);
         String key = transactionKey(state);
         try {
             redis.opsForValue().set(key, binding + "\n" + mapper.writeValueAsString(transaction),

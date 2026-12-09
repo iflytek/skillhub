@@ -3,11 +3,15 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { authApi, type EnterpriseLoginConfirmationAction } from '@/api/client'
+import { ApiError, authApi, type EnterpriseLoginConfirmationAction } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
+import { clearEnterpriseLoginRecovery, validateEnterpriseReturnTo } from '@/features/auth/enterprise-login-recovery'
 import { isSafeAuthReturnTo } from '@/shared/lib/auth-route'
 import { withBasePath } from '@/shared/lib/base-path'
 import { Button, buttonVariants } from '@/shared/ui/button'
+
+const OIDC_REAUTHENTICATION = /^\/api\/v1\/auth\/enterprise\/[A-Za-z0-9_-]+\/start\?[^#]+$/
+const ORDINARY_RECOVERY_URL = '/login?enterpriseError=unavailable'
 
 export function OrganizationLoginConfirmationPage() {
   const { attempt } = useSearch({ from: '/login/organization-confirmation' })
@@ -22,6 +26,7 @@ export function OrganizationLoginConfirmationPage() {
 function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
   const { t } = useTranslation()
   const submitted = useRef(false)
+  const cancelingForRecovery = useRef(false)
   const confirmation = useQuery({
     queryKey: ['auth', 'organizationLoginConfirmation', attempt],
     queryFn: ({ signal }) => authApi.getEnterpriseLoginConfirmation(attempt ?? '', signal),
@@ -31,34 +36,62 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
+  const linking = confirmation.data?.linking === true
   const action = useMutation({
     mutationFn: async (choice: EnterpriseLoginConfirmationAction) => {
       const result = await authApi.completeEnterpriseLoginConfirmation(attempt ?? '', choice)
-      if (!isSafeAuthReturnTo(result?.redirectTo)) {
-        throw new Error('Invalid organization login destination')
+      if (!linking && choice === 'continue') clearEnterpriseLoginRecovery()
+      const destination = result?.redirectTo
+      if (!isSafeAuthReturnTo(destination)) throw new Error('Invalid organization login destination')
+      if (linking) return destination
+      if (choice === 'cancel') return '/login?enterpriseResume=cancelled'
+      if (choice === 'switch-account' && OIDC_REAUTHENTICATION.test(destination)) return destination
+      const returnTo = validateEnterpriseReturnTo(destination)
+      if (choice === 'continue' && returnTo) return returnTo
+      throw new Error('Invalid organization login destination')
+    },
+    gcTime: 0,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const recovery = useMutation({
+    mutationFn: async (previousAttempt: string) => {
+      try {
+        await authApi.completeEnterpriseLoginConfirmation(previousAttempt, 'cancel')
+      } catch (error) {
+        // The cancel endpoint returns 400 when the exact proof cannot be used again.
+        if (!(error instanceof ApiError) || error.status !== 400) throw error
       }
-      return result.redirectTo
     },
     gcTime: 0,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
 
+  function restart(previousAttempt: string) {
+    if (cancelingForRecovery.current) return
+    cancelingForRecovery.current = true
+    recovery.mutate(previousAttempt, {
+      onSuccess: () => window.location.replace(withBasePath(ORDINARY_RECOVERY_URL)),
+      onError: () => { cancelingForRecovery.current = false },
+    })
+  }
+
   function submit(choice: EnterpriseLoginConfirmationAction) {
-    if (!attempt || submitted.current) return
+    if (!attempt || submitted.current || cancelingForRecovery.current) return
     submitted.current = true
     action.mutate(choice, {
       onSuccess: (destination) => window.location.replace(withBasePath(destination)),
     })
   }
 
-  const unavailable = !attempt || confirmation.isError || action.isError
+  const unavailable = !attempt || confirmation.isError || action.isError || !recovery.isIdle
     || (confirmation.isSuccess && !confirmation.data?.organizationName)
-  const linking = confirmation.data?.linking === true
   const isCas = confirmation.data?.protocol === 'CAS' || (unavailable && /^[cl]/.test(attempt ?? ''))
   const linkUnavailable = unavailable && (linking || /^[bl]/.test(attempt ?? ''))
   const linkMode = linking || linkUnavailable
   const busy = action.isPending || action.isSuccess
+  const recovering = recovery.isPending || recovery.isSuccess
 
   return (
     <div className="space-y-5">
@@ -77,6 +110,17 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
             <Link to="/dashboard/organizations" replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               {t('organizationOidcLink.backToOrganizations')}
             </Link>
+          ) : attempt ? (
+            <div className="flex flex-col items-start gap-2">
+              {recovery.isError ? (
+                <p role="alert" className="text-sm text-destructive">{t('login.organizationConfirmation.restartUnavailable')}</p>
+              ) : null}
+              <Button type="button" variant="outline" size="lg" disabled={recovering}
+                onClick={() => restart(attempt)}>
+                {t(recovering ? 'login.organizationConfirmation.processing' : 'login.organizationConfirmation.backToLogin')}
+              </Button>
+              {recovering ? <p role="status" className="sr-only">{t('login.organizationConfirmation.processing')}</p> : null}
+            </div>
           ) : (
             <Link to="/login" search={{ enterpriseError: 'unavailable' }} replace className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               {t('login.organizationConfirmation.backToLogin')}

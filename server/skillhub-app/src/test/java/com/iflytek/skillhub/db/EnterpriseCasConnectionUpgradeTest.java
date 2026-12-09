@@ -98,6 +98,20 @@ class EnterpriseCasConnectionUpgradeTest {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM identity_session_origin WHERE cas_connection_revoked_at IS NULL
                 """, Integer.class)).isEqualTo(2);
+
+        flyway.target("149").load().migrate();
+
+        assertExistingLogin(jdbc, "oidc", "https://idp.example.test");
+        assertExistingLogin(jdbc, "ldap", "urn:skillhub:ldap:directory");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM identity_session_origin WHERE login_connection_revision_id IS NULL
+                """, Integer.class)).isEqualTo(2);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE identity_session_origin SET login_connection_revision_id = 'cas-revision' WHERE id = 'oidc-session'
+                """)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbc.update("""
+                UPDATE identity_session_origin SET login_connection_revision_id = 'oidc-revision-1' WHERE id = 'oidc-session'
+                """)).isEqualTo(1);
     }
 
     private static void insertConnection(JdbcTemplate jdbc, String protocol, String adapter) {

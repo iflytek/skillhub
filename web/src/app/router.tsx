@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createRouter, createRoute, createRootRoute, redirect } from '@tanstack/react-router'
+import { createRouter, createRoute, createRootRoute, defaultParseSearch, defaultStringifySearch, redirect } from '@tanstack/react-router'
 import { Layout } from './layout'
 import { getCurrentUser, type GithubSyncRepositoryQuery, type GithubSyncRunQuery } from '@/api/client'
 import { RoleGuard } from '@/shared/components/role-guard'
@@ -10,6 +10,7 @@ import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
+import { parseOrganizationSlug, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
 
 /**
  * Central route registry for the SkillHub web app.
@@ -293,11 +294,16 @@ const skillsRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
-  beforeLoad: redirectAuthenticated,
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string; enterpriseError?: 'unavailable' } => ({
+  beforeLoad: (context) => {
+    const { organization, enterpriseError, enterpriseResume } = context.search
+    if (!organization && !enterpriseError && !enterpriseResume) return redirectAuthenticated(context)
+  },
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     returnTo: isSafeAuthReturnTo(search.returnTo) ? search.returnTo : undefined,
     reason: typeof search.reason === 'string' ? search.reason : undefined,
+    organization: parseOrganizationSlug(search.organization),
     enterpriseError: search.enterpriseError === 'unavailable' ? 'unavailable' : undefined,
+    enterpriseResume: search.enterpriseResume === 'cancelled' ? 'cancelled' : undefined,
   }),
   component: LoginPage,
 })
@@ -1010,6 +1016,21 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   basepath: import.meta.env.BASE_URL,
+  // A public organization short name can look like a JSON scalar, including large integers.
+  parseSearch: (search) => {
+    const parsed = defaultParseSearch(search)
+    if (!('organization' in parsed)) return parsed
+    const organizations = new URLSearchParams(search).getAll('organization')
+    if (organizations.length === 1) parsed.organization = organizations[0]
+    return parsed
+  },
+  stringifySearch: (search) => {
+    const serialized = defaultStringifySearch(search)
+    if (typeof search.organization !== 'string') return serialized
+    const params = new URLSearchParams(serialized)
+    params.set('organization', search.organization)
+    return `?${params}`
+  },
   defaultNotFoundComponent: DefaultNotFound,
   defaultErrorComponent: RouteError,
 })

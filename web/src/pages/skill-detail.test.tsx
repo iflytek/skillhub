@@ -29,6 +29,7 @@ const deleteSkillMock = vi.fn()
 const useRevocationHistoryMock = vi.fn()
 const routeParams = { namespace: 'global', slug: 'demo-skill' }
 const searchMock = vi.hoisted(() => ({ value: { returnTo: '/dashboard/skills', version: undefined as string | undefined } }))
+const locationFixture = vi.hoisted(() => ({ publicHref: '/space/global/demo-skill' }))
 let authState: {
   user: { userId: string; platformRoles: string[] } | null
   hasRole: (role: string) => boolean
@@ -40,7 +41,7 @@ let authState: {
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useParams: () => routeParams,
-  useRouterState: () => ({ pathname: '/space/global/demo-skill', searchStr: '', hash: '' }),
+  useRouterState: () => locationFixture,
   useSearch: () => searchMock.value,
   Link: ({
     to,
@@ -108,6 +109,14 @@ vi.mock('@/api/client', () => ({
   buildApiUrl: (value: string) => value,
   WEB_API_PREFIX: '/api/web',
 }))
+
+vi.mock(import('@/shared/lib/base-path'), async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    toRouterPath: (path: string, search?: string, hash?: string) => actual.toRouterPath(path, search, hash, '/skillhub/'),
+  }
+})
 
 vi.mock('@/shared/lib/date-time', () => ({
   formatLocalDateTime: (value: string) => value,
@@ -294,6 +303,7 @@ describe('SkillDetailPage', () => {
   beforeEach(() => {
     routeParams.namespace = 'global'
     routeParams.slug = 'demo-skill'
+    locationFixture.publicHref = '/space/global/demo-skill'
     submitPromotionMock.mockReset()
     submitRevocationMock.mockReset()
     directRevocationMock.mockReset()
@@ -381,11 +391,45 @@ describe('SkillDetailPage', () => {
   it('explains that access ended when a removed owner opens an internal skill', () => {
     const denied = new ApiError('HTTP 403', 403, 'Your access to skill demo-skill ended when you left its namespace.')
     denied.status = 403
+    denied.serverMessageKey = 'error.skill.owner.membershipEnded'
     denied.serverMessage = 'Your access to skill demo-skill ended when you left its namespace.'
     useSkillDetailMock.mockReturnValue({ data: undefined, isLoading: false, isFetching: false, error: denied })
     render(<SkillDetailPage />)
     expect(screen.getByText('skillDetail.accessDenied')).toBeTruthy()
-    expect(screen.getByText('Your access to skill demo-skill ended when you left its namespace.')).toBeTruthy()
+    expect(screen.getByText('skillDetail.accessEndedDesc')).toBeTruthy()
+    expect(screen.getByText('skillDetail.askAdminForAccess')).toBeTruthy()
+    expect(screen.queryByText('Your access to skill demo-skill ended when you left its namespace.')).toBeNull()
+  })
+
+  it.each([401, 403])('offers sign-in after HTTP %s and preserves the exact mounted destination', (status) => {
+    const denied = new ApiError('Access failed', status, 'Hidden resource or organization name')
+    denied.status = status
+    denied.serverMessage = 'Hidden resource or organization name'
+    if (status === 403) authState.user = null
+    locationFixture.publicHref = '/skillhub/space/team/skill?version=1.2.3&returnTo=%2Fdashboard#install%20guide'
+    useSkillDetailMock.mockReturnValue({ data: undefined, isLoading: false, isFetching: false, error: denied })
+    render(<SkillDetailPage />)
+
+    expect(screen.getByText('skillDetail.loginRequiredDesc')).toBeTruthy()
+    expect(screen.queryByText('Hidden resource or organization name')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'nav.login' }))
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/login',
+      search: { returnTo: '/space/team/skill?version=1.2.3&returnTo=%2Fdashboard#install%20guide', reason: 'skillAccess' },
+    })
+  })
+
+  it('gives an authenticated employee generic guidance without exposing backend names', () => {
+    const denied = new ApiError('Forbidden', 403, 'Hidden resource or organization name')
+    denied.status = 403
+    denied.serverMessage = 'Hidden resource or organization name'
+    useSkillDetailMock.mockReturnValue({ data: undefined, isLoading: false, isFetching: false, error: denied })
+    render(<SkillDetailPage />)
+
+    expect(screen.getByText('skillDetail.accessDeniedDesc')).toBeTruthy()
+    expect(screen.getByText('skillDetail.askAdminForAccess')).toBeTruthy()
+    expect(screen.queryByText('Hidden resource or organization name')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'nav.login' })).toBeNull()
   })
 
   it('consumes protected deletion failures at the actual button boundary and allows retry', async () => {

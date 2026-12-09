@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -93,6 +95,15 @@ class EnterpriseLoginStartServiceTest {
         assertThat(result.transaction().returnTo()).isEqualTo("/dashboard?tab=members");
         assertThat(result.transaction().browserBinding()).isEqualTo(result.browserBinding());
         verify(values).set(any(), any(), eq(300L), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://outside.example.test", "/%2foutside.example.test", "/x/%2e%2e/login",
+            "/portal/login/organization-confirmation", "/skills/acme/shared?%73tate=opaque", "/skills/acme/shared#ticket=opaque"})
+    void excludesUnsafeDestinationsFromTheOidcTransaction(String target) {
+        rollout.setOidcCallbackBaseUri("https://skillhub.example.test/portal");
+
+        assertThat(service.start("conn-public", target, false).transaction().returnTo()).isEqualTo("/");
     }
 
     @Test

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isRedirect } from '@tanstack/react-router'
+import { getCurrentUser } from '@/api/client'
 
 // The router module captures window.location.search at module load time.
 // We test the exported ORIGINAL_URL_SEARCH constant and the buildReturnTo
@@ -62,6 +63,23 @@ describe('router', () => {
     expect(validate).toBeDefined()
     expect(validate?.({ enterpriseError: 'unavailable' }).enterpriseError).toBe('unavailable')
     expect(validate?.({ enterpriseError: 'private details' }).enterpriseError).toBeUndefined()
+  })
+
+  it.each(['acme', 'true', 'null', '0002', '99999999999999999999'])('preserves the public short name %s exactly', (slug) => {
+    const search = router.options.parseSearch(`?organization=${slug}&page=2`)
+    expect(search).toMatchObject({ organization: slug, page: 2 })
+    expect(router.options.stringifySearch(search)).toBe(`?organization=${slug}&page=2`)
+  })
+
+  it('opens the organization login page for a signed-in user without changing the ordinary login guard', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ userId: 'employee', displayName: 'Employee', platformRoles: [] })
+    const beforeLoad = router.routesById['/login'].options.beforeLoad
+    if (!beforeLoad) throw new Error('Expected a login route guard')
+    const context = { search: { organization: 'acme', returnTo: '/skills' } } as Parameters<typeof beforeLoad>[0]
+    expect(await beforeLoad(context)).toBeUndefined()
+    await expect(beforeLoad({ ...context, search: { returnTo: '/skills' } })).rejects.toSatisfy((error: unknown) => (
+      isRedirect(error) && error.options.to === '/skills'
+    ))
   })
 
   it('only accepts a valid opaque attempt selector on the organization confirmation route', () => {

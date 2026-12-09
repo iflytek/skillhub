@@ -12,6 +12,13 @@ class SkillWebUrlsTest {
     }
 
     @Test
+    void usesServletContextWhenThePublicUrlHasNoDeploymentPrefix() {
+        assertThat(new SkillWebUrls("https://skills.example/").basePathOr("/portal")).isEqualTo("/portal");
+        assertThat(new SkillWebUrls("").basePathOr("/portal")).isEqualTo("/portal");
+        assertThat(new SkillWebUrls("https://skills.example/team/").basePathOr("/portal")).isEqualTo("/team");
+    }
+
+    @Test
     void absentOrUnsafeConfigurationNeverInventsAPublicAddress() {
         for (String base : new String[] {null, "", "  ", "//evil.example", "javascript:alert(1)",
                 "https://user:password@example.com", "https://example.com?q=1", "https://example.com#x",
