@@ -5,6 +5,7 @@ import { ArrowRight, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, authApi, type EnterpriseLoginConfirmationAction } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
+import { SamlConfirmation } from '@/features/auth/saml-confirmation'
 import { clearEnterpriseLoginRecovery, validateEnterpriseReturnTo } from '@/features/auth/enterprise-login-recovery'
 import { isSafeAuthReturnTo } from '@/shared/lib/auth-route'
 import { withBasePath } from '@/shared/lib/base-path'
@@ -18,7 +19,8 @@ export function OrganizationLoginConfirmationPage() {
 
   return (
     <AuthShell>
-      <OrganizationLoginConfirmation key={attempt} attempt={attempt} />
+      {attempt?.startsWith('saml_') ? <SamlConfirmation key={attempt} attempt={attempt} />
+        : <OrganizationLoginConfirmation key={attempt} attempt={attempt} />}
     </AuthShell>
   )
 }

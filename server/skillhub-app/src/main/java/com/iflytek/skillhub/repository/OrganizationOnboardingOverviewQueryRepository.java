@@ -55,14 +55,16 @@ public class OrganizationOnboardingOverviewQueryRepository {
                      AND p.organization_id = c.organization_id AND p.connection_id = c.id
                      AND p.source_reference = r.id AND p.operation_type = 'LOGIN_CONNECTION_TEST'
                      AND p.source_type = 'LOGIN_CONNECTION_REVISION' AND p.status IN ('SUCCEEDED', 'FAILED')
-                WHERE c.organization_id = :organizationId AND c.adapter_key IN (:oidc, :ldap, :cas)
+                WHERE c.organization_id = :organizationId AND c.adapter_key IN (:oidc, :ldap, :cas, :saml)
                 ORDER BY c.display_name, c.id
                 """, Map.of("organizationId", organizationId, "oidc", LoginConnection.OIDC_ADAPTER_KEY,
-                        "ldap", LoginConnection.LDAP_ADAPTER_KEY, "cas", LoginConnection.CAS_ADAPTER_KEY),
+                        "ldap", LoginConnection.LDAP_ADAPTER_KEY, "cas", LoginConnection.CAS_ADAPTER_KEY,
+                        "saml", LoginConnection.SAML_ADAPTER_KEY),
                 (row, index) -> new LoginConnectionEvidence(row.getString("id"), row.getString("display_name"),
                         LoginConnectionStatus.valueOf(row.getString("status")), switch (row.getString("adapter_key")) {
                             case LoginConnection.LDAP_ADAPTER_KEY -> LoginProtocol.LDAP;
                             case LoginConnection.CAS_ADAPTER_KEY -> LoginProtocol.CAS;
+                            case LoginConnection.SAML_ADAPTER_KEY -> LoginProtocol.SAML;
                             default -> LoginProtocol.OIDC;
                         }, row.getString("active_revision_id"), row.getObject("revision", Long.class),
                         ActiveProbeStatus.valueOf(row.getString("active_probe_status")),

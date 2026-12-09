@@ -18,6 +18,13 @@ import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.cas.CasProtocolClient;
 import com.iflytek.skillhub.auth.connection.cas.CasProtocolException;
+import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.oidc.OidcLoginProtocolClient;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
+import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.repository.SamlOriginalAccountQueryRepository.Source;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.exception.AuthFlowException;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociation;
@@ -110,6 +117,66 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
         if (connections != null) {
             connections.destroy();
         }
+    }
+
+    @Test
+    void originalOidcReauthenticationRequiresTheSameBrowserActorAndCanOnlyResumeOneSamlFlow() {
+        var now = Instant.parse("2026-12-09T10:00:00Z");
+        var organization = Organization.create("org", "Organization", "owner", now);
+        var source = LoginConnection.createOrganization(organization.getId(), "OIDC", "owner", now);
+        source.recordSuccessfulTest("revision", now);
+        source.activate("revision", now);
+        var organizations = mock(OrganizationRepository.class);
+        var connectionsRepo = mock(LoginConnectionRepository.class);
+        var revisions = mock(LoginConnectionRevisionRepository.class);
+        var revision = mock(LoginConnectionRevision.class);
+        var client = mock(OidcLoginProtocolClient.class);
+        var config = new OidcConnectionConfiguration("https://idp.example.test", "client");
+        var rollout = new EnterpriseIdentityRolloutProperties();
+        rollout.setOidcLoginEnabled(true);
+        rollout.setOrganizationAllowlist(Set.of(organization.getId()));
+        rollout.setOidcCallbackBaseUri("https://hub.example.test");
+        String handle = source.getPublicHandle();
+        when(organizations.findById(organization.getId())).thenReturn(Optional.of(organization));
+        when(connectionsRepo.findByPublicHandle(handle)).thenReturn(Optional.of(source));
+        when(revisions.findById("revision")).thenReturn(Optional.of(revision));
+        when(revision.getId()).thenReturn("revision");
+        when(revision.getSecretBindingVersion()).thenReturn(1L);
+        when(revision.getConfiguration()).thenReturn(config);
+        when(client.metadata(config)).thenReturn(new OidcLoginProtocolClient.ProviderMetadata(
+                URI.create("https://idp.example.test/authorize"), null, null, null));
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var first = new EnterpriseLoginStartService(connectionsRepo, revisions, organizations, rollout, client, mapper, redis);
+        var second = new EnterpriseLoginStartService(connectionsRepo, revisions, organizations, rollout, client, mapper, redis);
+        var actor = new OrganizationOidcSelfLinkService.BrowserActor("employee", "original-session");
+        var binding = new SamlOriginalAccountProofService.Binding(organization.getId(), "target", "target-revision", null, 0,
+                new ActorProof(actor.userId(), "member", 0, actor.sessionHash(), now));
+        var challenge = new SamlOriginalAccountProofService.OidcChallenge(binding,
+                new Source(source.getId(), "revision", 2, "identity"));
+        var start = first.startOriginalProof(handle, challenge);
+        var otherTab = second.startOriginalProof(handle, challenge);
+        String state = start.transaction().state();
+        String cookie = start.browserBinding();
+        String key = "skillhub:enterprise:oidc:saml-link:tx:" + state;
+        assertThat(start.authorizationUri().getQuery()).contains("prompt=login", "max_age=0", "nonce=", "code_challenge_method=S256");
+        assertThat(otherTab.transaction().nonce()).isNotEqualTo(start.transaction().nonce());
+        assertThat(redis.opsForValue().get(key)).doesNotContain(cookie);
+        assertThat(redis.getExpire(key, TimeUnit.SECONDS)).isBetween(1L, 300L);
+        assertThatThrownBy(() -> second.consume(state, cookie)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> second.consumeOriginalProof(state, otherTab.browserBinding(), handle, actor))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> second.consumeOriginalProof(state, cookie, "other-handle", actor))
+                .isInstanceOf(IllegalStateException.class);
+        for (var other : List.of(new OrganizationOidcSelfLinkService.BrowserActor("employee", "different-session"),
+                new OrganizationOidcSelfLinkService.BrowserActor("another-employee", actor.sessionHash()))) {
+            assertThatThrownBy(() -> second.consumeOriginalProof(state, cookie, handle, other))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+        assertThat(second.consumeOriginalProof(state, cookie, handle, actor).originalProof()).isEqualTo(challenge);
+        assertThatThrownBy(() -> first.consumeOriginalProof(state, cookie, handle, actor)).isInstanceOf(IllegalStateException.class);
+        redis.expire("skillhub:enterprise:oidc:saml-link:tx:" + otherTab.transaction().state(), Duration.ZERO);
+        assertThatThrownBy(() -> first.consumeOriginalProof(otherTab.transaction().state(), otherTab.browserBinding(), handle, actor))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

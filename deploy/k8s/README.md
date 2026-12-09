@@ -240,6 +240,13 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | bootstrap-admin-display-name | Platform Admin | 管理员显示名称 |
 | bootstrap-admin-email | admin@example.com | 管理员邮箱 |
 | session-cookie-secure | false | HTTPS 环境设为 true |
+| public-base-url | 空 | 外部 HTTPS 基址，含子路径，无尾斜杠 |
+| web-base-path / web-api-base-url | 空 | 同源子路径示例分别为 `/skillhub/` 和 `/skillhub` |
+| trust-forwarded-proto | false | Web 仅接受受信网关请求且网关覆盖转发头时可启用 |
+| identity-core-mode / enterprise-organization-allowlist | LEGACY / 空 | 企业登录试点使用 ACTIVE 和实际组织 ID 列表 |
+| enterprise-saml-enabled | false | 同步设置服务端 SAML 功能与 Web 入口 |
+| enterprise-saml-allowed-organizations | 空 | SAML 试点的组织短名，逗号分隔 |
+| enterprise-saml-approved-endpoints | 空 | 元数据中的完整 HTTPS Redirect SSO URL，逗号分隔 |
 
 ### Secret 配置项
 
@@ -256,6 +263,12 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | skill-scanner-llm-api-key | LLM API 密钥 | 否 |
 | skill-scanner-llm-base-url | 本地/自定义 LLM 服务地址 | 否 |
 | skill-scanner-llm-model | LLM 模型名称 | 否 |
+| enterprise-envelope-active-key-id | 当前企业加密密钥标识 | SAML 试点必填 |
+| enterprise-envelope-keys | 企业密钥环，每项 `id:Base64(32字节)`，逗号分隔 | SAML 试点必填 |
+
+启用 SAML 的 overlay 须在 `skillhub-config` 显式设置 `session-cookie-secure: "true"`，并给使用 ingress-nginx 的 `skillhub` Ingress 添加注解 `nginx.ingress.kubernetes.io/enable-access-log: "false"`。其他入口控制器须配置等效脱敏。基础清单保留普通部署的日志设置。
+
+试点上线前在全部节点应用相同密钥环并滚动更新。IdP 注册、真实试登、证书轮换和暂停回退步骤见[组织 SAML 运维手册](../../docs/09-deployment.md#861-组织-saml-登录)。
 
 ### 存储配置
 

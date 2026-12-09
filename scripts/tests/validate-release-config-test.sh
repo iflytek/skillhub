@@ -488,6 +488,37 @@ OAUTH2_FEISHU_CLIENT_SECRET=release-feishu-secret
 EOF
 "$SCRIPT" "$valid_oauth_env" >/dev/null
 
+saml_env="$tmp/saml.env"
+write_env "$saml_env" "release-download-secret-32-bytes-minimum"
+cat >>"$saml_env" <<'EOF'
+SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
+SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://idp.example.com/saml?app=acme
+SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID=fixture
+EOF
+printf 'SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=fixture:%s\n' "$(head -c 32 /dev/zero | base64)" >>"$saml_env"
+"$SCRIPT" "$saml_env" >/dev/null
+grep -v '^SESSION_COOKIE_SECURE=' "$saml_env" >"$tmp/saml-missing-cookie.env"
+expect_fail "$tmp/saml-missing-cookie.env" 'SESSION_COOKIE_SECURE must be true'
+cp "$saml_env" "$tmp/saml-fixed-base.env"
+printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub' 'SKILLHUB_WEB_BASE_PATH=' >>"$tmp/saml-fixed-base.env"
+"$SCRIPT" "$tmp/saml-fixed-base.env" >/dev/null
+printf '%s\n' 'SKILLHUB_WEB_BASE_PATH=/' >>"$tmp/saml-fixed-base.env"
+expect_fail "$tmp/saml-fixed-base.env" 'SKILLHUB_WEB_BASE_PATH must match'
+for setting in \
+  SESSION_COOKIE_SECURE=false \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=http://idp.example.com/saml \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://user@idp.example.com/saml \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS= \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL=https://skillhub.example.com/wrong-prefix \
+  SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=fixture:too-short; do
+  cp "$saml_env" "$tmp/bad-saml.env"
+  printf '%s\n' "$setting" >>"$tmp/bad-saml.env"
+  expect_fail "$tmp/bad-saml.env" "${setting%%=*}"
+done
+
 missing_cas_approval_env="$tmp/missing-cas-approval.env"
 write_env "$missing_cas_approval_env" "release-download-secret-32-bytes-minimum"
 cat >>"$missing_cas_approval_env" <<'EOF'

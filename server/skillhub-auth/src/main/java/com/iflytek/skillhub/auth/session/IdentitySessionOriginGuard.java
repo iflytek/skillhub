@@ -14,6 +14,7 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import jakarta.servlet.http.HttpSession;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,6 +29,7 @@ public class IdentitySessionOriginGuard {
     private final LoginConnectionRepository connections;
     private final ExternalIdentityRepository externalIdentities;
     private final LdapAccessProperties ldapAccess;
+    private final SamlAccessProperties samlAccess;
     private final CasAccessProperties casAccess;
     private final IdentityCoreActivation activation;
 
@@ -38,6 +40,7 @@ public class IdentitySessionOriginGuard {
                                       ExternalIdentityRepository externalIdentities,
                                       LdapAccessProperties ldapAccess,
                                       CasAccessProperties casAccess,
+                                      SamlAccessProperties samlAccess,
                                       IdentityCoreActivation activation) {
         this.origins = origins;
         this.organizations = organizations;
@@ -45,6 +48,7 @@ public class IdentitySessionOriginGuard {
         this.connections = connections;
         this.externalIdentities = externalIdentities;
         this.ldapAccess = ldapAccess;
+        this.samlAccess = samlAccess;
         this.casAccess = casAccess;
         this.activation = activation;
     }
@@ -53,7 +57,8 @@ public class IdentitySessionOriginGuard {
         String provider = principal == null ? null : principal.oauthProvider();
         boolean ldap = provider != null && provider.startsWith(IdentitySessionOriginService.LDAP_PROVIDER_PREFIX);
         boolean cas = provider != null && provider.startsWith(IdentitySessionOriginService.CAS_PROVIDER_PREFIX);
-        if (!ldap && !cas && (session == null || provider == null || !provider.startsWith("enterprise-oidc:"))) {
+        boolean saml = provider != null && provider.startsWith(IdentitySessionOriginService.SAML_PROVIDER_PREFIX);
+        if (!ldap && !cas && !saml && (session == null || provider == null || !provider.startsWith("enterprise-oidc:"))) {
             return true;
         }
         if (session == null) {
@@ -64,12 +69,18 @@ public class IdentitySessionOriginGuard {
         String connectionId = text(session.getAttribute("enterprise.connectionId"));
         if (organizationId == null || membershipId == null || connectionId == null
                 || (ldap && !provider.equals(IdentitySessionOriginService.LDAP_PROVIDER_PREFIX + connectionId))
+                || (saml && !provider.equals(IdentitySessionOriginService.SAML_PROVIDER_PREFIX + connectionId))
                 || (cas && !provider.equals(IdentitySessionOriginService.CAS_PROVIDER_PREFIX + connectionId))) {
             return false;
         }
-        var origin = origins.findBySessionKeyHash(IdentitySessionOriginService.hash(session.getId())).orElse(null);
-        if (origin == null || !originMatches(origin, principal.userId(), organizationId, membershipId, connectionId)
+        String originKey = saml ? text(session.getAttribute(IdentitySessionOriginService.SAML_ORIGIN_KEY_ATTRIBUTE)) : session.getId();
+        if (originKey == null) {
+            return false;
+        }
+        var origin = origins.findBySessionKeyHash(IdentitySessionOriginService.hash(originKey)).orElse(null);
+        if (origin == null || origin.isRevoked() || !originMatches(origin, principal.userId(), organizationId, membershipId, connectionId)
                 || ldap != IdentitySessionOriginService.LDAP_ASSURANCE.equals(origin.getAssurance())
+                || saml != IdentitySessionOriginService.SAML_ASSURANCE.equals(origin.getAssurance())
                 || cas != IdentitySessionOriginService.CAS_ASSURANCE.equals(origin.getAssurance())) {
             return false;
         }
@@ -78,7 +89,8 @@ public class IdentitySessionOriginGuard {
                 || organization.getAuthorityVersion() != origin.getOrganizationAuthorityVersion()
                 || (ldap && !ldapAccess.allowsOrganization(organization.getSlug()))
                 || (cas && !casAccess.allowsOrganization(organization.getSlug()))
-                || ((ldap || cas) && activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE)) {
+                || (saml && !samlAccess.allowsOrganization(organization.getSlug()))
+                || ((ldap || cas || saml) && activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE)) {
             return false;
         }
         var membership = memberships.findByOrganizationIdAndId(organizationId, membershipId).orElse(null);
@@ -98,15 +110,20 @@ public class IdentitySessionOriginGuard {
                     || !Objects.equals(origin.getCasConnectionRevokedAt(), connection.getCasRevokedAt()))) {
             return false;
         }
+        if (saml && (!connection.isSaml() || connection.getActiveRevisionId() == null
+                || !Objects.equals(origin.getSamlConnectionRevokedAt(), connection.getSamlRevokedAt()))) {
+            return false;
+        }
         return externalIdentities.findByOrganizationIdAndId(organizationId, origin.getExternalIdentityId())
                 .map(identity -> {
                     if (!identity.isActive()) {
                         return false;
                     }
-                    if (ldap || cas) {
+                    if (ldap || cas || saml) {
                         return principal.userId().equals(identity.getUserId())
                                 && connectionId.equals(identity.getConnectionId())
-                                && (cas ? SubjectType.CAS.value().equals(identity.getSubjectType())
+                                && (saml ? SubjectType.SAML.value().equals(identity.getSubjectType())
+                                    : cas ? SubjectType.CAS.value().equals(identity.getSubjectType())
                                     : "ldap_entry_uuid".equals(identity.getSubjectType())
                                       || "ad_object_guid".equals(identity.getSubjectType()));
                     }

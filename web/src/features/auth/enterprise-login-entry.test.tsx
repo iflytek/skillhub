@@ -107,27 +107,27 @@ describe('EnterpriseLoginEntry', () => {
     expect(getEnterpriseLoginRecovery()).toBeUndefined()
   })
 
-  it.each([true, false])('offers only discovered SkillHub CAS starts when CAS is enabled (%s)', async (casEnabled) => {
+  it.each([['CAS', true], ['CAS', false], ['SAML', true], ['SAML', false]] as const)('filters %s starts by runtime policy (%s)', async (protocol, enabled) => {
     const location = { href: '' }
     vi.stubGlobal('location', location)
-    const actionUrl = '/api/v1/auth/enterprise/cas/opaque/start?returnTo=%2Fdashboard'
+    const actionUrl = `/api/v1/auth/enterprise/${protocol.toLowerCase()}/opaque/start?returnTo=%2Fdashboard`
     discoverEnterprise.mockResolvedValue({ organizations: [{
       slug: 'acme', displayName: 'Acme', loginOptions: [
-        { displayName: 'Acme CAS', protocol: 'CAS', actionUrl },
-        { displayName: 'Unexpected redirect', protocol: 'CAS', actionUrl: 'https://external.example/start' },
+        { displayName: `Acme ${protocol}`, protocol, actionUrl },
+        { displayName: 'Unexpected redirect', protocol, actionUrl: 'https://external.example/start' },
       ],
     }] })
-    renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled, returnTo: '/dashboard' })
+    renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled: protocol === 'CAS' && enabled, samlEnabled: protocol === 'SAML' && enabled, returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
-    if (casEnabled) {
-      fireEvent.click(await screen.findByRole('button', { name: /Acme CAS/ }))
-      expect(screen.getByText('organizationCas.protocol')).toBeTruthy()
+    if (enabled) {
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Acme ${protocol}`) }))
+      expect(screen.getByText(protocol === 'CAS' ? 'organizationCas.protocol' : 'organizationOnboardingOverview.protocol.SAML')).toBeTruthy()
       expect(location.href).toBe(actionUrl)
     } else {
       expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()
-      expect(screen.queryByRole('button', { name: /Acme CAS/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: new RegExp(`Acme ${protocol}`) })).toBeNull()
     }
     expect(screen.queryByRole('button', { name: /Unexpected redirect/ })).toBeNull()
     expect(screen.queryByLabelText('login.ldapPassword')).toBeNull()

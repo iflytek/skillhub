@@ -34,8 +34,15 @@ import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionProbe;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
+import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
+import com.iflytek.skillhub.auth.connection.saml.SamlConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.saml.SamlProtocolClient;
+import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretService;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociation;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentity;
@@ -99,6 +106,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -176,6 +184,9 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired EnterpriseOidcProperties settings;
     @Autowired LdapAccessProperties ldapSettings;
     @Autowired CasAccessProperties casSettings;
+    @Autowired SamlAccessProperties samlSettings;
+    @Autowired SamlProtocolClient samlProtocol;
+    @Autowired LoginConnectionSecretService loginSecrets;
     @Autowired EnterpriseCasConnectionService casConnections;
     @Autowired LoginConnectionSecretReader secretReader;
     @Autowired DirectoryProvisioningProperties directory;
@@ -560,6 +571,117 @@ class EnterpriseConnectionControllerIntegrationTest {
                 SELECT detail_json::text FROM audit_log WHERE organization_id = ? AND action LIKE 'OIDC_PREAUTHORIZATION_%'
                 """, String.class, tenant.id())).hasSize(2).allSatisfy(detail ->
                 assertThat(detail).contains(claimId, member).doesNotContain(subject, "subject"));
+    }
+
+    @Test
+    void samlAdministratorRegistersOnlyPendingMembersOnTheirOrganizationConnection() throws Exception {
+        Tenant tenant = tenant();
+        Tenant outsider = tenant();
+        String member = directoryMember(tenant, "employee", true);
+        String subject = "employee-ID-01";
+        String endpoint = "https://login.example.test/sso";
+        var priorAllowlist = rollout.getOrganizationAllowlist();
+        var priorSlugs = samlSettings.getAllowedOrganizations();
+        var priorEndpoints = samlSettings.getApprovedEndpoints();
+        String priorBase = samlSettings.getPublicBaseUrl();
+        boolean priorEnabled = samlSettings.isEnabled();
+        try {
+            rollout.setOrganizationAllowlist(Set.of(tenant.id()));
+            samlSettings.setEnabled(true);
+            samlSettings.setAllowedOrganizations(Set.of(organizations.findById(tenant.id()).orElseThrow().getSlug()));
+            samlSettings.setPublicBaseUrl("https://registry.example.test");
+            samlSettings.setApprovedEndpoints(Set.of(endpoint));
+            var signing = samlProtocol.generateSigningKey();
+            var connection = transaction.execute(tx -> {
+                var row = LoginConnection.createOrganizationSaml(tenant.id(), "Corporate SAML", tenant.owner(), Instant.now());
+                entities.persist(row);
+                entities.flush();
+                long version = loginSecrets.writeSaml(tenant.id(), row.getId(), tenant.owner(),
+                        signing.privateKeyPkcs8().getBytes(StandardCharsets.US_ASCII), Instant.now());
+                var config = new SamlConnectionConfiguration("https://identity.example.test", endpoint,
+                        List.of(signing.certificate()), null, signing.certificate());
+                var revision = LoginConnectionRevision.createSaml(row.getId(), 1L, config, version, tenant.owner(), Instant.now());
+                entities.persist(revision);
+                entities.flush();
+                row.recordSuccessfulTest(revision.getId(), Instant.now());
+                row.activate(revision.getId(), Instant.now());
+                return new SelectedConnection(row.getId(), revision.getId());
+            });
+            String path = tenant.base() + "/" + connection.id() + "/saml-registrations";
+            var body = mapper.createObjectNode().put("subject", subject).put("expectedRevisionId", connection.activeRevisionId())
+                    .put("membershipId", member);
+            submit(outsider.identity(), path, body.toString()).andExpect(status().isForbidden());
+            var saved = data(submit(tenant.identity(), path, body.toString()));
+            assertThat(saved.path("membershipId").asText()).isEqualTo(member);
+            assertThat(saved.path("status").asText()).isEqualTo("PENDING");
+            submit(tenant.identity(), path, body.toString()).andExpect(status().isConflict());
+            var list = data(mvc.perform(get(path).with(authentication(auth(tenant.identity())))));
+            assertThat(list.path("items").get(0).path("subject").asText()).isEqualTo(subject);
+            mvc.perform(delete(path + "/" + saved.path("id").asText()).with(authentication(auth(tenant.identity()))).with(csrf()))
+                    .andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("SELECT status FROM preprovisioned_login_subject WHERE id = ?",
+                    String.class, saved.path("id").asText())).isEqualTo("REVOKED");
+            assertThat(jdbc.queryForObject("SELECT status FROM organization_membership WHERE id = ?", String.class, member))
+                    .isEqualTo("PROVISIONED");
+        } finally {
+            rollout.setOrganizationAllowlist(priorAllowlist);
+            samlSettings.setEnabled(priorEnabled);
+            samlSettings.setAllowedOrganizations(priorSlugs);
+            samlSettings.setApprovedEndpoints(priorEndpoints);
+            samlSettings.setPublicBaseUrl(priorBase);
+        }
+    }
+
+    @Test
+    void concurrentSamlConfirmationsConsumeOneRegistrationAndKeepItsOriginalAccount() throws Exception {
+        Tenant tenant = tenant();
+        enablePreauthorization(tenant);
+        String connection = UUID.randomUUID().toString();
+        String member = directoryMember(tenant, "employee", true);
+        String issuer = "https://identity.example.test";
+        String subject = "Employee-" + UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO login_connection(id, public_handle, scope_type, organization_id, display_name, adapter_key)
+                VALUES (?, ?, 'ORGANIZATION', ?, 'SAML', 'saml')
+                """, connection, connection, tenant.id());
+        jdbc.update("""
+                INSERT INTO preprovisioned_login_subject(id, organization_id, membership_id, login_connection_id,
+                    issuer, subject_type, subject_value, first_login_only) VALUES (?, ?, ?, ?, ?, 'saml', ?, TRUE)
+                """, UUID.randomUUID().toString(), tenant.id(), member, connection, issuer, subject);
+        var assertion = new IdentityAssertion(Optional.of(tenant.id()), connection, URI.create(issuer),
+                new SubjectRef(SubjectType.SAML, subject), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Set.of(), Instant.now(), Map.of());
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        Callable<EnterpriseIdentityAssociation> confirm = () -> {
+            ready.countDown();
+            assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+            return associations.associateSamlWithAuthorityCheck(assertion, null, () -> {
+                organizations.findByIdForWrite(tenant.id()).orElseThrow();
+                connections.lockByOrganizationIdAndId(tenant.id(), connection).orElseThrow();
+            });
+        };
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var one = workers.submit(confirm);
+            var two = workers.submit(confirm);
+            try {
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            } finally {
+                start.countDown();
+            }
+            var first = one.get(10, TimeUnit.SECONDS);
+            var second = two.get(10, TimeUnit.SECONDS);
+            assertThat(first.accountCreated()).isNotEqualTo(second.accountCreated());
+            assertThat(first.externalIdentityId()).isEqualTo(second.externalIdentityId());
+            assertThat(first.userId()).isEqualTo(second.userId());
+            assertThat(first.membershipId()).isEqualTo(member);
+            assertThat(jdbc.queryForObject("SELECT status FROM preprovisioned_login_subject WHERE membership_id = ?",
+                    String.class, member)).isEqualTo("CONSUMED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM external_identity WHERE connection_id = ?",
+                    Integer.class, connection)).isOne();
+            assertThat(jdbc.queryForObject("SELECT user_id FROM organization_membership WHERE id = ?", String.class, member))
+                    .isEqualTo(first.userId());
+        }
     }
 
     @Test

@@ -95,7 +95,7 @@ class EnterpriseLoginCallbackServiceTest {
         transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state-1234567890123456789012345678901234567890123", "handle-1", "connection-1",
                 "org-1", "revision-1", "nonce-1", "verifier-1", "binding-1234567890123456789012345678901234567890123",
-                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null);
+                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null, null);
         when(transactions.consume(anyString(), anyString())).thenReturn(transaction);
         when(connections.findByPublicHandle("handle-1")).thenReturn(Optional.of(connection));
         when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(connection));
@@ -387,7 +387,7 @@ class EnterpriseLoginCallbackServiceTest {
         var linkTransaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(transaction.state(),
                 transaction.publicHandle(), transaction.connectionId(), transaction.organizationId(),
                 transaction.revisionId(), transaction.nonce(), transaction.codeVerifier(), transaction.browserBinding(),
-                transaction.redirectUri(), transaction.returnTo(), proof);
+                transaction.redirectUri(), transaction.returnTo(), proof, null);
         when(transactions.consume(transaction.state(), transaction.browserBinding())).thenReturn(linkTransaction);
         doThrow(OrganizationOidcSelfLinkService.unavailable()).when(selfLinks).requireProof(eq("org-1"), same(proof), any());
 

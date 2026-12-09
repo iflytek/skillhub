@@ -35,6 +35,40 @@
 {{- if and .Values.server.enterpriseCas.enabled (not (hasPrefix "https://" .Values.publicBaseUrl)) -}}
 {{- fail "publicBaseUrl must use HTTPS when server.enterpriseCas.enabled=true" -}}
 {{- end -}}
+{{- if .Values.server.enterpriseSaml.enabled -}}
+{{- if or (not (hasPrefix "https://" .Values.publicBaseUrl)) (hasSuffix "/" .Values.publicBaseUrl) -}}
+{{- fail "organization SAML requires publicBaseUrl to be an external HTTPS base without a trailing slash" -}}
+{{- end -}}
+{{- if or (not .Values.server.enterpriseSaml.allowedOrganizations) (not .Values.server.enterpriseSaml.approvedEndpoints) (not .Values.server.enterpriseSaml.envelopeSecretName) -}}
+{{- fail "organization SAML requires server.enterpriseSaml.allowedOrganizations, approvedEndpoints and envelopeSecretName" -}}
+{{- end -}}
+{{- if ne (include "skillhub.sessionCookieSecure" .) "true" -}}
+{{- fail "organization SAML requires secure session cookies: set session.cookieSecure=true or configure ingress TLS" -}}
+{{- end -}}
+{{- if and (eq .Values.web.basePath "/") (ne (regexReplaceAll "^https://[^/]+" .Values.publicBaseUrl "") "") -}}
+{{- fail "organization SAML publicBaseUrl path must match explicit web.basePath" -}}
+{{- end -}}
+{{- $core := dict -}}
+{{- range .Values.server.extraEnv -}}
+{{- if or (hasPrefix "SKILLHUB_AUTH_ENTERPRISE_SAML_" .name) (has .name (list "SESSION_COOKIE_SECURE" "SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID" "SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS")) -}}
+{{- fail (printf "organization SAML: remove duplicate %s from server.extraEnv; use session.cookieSecure and server.enterpriseSaml settings" .name) -}}
+{{- end -}}
+{{- $_ := set $core .name . -}}
+{{- end -}}
+{{- $mode := get $core "SKILLHUB_IDENTITY_CORE_MODE" | default dict -}}
+{{- $ids := get $core "SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST" | default dict -}}
+{{- if and (not $mode.valueFrom) (ne (upper (default "" $mode.value)) "ACTIVE") -}}
+{{- fail "organization SAML requires SKILLHUB_IDENTITY_CORE_MODE=ACTIVE in server.extraEnv" -}}
+{{- end -}}
+{{- if and (not $ids.valueFrom) (not (regexMatch "^[^,[:space:]]+( *, *[^,[:space:]]+)*$" (default "" $ids.value))) -}}
+{{- fail "organization SAML requires organization IDs in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST in server.extraEnv" -}}
+{{- end -}}
+{{- range .Values.server.enterpriseSaml.approvedEndpoints -}}
+{{- if not (regexMatch $absoluteHttpUrlPattern .) -}}
+{{- fail "server.enterpriseSaml.approvedEndpoints must contain absolute HTTPS SSO URLs without credentials" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 
 {{- $webBasePath := .Values.web.basePath | default "" -}}
 {{- if and (ne $webBasePath "") (ne $webBasePath "/") -}}

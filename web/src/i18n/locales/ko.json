@@ -1889,7 +1889,8 @@
     "protocol": {
       "OIDC": "OIDC",
       "LDAP": "LDAP/AD",
-      "CAS": "CAS"
+      "CAS": "CAS",
+      "SAML": "SAML 2.0"
     },
     "availableToEmployees": "직원이 로그인할 수 있음",
     "unavailableToEmployees": "직원이 로그인할 수 없음",
@@ -2094,6 +2095,47 @@
       "REVOKED": "해제됨"
     }
   },
+  "employeeSaml": {
+    "chooseConnection": "SAML 연결 선택",
+    "logoutHint": "로그아웃하면 SkillHub 세션이 종료됩니다. SAML ID 제공자의 로그인은 유지될 수 있습니다.",
+    "noProof": "SAML ID를 연결하려면 기존에 연결한 조직 계정으로 다시 로그인하세요. 사용할 수 없다면 조직 관리자에게 문의하세요.",
+    "open": "SAML ID 연결",
+    "openFor": "{{organizationName}}의 SAML ID 연결",
+    "prepareDescription": "현재 SkillHub 계정을 확인한 다음 {{organizationName}}에 로그인하여 SAML ID를 연결하세요.",
+    "connection": "조직 로그인 연결",
+    "identity": "조직 ID",
+    "proof": "현재 계정 확인",
+    "method": {
+      "PASSWORD": "현재 비밀번호",
+      "OIDC": "OIDC로 다시 로그인"
+    },
+    "oidcProof": "새 SAML ID를 확인하기 전에 기존 OIDC 제공자에서 다시 로그인하세요.",
+    "continue": "계속",
+    "optionsError": "SAML 연결을 불러올 수 없습니다.",
+    "prepareError": "확인을 시작할 수 없습니다. 다시 시도하세요.",
+    "unavailableTitle": "확인이 만료되었거나 사용할 수 없습니다",
+    "unavailable": "원래 조직 페이지나 로그인 페이지에서 다시 시작하세요.",
+    "title": {
+      "LOGIN": "조직 로그인 확인",
+      "SELF_LINK": "ID 연결 확인",
+      "TRIAL": "테스트 로그인 검토"
+    },
+    "description": {
+      "LOGIN": "계속하기 전에 조직과 ID를 확인하세요.",
+      "SELF_LINK": "이 조직 ID가 현재 SkillHub 계정에 속하는지 확인하세요.",
+      "TRIAL": "ID 제공자가 이 ID를 인증했습니다. 확인하면 이 구성 버전의 테스트 결과가 기록됩니다."
+    },
+    "accept": {
+      "LOGIN": "로그인",
+      "SELF_LINK": "내 계정에 연결",
+      "TRIAL": "테스트 확인"
+    },
+    "result": {
+      "linked": "SAML ID가 연결되었습니다.",
+      "restart": "연결을 취소했습니다. 다시 시작할 수 있습니다.",
+      "unavailable": "확인할 수 없습니다. 기존 로그인 방법으로 다시 시도하거나 조직 관리자에게 문의하세요."
+    }
+  },
   "organizationCas": {
     "protocol": "CAS",
     "create": "CAS 연결 추가",
@@ -2140,6 +2182,93 @@
       "linked": "CAS 계정을 연결했습니다. 현재 SkillHub 세션은 계속 유지됩니다.",
       "restart": "CAS 계정 연결을 취소했습니다. 필요한 경우 CAS 제공자에서 계정을 변경한 후 다시 시작하세요.",
       "unavailable": "CAS 계정 연결을 완료하지 못했습니다. 내 조직에서 다시 시작하세요."
+    }
+  },
+  "organizationSamlAdmin": {
+    "revoked": "영구 폐기됨",
+    "stale": "검토 중 초안이 변경되었습니다. 메타데이터를 다시 미리 보고 지문을 확인하세요.",
+    "previousEndpoint": "이전 SSO 엔드포인트",
+    "create": "SAML 연결 추가",
+    "createHint": "초안을 만들면 ID 공급자(IdP)에 등록할 SP 메타데이터를 받을 수 있습니다.",
+    "employeeAccess": "직원 로그인",
+    "noActive": "직원 로그인에 사용 중인 버전이 없습니다.",
+    "cancelled": "시험 로그인을 취소했습니다. 같은 초안으로 다시 시도할 수 있습니다.",
+    "exchange": "IdP에 SkillHub 등록",
+    "acs": "어설션 소비 서비스(ACS) URL",
+    "download": "SP 메타데이터 다운로드",
+    "copy": "{{field}} 복사",
+    "copied": "{{field}} 복사됨",
+    "copyError": "값을 선택해 직접 복사하세요.",
+    "spCertificate": "SP 요청 서명 인증서(SHA-256)",
+    "idpCertificates": "IdP 서명 인증서(SHA-256)",
+    "validity": "유효 기간: {{from}} ~ {{to}}",
+    "import": "IdP 메타데이터 가져오기",
+    "importHint": "신뢰할 수 있는 경로에서 받은 단일 IdP의 XML을 업로드하거나 붙여 넣으세요. 미리 본 후 버전을 저장하세요.",
+    "file": "메타데이터 XML 파일",
+    "fileError": "읽을 수 있는 256KiB 이하의 XML 파일을 선택하세요.",
+    "xml": "IdP 메타데이터 XML",
+    "preview": "메타데이터 미리 보기",
+    "previewError": "XML에 단일 IdP, 승인된 HTTPS Redirect 엔드포인트, 유효한 서명 인증서가 있는지 확인하세요.",
+    "verify": "IdP 및 고정 식별자 확인",
+    "issuer": "IdP 발급자",
+    "sso": "HTTPS SSO 엔드포인트(Redirect)",
+    "issuerChanged": "발급자를 변경하려면 새 연결을 만드세요. 기존 연결 계정은 현재 발급자에 속합니다.",
+    "approveHint": "신뢰할 수 있는 경로로 IdP 관리자가 제공한 SHA-256 지문과 대조한 후 이 버전에서 신뢰할 인증서를 선택하세요.",
+    "retainCert": "기존 인증서 유지",
+    "addCert": "새 인증서 신뢰",
+    "removed": "다음 버전에서 제외할 인증서",
+    "subject": "직원 고정 식별자",
+    "signedAttribute": "서명된 단일 값 속성",
+    "attribute": "속성 이름",
+    "stable": "이 식별자가 직원별로 하나의 영구 값을 가지며 다른 직원에게 재할당되지 않음을 확인했습니다.",
+    "saveError": "현재 버전, 메타데이터, 선택한 지문을 확인한 후 다시 저장하세요.",
+    "trialHeading": "버전 {{revision}} 시험 로그인 및 활성화",
+    "trialHint": "테스트 직원으로 IdP에 로그인한 뒤 이 화면에서 검증된 버전을 활성화하세요. 관리자 세션은 유지됩니다.",
+    "reviewRevision": "버전 {{revision}} 구성 보기",
+    "passed": "이 버전의 시험 로그인에 성공했습니다.",
+    "failed": "시험 로그인에 실패했습니다. IdP 구성, 인증서 및 고정 식별자를 확인한 후 다시 시도하세요.",
+    "untested": "활성화하려면 먼저 이 버전으로 시험 로그인에 성공해야 합니다.",
+    "maskedSubject": "확인된 식별자(마스킹): {{subject}}",
+    "requestId": "요청 ID: {{id}}",
+    "trialError": "시험 로그인을 시작하지 못했습니다. 연결을 새로 고친 후 다시 시도하세요.",
+    "trial": "시험 로그인 시작",
+    "maintenance": "인증서 및 버전",
+    "rotateHint": "새 SP 키를 준비하고 갱신된 SP 메타데이터를 IdP에 등록한 후 시험 로그인하고 활성화하세요. IdP 인증서를 변경하려면 위에서 새 메타데이터를 가져오세요.",
+    "rotate": "새 SP 서명 키 준비",
+    "revoke": "인증서 폐기",
+    "history": "버전 기록 및 복구",
+    "rollback": "이 버전을 초안으로 복사",
+    "confirm": {
+      "rotate": "이 연결에 사용할 새 SP 서명 키를 준비할까요?",
+      "revoke": "모든 버전에서 이 인증서를 영구 폐기할까요? 이 인증서를 사용하는 로그인이 중단됩니다.",
+      "rollback": "이 구성을 새 시험 로그인 초안으로 복원할까요?",
+      "activate": "검증한 이 버전을 직원 로그인에 사용할까요?",
+      "resume": "이 버전으로 직원 로그인을 재개할까요?",
+      "suspend": "이 연결을 일시 중지하고 연결된 직원 세션을 무효화할까요?",
+      "disable": "이 연결을 영구적으로 비활성화할까요?"
+    },
+    "done": {
+      "rotate": "새 SP 키가 준비되었습니다. 갱신된 SP 메타데이터를 다운로드해 IdP에 등록하세요.",
+      "revoke": "인증서를 폐기했습니다.",
+      "rollback": "구성이 복사되었습니다. 활성화하기 전에 새 초안으로 시험 로그인하세요.",
+      "activate": "검증한 버전을 활성화했습니다.",
+      "resume": "연결을 재개했습니다. 직원이 다시 로그인할 수 있습니다.",
+      "suspend": "연결을 일시 중지했습니다.",
+      "disable": "연결을 비활성화했습니다."
+    },
+    "registration": {
+      "title": "SAML 최초 로그인 등록",
+      "add": "SAML 식별자 등록",
+      "description": "신뢰할 수 있는 계정 기록에서 정확한 고정 식별자를 입력하세요. 대기 중인 멤버십을 선택하거나 표시 이름을 입력해 새 멤버십을 만드세요.",
+      "subject": "정확한 SAML 식별자",
+      "subjectError": "제어 문자나 앞뒤 공백 및 보이지 않는 서식 문자 없이 최대 1,024자의 식별자를 입력하세요.",
+      "displayName": "멤버 표시 이름",
+      "empty": "이 연결에 등록된 SAML 식별자가 없습니다.",
+      "registered": "최초 로그인을 위한 SAML 식별자가 등록되었습니다.",
+      "registerError": "SAML 식별자를 등록하지 못했습니다. 현재 연결과 멤버십을 확인한 후 다시 시도하세요.",
+      "revokeDescription": "SAML 식별자 “{{subject}}”로는 더 이상 이 등록을 사용해 멤버십을 활성화할 수 없습니다.",
+      "revoked": "SAML 등록을 취소했습니다.",
+      "revokeError": "SAML 등록을 취소하지 못했습니다. 목록을 새로 고침하고 다시 시도하세요."
     }
   },
   "organizationCasRegistration": {

@@ -88,6 +88,7 @@ type RuntimeConfig = {
   authEnterpriseOidcEnabled?: string
   authEnterpriseLdapEnabled?: string
   authEnterpriseCasEnabled?: string
+  authEnterpriseSamlEnabled?: string
   analytics?: unknown
 }
 
@@ -638,6 +639,12 @@ export function getEnterpriseLdapRuntimeConfig(): { enabled: boolean } {
 export function getEnterpriseCasRuntimeConfig(): { enabled: boolean } {
   const runtime = getRuntimeConfig().authEnterpriseCasEnabled
   const vite = import.meta.env.VITE_AUTH_ENTERPRISE_CAS_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
+export function getEnterpriseSamlRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseSamlEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_SAML_ENABLED
   return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
 }
 
@@ -1766,6 +1773,30 @@ export const organizationCasBindingApi = {
     return postConnection<void>(`${connectionPath(organizationId, connectionId)}/cas-bindings/${encodeURIComponent(bindingId)}/revoke`, {
       confirmed: true,
     } satisfies JsonRequest<CasBindingRevoke>)
+  },
+}
+
+type SamlOptions = paths['/api/v1/organizations/{organizationId}/saml-self-link/options']['get']
+type SamlPrepare = paths['/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare']['post']
+type SamlConfirmation = paths['/api/v1/auth/enterprise/saml/confirmations/{attempt}']['get']
+type SamlAccept = paths['/api/v1/auth/enterprise/saml/confirmations/{attempt}/accept']['post']
+
+export const employeeSamlApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<SamlOptions>>(`/api/v1/organizations/${encodeURIComponent(organizationId)}/saml-self-link/options`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<SamlPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<SamlPrepare>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/saml-self-link/${encodeURIComponent(connectionId)}/prepare`, body, signal)
+  },
+  confirmation(attempt: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<SamlConfirmation>>(`/api/v1/auth/enterprise/saml/confirmations/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  async complete(attempt: string, action: 'accept' | 'cancel') {
+    return fetchJson<EnvelopeData<SamlAccept>>(`/api/v1/auth/enterprise/saml/confirmations/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store', mode: 'same-origin' })
   },
 }
 

@@ -45,6 +45,13 @@ public class LdapRegistrationQueryRepository {
                         Status.valueOf(row.getString("registration_status"))));
     }
 
+    public PageResponse<CasRegistrationListItem> listSaml(String organizationId, String connectionId, int page, int size) {
+        return list(organizationId, connectionId, page, size, REGISTRATIONS + " AND r.subject_type = 'saml'",
+                (row, index) -> new CasRegistrationListItem(row.getString("id"), row.getString("membership_id"),
+                        row.getString("display_name"), row.getString("subject_value"),
+                        Status.valueOf(row.getString("registration_status"))));
+    }
+
     private <T> PageResponse<T> list(String organizationId, String connectionId, int page, int size,
                                      String registrations, RowMapper<T> mapper) {
         var items = jdbc.query("""

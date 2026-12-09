@@ -51,7 +51,7 @@ class EnterpriseLoginDiscoveryServiceTest {
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
                 organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class))
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class))
                 .discover("ACME", null, "/dashboard");
 
         assertThat(response.publicMethods()).extracting(AuthMethodResponse::methodType)
@@ -82,7 +82,7 @@ class EnterpriseLoginDiscoveryServiceTest {
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
                 organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class))
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class))
                 .discover("unknown", null, null);
 
         assertThat(response.organizations()).isEmpty();
@@ -116,7 +116,7 @@ class EnterpriseLoginDiscoveryServiceTest {
 
         var response = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
-                ldap, mock(EnterpriseCasConnectionService.class))
+                ldap, mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class))
                 .discover("acme", null, "/dashboard");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
@@ -153,13 +153,46 @@ class EnterpriseLoginDiscoveryServiceTest {
 
         var discovery = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
-                mock(EnterpriseLdapConnectionService.class), cas);
+                mock(EnterpriseLdapConnectionService.class), cas, mock(EnterpriseSamlConnectionService.class));
         var response = discovery.discover("acme", null, "/dashboard?tab=skills");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
                 assertThat(options.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
                         "Company CAS", "/api/v1/auth/enterprise/cas/opaque-cas/start?returnTo=%2Fdashboard%3Ftab%3Dskills",
                         EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.CAS)));
+    }
+
+    @Test
+    void verifiedDomainOffersOnlyAvailableSamlConnectionsAndPreservesPrivateReturn() {
+        var organizations = mock(OrganizationRepository.class);
+        var connections = mock(LoginConnectionRepository.class);
+        var methods = mock(AuthMethodCatalog.class);
+        var saml = mock(EnterpriseSamlConnectionService.class);
+        var organization = mock(Organization.class);
+        when(organization.getId()).thenReturn("org-saml");
+        when(organization.getSlug()).thenReturn("acme");
+        when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
+        when(domains.findDiscoverableOrganization("example.com")).thenReturn(Optional.of(organization));
+        var connection = mock(LoginConnection.class);
+        when(connection.getId()).thenReturn("staff");
+        when(connection.getActiveRevisionId()).thenReturn("revision-1");
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.SAML_ADAPTER_KEY);
+        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc("org-saml", LoginConnectionStatus.ACTIVE))
+                .thenReturn(List.of(connection));
+        var active = new EnterpriseSamlConnectionService.ActiveConnection("org-saml", "staff", "revision-1", "staff-saml",
+                "Company SSO", null, null, "https://skillhub.example/saml/sp/staff-saml",
+                "https://skillhub.example/api/v1/auth/enterprise/saml/staff-saml/acs");
+        when(saml.requireActive("org-saml", "staff")).thenReturn(active)
+                .thenThrow(new DomainNotFoundException("unavailable"));
+        var service = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
+                new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
+                mock(EnterpriseLdapConnectionService.class), mock(EnterpriseCasConnectionService.class), saml);
+        String destination = "/space/team/private";
+        assertThat(service.discover(null, "example.com", destination).organizations()).singleElement().satisfies(org ->
+                assertThat(org.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
+                        "Company SSO", "/api/v1/auth/enterprise/saml/staff-saml/start?returnTo=%2Fspace%2Fteam%2Fprivate",
+                        EnterpriseLoginDiscoveryResponse.LoginOption.Protocol.SAML)));
+        assertThat(service.discover(null, "example.com", destination).organizations()).isEmpty();
     }
 
     @Test
@@ -172,7 +205,7 @@ class EnterpriseLoginDiscoveryServiceTest {
         rollout.setOrganizationAllowlist(java.util.Set.of("org-1"));
         var service = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 rollout, id -> IdentityCoreMode.ACTIVE, mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class));
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class));
         var org = mock(Organization.class);
         when(org.getId()).thenReturn("org-1");
         when(org.getSlug()).thenReturn("acme");

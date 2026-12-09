@@ -824,6 +824,49 @@ SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.e
 
 详细行为见 [组织 CAS 登录规范](../openspec/changes/add-organization-cas-login/specs/enterprise-cas-login/spec.md)。
 
+#### 8.6.1 组织 SAML 登录
+
+服务端和 Web 默认关闭 SAML。先备份 PostgreSQL 和企业密钥环，完成 V151–V152 迁移和全部节点升级，保留可用的原管理员登录方式。试点期间使用独立组织、IdP 应用和测试员工，所有后端节点连接同一数据库及 Redis，保持时钟同步。
+
+以外部地址 `https://skills.example.com/skillhub` 为例，Compose 的 `.env.release` 配置如下。两个组织名单分别填组织 **ID** 和 **短名**，保留其他协议已有的组织。批准项是 IdP 元数据中完整的 HTTPS Redirect SSO URL，逐项精确匹配（包括端口、路径、查询串及尾斜杠），多个值用逗号隔开。
+
+```dotenv
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/skillhub
+SKILLHUB_WEB_BASE_PATH=/skillhub/
+SKILLHUB_WEB_API_BASE_URL=/skillhub
+SESSION_COOKIE_SECURE=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-organization-id
+SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://idp.example.org/realms/acme/protocol/saml
+```
+
+- Compose 将公开地址传给 `SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL`。运行时 Web 开关 `SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` 默认跟随后端；独立 Vite 开发环境使用 `VITE_AUTH_ENTERPRISE_SAML_ENABLED`。只有后端决定哪些组织和连接可用。按 8.1 向所有后端注入同一套 `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID` 和 `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS`。生成的连接签名私钥由该密钥环加密保存；密钥环备份与数据库备份分别保管，保留解密旧修订所需的密钥。运行 `make validate-release-config`（SAML 检查需要 Python 3）。
+- Helm 设置 `publicBaseUrl`、`web.basePath`、`web.apiBaseUrl`、`session.cookieSecure` 和 `server.enterpriseSaml` 下的 `enabled`、`allowedOrganizations`、`approvedEndpoints`、`envelopeSecretName`。Secret 包含 `active-key-id` 和 `keys` 两项；通过 `server.extraEnv` 注入上述身份核心模式和组织 ID 名单。Kustomize 在 `skillhub-config` 设置 `enterprise-saml-*`、`public-base-url`、`web-base-path`、`web-api-base-url`、`session-cookie-secure`、`identity-core-mode` 和 `enterprise-organization-allowlist`，在 `skillhub-secret` 注入 `enterprise-envelope-active-key-id` 和 `enterprise-envelope-keys`。使用其他命名空间或 DNS 域时调整 Web 的后端 Service 全域名。变更环境变量或 Secret 后滚动更新并核对全部实例。
+- 入口须将整个 `/skillhub/` 前缀原样送到 Web。由 Web 去除一次前缀，向后端传 `X-Forwarded-Prefix: /skillhub`。TLS 网关必须覆盖客户端的转发头；仅在 Web 只接受该网关访问时设置 `SKILLHUB_TRUST_FORWARDED_PROTO=true`（Helm 用 `web.extraEnv`，Kustomize 用 `trust-forwarded-proto`）。允许浏览器从 IdP 向导出元数据中精确的 ACS 发送表单 POST，保留方法和请求体。ACS 成功后浏览器以 GET 打开同一前缀下的 `/login/organization-confirmation`，再用原浏览器确认。保持全站 SameSite=Lax 与同站操作的 CSRF 校验。
+- Compose 和 Helm 在启用 SAML 时检查会话 Cookie 使用 Secure。Kustomize 部署方须在试点 overlay 中显式设置 `session-cookie-secure: "true"`，核对浏览器收到的会话 Cookie 含 Secure。公开地址带子路径时，如使用固定基址 Web 镜像，留空的 Web base 必须与镜像内置前缀一致；显式设置 `/` 表示根路径。
+- Web Nginx 的访问日志保留方法、归一化路径、协议、状态及耗时，省略查询串、请求体和 Referer，遮盖 SAML 和企业登录确认路径。敏感回调和确认请求通过脱敏访问日志的上游状态定位。Helm 对启用 SAML 的 `nginx` IngressClass 设置 `nginx.ingress.kubernetes.io/enable-access-log: "false"`。使用 Kustomize 或独立 Ingress 时，在试点 overlay 为该 Ingress 添加同一注解；使用其他控制器时配置等效的脱敏日志。核对自有网关、WAF、IdP、APM 和浏览器采集均不会记录请求体、URL 参数、Referer、Cookie 和确认路径。用合成标记核对成功和失败日志。
+
+**注册 IdP 并完成试登**
+
+1. 组织身份管理员创建 SAML 草稿，导出 SP 元数据。将该连接的 Entity ID、HTTP-POST ACS 和公开签名证书交给 IdP 管理员。每个组织、每条连接分别注册；门户入口使用 SkillHub 的组织登录链接。
+2. **Casdoor v4.33.0 示例**：新建专用应用，在 SAML 设置登记上述 SP 标识、ACS 与受众。SSO 入口选择 Redirect，响应选择未压缩的 HTTP-POST，显式选择 RSA-SHA256 或 RSA-SHA512 签名，可同时签断言。NameID 模板选 `$user.id`，先确认该值不变且不回收。核对导出的 IdP 元数据包含此应用正确的 Redirect SSO URL。
+3. **Keycloak 26.7.3 示例**：新建 SAML client，以 SP Entity ID 作为 Client ID，以精确 ACS 作为 Master SAML Processing URL 和允许的重定向地址，启用 Force POST Binding、Client Signature Required，并导入 SP 签名证书。选择 RSA-SHA256 或更强的受支持 RSA 签名算法，启用 Sign Documents 或 Sign Assertions；使用经核实不变的 persistent NameID 或唯一员工 ID 属性。导出 realm 的 SAML IdP descriptor。若还需原账号 OIDC 重验，按 8.2 注册独立的保密 OIDC 客户端，员工原账号须已有活动绑定。重验 ID token 应包含可信的 `auth_time` 和 `iat`。若 IdP 给出的秒级认证时间与发起时间落在同一秒，员工可从原账号重新发起绑定。
+4. 从受信渠道取得单一 IdP 描述符，预览 issuer、Redirect SSO URL、证书用途、有效期和 SHA-256 指纹，独立核对指纹后批准。选择稳定 NameID 或单值属性并确认不变、不复用的语义。以原管理浏览器对该草稿走完一次真实 IdP 登录和同站确认，核对仍为原管理员且账号、成员数未变，然后显式发布该修订。元数据解析成功时仍需试登。
+5. 用受信员工记录的精确主体预登记新员工，再从组织链接发起首登，确认后核对账号、组织成员及资源权限；改名、改邮箱后重登应仍为同一账号。已有员工从自己的原账号会话发起绑定，完成本地密码或原绑定组织 OIDC 的新鲜重验，再完成目标 SAML 认证和本人确认。无原账号证明时保留原登录方式，由管理员按原方式恢复。验证不同团队资源拒绝与组织范围隔离。
+
+SkillHub 在 Java 21 上使用 Keycloak SAML core/common 26.8.2（Java 11 字节码）。Bouncy Castle 1.87 为每条连接生成 RSA 3072 位、有效期 730 天的 SP 签名证书。IdP 签名使用至少 2048 位 RSA，签名及摘要使用 SHA-256、SHA-384 或 SHA-512；每条连接最多固定两张 IdP 签名证书。协议校验最大年龄 5 分钟、时钟容差 60 秒，核对 IdP、Redis 及全部应用节点的时间。升级这些依赖前审阅 Keycloak 和 Bouncy Castle 的安全公告，在候选版本上重跑协议夹具及 Casdoor、Keycloak 两个真实 IdP 的签名往返和换证场景。
+
+**换证、排障与回退**
+
+- **IdP 签名证书**：先发布含旧、新两张有效签名证书的 IdP 元数据，独立核对并批准两个指纹，重新试登后启用。待 IdP 切换，验证新签名后再发布只信任新证书的修订。修改 issuer 或稳定主体规则需建新连接并重新登记或绑定。
+- **SP 请求签名证书**：由有密钥管理权限的管理员生成新草稿密钥，导出的元数据可包含活动和草稿公钥。先向 IdP 分发新证书，保留旧公钥；对新草稿真实试登、发布，再移除 IdP 对旧证书的信任。上游若只支持一个 SP 公钥，在维护窗口暂停员工登录并同步切换。发生泄露时立即暂停受影响连接、双方按指纹撤销受损证书，核对在途确认和旧会话访问已失效。SkillHub 同时撤销该连接内包含同一公钥的所有证书，恢复前请使用新密钥重新试登。
+- **失败定位**：页面未显示组织时核对 Web 运行配置、两份组织名单、活动修订与连接状态；ACS 返回 404/405 时核对外部主机、显式端口、前缀和 POST 路由；确认失败时核对原浏览器、事务时限、Redis 和时钟。签名失败时核对指纹、有效期、issuer、受众与精确 ACS。在组织、修订、请求 ID 和脱敏错误类别下关联诊断，勿保存 XML 断言、表单、令牌、私钥或浏览器网络导出。
+- **回退**：常规切换失败可继续使用活动修订。要恢复历史配置，复制仍可信的历史修订为草稿，重新试登后发布。全局停止前逐一暂停现有连接，验证不同节点上的新登录、在途确认、旧会话均已失效，再关闭 SAML 开关并滚动更新。保留原组织其他登录方式、登记、审计、修订和密钥；恢复连接后重新登录。回退旧应用镜像前先隔离会话并验证旧版本读取当前迁移后的数据及 SAML 会话的兼容性；数据恢复须使用已演练的数据库及密钥环备份。
+
+以上 IdP 版本用于说明配置步骤。协议夹具、实际 IdP 往返、企业试点和正式发行物升级应分别记录验收结果。
+
 ### 8.7 员工登录入口的试登与交付
 
 1. 在「我的组织」打开目标组织的接入总览。确认对应协议对员工可用，再核对生效版本和探测结果。有连接管理权限且至少一种方式可用时，页面提供「打开员工登录页」和「复制组织登录链接」。

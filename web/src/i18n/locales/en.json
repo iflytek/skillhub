@@ -1901,7 +1901,8 @@
     "protocol": {
       "OIDC": "OIDC",
       "LDAP": "LDAP/AD",
-      "CAS": "CAS"
+      "CAS": "CAS",
+      "SAML": "SAML 2.0"
     },
     "availableToEmployees": "Available to employees",
     "unavailableToEmployees": "Unavailable to employees",
@@ -2106,6 +2107,47 @@
       "REVOKED": "Revoked"
     }
   },
+  "employeeSaml": {
+    "chooseConnection": "Choose a SAML connection",
+    "logoutHint": "Signing out ends your SkillHub session. Your SAML identity provider may keep you signed in.",
+    "noProof": "To link a SAML identity, sign in again with your previously linked organization account. If you cannot use it, contact your organization administrator.",
+    "open": "Link SAML identity",
+    "openFor": "Link a SAML identity for {{organizationName}}",
+    "prepareDescription": "Verify your current SkillHub account, then sign in with {{organizationName}} to link your SAML identity.",
+    "connection": "Organization connection",
+    "identity": "Organization identity",
+    "proof": "Verify your current account",
+    "method": {
+      "PASSWORD": "Current password",
+      "OIDC": "Sign in again with OIDC"
+    },
+    "oidcProof": "Your existing OIDC provider will ask you to sign in again before you verify the new SAML identity.",
+    "continue": "Continue",
+    "optionsError": "Could not load SAML connections.",
+    "prepareError": "Could not start verification. Try again.",
+    "unavailableTitle": "Verification expired or unavailable",
+    "unavailable": "Restart from the original organization or login page.",
+    "title": {
+      "LOGIN": "Confirm organization sign-in",
+      "SELF_LINK": "Confirm identity link",
+      "TRIAL": "Review trial sign-in"
+    },
+    "description": {
+      "LOGIN": "Check the organization and identity before continuing.",
+      "SELF_LINK": "Confirm that this organization identity belongs to your current SkillHub account.",
+      "TRIAL": "The identity provider authenticated this identity. Confirm to record the trial for this revision."
+    },
+    "accept": {
+      "LOGIN": "Sign in",
+      "SELF_LINK": "Link to my account",
+      "TRIAL": "Confirm trial"
+    },
+    "result": {
+      "linked": "SAML identity linked.",
+      "restart": "Linking cancelled. You can start again.",
+      "unavailable": "Verification is unavailable. Try your original sign-in method or contact your organization administrator."
+    }
+  },
   "organizationCas": {
     "protocol": "CAS",
     "create": "Add CAS connection",
@@ -2152,6 +2194,93 @@
       "linked": "CAS account linked. Your SkillHub session is unchanged.",
       "restart": "CAS linking was cancelled. Switch accounts with your CAS provider if needed, then start again.",
       "unavailable": "Could not finish linking the CAS account. Start again from My organizations."
+    }
+  },
+  "organizationSamlAdmin": {
+    "revoked": "Permanently revoked",
+    "stale": "The draft changed during review. Preview the metadata again, then confirm the fingerprints.",
+    "previousEndpoint": "Previous SSO endpoint",
+    "create": "Add SAML connection",
+    "createHint": "Create a draft to get the SP metadata for your identity provider (IdP).",
+    "employeeAccess": "Employee sign-in",
+    "noActive": "Employee sign-in has no active revision.",
+    "cancelled": "Trial cancelled. You can try again with the same draft.",
+    "exchange": "Register SkillHub with your IdP",
+    "acs": "Assertion consumer service (ACS) URL",
+    "download": "Download SP metadata",
+    "copy": "Copy {{field}}",
+    "copied": "Copied {{field}}",
+    "copyError": "Select the value and copy it manually.",
+    "spCertificate": "SP request-signing certificate (SHA-256)",
+    "idpCertificates": "IdP signing certificates (SHA-256)",
+    "validity": "Valid from {{from}} through {{to}}",
+    "import": "Import IdP metadata",
+    "importHint": "Upload or paste XML for one IdP from a trusted source. Preview it before saving a revision.",
+    "file": "Metadata XML file",
+    "fileError": "Choose a readable XML file of up to 256 KiB.",
+    "xml": "IdP metadata XML",
+    "preview": "Preview metadata",
+    "previewError": "Check that the XML describes one IdP with an approved HTTPS Redirect endpoint and valid signing certificates.",
+    "verify": "Verify the IdP and stable identifier",
+    "issuer": "IdP issuer",
+    "sso": "HTTPS SSO endpoint (Redirect)",
+    "issuerChanged": "Create a new connection to change the issuer. Existing bindings belong to this issuer.",
+    "approveHint": "Compare each SHA-256 fingerprint with your IdP administrator’s trusted copy. Select the certificates to trust in this revision.",
+    "retainCert": "Keep trusted certificate",
+    "addCert": "Trust new certificate",
+    "removed": "Certificates omitted from the next revision",
+    "subject": "Stable employee identifier",
+    "signedAttribute": "Single-valued signed attribute",
+    "attribute": "Attribute name",
+    "stable": "I verified that this identifier has one permanent value per employee and is never reassigned.",
+    "saveError": "Review the current revision, metadata and selected fingerprints before saving again.",
+    "trialHeading": "Test revision {{revision}} and activate",
+    "trialHint": "Sign in at your IdP with a test employee, then return here to activate the tested revision. Your admin session stays open.",
+    "reviewRevision": "Inspect configuration for revision {{revision}}",
+    "passed": "Trial passed for this revision.",
+    "failed": "Trial failed. Check the IdP configuration, certificates and stable identifier, then try again.",
+    "untested": "This revision needs a successful trial before activation.",
+    "maskedSubject": "Verified identifier (masked): {{subject}}",
+    "requestId": "Request ID: {{id}}",
+    "trialError": "Could not start the trial. Refresh the connection and try again.",
+    "trial": "Start trial sign-in",
+    "maintenance": "Certificates and revisions",
+    "rotateHint": "Stage a new SP key, import the updated SP metadata into your IdP, and test before activating. For an IdP certificate change, import its updated metadata above.",
+    "rotate": "Prepare new SP signing key",
+    "revoke": "Revoke certificate",
+    "history": "Revision history and recovery",
+    "rollback": "Copy this revision to a draft",
+    "confirm": {
+      "rotate": "Prepare a new SP signing key for this connection?",
+      "revoke": "Permanently revoke this certificate across revisions? Login using this certificate will stop.",
+      "rollback": "Restore this configuration to a new draft for testing?",
+      "activate": "Use this tested revision for employee sign-in?",
+      "resume": "Restore employee sign-in with this revision?",
+      "suspend": "Pause this connection and invalidate its employee sessions?",
+      "disable": "Permanently disable this connection?"
+    },
+    "done": {
+      "rotate": "New SP key prepared. Download the updated SP metadata and register it with your IdP.",
+      "revoke": "Certificate revoked.",
+      "rollback": "Configuration copied. Test the new draft before activation.",
+      "activate": "Tested revision activated.",
+      "resume": "Connection resumed. Employees can sign in again.",
+      "suspend": "Connection paused.",
+      "disable": "Connection disabled."
+    },
+    "registration": {
+      "title": "SAML first sign-in registrations",
+      "add": "Register SAML subject",
+      "description": "Enter the exact stable subject from a trusted identity record. Choose a pending membership or enter a display name to create one.",
+      "subject": "Exact SAML subject",
+      "subjectError": "Enter a subject of at most 1,024 characters, without control characters or surrounding whitespace or invisible formatting.",
+      "displayName": "Member display name",
+      "empty": "No SAML subjects are registered for this connection.",
+      "registered": "SAML subject registered for first sign-in.",
+      "registerError": "Could not register this SAML subject. Check the current connection and membership, then try again.",
+      "revokeDescription": "The SAML subject “{{subject}}” will no longer be able to claim a membership through this registration.",
+      "revoked": "SAML registration revoked.",
+      "revokeError": "Could not revoke the SAML registration. Refresh the list and try again."
     }
   },
   "organizationCasRegistration": {

@@ -11,6 +11,7 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_ORGANIZATION;
 
 import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
+import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
@@ -62,6 +63,7 @@ public class OrganizationOnboardingOverviewAppService {
     private final EnterpriseOidcProperties oidc;
     private final LdapAccessProperties ldap;
     private final CasAccessProperties cas;
+    private final SamlAccessProperties saml;
     private final OrganizationRepository organizations;
     private final EnterpriseLoginDiscoveryService discovery;
     private final EnterpriseIdentityRolloutProperties rollout;
@@ -75,7 +77,7 @@ public class OrganizationOnboardingOverviewAppService {
             OrganizationAuthorizationService authorization, OrganizationAuthorizationPolicy policy,
             OrganizationOnboardingOverviewQueryRepository overview, OidcPreauthorizationQueryRepository candidates,
             OidcPreauthorizationService preauthorization, EnterpriseOidcProperties oidc,
-            LdapAccessProperties ldap, CasAccessProperties cas,
+            LdapAccessProperties ldap, CasAccessProperties cas, SamlAccessProperties saml,
             OrganizationRepository organizations, EnterpriseLoginDiscoveryService discovery,
             EnterpriseIdentityRolloutProperties rollout, IdentityCoreActivation core,
             DirectoryProvisioningProperties directory, FeishuDirectoryProperties feishu, Clock clock,
@@ -89,6 +91,7 @@ public class OrganizationOnboardingOverviewAppService {
         this.oidc = oidc;
         this.ldap = ldap;
         this.cas = cas;
+        this.saml = saml;
         this.organizations = organizations;
         this.discovery = discovery;
         this.rollout = rollout;
@@ -153,10 +156,11 @@ public class OrganizationOnboardingOverviewAppService {
                 .filter(org -> org.getStatus() == OrganizationStatus.ACTIVE);
         boolean ldapAllowed = activeOrganization.filter(org -> ldap.allowsOrganization(org.getSlug())).isPresent();
         boolean casAllowed = activeOrganization.filter(org -> cas.allowsOrganization(org.getSlug())).isPresent();
+        boolean samlAllowed = activeOrganization.filter(org -> saml.allowsOrganization(org.getSlug())).isPresent();
         boolean available = activeOrganization.isPresent()
                 && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE
-                && (rollout.allowsOidcLogin(organizationId) || ldapAllowed || casAllowed);
-        boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed;
+                && (rollout.allowsOidcLogin(organizationId) || ldapAllowed || casAllowed || samlAllowed);
+        boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed || samlAllowed;
         var discoverable = activeOrganization.map(discovery::publiclyDiscoverableRevisions).orElseGet(Map::of);
         var connections = overview.loginConnections(organizationId).stream().map(row -> new Connection(
                 row.id(), row.displayName(), row.status(), row.activeProbeStatus() == ActiveProbeStatus.SUCCEEDED,

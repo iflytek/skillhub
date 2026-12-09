@@ -312,7 +312,7 @@ const organizationLoginConfirmationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login/organization-confirmation',
   validateSearch: (search: Record<string, unknown>) => ({
-    attempt: typeof search.attempt === 'string' && /^[abcl][A-Za-z0-9_-]{43}$/.test(search.attempt)
+    attempt: typeof search.attempt === 'string' && /^(?:[abcl]|saml_)[A-Za-z0-9_-]{43}$/.test(search.attempt)
       ? search.attempt
       : undefined,
   }),
@@ -596,6 +596,7 @@ function parseOrganizationLinkStatus(value: unknown): OrganizationLinkStatus | u
 type OrganizationListSearch = {
   oidcLink?: OrganizationLinkStatus
   casLink?: OrganizationLinkStatus
+  samlLink?: OrganizationLinkStatus
 }
 
 const dashboardOrganizationsRoute = createRoute({
@@ -605,6 +606,7 @@ const dashboardOrganizationsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): OrganizationListSearch => ({
     oidcLink: parseOrganizationLinkStatus(search.oidcLink),
     casLink: parseOrganizationLinkStatus(search.casLink),
+    samlLink: parseOrganizationLinkStatus(search.samlLink),
   }),
   component: OrganizationsPage,
 })
@@ -621,6 +623,9 @@ export type OrganizationDetailSearch = {
   memberPage?: number
   fromMembers?: true
   fromList?: true
+  samlConnection?: string
+  samlPage?: number
+  samlTrial?: 'passed' | 'cancelled' | 'failed'
 }
 
 function organizationListPage(value: unknown): number | undefined {
@@ -658,6 +663,12 @@ const dashboardOrganizationMembersRoute = createRoute({
     if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
     if (section === 'identity') {
       const view = allowedSearchValue(search.view, ['login', 'domains', 'directory', 'feishu-history', 'first-login', 'entitlements'])
+      if (view === 'login') {
+        const samlConnection = organizationResourceId(search.samlConnection)
+        const samlTrial = allowedSearchValue(search.samlTrial, ['passed', 'cancelled', 'failed'])
+        const samlPage = search.samlPage === 0 ? 0 : organizationListPage(search.samlPage)
+        return { section, view, ...(samlConnection && { samlConnection, samlPage, samlTrial }) }
+      }
       const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
       return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
     }

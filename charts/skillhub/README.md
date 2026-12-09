@@ -62,6 +62,35 @@ helm -n skillhub upgrade -i skillhub ./charts/skillhub \
 `secrets.initialRoleGrantsJson`，或在 `existingSecret` 中提供
 `auth-initial-role-grants-json`。这些值仅用于数据库首次初始化；之后在后台
 “系统配置”中管理。规则格式及管理入口见 [登录开关与外部账号首次授权](../../docs/923-auth-system-settings.md)。
+
+### 可选的组织 SAML 登录
+
+默认关闭。以下 values 用于已部署 HTTPS 的试点组织。先在命名空间中预建包含 `active-key-id` 和 `keys` 的 Secret，保留身份核心和密钥环中其他组织的配置。
+
+```yaml
+publicBaseUrl: https://skills.example.com/skillhub
+session:
+  cookieSecure: true
+web:
+  basePath: /skillhub/
+  apiBaseUrl: /skillhub
+server:
+  enterpriseSaml:
+    enabled: true
+    allowedOrganizations: [acme]
+    approvedEndpoints: [https://idp.example.org/realms/acme/protocol/saml]
+    envelopeSecretName: skillhub-enterprise-envelope
+  extraEnv:
+    - name: SKILLHUB_IDENTITY_CORE_MODE
+      value: ACTIVE
+    - name: SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+      value: acme-organization-id
+```
+
+启用已有企业密钥环时，将原 Secret 中的活动密钥标识和密钥环提供给 `envelopeSecretName`，保留所有仍用于解密的旧密钥，移除 `server.extraEnv` 中重复的两个企业密钥环变量。Chart 检查实际会话 Cookie 配置，入口终止 TLS 时也可通过 `ingress.tls` 配置安全 Cookie。SAML 启用时，Chart 为 `nginx` IngressClass 关闭原始访问日志；其他 IngressClass 由部署方配置等效脱敏。
+
+Web 入口跟随服务端开关。启用前确认外部网关将完整子路径转给 Web，执行草稿试登后再发布。连接注册、验收和换证步骤见[组织 SAML 运维手册](../../docs/09-deployment.md#861-组织-saml-登录)。
+
 ### 可选的公开 GitHub 采集服务
 
 Go 采集 Pod 默认不部署。需要启用时，在受保护的 values 文件中配置：

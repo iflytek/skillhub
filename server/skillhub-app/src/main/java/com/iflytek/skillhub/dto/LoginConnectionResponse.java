@@ -14,7 +14,9 @@ public record LoginConnectionResponse(
         Instant createdAt,
         Instant updatedAt,
         String protocol,
-        String casCallbackUrl
+        String casCallbackUrl,
+        String samlSpEntityId,
+        String samlAcsUrl
 ) {
     public record LoginConnectionRevisionResponse(
             String id,
@@ -24,10 +26,12 @@ public record LoginConnectionResponse(
             boolean secretConfigured,
             Instant createdAt,
             LdapLoginConnectionRequest.Settings ldapConfiguration,
-            CasLoginConnectionRequest.Settings casConfiguration
+            CasLoginConnectionRequest.Settings casConfiguration,
+            SamlLoginConnection.Settings samlConfiguration
     ) {
     }
 
-    public record LoginConnectionHealthResponse(String status, String failureReason, Instant checkedAt) {
+    public record LoginConnectionHealthResponse(String status, String failureReason, Instant checkedAt,
+                                                 String maskedSubject, String requestId) {
     }
 }

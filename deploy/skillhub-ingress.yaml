@@ -6,8 +6,9 @@ metadata:
     nginx.ingress.kubernetes.io/limit-rps: "10"
     nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
     nginx.ingress.kubernetes.io/limit-connections: "20"
+    # Let SAML use the generated /api proxy and its annotation-based rate limits.
     nginx.ingress.kubernetes.io/server-snippet: |
-      location ~ ^/(oauth2/authorization|login/oauth2/code|api/v1/auth|api/v1/search|api/v1/skills/.*/download|api/v1/namespaces) {
+      location ~ ^/(oauth2/authorization|login/oauth2/code|api/v1/auth(?!/enterprise/saml/)|api/v1/search|api/v1/skills/.*/download|api/v1/namespaces) {
         limit_req zone=default burst=30 nodelay;
       }
 spec:

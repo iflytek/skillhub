@@ -62,7 +62,11 @@ public class AuthContextFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         String requestPath = RouteSecurityPolicyRegistry.requestPath(request);
-        if (!routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath)) {
+        boolean projectContext = routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath);
+        boolean protectedManagement = requestPath != null && requestPath.startsWith("/actuator/")
+                && routeSecurityPolicyRegistry.accessLevel(request.getMethod(), requestPath)
+                        != RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL;
+        if (!projectContext && !protectedManagement) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -74,6 +78,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 objectMapper.writeValue(response.getOutputStream(),
                         apiResponseFactory.error(HttpServletResponse.SC_UNAUTHORIZED, "error.auth.enterprise.sessionRevoked"));
+                return;
+            }
+            if (!projectContext) {
+                filterChain.doFilter(request, response);
                 return;
             }
             if (isInactiveUser(principal.userId())) {

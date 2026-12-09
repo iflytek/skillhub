@@ -1,14 +1,18 @@
 {{- if .Values.ingress.enabled }}
 {{- $hosts := .Values.ingress.hosts }}
+{{- $annotations := deepCopy .Values.ingress.annotations }}
+{{- if and .Values.server.enterpriseSaml.enabled (eq .Values.ingress.className "nginx") }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/enable-access-log" "false" }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "skillhub.fullname" . }}
   labels:
     {{- include "skillhub.labels" . | nindent 4 }}
-  {{- if .Values.ingress.annotations }}
+  {{- with $annotations }}
   annotations:
-    {{- toYaml .Values.ingress.annotations | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
   {{- if .Values.ingress.className }}

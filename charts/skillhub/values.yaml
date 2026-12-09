@@ -335,6 +335,13 @@ server:
     # Entries have the form identity-domain=https://cas.example.org/cas.
     approvedEndpoints: []
 
+  enterpriseSaml:
+    enabled: false
+    allowedOrganizations: []
+    approvedEndpoints: []
+    # Pre-created Secret with active-key-id and keys (shared across all replicas).
+    envelopeSecretName: ""
+
   # Opt in with health,info,metrics,prometheus. No wildcard exposure.
   actuatorExposureInclude: health,info
 

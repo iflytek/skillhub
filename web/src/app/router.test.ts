@@ -92,11 +92,14 @@ describe('router', () => {
     const oidcLink = `b${opaqueSuffix}`
     const casLogin = `c${opaqueSuffix}`
     const casLink = `l${opaqueSuffix}`
+    const saml = `saml_${opaqueSuffix}`
 
     expect(validate({ attempt: oidcLogin, accountName: 'forged' })).toEqual({ attempt: oidcLogin })
     expect(validate({ attempt: oidcLink, linking: false })).toEqual({ attempt: oidcLink })
     expect(validate({ attempt: casLogin, accountName: 'forged' })).toEqual({ attempt: casLogin })
     expect(validate({ attempt: casLink, linking: false })).toEqual({ attempt: casLink })
+    expect(validate({ attempt: saml, purpose: 'TRIAL' })).toEqual({ attempt: saml })
+    expect(validate({ attempt: `${saml}x` })).toEqual({ attempt: undefined })
     expect(validate({ attempt: `d${opaqueSuffix}` })).toEqual({ attempt: undefined })
     expect(validate({ attempt: casLink + '0' })).toEqual({ attempt: undefined })
     expect(validate({ attempt: casLink + '\n' })).toEqual({ attempt: undefined })
@@ -114,6 +117,7 @@ describe('router', () => {
     expect(validate({ oidcLink: ['linked'], error: 'internal details' })).toEqual({ oidcLink: undefined })
     expect(validate({ casLink: 'linked' })).toEqual({ casLink: 'linked' })
     expect(validate({ casLink: 'restart' })).toEqual({ casLink: 'restart' })
+    expect(validate({ samlLink: 'restart' })).toEqual({ samlLink: 'restart' })
     expect(validate({ casLink: 'unavailable' })).toEqual({ casLink: 'unavailable' })
     expect(validate({ oidcLink: 'linked', casLink: 'internal details' })).toEqual({ oidcLink: 'linked' })
   })
@@ -126,6 +130,16 @@ describe('router', () => {
     const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
     if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
     expect(validateSearch({ section })).toEqual({ section: 'identity', view })
+  })
+
+  it('restores only the selected SAML connection on returning to the login management view', () => {
+    const validate = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validate !== 'function') throw new Error('Missing route validator')
+    const search = { section: 'identity', view: 'login', samlConnection: 'org-saml', samlPage: 3, samlTrial: 'passed' }
+    expect(validate(search)).toEqual(search)
+    expect(validate({ ...search, samlPage: 0, samlTrial: 'failed' })).toEqual({ ...search, samlPage: 0, samlTrial: 'failed' })
+    expect(validate({ ...search, samlConnection: '../invalid' })).toEqual({ section: 'identity', view: 'login' })
+    expect(validate({ ...search, view: 'domains' })).toEqual({ section: 'identity', view: 'domains' })
   })
 
   it.each(['first-login', 'entitlements', 'domains'])('preserves a structured %s focus target on the identity section', (view) => {

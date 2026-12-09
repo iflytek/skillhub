@@ -22,6 +22,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   enterpriseEnabled: false,
   ldapEnabled: false,
   casEnabled: false,
+  samlEnabled: false,
   directEnabled: false,
   isError: false,
   localCapabilitiesMissing: false,
@@ -75,6 +76,7 @@ vi.mock('@/api/client', () => ({
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: authMethodsFixture.enterpriseEnabled }),
   getEnterpriseLdapRuntimeConfig: () => ({ enabled: authMethodsFixture.ldapEnabled }),
   getEnterpriseCasRuntimeConfig: () => ({ enabled: authMethodsFixture.casEnabled }),
+  getEnterpriseSamlRuntimeConfig: () => ({ enabled: authMethodsFixture.samlEnabled }),
 }))
 
 vi.mock('@/features/auth/auth-shell', () => ({
@@ -167,6 +169,7 @@ describe('LoginPage', () => {
     authMethodsFixture.enterpriseEnabled = false
     authMethodsFixture.ldapEnabled = false
     authMethodsFixture.casEnabled = false
+    authMethodsFixture.samlEnabled = false
     authMethodsFixture.directEnabled = false
     authMethodsFixture.isError = false
     authMethodsFixture.localCapabilitiesMissing = false
@@ -353,8 +356,8 @@ describe('LoginPage', () => {
     expect(screen.getByText('systemConfig.passwordDisabled')).toBeTruthy()
   })
 
-  it('offers organization discovery when CAS is the only enabled enterprise protocol', () => {
-    authMethodsFixture.casEnabled = true
+  it.each(['casEnabled', 'samlEnabled'] as const)('offers organization discovery with only %s', (flag) => {
+    authMethodsFixture[flag] = true
     render(<LoginPage />)
 
     fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))

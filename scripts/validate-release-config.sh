@@ -98,7 +98,7 @@ validate_url() {
   esac
 }
 
-require_cas_organization_list() {
+require_organization_list() {
   var_name=$1
   eval "remaining=\${$var_name:-}"
   while :; do
@@ -436,14 +436,75 @@ if [ "${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:-false}" = "true" ]; then
     [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
     *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization CAS is enabled" ;;
   esac
-  require_cas_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
-  require_cas_organization_list SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+  require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+  require_organization_list SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
   require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
   validate_cas_approved_endpoints
   case "${SKILLHUB_PUBLIC_BASE_URL:-}" in
     https://*) ;;
     *) error "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled" ;;
   esac
+fi
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
+if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ]; then
+  if [ "${SESSION_COOKIE_SECURE:-false}" != true ]; then
+    error "SESSION_COOKIE_SECURE must be true when organization SAML is enabled"
+  fi
+  case "${SKILLHUB_IDENTITY_CORE_MODE:-}" in
+    [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
+    *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization SAML is enabled" ;;
+  esac
+  require_organization_list SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
+  require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+  if ! python3 - <<'PY'
+import base64
+import os
+import re
+from urllib.parse import urlsplit
+
+env = os.environ
+prefix = 'SKILLHUB_AUTH_ENTERPRISE_SAML_'
+
+def https_url(value):
+    try:
+        parsed = urlsplit(value)
+        return (len(value) <= 2048 and value.startswith('https://') and parsed.hostname
+                and re.fullmatch(r'(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]+)?', parsed.netloc)
+                and (parsed.port is None or parsed.port > 0)
+                and not re.search(r'[\x00-\x20\x60\x7f,#<>"{}|^\\]|%(?![0-9a-fA-F]{2})', value))
+    except ValueError:
+        return False
+
+public = env.get('SKILLHUB_PUBLIC_BASE_URL', '')
+base = env.get(prefix + 'PUBLIC_BASE_URL') or public
+if (not https_url(base) or '?' in base or base != public
+        or not re.fullmatch(r'(/[A-Za-z0-9_~.-]+)*', urlsplit(base).path)
+        or any(part in {'.', '..'} for part in urlsplit(base).path.split('/'))):
+    raise SystemExit(prefix + 'PUBLIC_BASE_URL must match the public HTTPS base including its subpath')
+web_base = env.get('SKILLHUB_WEB_BASE_PATH', '')
+if web_base and web_base.rstrip('/') != urlsplit(base).path:
+    raise SystemExit('SKILLHUB_WEB_BASE_PATH must match the public HTTPS base path when organization SAML is enabled')
+if not all(https_url(url.strip()) for url in env.get(prefix + 'APPROVED_ENDPOINTS', '').split(',')):
+    raise SystemExit(prefix + 'APPROVED_ENDPOINTS requires exact HTTPS SSO URLs without credentials or fragments')
+
+key_ids = set()
+try:
+    for item in env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS', '').split(','):
+        key_id, encoded = item.strip().split(':', 1)
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{2,127}', key_id) or key_id in key_ids:
+            raise ValueError
+        if len(base64.b64decode(encoded + '=' * (-len(encoded) % 4), validate=True)) != 32:
+            raise ValueError
+        key_ids.add(key_id)
+    if env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID', '').strip() not in key_ids:
+        raise ValueError
+except ValueError:
+    raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS must contain distinct 32-byte keys including the active key ID')
+PY
+  then
+    error "organization SAML configuration is invalid (SAML preflight requires python3)"
+  fi
 fi
 validate_boolean SKILLHUB_BUILTIN_SKILLS_ENABLED
 validate_boolean SKILLHUB_HANDOVER_ENABLED
