@@ -343,6 +343,10 @@ db-reset: ## 重置数据库
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release
 
+release-bundle-check: ## 校验发布三件套版本标记与 Compose 变量覆盖
+	./scripts/verify-release-bundle.sh compose.release.yml .env.release.example
+	python3 ./scripts/check-release-env-parity.py
+
 staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
 	@echo "=== [1/5] Building backend JAR and Docker image ==="
 	cd server && ./mvnw package -DskipTests -B -q

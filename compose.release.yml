@@ -1,3 +1,7 @@
+# skillhub-bundle-version: @SKILLHUB_RELEASE_TAG@
+# Release publishing replaces the placeholder above with the tag (for example v0.2.31).
+# runtime.sh compares this marker with .env.release.example and a pinned --version so a
+# compose manifest from one release cannot silently run next to a template from another.
 services:
   skill-scanner:
     image: ${SKILLHUB_SCANNER_IMAGE:-ghcr.io/iflytek/skillhub-scanner}:${SKILLHUB_VERSION:-latest}
