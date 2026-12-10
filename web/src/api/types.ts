@@ -943,3 +943,11 @@ export type BatchReviewResponse = components['schemas']['BatchReviewResponse']
 /** Web review read models generated from the running Spring application contract. */
 export type GithubReviewGroup = RequiredGenerated<components['schemas']['GithubReviewGroupResponse']>
 export type GithubReviewGroupMember = Omit<RequiredGenerated<components['schemas']['GithubReviewGroupMemberResponse']>, 'review'> & { review: ReviewTask }
+
+// Existing authoring API contracts; no backend/schema changes are needed for the workbench.
+export type AuthoringDraft = components['schemas']['DraftResponse']
+export type DraftFileSummary = components['schemas']['DraftFileResponse']
+export type DraftFileContent = components['schemas']['DraftFileContentResponse']
+export type SaveDraftFileOutcome = components['schemas']['SaveDraftFileResponse']
+export type ValidationRunInfo = components['schemas']['ValidationRunResponse']
+export type ValidationFindingInfo = components['schemas']['ValidationFindingResponse']
