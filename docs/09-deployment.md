@@ -136,7 +136,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 建议：
 
 - 生产环境务必修改 `BOOTSTRAP_ADMIN_PASSWORD`（`validate-release-config.sh` 会拒绝默认值）
-- 本地密码（含 bootstrap、注册、改密和重置）按 UTF-8 字节计最多 72 字节；中文等非 ASCII 字符占 3 字节，超过时注册/改密返回密码过长错误，bootstrap 密码超限会阻止启动。旧版已保存的更长密码仍可登录，修改时才需要符合新上限
+- 本地密码（含 bootstrap、注册、改密和重置）按 UTF-8 字节计最多 72 字节；中文等非 ASCII 字符占 3 字节，超过时注册/改密返回密码过长错误，bootstrap 密码超限会阻止启动。旧版已保存的更长密码仍可登录，修改时才需要符合新上限；旧版生成的哈希（包括超过 72 字节的密码）在新版本仍可登录，新策略写入的密码都不超过 72 字节，回退旧版本同样可以校验，因此升级或回退都不需要重置密码或迁移数据
 - 完成首次登录后立即修改管理员密码
 - 如果已有外部身份源，通常不需要启用 bootstrap admin
 - `SKILLHUB_PUBLIC_BASE_URL` 应配置为最终 HTTPS 域名，避免 OAuth / Cookie / 设备码链接异常
@@ -329,7 +329,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 
 此维护版本使用 Java 21 和 Spring Boot 4.1.3，Flyway 迁移仍止于 V139。升级前记录服务端镜像摘要、配置、Redis 会话命名空间和 Flyway 版本，并备份数据库。回退时恢复原镜像及配置，保留数据库、Redis 和对象存储，验证已有会话、登录、下载和写入。
 
-本地账号仍可使用旧版生成的 BCrypt 哈希登录。设置新密码时，新版 BCrypt 最多接受 72 个 UTF-8 字节；包含多字节字符的密码可能在达到字符数上限前触及此限制。
+本地账号仍可使用旧版生成的 BCrypt 哈希登录。策略对新设密码按 UTF-8 字节限制为 72 字节，注册、改密、重置和 bootstrap 超限时返回明确错误。升级覆盖旧版生成的哈希（包括超过 72 字节的密码），新策略写入的密码在回退旧版本时同样可校验，因此升级或回退都不需要重置密码或迁移数据。
 
 ### 7.1 请求限流配置
 
