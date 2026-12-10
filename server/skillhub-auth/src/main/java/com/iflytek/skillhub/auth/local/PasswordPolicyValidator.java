@@ -5,14 +5,22 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates local-account passwords against the platform's length and character diversity rules.
+ * Validates new local-account passwords against length, encoder storage and character diversity
+ * rules. Verification of existing credentials does not use this policy.
  */
 @Component
 public class PasswordPolicyValidator {
 
     private static final int MIN_LENGTH = 8;
-    private static final int MAX_LENGTH = 128;
+    /** BCrypt stores at most 72 bytes; longer inputs cannot be encoded or verified. */
+    public static final int MAX_BYTES = 72;
     private static final int MIN_CHAR_TYPES = 3;
+
+    /** True when the password cannot be stored by the current encoder. */
+    public static boolean exceedsStorageLimit(String password) {
+        return password != null
+                && password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BYTES;
+    }
 
     public List<String> validate(String password) {
         List<String> errors = new ArrayList<>();
@@ -20,7 +28,7 @@ public class PasswordPolicyValidator {
             errors.add("error.auth.local.password.tooShort");
             return errors;
         }
-        if (password.length() > MAX_LENGTH) {
+        if (exceedsStorageLimit(password)) {
             errors.add("error.auth.local.password.tooLong");
             return errors;
         }
