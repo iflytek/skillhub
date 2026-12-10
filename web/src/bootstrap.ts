@@ -40,6 +40,7 @@ function ensureRuntimeConfigFallback() {
       authEnterpriseOidcEnabled: 'false',
       authEnterpriseLdapEnabled: '',
       authEnterpriseCasEnabled: '',
+      authEnterpriseSamlEnabled: '',
     }
   }
 }

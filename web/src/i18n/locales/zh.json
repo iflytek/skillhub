@@ -1899,7 +1899,8 @@
     "protocol": {
       "OIDC": "OIDC",
       "LDAP": "LDAP/AD",
-      "CAS": "CAS"
+      "CAS": "CAS",
+      "SAML": "SAML 2.0"
     },
     "availableToEmployees": "员工可登录",
     "unavailableToEmployees": "员工暂不可登录",
@@ -2104,6 +2105,47 @@
       "REVOKED": "已撤销"
     }
   },
+  "employeeSaml": {
+    "chooseConnection": "选择 SAML 连接",
+    "logoutHint": "退出后，SkillHub 会话将结束。你的 SAML 身份提供方可能仍保留登录状态。",
+    "noProof": "要绑定 SAML 身份，请使用原先绑定的组织账号重新登录。如无法使用，请联系组织管理员。",
+    "open": "绑定 SAML 身份",
+    "openFor": "为 {{organizationName}} 绑定 SAML 身份",
+    "prepareDescription": "先验证当前 SkillHub 账号，再登录 {{organizationName}} 的身份提供方，绑定你的 SAML 身份。",
+    "connection": "组织登录连接",
+    "identity": "组织身份",
+    "proof": "验证当前账号",
+    "method": {
+      "PASSWORD": "当前密码",
+      "OIDC": "重新使用 OIDC 登录"
+    },
+    "oidcProof": "请在原先绑定的 OIDC 身份提供方重新登录，随后再验证新的 SAML 身份。",
+    "continue": "继续",
+    "optionsError": "无法加载 SAML 登录连接。",
+    "prepareError": "未能开始验证，请重试。",
+    "unavailableTitle": "验证已过期或不可用",
+    "unavailable": "请从原组织页面或登录页重新开始。",
+    "title": {
+      "LOGIN": "确认组织登录",
+      "SELF_LINK": "确认绑定身份",
+      "TRIAL": "核对试登结果"
+    },
+    "description": {
+      "LOGIN": "核对组织和身份后继续登录。",
+      "SELF_LINK": "请确认这个组织身份属于你当前的 SkillHub 账号。",
+      "TRIAL": "身份提供方已验证此身份。确认后将为本次配置修订记录试登结果。"
+    },
+    "accept": {
+      "LOGIN": "登录",
+      "SELF_LINK": "绑定到我的账号",
+      "TRIAL": "确认试登"
+    },
+    "result": {
+      "linked": "SAML 身份已绑定。",
+      "restart": "已取消绑定，可重新开始。",
+      "unavailable": "无法完成验证。请尝试原来的登录方式，或联系组织管理员。"
+    }
+  },
   "organizationCas": {
     "protocol": "CAS",
     "create": "新增 CAS 连接",
@@ -2150,6 +2192,112 @@
       "linked": "CAS 账号已绑定，当前 SkillHub 会话保持有效。",
       "restart": "已取消 CAS 绑定。如需切换账号，请先在 CAS 服务中切换后重新开始。",
       "unavailable": "无法完成 CAS 账号绑定。请在「我的组织」中重新开始。"
+    }
+  },
+  "organizationSamlAdmin": {
+    "revoked": "已永久撤销",
+    "stale": "草稿在核对期间已更改。请重新预览元数据并确认指纹。",
+    "previousEndpoint": "先前的 SSO 端点",
+    "create": "添加 SAML 连接",
+    "createHint": "创建草稿，获取需要交给身份提供方（IdP）的 SP 元数据。",
+    "employeeAccess": "员工登录",
+    "noActive": "当前没有用于员工登录的活动修订。",
+    "cancelled": "试登已取消。你可以用同一草稿重新试登。",
+    "exchange": "在 IdP 注册 SkillHub",
+    "acs": "断言接收地址（ACS）",
+    "download": "下载 SP 元数据",
+    "copy": "复制{{field}}",
+    "copied": "已复制{{field}}",
+    "copyError": "请选择并手动复制该值。",
+    "spCertificate": "SP 请求签名证书（SHA-256）",
+    "idpCertificates": "IdP 签名证书（SHA-256）",
+    "validity": "有效期：{{from}} 至 {{to}}",
+    "import": "导入 IdP 元数据",
+    "importHint": "请上传或粘贴从可信渠道获得的单一 IdP 的 XML，预览后再保存修订。",
+    "file": "元数据 XML 文件",
+    "fileError": "请选择可读取且不超过 256 KiB 的 XML 文件。",
+    "xml": "IdP 元数据 XML",
+    "preview": "预览元数据",
+    "previewError": "请检查 XML 是否描述单一 IdP，并确认 HTTPS Redirect 端点已获批准、签名证书仍在有效期内。",
+    "verify": "核对 IdP 与稳定标识",
+    "issuer": "IdP 签发者",
+    "sso": "HTTPS SSO 端点（Redirect）",
+    "issuerChanged": "如需更改签发者，请创建新连接。已有绑定属于当前签发者。",
+    "approveHint": "请通过可信渠道与 IdP 管理员核对每个 SHA-256 指纹，然后选择本修订信任的证书。",
+    "retainCert": "继续信任此证书",
+    "addCert": "信任新证书",
+    "removed": "下一修订不再信任的证书",
+    "subject": "员工稳定标识",
+    "signedAttribute": "已签名的单值属性",
+    "attribute": "属性名称",
+    "stable": "我已核实，每位员工的标识只有一个值，长期不变且不会分配给他人。",
+    "saveError": "请核对当前修订、元数据和所选指纹后再保存。",
+    "trialHeading": "试登并启用修订 {{revision}}",
+    "trialHint": "请使用测试员工账号在 IdP 登录，返回此处后再启用通过试登的修订。管理员会话会保留。",
+    "reviewRevision": "查看修订 {{revision}} 的配置",
+    "passed": "此修订已通过试登。",
+    "failed": "试登失败。请核对 IdP 配置、证书与稳定标识后重试。",
+    "untested": "启用此修订前需先成功完成试登。",
+    "maskedSubject": "已验证的标识（脱敏）：{{subject}}",
+    "requestId": "请求关联号：{{id}}",
+    "trialError": "无法启动试登，请刷新连接后重试。",
+    "trial": "开始真实试登",
+    "maintenance": "证书与修订",
+    "rotateHint": "先暂存新的 SP 密钥，将更新后的 SP 元数据导入 IdP，再试登并启用。如需更换 IdP 证书，请在上方导入更新的 IdP 元数据。",
+    "rotate": "准备新的 SP 签名密钥",
+    "revoke": "撤销证书",
+    "history": "修订历史与恢复",
+    "audit": "审计诊断",
+    "auditShow": "查看事件",
+    "auditHide": "收起事件",
+    "auditEmpty": "此连接暂无审计事件。",
+    "auditRevision": "修订 {{revision}}",
+    "auditHistorical": "历史事件（修订不可用）",
+    "auditCategory": {
+      "TRIAL": "真实试登",
+      "AUTHENTICATION": "登录认证",
+      "REGISTRATION": "身份登记",
+      "BINDING": "账号绑定",
+      "CONFIGURATION": "连接配置",
+      "OTHER": "其他"
+    },
+    "auditResult": {
+      "SUCCESS": "成功",
+      "DENIED": "已拒绝",
+      "FAILED": "失败"
+    },
+    "rollback": "将此修订复制为草稿",
+    "confirm": {
+      "rotate": "为此连接准备新的 SP 签名密钥？",
+      "revoke": "永久撤销所有修订中的此证书？依赖该证书的登录将停止。",
+      "rollback": "将此配置恢复为新的待试登草稿？",
+      "activate": "将通过试登的此修订用于员工登录？",
+      "resume": "使用此修订恢复员工登录？",
+      "suspend": "暂停此连接并使其员工会话失效？",
+      "disable": "永久停用此连接？"
+    },
+    "done": {
+      "rotate": "新 SP 密钥已就绪。请下载更新的 SP 元数据并在 IdP 注册。",
+      "revoke": "证书已撤销。",
+      "rollback": "配置已复制。请试登新草稿后再启用。",
+      "activate": "已启用通过试登的修订。",
+      "resume": "已恢复连接，员工可重新登录。",
+      "suspend": "连接已暂停。",
+      "disable": "连接已停用。"
+    },
+    "registration": {
+      "title": "SAML 首次登录登记",
+      "add": "登记 SAML 标识",
+      "description": "从可信身份记录中获取并填写精确的稳定标识。请选择待首登成员，或填写显示名称以创建待首登成员。",
+      "subject": "精确 SAML 标识",
+      "subjectError": "请输入不超过 1024 个字符的标识。请去掉控制字符以及首尾的空白和不可见格式字符。",
+      "displayName": "成员显示名称",
+      "empty": "此连接暂无已登记的 SAML 标识。",
+      "registered": "已登记 SAML 标识，员工可完成首次登录。",
+      "registerError": "无法登记此 SAML 标识。请检查当前连接和成员后重试。",
+      "revokeDescription": "SAML 标识「{{subject}}」将无法通过此项登记认领成员身份。",
+      "revoked": "已撤销 SAML 登记。",
+      "revokeError": "无法撤销 SAML 登记。请刷新列表后重试。"
     }
   },
   "organizationCasRegistration": {

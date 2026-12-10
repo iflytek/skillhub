@@ -47,7 +47,7 @@ data:
   bootstrap-admin-email: {{ .Values.bootstrapAdmin.email | quote }}
 
   # Session
-  session-cookie-secure: {{ or .Values.session.cookieSecure (not (empty .Values.ingress.tls)) .Values.ingress.certManager.enabled | quote }}
+  session-cookie-secure: {{ include "skillhub.sessionCookieSecure" . | quote }}
 
   # Public URL and authentication
   public-base-url: {{ .Values.publicBaseUrl | quote }}

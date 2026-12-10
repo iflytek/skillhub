@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
@@ -49,5 +50,18 @@ class BusinessMetricsSecurityTest {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
         mockMvc.perform(get("/actuator/env").with(session("SUPER_ADMIN"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void privilegedEnterpriseSessionWithoutCurrentAuthorityCannotReadManagementMetrics() throws Exception {
+        var principal = new PlatformPrincipal("synthetic-saml-user", "Metrics test", null, null,
+                "enterprise-saml:metrics-connection", Set.of("SUPER_ADMIN"));
+        var enterprise = authentication(new UsernamePasswordAuthenticationToken(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
+
+        mockMvc.perform(get("/actuator/metrics").with(enterprise)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/prometheus").with(enterprise)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/info").with(enterprise)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/health")).andExpect(jsonPath("$.status").isString());
     }
 }

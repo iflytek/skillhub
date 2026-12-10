@@ -1,3 +1,4 @@
+import type { OrganizationDetailSearch } from '@/app/router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { Plus, RefreshCw } from 'lucide-react'
@@ -14,7 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { OrganizationCasRegistrations } from './organization-cas-registrations'
+import { OrganizationSubjectRegistrations } from './organization-subject-registrations'
+import { SamlConnectionCreate, SamlConnectionDetails } from './organization-saml-management'
 import { OrganizationLoginBindings } from './organization-login-bindings'
 import { OrganizationLdapRegistrations } from './organization-ldap-registrations'
 
@@ -31,18 +33,18 @@ type LifecycleAction = {
   connectionId: string
   name: string
 } & ({ kind: 'activate' | 'resume'; revisionId: string; revision?: number } | { kind: 'suspend' | 'disable' })
-type Scope = {
+type Scope = Pick<OrganizationDetailSearch, 'samlPage' | 'samlConnection' | 'samlTrial'> & {
   viewerId: string
   organizationId: string
   canManage: boolean
   canWriteSecret: boolean
 }
 
-export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret }: Scope) {
+export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, samlPage, samlConnection, samlTrial }: Scope) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  const [page, setPage] = useState(samlPage ?? 0)
+  const [selected, setSelected] = useState(samlConnection)
   const [showHistory, setShowHistory] = useState(false)
   const [historyPage, setHistoryPage] = useState(0)
   const [historyRevisionId, setHistoryRevisionId] = useState<string>()
@@ -68,12 +70,13 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const oidcEnabled = !management.error && management.data?.enabled === true
   const ldapEnabled = !management.error && management.data?.ldapEnabled === true
   const casEnabled = !management.error && management.data?.casEnabled === true
+  const samlEnabled = !management.error && management.data?.samlEnabled === true && (canManage || canWriteSecret)
   const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled }
   const canViewDetails = (protocol: Protocol) => protocolEnabled[protocol] && (canManage || (protocol !== 'CAS' && canWriteSecret))
   const items = list.error ? [] : list.data?.items ?? []
   const selectedItem = items.find((item) => item.id === selected)
   const selectedProtocol = adapterProtocols[selectedItem?.adapterKey ?? ''] ?? 'OIDC'
-  const canOpen = !!selectedItem && canViewDetails(selectedProtocol)
+  const canOpen = !!selectedItem && (selectedItem.adapterKey === 'saml' ? samlEnabled : canViewDetails(selectedProtocol))
   const detail = useQuery({
     queryKey: [...queryKey, 'connection', selected],
     queryFn: () => selected ? organizationConnectionApi.get(organizationId, selected) : Promise.resolve(undefined),
@@ -107,6 +110,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'ldapLinkOptions', organizationId] }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'casLinkOptions', organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'samlLinkOptions', organizationId] }),
     ])
   }
 
@@ -227,7 +231,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
         </div>
-        {canManage && (oidcEnabled || ldapEnabled || casEnabled) ? (
+        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled) ? (
           <div className="flex flex-wrap gap-2">
             {oidcEnabled ? (
               <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
@@ -249,6 +253,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                 {t('organizationCas.create')}
               </Button>
             ) : null}
+            {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
+              setPage(0)
+              setSelected(id)
+              await refresh()
+            }} /> : null}
           </div>
         ) : null}
       </div>
@@ -278,9 +287,10 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     <h3 className="break-words text-sm font-medium">{item.displayName || t('organizationConnections.unnamed')}</h3>
                     {item.adapterKey === 'ldap' ? <p className="text-xs text-muted-foreground">{t('login.ldapProtocol')}</p> : null}
                     {item.adapterKey === 'cas' ? <p className="text-xs text-muted-foreground">{t('organizationCas.protocol')}</p> : null}
+                    {item.adapterKey === 'saml' ? <p className="text-xs text-muted-foreground">SAML 2.0</p> : null}
                     {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
                   </div>
-                  {canViewDetails(adapterProtocols[item.adapterKey ?? ''] ?? 'OIDC') && item.id ? (
+                  {(item.adapterKey === 'saml' ? samlEnabled : canViewDetails(adapterProtocols[item.adapterKey ?? ''] ?? 'OIDC')) && item.id ? (
                     <Button size="sm" variant="outline" className={touchAction} aria-expanded={item.id === selected} disabled={actionPending}
                       onClick={() => {
                         setShowHistory(false)
@@ -305,6 +315,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                         <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
                     ) : null}
+                    {item.adapterKey === 'saml' && connection && samlEnabled ? (
+                      <SamlConnectionDetails key={selected} organizationId={organizationId} viewerId={viewerId} connectionId={selected}
+                        samlTrial={selected === samlConnection ? samlTrial : undefined}
+                        connection={connection} page={page} canManage={canManage} canRotate={canWriteSecret} refresh={refresh} />
+                    ) : null}
                     {detail.isSuccess && !draft && !active ? (
                       <div className="flex flex-wrap items-center gap-3">
                         <p role="status" className="text-sm text-muted-foreground">{t('organizationConnections.revisionUnavailable')}</p>
@@ -312,7 +327,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                           onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
                     ) : null}
-                    {connection && (draft || active) ? (
+                    {item.adapterKey !== 'saml' && connection && (draft || active) ? (
                       <>
                         {protocol === 'CAS' && connection.casCallbackUrl ? <CasCallbackUrl url={connection.casCallbackUrl} /> : null}
                         <div className="divide-y divide-border/60 [&>section+section]:mt-4 [&>section+section]:pt-4">
@@ -351,7 +366,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
                         ) : null}
                         {protocol === 'CAS' && canManage ? (
-                          <OrganizationCasRegistrations key={selected} organizationId={organizationId} connectionId={selected}
+                          <OrganizationSubjectRegistrations protocol="cas" key={selected} organizationId={organizationId} connectionId={selected}
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
                         ) : null}
                         <ConfigurationDisclosure>

@@ -36,6 +36,7 @@ public class EnterpriseLoginDiscoveryService {
     private final IdentityCoreActivation core;
     private final EnterpriseLdapConnectionService ldapConnections;
     private final EnterpriseCasConnectionService casConnections;
+    private final EnterpriseSamlConnectionService samlConnections;
 
     public EnterpriseLoginDiscoveryService(
             OrganizationRepository organizations,
@@ -45,7 +46,8 @@ public class EnterpriseLoginDiscoveryService {
             EnterpriseIdentityRolloutProperties rollout,
             IdentityCoreActivation core,
             EnterpriseLdapConnectionService ldapConnections,
-            EnterpriseCasConnectionService casConnections
+            EnterpriseCasConnectionService casConnections,
+            EnterpriseSamlConnectionService samlConnections
     ) {
         this.organizations = organizations;
         this.domains = domains;
@@ -55,6 +57,7 @@ public class EnterpriseLoginDiscoveryService {
         this.core = core;
         this.ldapConnections = ldapConnections;
         this.casConnections = casConnections;
+        this.samlConnections = samlConnections;
     }
 
     public EnterpriseLoginDiscoveryResponse discover(String identifier, String emailDomain, String returnTo) {
@@ -111,6 +114,16 @@ public class EnterpriseLoginDiscoveryService {
                 var active = ldapConnections.requireActive(organizationId, connection.getId());
                 return Optional.of(new LoginOption(active.displayName(),
                         "/api/v1/auth/enterprise/ldap/" + active.publicHandle() + "/login", LoginOption.Protocol.LDAP));
+            } catch (DomainNotFoundException unavailable) {
+                return Optional.empty();
+            }
+        }
+        if (LoginConnection.SAML_ADAPTER_KEY.equals(connection.getAdapterKey())) {
+            try {
+                var active = samlConnections.requireActive(organizationId, connection.getId());
+                return Optional.of(new LoginOption(active.displayName(),
+                        startUrl("saml/" + active.publicHandle(), "/".equals(returnTo) ? null : returnTo),
+                        LoginOption.Protocol.SAML));
             } catch (DomainNotFoundException unavailable) {
                 return Optional.empty();
             }

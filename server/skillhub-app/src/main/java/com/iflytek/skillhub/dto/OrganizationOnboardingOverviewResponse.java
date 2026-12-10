@@ -49,7 +49,7 @@ public record OrganizationOnboardingOverviewResponse(
             Instant lastSuccessfulLoginAt
     ) {}
 
-    public enum LoginProtocol { OIDC, LDAP, CAS }
+    public enum LoginProtocol { OIDC, LDAP, CAS, SAML }
 
     public enum ActiveProbeStatus { SUCCEEDED, FAILED, UNTESTED }
 

@@ -372,6 +372,26 @@ spec:
               value: {{ join "," .Values.server.enterpriseCas.allowedOrganizations | quote }}
             - name: SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
               value: {{ join "," .Values.server.enterpriseCas.approvedEndpoints | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
+              value: {{ .Values.server.enterpriseSaml.enabled | quote }}
+            {{- if .Values.server.enterpriseSaml.enabled }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL
+              value: {{ .Values.publicBaseUrl | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
+              value: {{ join "," .Values.server.enterpriseSaml.allowedOrganizations | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS
+              value: {{ join "," .Values.server.enterpriseSaml.approvedEndpoints | quote }}
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseSaml.envelopeSecretName | quote }}
+                  key: active-key-id
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseSaml.envelopeSecretName | quote }}
+                  key: keys
+            {{- end }}
             - name: DEVICE_AUTH_VERIFICATION_URI
               valueFrom:
                 configMapKeyRef:

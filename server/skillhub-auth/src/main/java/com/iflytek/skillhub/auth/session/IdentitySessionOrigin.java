@@ -41,6 +41,8 @@ public class IdentitySessionOrigin {
     private long membershipAuthorityVersion;
     @Column(name = "cas_connection_revoked_at")
     private Instant casConnectionRevokedAt;
+    @Column(name = "saml_connection_revoked_at")
+    private Instant samlConnectionRevokedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
     @Column(name = "created_at", nullable = false)
@@ -60,7 +62,7 @@ public class IdentitySessionOrigin {
                                                String externalIdentityId,
                                                Instant authenticatedAt, String assurance,
                                                long organizationAuthorityVersion,
-                                               long membershipAuthorityVersion, Instant casConnectionRevokedAt) {
+                                               long membershipAuthorityVersion, Instant connectionRevokedAt) {
         IdentitySessionOrigin origin = new IdentitySessionOrigin();
         origin.id = id;
         origin.sessionKeyHash = sessionKeyHash;
@@ -74,7 +76,11 @@ public class IdentitySessionOrigin {
         origin.assurance = assurance;
         origin.organizationAuthorityVersion = organizationAuthorityVersion;
         origin.membershipAuthorityVersion = membershipAuthorityVersion;
-        origin.casConnectionRevokedAt = casConnectionRevokedAt;
+        if (IdentitySessionOriginService.SAML_ASSURANCE.equals(assurance)) {
+            origin.samlConnectionRevokedAt = connectionRevokedAt;
+        } else {
+            origin.casConnectionRevokedAt = connectionRevokedAt;
+        }
         origin.createdAt = authenticatedAt;
         origin.updatedAt = authenticatedAt;
         return origin;
@@ -86,6 +92,8 @@ public class IdentitySessionOrigin {
     public String getLoginConnectionId() { return loginConnectionId; }
     public String getExternalIdentityId() { return externalIdentityId; }
     public Instant getCasConnectionRevokedAt() { return casConnectionRevokedAt; }
+    public Instant getSamlConnectionRevokedAt() { return samlConnectionRevokedAt; }
+    public boolean isRevoked() { return revokedAt != null; }
     public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }
     public long getMembershipAuthorityVersion() { return membershipAuthorityVersion; }

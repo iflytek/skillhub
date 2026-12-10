@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class FlywayMigrationGuardrailTest {
 
     private static final Pattern VERSIONED_MIGRATION_PATTERN =
-            Pattern.compile("^V(?<version>\\d+)__(?<description>.+)\\.sql$");
+            Pattern.compile("^V(?<version>\\d+)__(?<description>.+)\\.(sql|java)$");
 
     @Test
     void versionedMigrations_mustUseUniqueVersions() throws IOException {
@@ -103,15 +103,18 @@ class FlywayMigrationGuardrailTest {
     }
 
     private List<Path> migrationFiles() throws IOException {
-        Path root = repoRoot()
-                .resolve("server")
-                .resolve("skillhub-app")
-                .resolve("src/main/resources/db/migration");
+        Path mainSources = repoRoot().resolve("server/skillhub-app/src/main");
+        List<Path> files = new ArrayList<>();
+        addMigrationFiles(mainSources.resolve("resources/db/migration"), ".sql", files);
+        addMigrationFiles(mainSources.resolve("java/db/migration"), ".java", files);
+        return files;
+    }
+
+    private void addMigrationFiles(Path root, String suffix, List<Path> files) throws IOException {
         try (var stream = Files.list(root)) {
-            return stream
-                    .filter(path -> path.getFileName().toString().endsWith(".sql"))
+            stream.filter(path -> path.getFileName().toString().endsWith(suffix))
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))
-                    .toList();
+                    .forEachOrdered(files::add);
         }
     }
 

@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("preflight", ROOT / "scripts/migra
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 PREFIX = "server/skillhub-app/src/main/resources/db/migration/"
+JAVA_PREFIX = "server/skillhub-app/src/main/java/db/migration/"
 
 
 class PreflightTest(unittest.TestCase):
@@ -29,12 +30,24 @@ class PreflightTest(unittest.TestCase):
         for path in ("tests/V1__fake.sql", PREFIX + "V1_2__other.sql", PREFIX + "V1__new.sql/no"):
             self.assertIsNone(m.introduced_version(dict(filename=path, status="added")))
 
+    def test_java_additions_and_cross_format_renames(self):
+        path = JAVA_PREFIX + "V152__new.java"
+        self.assertEqual(m.introduced_version(dict(filename=path, status="added")), 152)
+        self.assertIsNone(m.introduced_version(dict(filename=path, status="renamed",
+                                                     previous_filename=PREFIX + "V152__old.sql")))
+        self.assertEqual(m.introduced_version(dict(filename=path, status="renamed",
+                                                     previous_filename=PREFIX + "V151__old.sql")), 152)
+        for path in (PREFIX + "V152__wrong.java", JAVA_PREFIX + "V152__wrong.sql",
+                     "server/skillhub-app/src/test/java/db/migration/V152__fixture.java"):
+            self.assertIsNone(m.introduced_version(dict(filename=path, status="added")))
+
     def test_multiple_collisions_sorted_and_single_pr_not_collision(self):
         class API:
             def pages(self, path, limit=None):
                 if path.startswith("/pulls?"):
                     return [dict(number=n, head=dict(sha=str(n)), base=dict(sha="base")) for n in (9, 2)]
-                return [dict(filename=PREFIX + f"V{v}__a.sql", status="added") for v in (20, 3, 3)]
+                prefix, suffix = (JAVA_PREFIX, "java") if path == "/pulls/9/files" else (PREFIX, "sql")
+                return [dict(filename=prefix + f"V{v}__a.{suffix}", status="added") for v in (20, 3, 3)]
             def get(self, path):
                 return dict(head=dict(sha=path.split("/")[-1]), state="open", base=dict(sha="base"), changed_files=3)
         collisions, errors, count = m.scan(API())

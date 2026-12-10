@@ -116,6 +116,23 @@ public class EnterpriseLoginCallbackService {
             String state, String code, HttpServletRequest request
     ) {
         selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
+        var exchange = verifyCallback(transaction, publicHandle, state, code);
+        var idToken = exchange.idToken();
+        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
+        JsonNode userInfo = oidc.userInfo(exchange.metadata(), exchange.accessToken());
+        verifyUserInfoSubject(userInfo, idToken.getSubject());
+        IdentityAssertion assertion = assertion(transaction, exchange.configuration(), idToken, userInfo);
+        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
+                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+    }
+
+    record VerifiedCallback(OidcConnectionConfiguration configuration, OidcLoginProtocolClient.ProviderMetadata metadata,
+                            String accessToken, JWTClaimsSet idToken) {
+        @Override public String toString() { return "VerifiedCallback[REDACTED]"; }
+    }
+
+    VerifiedCallback verifyCallback(EnterpriseLoginStartService.EnterpriseLoginTransaction transaction,
+                                    String publicHandle, String state, String code) {
         if (!publicHandle.equals(transaction.publicHandle()) || !state.equals(transaction.state())
                 || code == null || code.isBlank()
                 || !transaction.redirectUri().equals(rollout.callbackUri(publicHandle).toString())) {
@@ -134,12 +151,7 @@ public class EnterpriseLoginCallbackService {
                 metadata, config.clientId(), secret, code, transaction.redirectUri(), transaction.codeVerifier());
         JWTClaimsSet idToken = oidc.verifyIdToken(token.idToken(), metadata, config.issuer(),
                 config.clientId(), transaction.nonce());
-        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
-        JsonNode userInfo = oidc.userInfo(metadata, token.accessToken());
-        verifyUserInfoSubject(userInfo, idToken.getSubject());
-        IdentityAssertion assertion = assertion(transaction, config, idToken, userInfo);
-        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
-                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+        return new VerifiedCallback(config, metadata, token.accessToken(), idToken);
     }
 
     public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {

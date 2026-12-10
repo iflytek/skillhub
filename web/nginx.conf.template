@@ -1,17 +1,17 @@
 server_tokens off;
 
-# Use the normalized path so the same redaction applies after a base-path rewrite.
+# Use the normalized path so redaction also applies after a base-path rewrite.
 map $uri $skillhub_access_path {
     ~^/api/v1/auth/enterprise/confirmation/ /api/v1/auth/enterprise/confirmation/[redacted];
+    ~^/api/v1/auth/enterprise/saml/ /api/v1/auth/enterprise/saml/[redacted];
     default $uri;
 }
 log_format skillhub_access '$remote_addr - [$time_local] "$request_method $skillhub_access_path $server_protocol" '
-                          '$status $body_bytes_sent $request_time';
+                          '$status $body_bytes_sent $request_time $upstream_status';
 
 server {
     listen 80;
     server_name _;
-    # Callback queries and confirmation-page referrers can carry authentication material.
     access_log /var/log/nginx/access.log skillhub_access;
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
     set $skillhub_api_upstream "${SKILLHUB_API_UPSTREAM}";
@@ -63,6 +63,7 @@ server {
     }
 
     location = /login/organization-confirmation {
+        error_log /dev/null;
         add_header Cache-Control "no-store" always;
         add_header Referrer-Policy "no-referrer" always;
         try_files /index.html =404;
@@ -79,8 +80,8 @@ server {
         proxy_set_header X-Forwarded-Proto $proxy_x_forwarded_proto;
         proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix;
 
-        # On upstream errors, Nginx otherwise prints the original request line.
-        location ~ ^/api/v1/auth/enterprise/(cas/[^/]+/callback|confirmation/.*)$ {
+        # Nginx request errors include the original URI and Referer.
+        location ~ ^/api/v1/auth/enterprise/(saml/.*|confirmation/.*|cas/[^/]+/callback|[^/]+/callback)$ {
             error_log /dev/null;
             proxy_pass $skillhub_api_upstream;
         }

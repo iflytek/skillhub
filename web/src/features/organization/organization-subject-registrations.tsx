@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { organizationCasRegistrationApi } from '@/api/client'
+import { samlRegistrationApi } from '@/api/organization-saml'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
 import { Button } from '@/shared/ui/button'
@@ -19,7 +20,9 @@ const INVALID_SUBJECT = /^[\p{Z}\p{Cf}]|[\p{Z}\p{Cf}]$|[\p{Cc}\p{Cs}]/u
 
 type Scope = { organizationId: string; connectionId: string; viewerId: string }
 
-export function OrganizationCasRegistrations({ organizationId, connectionId, viewerId, activeRevisionId }: Scope & { activeRevisionId?: string }) {
+export function OrganizationSubjectRegistrations({ organizationId, connectionId, viewerId, activeRevisionId, protocol }: Scope & { activeRevisionId?: string; protocol: 'cas' | 'saml' }) {
+  const api = protocol === 'saml' ? samlRegistrationApi : organizationCasRegistrationApi
+  const labels = protocol === 'saml' ? 'organizationSamlAdmin.registration' : 'organizationCasRegistration'
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const headingId = useId()
@@ -29,10 +32,10 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
   const [revoke, setRevoke] = useState<{ id: string; subject: string }>()
   const [notice, setNotice] = useState<'registered' | 'revoked' | 'revokeError'>()
   const organizationKey = ['organizations', viewerId, 'detail', organizationId] as const
-  const queryKey = [...organizationKey, 'login-connections', 'cas-registrations', connectionId] as const
+  const queryKey = [...organizationKey, 'login-connections', `${protocol}-registrations`, connectionId] as const
   const list = useQuery({
     queryKey: [...queryKey, 'list', page],
-    queryFn: ({ signal }) => organizationCasRegistrationApi.list(organizationId, connectionId, page, PAGE_SIZE, signal),
+    queryFn: ({ signal }) => api.list(organizationId, connectionId, page, PAGE_SIZE, signal),
     meta: { skipGlobalErrorHandler: true },
   })
   const totalPages = Math.ceil((list.data?.total ?? 0) / PAGE_SIZE)
@@ -46,9 +49,9 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id={headingId} ref={heading} tabIndex={-1} className="text-sm font-semibold">{t('organizationCasRegistration.title')}</h4>
+        <h4 id={headingId} ref={heading} tabIndex={-1} className="text-sm font-semibold">{t(`${labels}.title`)}</h4>
         {activeRevisionId ? (
-          <RegistrationDialog key={activeRevisionId} organizationId={organizationId} connectionId={connectionId}
+          <RegistrationDialog api={api} labels={labels} key={activeRevisionId} organizationId={organizationId} connectionId={connectionId}
             revisionId={activeRevisionId} queryKey={queryKey} onRegistered={() => {
               setPage(0)
               setNotice('registered')
@@ -58,7 +61,7 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
       </div>
       {notice ? (
         <p role={notice === 'revokeError' ? 'alert' : 'status'} className={notice === 'revokeError' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
-          {t(`organizationCasRegistration.${notice}`)}
+          {t(`${labels}.${notice}`)}
         </p>
       ) : null}
       {list.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
@@ -68,7 +71,7 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
           <Button variant="outline" size="sm" onClick={() => void list.refetch()}>{t('organizations.retry')}</Button>
         </div>
       ) : null}
-      {list.isSuccess && !list.data.items?.length ? <p className="text-sm text-muted-foreground">{t('organizationCasRegistration.empty')}</p> : null}
+      {list.isSuccess && !list.data.items?.length ? <p className="text-sm text-muted-foreground">{t(`${labels}.empty`)}</p> : null}
       {list.isSuccess && !!list.data.items?.length ? (
         <ul className="divide-y divide-border">
           {list.data.items.map(({ id, displayName, membershipId, subject, status }) => (
@@ -94,7 +97,7 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
       ) : null}
       {revoke ? (
         <ConfirmDialog open title={t('organizationLdapRegistration.revokeTitle')}
-          description={<span className="whitespace-pre-wrap">{t('organizationCasRegistration.revokeDescription', { subject: revoke.subject })}</span>}
+          description={<span className="whitespace-pre-wrap">{t(`${labels}.revokeDescription`, { subject: revoke.subject })}</span>}
           confirmText={t('organizationLdapRegistration.revoke')} variant="destructive" onOpenChange={(open) => { if (!open) setRevoke(undefined) }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
@@ -103,7 +106,7 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
           }}
           onConfirm={async () => {
             try {
-              await organizationCasRegistrationApi.revoke(organizationId, connectionId, revoke.id)
+              await api.revoke(organizationId, connectionId, revoke.id)
               setNotice('revoked')
             } catch {
               setNotice('revokeError')
@@ -115,7 +118,9 @@ export function OrganizationCasRegistrations({ organizationId, connectionId, vie
   )
 }
 
-function RegistrationDialog({ organizationId, connectionId, revisionId, queryKey, onRegistered }: {
+function RegistrationDialog({ api, labels, organizationId, connectionId, revisionId, queryKey, onRegistered }: {
+  api: typeof organizationCasRegistrationApi
+  labels: string
   organizationId: string
   connectionId: string
   revisionId: string
@@ -134,7 +139,7 @@ function RegistrationDialog({ organizationId, connectionId, revisionId, queryKey
   const [subjectError, setSubjectError] = useState(false)
   const candidates = useQuery({
     queryKey: [...queryKey, 'candidates', page],
-    queryFn: ({ signal }) => organizationCasRegistrationApi.candidates(organizationId, connectionId, page, PAGE_SIZE, signal),
+    queryFn: ({ signal }) => api.candidates(organizationId, connectionId, page, PAGE_SIZE, signal),
     enabled: open,
     meta: { skipGlobalErrorHandler: true },
   })
@@ -142,7 +147,7 @@ function RegistrationDialog({ organizationId, connectionId, revisionId, queryKey
   const totalPages = Math.ceil((candidates.data?.total ?? 0) / PAGE_SIZE)
   const register = useMutation({
     mutationFn: (body: Parameters<typeof organizationCasRegistrationApi.register>[2]) =>
-      organizationCasRegistrationApi.register(organizationId, connectionId, body),
+      api.register(organizationId, connectionId, body),
     gcTime: 0,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
@@ -187,21 +192,21 @@ function RegistrationDialog({ organizationId, connectionId, revisionId, queryKey
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal py-2 sm:min-h-7">{t('organizationCasRegistration.add')}</Button>
+        <Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal py-2 sm:min-h-7">{t(`${labels}.add`)}</Button>
       </DialogTrigger>
       <DialogContent hideClose className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('organizationCasRegistration.add')}</DialogTitle>
-          <DialogDescription>{t('organizationCasRegistration.description')}</DialogDescription>
+          <DialogTitle>{t(`${labels}.add`)}</DialogTitle>
+          <DialogDescription>{t(`${labels}.description`)}</DialogDescription>
         </DialogHeader>
         <form className="min-w-0 space-y-4" aria-busy={register.isPending} onSubmit={(event) => void submit(event)}>
           <div className="space-y-2">
-            <Label htmlFor={`${id}-subject`}>{t('organizationCasRegistration.subject')}</Label>
+            <Label htmlFor={`${id}-subject`}>{t(`${labels}.subject`)}</Label>
             <Textarea ref={subjectInput} id={`${id}-subject`} value={subject} className="min-h-0 px-3 py-2" rows={2}
               onChange={(event) => { setSubject(event.target.value); setSubjectError(false) }}
               autoComplete="off" autoCapitalize="none" spellCheck={false} required disabled={register.isPending}
               aria-invalid={subjectError} aria-describedby={subjectError ? `${id}-subject-error` : undefined} />
-            {subjectError ? <p id={`${id}-subject-error`} role="alert" className="text-sm text-destructive">{t('organizationCasRegistration.subjectError')}</p> : null}
+            {subjectError ? <p id={`${id}-subject-error`} role="alert" className="text-sm text-destructive">{t(`${labels}.subjectError`)}</p> : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor={`${id}-member`}>{t('organizationLdapRegistration.member')}</Label>
@@ -229,12 +234,12 @@ function RegistrationDialog({ organizationId, connectionId, revisionId, queryKey
           </div>
           {manual ? (
             <div className="space-y-2">
-              <Label htmlFor={`${id}-name`}>{t('organizationCasRegistration.displayName')}</Label>
+              <Label htmlFor={`${id}-name`}>{t(`${labels}.displayName`)}</Label>
               <Input id={`${id}-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)}
                 autoComplete="off" maxLength={128} required disabled={register.isPending} />
             </div>
           ) : null}
-          {register.isError ? <p role="alert" className="text-sm text-destructive">{t('organizationCasRegistration.registerError')}</p> : null}
+          {register.isError ? <p role="alert" className="text-sm text-destructive">{t(`${labels}.registerError`)}</p> : null}
           <DialogFooter className="flex-row flex-wrap justify-end">
             <Button type="button" variant="outline" disabled={register.isPending} onClick={() => changeOpen(false)}>{t('dialog.cancel')}</Button>
             <Button type="submit" disabled={register.isPending || !ready}>

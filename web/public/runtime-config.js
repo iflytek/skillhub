@@ -9,4 +9,5 @@ window.__SKILLHUB_RUNTIME_CONFIG__ = {
   authEnterpriseOidcEnabled: 'false',
   authEnterpriseLdapEnabled: 'false',
   authEnterpriseCasEnabled: 'false',
+  authEnterpriseSamlEnabled: 'false',
 }

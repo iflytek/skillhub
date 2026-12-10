@@ -66,6 +66,15 @@ data:
   enterprise-cas-self-link-enabled: "false"
   enterprise-cas-allowed-organizations: ""
   enterprise-cas-approved-endpoints: ""
+  enterprise-saml-enabled: "false"
+  enterprise-saml-allowed-organizations: ""
+  enterprise-saml-approved-endpoints: ""
+  identity-core-mode: "LEGACY"
+  enterprise-organization-allowlist: ""
+  web-base-path: ""
+  web-api-base-url: ""
+  web-cluster-domain: cluster.local
+  trust-forwarded-proto: "false"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -141,7 +141,7 @@ class EnterpriseLoginStartServiceTest {
         String state = "s" + "a".repeat(43);
         String binding = "c".repeat(43);
         var wrongPurpose = new EnterpriseLoginStartService.EnterpriseLoginTransaction(state, "conn-public",
-                "conn-1", "org-1", "rev-1", "nonce", "verifier", binding, "https://skillhub.example.test", "/", null);
+                "conn-1", "org-1", "rev-1", "nonce", "verifier", binding, "https://skillhub.example.test", "/", null, null);
         when(redis.execute(any(DefaultRedisScript.class),
                 eq(List.of("skillhub:enterprise:oidc:self-link:tx:" + state)), eq(binding)))
                 .thenReturn(mapper.writeValueAsString(wrongPurpose));
@@ -153,7 +153,7 @@ class EnterpriseLoginStartServiceTest {
         String ordinaryStateStartingWithS = "s" + "b".repeat(42);
         var ordinary = new EnterpriseLoginStartService.EnterpriseLoginTransaction(ordinaryStateStartingWithS,
                 "conn-public", "conn-1", "org-1", "rev-1", "nonce", "verifier", binding,
-                "https://skillhub.example.test", "/", null);
+                "https://skillhub.example.test", "/", null, null);
         when(redis.execute(any(DefaultRedisScript.class),
                 eq(List.of("skillhub:enterprise:oidc:tx:" + ordinaryStateStartingWithS)), eq(binding)))
                 .thenReturn(mapper.writeValueAsString(ordinary));

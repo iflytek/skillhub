@@ -40,6 +40,8 @@ spec:
                   key: public-base-url
             - name: SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
               value: {{ .Values.server.enterpriseCas.enabled | quote }}
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
+              value: {{ .Values.server.enterpriseSaml.enabled | quote }}
             - name: SKILLHUB_WEB_AUTH_DIRECT_ENABLED
               valueFrom:
                 configMapKeyRef:

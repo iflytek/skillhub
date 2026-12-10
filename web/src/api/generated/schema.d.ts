@@ -3542,6 +3542,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareSamlSelfLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/saml-connections/{connectionId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startSamlDraftTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/oidc-preauthorizations": {
         parameters: {
             query?: never;
@@ -3884,6 +3916,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRevisions"];
+        put?: never;
+        post: operations["reviseSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRegistrations"];
+        put?: never;
+        post: operations["createSamlRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSamlMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions": {
         parameters: {
             query?: never;
@@ -4150,6 +4278,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["revokeCasBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createSamlConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4587,6 +4731,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/{publicHandle}/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveEnterpriseSamlResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelSamlConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptSamlConfirmation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8641,6 +8833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/saml-self-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSamlSelfLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/onboarding-overview": {
         parameters: {
             query?: never;
@@ -8867,6 +9075,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations": {
         parameters: {
             query?: never;
@@ -8939,6 +9179,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listCasBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SAML connection audit events
+         * @description Returns an organization- and SAML-connection-scoped audit projection without raw detail JSON.
+         */
+        get: operations["listSamlAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9246,6 +9506,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/{publicHandle}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startEnterpriseSamlLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewSamlConfirmation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10263,6 +10555,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeOidcPreauthorization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeSamlRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12285,6 +12593,30 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
+        SamlPrepareRequest: {
+            /** @enum {string} */
+            method: "PASSWORD" | "OIDC";
+            /** Format: password */
+            currentPassword?: string;
+        };
+        ApiResponseSamlAuthorizationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlAuthorizationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlAuthorizationResponse: {
+            authorizationUrl: string;
+        };
+        SamlTrialRequest: {
+            revision: string;
+            returnTo?: string;
+        };
         OidcPreauthorizationRequest: {
             membershipId: string;
             loginConnectionId: string;
@@ -12687,6 +13019,8 @@ export interface components {
             failureReason?: string;
             /** Format: date-time */
             checkedAt?: string;
+            maskedSubject?: string;
+            requestId?: string;
         };
         LoginConnectionResponse: {
             id?: string;
@@ -12703,6 +13037,8 @@ export interface components {
             updatedAt?: string;
             protocol?: string;
             casCallbackUrl?: string;
+            samlSpEntityId?: string;
+            samlAcsUrl?: string;
         };
         LoginConnectionRevisionResponse: {
             id?: string;
@@ -12715,6 +13051,22 @@ export interface components {
             createdAt?: string;
             ldapConfiguration?: components["schemas"]["Settings"];
             casConfiguration?: components["schemas"]["CasLoginConnectionSettings"];
+            samlConfiguration?: components["schemas"]["SamlLoginConnectionSettings"];
+        };
+        SamlCertificateSummary: {
+            fingerprint?: string;
+            /** Format: date-time */
+            notBefore?: string;
+            /** Format: date-time */
+            notAfter?: string;
+            revoked?: boolean;
+        };
+        SamlLoginConnectionSettings: {
+            issuer?: string;
+            ssoUrl?: string;
+            subjectAttribute?: string;
+            idpCertificates?: components["schemas"]["SamlCertificateSummary"][];
+            spCertificate?: components["schemas"]["SamlCertificateSummary"];
         };
         Settings: {
             authority: string;
@@ -12727,6 +13079,66 @@ export interface components {
         };
         ConfirmedConnectionActionRequest: {
             confirmed: boolean;
+        };
+        SamlLoginConnectionRotate: {
+            expectedRevisionId: string;
+        };
+        SamlLoginConnectionRollback: {
+            expectedRevisionId: string;
+            sourceRevisionId: string;
+        };
+        SamlCertificateRevoke: {
+            fingerprint: string;
+            confirmed?: boolean;
+        };
+        SamlLoginConnectionRevision: {
+            expectedRevisionId: string;
+            metadataXml: string;
+            subjectAttribute?: string;
+            approvedFingerprints: string[];
+            stableSubjectConfirmed?: boolean;
+        };
+        CasRegistrationRequest: {
+            expectedRevisionId: string;
+            subject: string;
+            membershipId?: string;
+            displayName?: string;
+        };
+        ApiResponseLdapRegistrationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["LdapRegistrationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationResponse: {
+            id?: string;
+            membershipId?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        SamlMetadataImport: {
+            metadataXml: string;
+        };
+        ApiResponseSamlMetadataPreview: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlMetadataPreview"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlMetadataPreview: {
+            issuer?: string;
+            ssoUrl?: string;
+            idpCertificates?: components["schemas"]["SamlCertificateSummary"][];
         };
         LoginConnectionRevisionCreateRequest: {
             expectedRevisionId: string;
@@ -12781,23 +13193,6 @@ export interface components {
         LdapRegistrationConfirmRequest: {
             attempt: string;
         };
-        ApiResponseLdapRegistrationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapRegistrationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapRegistrationResponse: {
-            id?: string;
-            membershipId?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "CONSUMED" | "REVOKED";
-        };
         PrepareLinkRequest: {
             username: string;
             /** Format: password */
@@ -12827,11 +13222,8 @@ export interface components {
             expectedRevisionId: string;
             configuration: components["schemas"]["CasLoginConnectionSettings"];
         };
-        CasRegistrationRequest: {
-            expectedRevisionId: string;
-            subject: string;
-            membershipId?: string;
-            displayName?: string;
+        SamlLoginConnectionCreate: {
+            displayName: string;
         };
         Create: {
             displayName: string;
@@ -13004,6 +13396,24 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        SamlPostForm: {
+            SAMLResponse: string;
+            RelayState: string;
+        };
+        ApiResponseSamlCompletionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlCompletionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlCompletionResponse: {
+            returnTo: string;
+        };
         LoginRequest: {
             username: string;
             /** Format: password */
@@ -13056,7 +13466,7 @@ export interface components {
             displayName?: string;
             actionUrl?: string;
             /** @enum {string} */
-            protocol?: "OIDC" | "LDAP" | "CAS";
+            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML";
         };
         OrganizationLoginOptions: {
             slug?: string;
@@ -15792,6 +16202,23 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
         };
+        ApiResponseListSamlSelfLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlSelfLinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlSelfLinkOption: {
+            connectionId: string;
+            displayName: string;
+            passwordAvailable?: boolean;
+            oidcAvailable?: boolean;
+        };
         ApiResponseOrganizationOnboardingOverviewResponse: {
             /** Format: int32 */
             code?: number;
@@ -15810,7 +16237,7 @@ export interface components {
             status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
             activeRevisionTested: boolean;
             /** @enum {string} */
-            protocol: "OIDC" | "LDAP" | "CAS";
+            protocol: "OIDC" | "LDAP" | "CAS" | "SAML";
             publiclyAvailable: boolean;
             /** Format: int64 */
             activeRevisionNumber?: number;
@@ -16188,26 +16615,27 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        ApiResponsePageResponseLdapRegistrationListItem: {
+        ApiResponsePageResponseCasRegistrationListItem: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PageResponseLdapRegistrationListItem"];
+            data?: components["schemas"]["PageResponseCasRegistrationListItem"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        LdapRegistrationListItem: {
+        CasRegistrationListItem: {
             id?: string;
             membershipId?: string;
             displayName?: string;
+            subject?: string;
             /** @enum {string} */
             status?: "PENDING" | "CONSUMED" | "REVOKED";
         };
-        PageResponseLdapRegistrationListItem: {
-            items?: components["schemas"]["LdapRegistrationListItem"][];
+        PageResponseCasRegistrationListItem: {
+            items?: components["schemas"]["CasRegistrationListItem"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -16232,6 +16660,33 @@ export interface components {
         };
         PageResponseLdapRegistrationCandidateResponse: {
             items?: components["schemas"]["LdapRegistrationCandidateResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseLdapRegistrationListItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLdapRegistrationListItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationListItem: {
+            id?: string;
+            membershipId?: string;
+            displayName?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        PageResponseLdapRegistrationListItem: {
+            items?: components["schemas"]["LdapRegistrationListItem"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -16265,33 +16720,37 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        ApiResponsePageResponseCasRegistrationListItem: {
+        ApiResponsePageResponseSamlConnectionAuditItem: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PageResponseCasRegistrationListItem"];
+            data?: components["schemas"]["PageResponseSamlConnectionAuditItem"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        CasRegistrationListItem: {
-            id?: string;
-            membershipId?: string;
-            displayName?: string;
-            subject?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "CONSUMED" | "REVOKED";
-        };
-        PageResponseCasRegistrationListItem: {
-            items?: components["schemas"]["CasRegistrationListItem"][];
+        PageResponseSamlConnectionAuditItem: {
+            items?: components["schemas"]["SamlConnectionAuditItem"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        SamlConnectionAuditItem: {
+            /** Format: int64 */
+            id?: number;
+            action?: string;
+            category?: string;
+            result?: string;
+            revisionId?: string;
+            requestId?: string;
+            actorUserId?: string;
+            /** Format: date-time */
+            timestamp?: string;
         };
         ApiResponseLoginConnectionManagementResponse: {
             /** Format: int32 */
@@ -16308,6 +16767,7 @@ export interface components {
             enabled?: boolean;
             ldapEnabled?: boolean;
             casEnabled?: boolean;
+            samlEnabled?: boolean;
         };
         ApiResponseListLinkOption: {
             /** Format: int32 */
@@ -16562,6 +17022,26 @@ export interface components {
             passwordLoginEnabled?: boolean;
             selfRegistrationEnabled?: boolean;
             registrationAvailable?: boolean;
+        };
+        ApiResponseSamlConfirmationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlConfirmationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlConfirmationResponse: {
+            /** @enum {string} */
+            purpose: "LOGIN" | "SELF_LINK" | "TRIAL";
+            organizationName: string;
+            connectionName: string;
+            subjectSummary: string;
+            currentUserId?: string;
+            currentAccountName?: string;
         };
         ApiResponseEnterpriseLoginConfirmationResponse: {
             /** Format: int32 */
@@ -24757,6 +25237,60 @@ export interface operations {
             };
         };
     };
+    prepareSamlSelfLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlPrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlAuthorizationResponse"];
+                };
+            };
+        };
+    };
+    startSamlDraftTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlAuthorizationResponse"];
+                };
+            };
+        };
+    };
     createOidcPreauthorization: {
         parameters: {
             query?: never;
@@ -25393,6 +25927,220 @@ export interface operations {
             };
         };
     };
+    rotateSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRotate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    rollbackSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRollback"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    revokeSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlCertificateRevoke"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listSamlRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    reviseSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listSamlRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
+    previewSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlMetadataImport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlMetadataPreview"];
+                };
+            };
+        };
+    };
     createLoginConnectionRevision: {
         parameters: {
             query?: never;
@@ -25925,6 +26673,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    createSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
                 };
             };
         };
@@ -26713,6 +27487,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    receiveEnterpriseSamlResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["SamlPostForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlCompletionResponse"];
+                };
+            };
+        };
+    };
+    acceptSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlCompletionResponse"];
                 };
             };
         };
@@ -33000,6 +33842,28 @@ export interface operations {
             };
         };
     };
+    getSamlSelfLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSamlSelfLinkOption"];
+                };
+            };
+        };
+    };
     getOrganizationOnboardingOverview: {
         parameters: {
             query?: never;
@@ -33355,6 +34219,55 @@ export interface operations {
             };
         };
     };
+    listSamlRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
+    exportSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+        };
+    };
     listLdapRegistrations: {
         parameters: {
             query?: {
@@ -33481,6 +34394,38 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
+    listSamlAudit: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                revision?: string;
+                category?: string;
+                result?: string;
+                requestId?: string;
+                startTime?: string;
+                endTime?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseSamlConnectionAuditItem"];
                 };
             };
         };
@@ -33910,6 +34855,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    startEnterpriseSamlLogin: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlConfirmationResponse"];
+                };
             };
         };
     };
@@ -35367,6 +36356,30 @@ export interface operations {
             path: {
                 organizationId: string;
                 claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
             };
             cookie?: never;
         };

@@ -19,6 +19,10 @@ import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService;
+import com.iflytek.skillhub.repository.SamlOriginalAccountQueryRepository.Source;
+import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
+import com.iflytek.skillhub.service.SamlBrowserTransactionStore;
+import com.iflytek.skillhub.service.SamlOriginalAccountProofService;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.util.List;
@@ -60,6 +64,12 @@ class EnterpriseLoginConfirmationControllerTest {
     @MockBean
     private EnterpriseCasAuthService cas;
 
+    @MockBean
+    private SamlOriginalAccountProofService originalProofs;
+
+    @MockBean
+    private EnterpriseSamlFlowService saml;
+
     @Test
     void authenticatedSelfLinkEndpointsUseCsrfAndTheExistingCallbackCookiePath() throws Exception {
         String link = "/api/v1/organizations/org-1/oidc-link";
@@ -69,7 +79,7 @@ class EnterpriseLoginConfirmationControllerTest {
         var transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state", "connection", "conn-1", "org-1", "revision", "nonce", "verifier", "browser-binding",
                 "https://skillhub.example.test/portal/api/v1/auth/enterprise/connection/callback",
-                "/dashboard/organizations", null);
+                "/dashboard/organizations", null, null);
         when(selfLinks.options(eq("org-1"), any())).thenReturn(new OrganizationOidcLinkOptionsResponse(
                 List.of(new OrganizationOidcLinkOptionsResponse.Connection("connection", "Company sign-in"))));
         when(selfLinks.start(eq("org-1"), eq("connection"), eq("fixture-password"), any()))
@@ -136,6 +146,44 @@ class EnterpriseLoginConfirmationControllerTest {
                 .anySatisfy(cookie -> assertThat(cookie).contains("SKILLHUB_ENT_BINDING=;", "Path=/portal" + AUTH + "/connection", "Max-Age=0"))
                 .anySatisfy(cookie -> assertThat(cookie).contains(COOKIE_NAME + "=" + BINDING, "Path=/portal" + CONFIRM,
                         "Max-Age=300", "HttpOnly", "Secure", "SameSite=Lax"));
+    }
+
+    @Test
+    void originalAccountCallbackResumesOnlyTheProvenTargetAndExpiresOnlyItsOwnCookie() throws Exception {
+        String state = "r" + "a".repeat(43);
+        String cookie = EnterpriseLoginDiscoveryController.PROOF_BINDING + state;
+        var actor = new OrganizationOidcSelfLinkService.ActorProof("user", "member", 2L, "session", java.time.Instant.now());
+        var target = new SamlOriginalAccountProofService.Binding("org", "target", "revision", null, 1L, actor);
+        var source = new Source("source", "oidc-revision", 1L, "identity");
+        var proof = new SamlOriginalAccountProofService.Proof(target, SamlOriginalAccountProofService.Method.OIDC, source);
+        URI idp = URI.create("https://saml.example.test/login");
+        var start = new EnterpriseSamlFlowService.Start(idp, URI.create("https://hub.example.test/portal/api/v1/auth/enterprise/saml/target/acs"),
+                new SamlBrowserTransactionStore.Ticket("fresh-saml-transaction", "saml-browser-cookie"));
+        when(originalProofs.finishOidc(eq("source"), eq(state), eq("code"), eq("original-cookie"), any())).thenReturn(proof);
+        when(saml.startProvenLink(eq("org"), eq("target"), eq("revision"), eq(proof), any())).thenReturn(start);
+        var response = mockMvc.perform(get(AUTH + "/source/callback").with(user("employee"))
+                        .param("state", state).param("code", "code").cookie(new Cookie(cookie, "original-cookie")))
+                .andExpect(status().is3xxRedirection()).andExpect(header().string(HttpHeaders.LOCATION, idp.toString()))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store")).andReturn().getResponse();
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
+                .anySatisfy(value -> assertThat(value).contains(cookie + "=;", "Max-Age=0", "Path=/portal" + AUTH + "/source/callback"))
+                .anySatisfy(value -> assertThat(value).contains("saml-browser-cookie"));
+        verifyNoInteractions(callback);
+    }
+
+    @Test
+    void rejectedOriginalAccountProofReturnsToOrganizationsWithoutOrdinaryLoginOrSamlStart() throws Exception {
+        String state = "r" + "b".repeat(43);
+        when(originalProofs.finishOidc(eq("source"), eq(state), eq("code"), eq("other-cookie"), any()))
+                .thenThrow(new IllegalStateException());
+        var response = mockMvc.perform(get(AUTH + "/source/callback").with(user("employee"))
+                        .param("state", state).param("code", "code")
+                        .cookie(new Cookie(EnterpriseLoginDiscoveryController.PROOF_BINDING + state, "other-cookie")))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/portal/dashboard/organizations?samlLink=unavailable"))
+                .andReturn().getResponse();
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(value -> value.contains("SKILLHUB_OIDC_PROOF_"));
+        verifyNoInteractions(callback, saml);
     }
 
     @Test

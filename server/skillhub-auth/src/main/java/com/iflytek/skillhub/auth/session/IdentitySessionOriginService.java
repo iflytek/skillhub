@@ -19,6 +19,10 @@ public class IdentitySessionOriginService {
     public static final String CAS_PROVIDER_PREFIX = "enterprise-cas:";
     public static final String CAS_ASSURANCE = "cas.service_ticket";
 
+    public static final String SAML_PROVIDER_PREFIX = "enterprise-saml:";
+    public static final String SAML_ORIGIN_KEY_ATTRIBUTE = "enterprise.samlOriginKey";
+    public static final String SAML_ASSURANCE = "saml.signed_assertion";
+
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
 
@@ -46,14 +50,21 @@ public class IdentitySessionOriginService {
                 CAS_ASSURANCE, connectionRevokedAt);
     }
 
+    public void recordSaml(String sessionId, String userId, Organization organization,
+                          OrganizationMembership membership, String connectionId, String revisionId,
+                          EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association,
+                SAML_ASSURANCE, connectionRevokedAt);
+    }
+
     private void record(String sessionId, String userId, Organization organization,
                         OrganizationMembership membership, String connectionId, String revisionId,
-                        EnterpriseIdentityAssociation association, String assurance, Instant casConnectionRevokedAt) {
+                        EnterpriseIdentityAssociation association, String assurance, Instant connectionRevokedAt) {
         Instant now = clock.instant();
         origins.save(IdentitySessionOrigin.create(
                 UUID.randomUUID().toString(), hash(sessionId), userId, organization.getId(), membership.getId(),
                 connectionId, revisionId, association.externalIdentityId(), now, assurance,
-                organization.getAuthorityVersion(), membership.getAuthorityVersion(), casConnectionRevokedAt));
+                organization.getAuthorityVersion(), membership.getAuthorityVersion(), connectionRevokedAt));
     }
 
     static String hash(String sessionId) {

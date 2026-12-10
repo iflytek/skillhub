@@ -88,7 +88,8 @@ Flyway 是 schema 变更入口，应用容器启动会执行迁移；具体规�
 | 根路径 `/` | 不生成重复子路径 location；静态资源保持根路径 |
 
 不要只改 Compose 加一个变量就判定完成；也不能仅校验字符串末尾相同就接受公开地址的路径。
-例如 `/other/skillhub` 与 `/skillhub` 不等价。独立 API 主机的绝对 URL 是允许的例外，不能套同源路径相等规则。
+例如 `/other/skillhub` 与 `/skillhub` 不等价。独立 API 主机的绝对 URL 仍适用于未启用 SAML 的部署。
+启用 SAML 时，浏览器以同源模式请求确认 API。Compose 预检与 Helm 渲染只接受空值、公开 HTTPS 基址的路径或完整公开基址，并拒绝独立源及不匹配的前缀。空值沿用 Web 生效路径，须和公开基址一致。参见[组织 SAML 运维手册](../../../docs/09-deployment.md#861-组织-saml-登录)。
 
 从仓库根目录运行已有代表检查：
 
