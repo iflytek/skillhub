@@ -23,6 +23,9 @@ public class AuthoringProperties {
     /** Active runs older than this are swept to TIMED_OUT by the maintenance task. */
     private int staleRunMinutes = 30;
 
+    /** Hard byte cap when reading an artifact file from a run workspace for assertions. */
+    private int maxArtifactBytes = 1024 * 1024;
+
     private final LocalScript localScript = new LocalScript();
 
     public String getWorkspaceRoot() {
@@ -55,6 +58,14 @@ public class AuthoringProperties {
 
     public void setStaleRunMinutes(int staleRunMinutes) {
         this.staleRunMinutes = staleRunMinutes;
+    }
+
+    public int getMaxArtifactBytes() {
+        return maxArtifactBytes;
+    }
+
+    public void setMaxArtifactBytes(int maxArtifactBytes) {
+        this.maxArtifactBytes = maxArtifactBytes;
     }
 
     public LocalScript getLocalScript() {

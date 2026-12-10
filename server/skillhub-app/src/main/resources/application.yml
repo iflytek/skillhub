@@ -185,6 +185,8 @@ skillhub:
     # Active runs older than this are swept to TIMED_OUT (crash recovery)
     stale-run-minutes: ${SKILLHUB_AUTHORING_STALE_RUN_MINUTES:30}
     maintenance-interval-ms: ${SKILLHUB_AUTHORING_MAINTENANCE_INTERVAL_MS:30000}
+    # Maximum bytes read per validation artifact file during assertion evaluation (1 MiB)
+    max-artifact-bytes: ${SKILLHUB_AUTHORING_MAX_ARTIFACT_BYTES:1048576}
     local-script:
       enabled: ${SKILLHUB_AUTHORING_LOCAL_SCRIPT_ENABLED:true}
       # Deployment ceiling; draft envAllowlist may only select a subset. Empty denies all.

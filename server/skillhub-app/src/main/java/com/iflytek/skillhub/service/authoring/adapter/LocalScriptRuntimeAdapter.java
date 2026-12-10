@@ -124,7 +124,8 @@ public class LocalScriptRuntimeAdapter implements SkillRuntimeAdapter {
                         + ",\"stderrBytes\":" + stderr.size() + "}");
 
         return TaskResult.ofScript(exitCode, stdout.content(), stderr.content(), 1,
-                new WorkingDirectoryArtifacts(context.workingDirectory()));
+                new WorkingDirectoryArtifacts(context.workingDirectory(),
+                        Math.max(1, properties.getMaxArtifactBytes())));
     }
 
     private ScriptCommandBuilder commandBuilder() {
@@ -213,10 +214,32 @@ public class LocalScriptRuntimeAdapter implements SkillRuntimeAdapter {
     }
 
     static Path resolveInsideWorkingDirectory(Path workingDirectory, String relativePath) {
-        Path resolved = workingDirectory.resolve(relativePath).normalize();
-        if (!resolved.startsWith(workingDirectory.normalize())) {
+        if (relativePath == null || relativePath.isBlank()) {
+            throw new IllegalArgumentException("path must not be blank");
+        }
+        Path candidate = Path.of(relativePath);
+        if (candidate.isAbsolute()) {
             throw new IllegalArgumentException(
                     "path escapes the working directory: " + relativePath);
+        }
+        Path normalizedRoot = workingDirectory.toAbsolutePath().normalize();
+        Path resolved = normalizedRoot.resolve(candidate).normalize();
+        if (!resolved.startsWith(normalizedRoot) || resolved.equals(normalizedRoot)) {
+            throw new IllegalArgumentException(
+                    "path escapes the working directory: " + relativePath);
+        }
+        if (java.nio.file.Files.exists(resolved)) {
+            try {
+                Path realRoot = workingDirectory.toRealPath();
+                Path realTarget = resolved.toRealPath();
+                if (!realTarget.startsWith(realRoot) || realTarget.equals(realRoot)) {
+                    throw new IllegalArgumentException(
+                            "path escapes the working directory: " + relativePath);
+                }
+            } catch (IOException exception) {
+                throw new IllegalArgumentException(
+                        "path escapes the working directory: " + relativePath, exception);
+            }
         }
         return resolved;
     }
