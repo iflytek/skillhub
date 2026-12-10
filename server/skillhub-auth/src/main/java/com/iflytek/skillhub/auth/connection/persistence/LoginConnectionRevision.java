@@ -2,6 +2,7 @@ package com.iflytek.skillhub.auth.connection.persistence;
 
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
+import com.iflytek.skillhub.auth.connection.feishu.FeishuConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.saml.SamlConnectionConfiguration;
@@ -59,6 +60,10 @@ public class LoginConnectionRevision {
     @Column(name = "saml_config", columnDefinition = "jsonb")
     private SamlConnectionConfiguration samlConfiguration;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "feishu_config", columnDefinition = "jsonb")
+    private FeishuConnectionConfiguration feishuConfiguration;
+
     @Column(name = "secret_binding_version")
     private Long secretBindingVersion;
 
@@ -101,8 +106,19 @@ public class LoginConnectionRevision {
         return result;
     }
 
+    public static LoginConnectionRevision createFeishu(String connectionId, long revision,
+            FeishuConnectionConfiguration configuration, long secretBindingVersion, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
+        result.feishuConfiguration = Objects.requireNonNull(configuration);
+        return result;
+    }
+
     public SamlConnectionConfiguration getSamlConfiguration() {
         return samlConfiguration;
+    }
+
+    public FeishuConnectionConfiguration getFeishuConfiguration() {
+        return feishuConfiguration;
     }
 
     private static LoginConnectionRevision baseRevision(String connectionId, long revision,
