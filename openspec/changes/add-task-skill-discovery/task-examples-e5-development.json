@@ -1,0 +1,6123 @@
+{
+  "snapshot": "isolated-market-v1",
+  "principal": "discovery-member",
+  "catalogSize": 26,
+  "eligibleCatalogSize": 25,
+  "model": "intfloat/multilingual-e5-base",
+  "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+  "weightSha256": "84a4d426f7e87a6bf5bf195f0bae2c4a7d15f675b23ca96f42fab8326d7a77aa",
+  "runtime": "ONNX Runtime CPU, 4 intra-op threads, one request at a time; PostgreSQL 17 and pgvector 0.8.1",
+  "fixtureDigests": {
+    "catalog": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287",
+    "calibration": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63",
+    "pairedDevelopment": "03160893c3e2860da977d16a8a1128628511b9fce7c08591fc5650a4ccbff5d7",
+    "contrastControls": "ebaf4d3d4c52d9bf20cacc3865bf8294f8b9b472350c88cecd6a26ca4cb06b75",
+    "exampleDeclarations": "b3df68a9031f0f51b9899a382f3c3070de9933de86cabd71e73c47e29e37899c"
+  },
+  "method": "Actual discovery indexer and embedding client. PostgreSQL exact cosine scores and lexical ranks on the full eligible catalog. Replay production RRF to limit 10. The old threshold is held fixed in one comparison; the independent variant calibrates each arm only on the original four negatives. The retrospective threshold takes all negatives and is descriptive only.",
+  "examplePolicy": {
+    "englishOnly": [
+      "workshop/minutes-to-actions",
+      "workshop/page-stitcher",
+      "workshop/change-digest",
+      "workshop/decision-register",
+      "workshop/table-harvest",
+      "workshop/meeting-clock"
+    ],
+    "rationale": "The deployed Han/non-Han centering requires both groups. Every alternating English-language public skill in frozen catalog order kept its English example only. The other eligible skills kept both examples."
+  },
+  "declaredExamples": {
+    "workshop/minutes-to-actions": [
+      "List the follow-ups, owners and deadlines from this meeting transcript."
+    ],
+    "workshop/contract-localizer": [
+      "Translate these agreement clauses and preserve defined terms and clause numbers.",
+      "把合同条款翻译成另一种语言，保留条款编号并统一约定术语。"
+    ],
+    "workshop/page-stitcher": [
+      "Combine the PDF files into one document and put the selected pages in order."
+    ],
+    "workshop/sales-pivots": [
+      "Summarize spreadsheet sales by month and region and chart revenue over time.",
+      "按地区和月份汇总销售表，绘制销售额变化趋势图。"
+    ],
+    "workshop/change-digest": [
+      "Make customer-facing release notes from the changes already merged into the codebase."
+    ],
+    "workshop/service-letter": [
+      "Write to a customer about a delivery issue and explain the next action.",
+      "起草一封回复，向客户说明配送问题及下一步处理办法。"
+    ],
+    "workshop/decision-register": [
+      "Record the decision, the options considered and why the team made its choice."
+    ],
+    "workshop/caption-localizer": [
+      "Translate the subtitle text and retain every cue number and timestamp.",
+      "翻译现有字幕的文字，逐条保留时间轴和字幕编号。"
+    ],
+    "workshop/table-harvest": [
+      "Export the tables in this PDF report to an editable spreadsheet."
+    ],
+    "workshop/flake-triage": [
+      "Compare repeated test runs and identify failures that depend on execution order.",
+      "对比多次测试运行结果，找出受用例执行顺序影响的偶发失败。"
+    ],
+    "workshop/yicheng": [
+      "Build a meeting agenda with speaker slots, topic order and breaks.",
+      "根据议题和参会人编出会议议程，排好发言顺序、时长和休息时间。"
+    ],
+    "workshop/shuyu": [
+      "Compare the original and translated text and recommend consistent translations of terms.",
+      "对照原文和译文，列出术语译法不一致的地方并给出统一译法。"
+    ],
+    "workshop/tuomin": [
+      "Permanently redact personal information from a PDF and make a shareable copy.",
+      "从 PDF 中永久删除个人身份信息，并输出可以分享的副本。"
+    ],
+    "workshop/chongfu": [
+      "Find and merge duplicate customer rows using names, phone numbers and addresses.",
+      "按姓名、电话、地址识别客户表中的重复条目，并将它们合并。"
+    ],
+    "workshop/yilai": [
+      "List circular module dependencies and show the complete path for each cycle.",
+      "检查项目模块之间的引用，列出每处循环依赖和绕回起点的完整路径。"
+    ],
+    "workshop/gonggao": [
+      "Draft a user-facing maintenance notice with the outage window, impact and recovery steps.",
+      "根据维护计划起草停机公告，告诉用户中断时间、影响和恢复办法。"
+    ],
+    "workshop/jiaojie": [
+      "Turn shift notes into a handover with open items, current progress and contacts.",
+      "从当班记录里整理未办事项、处理进度和联系人，供下一班交接。"
+    ],
+    "workshop/yinzhang": [
+      "Apply a confidentiality watermark to every PDF page without changing the layout.",
+      "为 PDF 每页叠加保密水印，保持原来的页面排版。"
+    ],
+    "workshop/queshi": [
+      "Report the proportion of blank values for each field in the spreadsheet.",
+      "逐列计算表格的空值比例，列出每个字段的缺失情况。"
+    ],
+    "workshop/tongzhi": [
+      "Draft an event invitation email with the date, venue, registration and RSVP deadline.",
+      "写一封活动邀请邮件，注明日期、地点、报名方式和回复截止时间。"
+    ],
+    "workshop/meeting-clock": [
+      "Time each agenda topic as it is discussed in a live meeting."
+    ],
+    "workshop/page-count": [
+      "Inventory a folder of PDFs and list each document's page count and file size.",
+      "清点目录里的 PDF 文件，列出每份文件的页数和文件大小。"
+    ],
+    "workshop/jine": [
+      "Total the expense receipts by month and reconcile the number of receipts.",
+      "按月汇总报销单的金额，同时核对各月票据数量。"
+    ],
+    "workshop/rili": [
+      "Create an individual calendar file for each person from the duty roster.",
+      "把值班表转换成每个人可以单独导入的日历文件。"
+    ],
+    "team/minutes-to-actions": [
+      "Make a team to-do list from the meeting transcript and assign owners and due dates.",
+      "将团队会议文字稿整理成待办列表，标明负责人和截止日期。"
+    ]
+  },
+  "arms": {
+    "baseline": {
+      "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a|768|query: |passage: |v1|public-han-mean-v1|f50eb078d96670def44f277a9a65a9e2ffd91ed92faca9d05b066a224bed5a2c",
+      "publicGroupCounts": {
+        "hanDocuments": 12,
+        "otherDocuments": 12
+      },
+      "thresholds": {
+        "sameDeployedThreshold": 0.15870347518780634,
+        "calibratedOnOriginalFourNegatives": 0.15870330699127283,
+        "retrospectiveZeroVectorFalsePositive": 0.24822972889429834
+      },
+      "metrics": {
+        "sameDeployedThreshold": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 6,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 0,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                1,
+                1
+              ],
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 43,
+            "vectorHitAt1": 44,
+            "vectorHitAt5": 47,
+            "vectorHitAt20": 48,
+            "emptyPositive": 4,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 8,
+            "directionalHitAt5": {
+              "en->en": [
+                11,
+                12
+              ],
+              "en->zh": [
+                10,
+                12
+              ],
+              "zh->en": [
+                10,
+                12
+              ],
+              "zh->zh": [
+                12,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 4,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 0,
+            "multipleExpected": 4,
+            "multipleReturned": 4,
+            "noAnswer": 2,
+            "falsePositive": 2,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "calibratedOnOriginalFourNegatives": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 6,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 0,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                1,
+                1
+              ],
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 43,
+            "vectorHitAt1": 44,
+            "vectorHitAt5": 47,
+            "vectorHitAt20": 48,
+            "emptyPositive": 4,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 8,
+            "directionalHitAt5": {
+              "en->en": [
+                11,
+                12
+              ],
+              "en->zh": [
+                10,
+                12
+              ],
+              "zh->en": [
+                10,
+                12
+              ],
+              "zh->zh": [
+                12,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 4,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 0,
+            "multipleExpected": 4,
+            "multipleReturned": 4,
+            "noAnswer": 2,
+            "falsePositive": 2,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "retrospectiveZeroVectorFalsePositive": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 4,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 1,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                1,
+                1
+              ],
+              "en->zh": [
+                0,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 28,
+            "vectorHitAt1": 44,
+            "vectorHitAt5": 47,
+            "vectorHitAt20": 48,
+            "emptyPositive": 20,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                9,
+                12
+              ],
+              "en->zh": [
+                4,
+                12
+              ],
+              "zh->en": [
+                6,
+                12
+              ],
+              "zh->zh": [
+                9,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 3,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 1,
+            "multipleExpected": 4,
+            "multipleReturned": 0,
+            "noAnswer": 2,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      },
+      "queryEmbeddingMsP50P95": [
+        422.38,
+        793.9
+      ],
+      "scoreScanMsP50P95": [
+        163.42,
+        288.03
+      ],
+      "rows": [
+        {
+          "id": "d01",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.3359629018262513,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-stitcher@2.0.1"
+            ]
+          },
+          "queryEmbeddingMs": 538.101897,
+          "scoreScanMs": 140.564684
+        },
+        {
+          "id": "d02",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 2
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.26510328054428856,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0",
+              "workshop/gonggao@1.0.0",
+              "workshop/change-digest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0",
+              "workshop/gonggao@1.0.0",
+              "workshop/change-digest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/service-letter@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 225.335273,
+          "scoreScanMs": 136.693598
+        },
+        {
+          "id": "d03",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.3364361635944286,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yilai@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 141.09999,
+          "scoreScanMs": 184.418777
+        },
+        {
+          "id": "d04",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.30056335936129774,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/caption-localizer@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 256.273352,
+          "scoreScanMs": 165.500912
+        },
+        {
+          "id": "d05",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 1
+          },
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.36787926841862006,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/sales-pivots@1.2.0"
+            ]
+          },
+          "queryEmbeddingMs": 417.723101,
+          "scoreScanMs": 288.033489
+        },
+        {
+          "id": "d06",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 2
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.1872436255827843,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0",
+              "workshop/jiaojie@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0",
+              "workshop/jiaojie@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 353.64505,
+          "scoreScanMs": 184.430741
+        },
+        {
+          "id": "d07",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.09317928085265403,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 217.429111,
+          "scoreScanMs": 173.322481
+        },
+        {
+          "id": "d08",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.061072176024479785,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 528.667475,
+          "scoreScanMs": 344.300259
+        },
+        {
+          "id": "d09",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/page-count@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.13775933609958724,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 386.019075,
+          "scoreScanMs": 186.701329
+        },
+        {
+          "id": "d10",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/yilai@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.15869330699127282,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 245.373809,
+          "scoreScanMs": 140.124649
+        },
+        {
+          "id": "p01-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "vectorTop5": [
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/decision-register@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/minutes-to-actions@1.1.0": 1,
+            "team/minutes-to-actions@1.0.2": 6
+          },
+          "bestVector": "workshop/minutes-to-actions@1.1.0",
+          "highestSimilarity": 0.13564447551037428,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 617.130903,
+          "scoreScanMs": 166.722119
+        },
+        {
+          "id": "p01-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "vectorTop5": [
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/minutes-to-actions@1.1.0": 1,
+            "team/minutes-to-actions@1.0.2": 8
+          },
+          "bestVector": "workshop/minutes-to-actions@1.1.0",
+          "highestSimilarity": 0.12015258694198683,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 419.874215,
+          "scoreScanMs": 196.340839
+        },
+        {
+          "id": "p02-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/contract-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.2744935505545043,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/contract-localizer@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 685.782921,
+          "scoreScanMs": 219.071382
+        },
+        {
+          "id": "p02-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/contract-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.2380991514236579,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 417.805169,
+          "scoreScanMs": 88.173915
+        },
+        {
+          "id": "p03-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.196552000374566,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 230.32342,
+          "scoreScanMs": 92.247265
+        },
+        {
+          "id": "p03-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.27725886620846174,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 443.185522,
+          "scoreScanMs": 136.115958
+        },
+        {
+          "id": "p04-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 1
+          },
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.3563461283135936,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/sales-pivots@1.2.0"
+            ]
+          },
+          "queryEmbeddingMs": 416.672554,
+          "scoreScanMs": 307.894245
+        },
+        {
+          "id": "p04-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/queshi@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 2
+          },
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.3706924352669112,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ]
+          },
+          "queryEmbeddingMs": 961.237231,
+          "scoreScanMs": 75.592938
+        },
+        {
+          "id": "p05-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/change-digest@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/change-digest@1.0.0": 1
+          },
+          "bestVector": "workshop/change-digest@1.0.0",
+          "highestSimilarity": 0.3539630129657859,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/change-digest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/change-digest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/change-digest@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 361.305566,
+          "scoreScanMs": 85.042856
+        },
+        {
+          "id": "p05-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/change-digest@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/rili@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/change-digest@1.0.0": 1
+          },
+          "bestVector": "workshop/change-digest@1.0.0",
+          "highestSimilarity": 0.260222859985351,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/change-digest@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/change-digest@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/change-digest@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 193.453916,
+          "scoreScanMs": 139.082162
+        },
+        {
+          "id": "p06-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/service-letter@1.0.0": 1
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.30455742315384726,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/service-letter@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 396.93475,
+          "scoreScanMs": 177.322945
+        },
+        {
+          "id": "p06-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/service-letter@1.0.0": 1
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.23671351610776536,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 374.35268,
+          "scoreScanMs": 216.187891
+        },
+        {
+          "id": "p07-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/decision-register@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/decision-register@1.0.0": 1
+          },
+          "bestVector": "workshop/decision-register@1.0.0",
+          "highestSimilarity": 0.21799071746594312,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/decision-register@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/decision-register@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 329.29366,
+          "scoreScanMs": 174.81964
+        },
+        {
+          "id": "p07-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/decision-register@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/decision-register@1.0.0": 1
+          },
+          "bestVector": "workshop/decision-register@1.0.0",
+          "highestSimilarity": 0.14032120584486574,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 263.558704,
+          "scoreScanMs": 104.143008
+        },
+        {
+          "id": "p08-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.2890767375964074,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/caption-localizer@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 227.116813,
+          "scoreScanMs": 117.713337
+        },
+        {
+          "id": "p08-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.2898517942075244,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0",
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0",
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/caption-localizer@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 257.127873,
+          "scoreScanMs": 149.191325
+        },
+        {
+          "id": "p09-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/table-harvest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/page-count@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/table-harvest@1.0.0": 1
+          },
+          "bestVector": "workshop/table-harvest@1.0.0",
+          "highestSimilarity": 0.31810833112597625,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/table-harvest@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 222.673598,
+          "scoreScanMs": 85.945616
+        },
+        {
+          "id": "p09-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/table-harvest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/table-harvest@1.0.0": 1
+          },
+          "bestVector": "workshop/table-harvest@1.0.0",
+          "highestSimilarity": 0.20949531042800051,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 589.697691,
+          "scoreScanMs": 93.254132
+        },
+        {
+          "id": "p10-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/flake-triage@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/flake-triage@1.0.0": 1
+          },
+          "bestVector": "workshop/flake-triage@1.0.0",
+          "highestSimilarity": 0.4198024916766776,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/flake-triage@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/flake-triage@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/flake-triage@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 355.222746,
+          "scoreScanMs": 115.505391
+        },
+        {
+          "id": "p10-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/flake-triage@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/flake-triage@1.0.0": 1
+          },
+          "bestVector": "workshop/flake-triage@1.0.0",
+          "highestSimilarity": 0.18496111483540723,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 428.359687,
+          "scoreScanMs": 174.278267
+        },
+        {
+          "id": "p11-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yicheng@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/rili@1.0.0",
+            "workshop/tongzhi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yicheng@1.0.0": 1
+          },
+          "bestVector": "workshop/yicheng@1.0.0",
+          "highestSimilarity": 0.20444526592878676,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yicheng@1.0.0",
+              "workshop/meeting-clock@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yicheng@1.0.0",
+              "workshop/meeting-clock@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 377.407498,
+          "scoreScanMs": 116.798587
+        },
+        {
+          "id": "p11-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yicheng@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yicheng@1.0.0": 1
+          },
+          "bestVector": "workshop/yicheng@1.0.0",
+          "highestSimilarity": 0.19577047875281672,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yicheng@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yicheng@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 351.077694,
+          "scoreScanMs": 92.666675
+        },
+        {
+          "id": "p12-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/shuyu@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/shuyu@1.0.0": 1
+          },
+          "bestVector": "workshop/shuyu@1.0.0",
+          "highestSimilarity": 0.2002215682799915,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 551.294626,
+          "scoreScanMs": 93.427352
+        },
+        {
+          "id": "p12-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/shuyu@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/shuyu@1.0.0": 1
+          },
+          "bestVector": "workshop/shuyu@1.0.0",
+          "highestSimilarity": 0.3128443583435674,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/shuyu@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 302.862813,
+          "scoreScanMs": 123.383453
+        },
+        {
+          "id": "p13-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 7
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.11151556166728405,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 378.030779,
+          "scoreScanMs": 256.730819
+        },
+        {
+          "id": "p13-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/jine@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 2
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.1952948763443132,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 549.759479,
+          "scoreScanMs": 186.004738
+        },
+        {
+          "id": "p14-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/tongzhi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.18933158302369724,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 424.888563,
+          "scoreScanMs": 112.29493
+        },
+        {
+          "id": "p14-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.21975959542996237,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 448.058314,
+          "scoreScanMs": 187.713086
+        },
+        {
+          "id": "p15-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.22945724060367245,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 387.097239,
+          "scoreScanMs": 278.995482
+        },
+        {
+          "id": "p15-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.35522121191027045,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yilai@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 486.440292,
+          "scoreScanMs": 232.745074
+        },
+        {
+          "id": "p16-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 1
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.3390185322717352,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 793.903318,
+          "scoreScanMs": 181.876108
+        },
+        {
+          "id": "p16-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/jine@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 1
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.39137452064821,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/gonggao@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 464.494951,
+          "scoreScanMs": 132.861903
+        },
+        {
+          "id": "p17-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 3
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.191034953409144,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 403.93875,
+          "scoreScanMs": 171.734199
+        },
+        {
+          "id": "p17-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jiaojie@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/tongzhi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 1
+          },
+          "bestVector": "workshop/jiaojie@1.0.0",
+          "highestSimilarity": 0.2529405197678667,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jiaojie@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jiaojie@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jiaojie@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 665.49498,
+          "scoreScanMs": 330.979037
+        },
+        {
+          "id": "p18-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/tuomin@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.3322036760339018,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 620.622514,
+          "scoreScanMs": 196.597801
+        },
+        {
+          "id": "p18-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/tuomin@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.4830178135968759,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/tuomin@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 521.324351,
+          "scoreScanMs": 233.660378
+        },
+        {
+          "id": "p19-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "goldVectorRank": {
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.16012358489967182,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 359.122301,
+          "scoreScanMs": 153.78292
+        },
+        {
+          "id": "p19-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.280268621484731,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/queshi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 436.767978,
+          "scoreScanMs": 161.337653
+        },
+        {
+          "id": "p20-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tongzhi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tongzhi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tongzhi@1.0.0": 1
+          },
+          "bestVector": "workshop/tongzhi@1.0.0",
+          "highestSimilarity": 0.34515007301717915,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/tongzhi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 966.812023,
+          "scoreScanMs": 187.345291
+        },
+        {
+          "id": "p20-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tongzhi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tongzhi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/decision-register@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tongzhi@1.0.0": 1
+          },
+          "bestVector": "workshop/tongzhi@1.0.0",
+          "highestSimilarity": 0.4500272959421948,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/tongzhi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 527.080984,
+          "scoreScanMs": 114.963457
+        },
+        {
+          "id": "p21-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/rili@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/meeting-clock@1.0.0": 1
+          },
+          "bestVector": "workshop/meeting-clock@1.0.0",
+          "highestSimilarity": 0.36967916850099947,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0",
+              "workshop/minutes-to-actions@1.1.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0",
+              "workshop/minutes-to-actions@1.1.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/meeting-clock@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 475.827261,
+          "scoreScanMs": 106.11188
+        },
+        {
+          "id": "p21-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "goldVectorRank": {
+            "workshop/meeting-clock@1.0.0": 1
+          },
+          "bestVector": "workshop/meeting-clock@1.0.0",
+          "highestSimilarity": 0.28247259363695476,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/meeting-clock@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 437.800271,
+          "scoreScanMs": 146.560882
+        },
+        {
+          "id": "p22-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-count@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/page-count@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-count@1.0.0": 1
+          },
+          "bestVector": "workshop/page-count@1.0.0",
+          "highestSimilarity": 0.49105752711396466,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-count@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 627.8768,
+          "scoreScanMs": 207.028812
+        },
+        {
+          "id": "p22-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-count@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/page-count@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-count@1.0.0": 1
+          },
+          "bestVector": "workshop/page-count@1.0.0",
+          "highestSimilarity": 0.36944634823341227,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0",
+              "workshop/yinzhang@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0",
+              "workshop/yinzhang@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ]
+          },
+          "queryEmbeddingMs": 262.804304,
+          "scoreScanMs": 86.577048
+        },
+        {
+          "id": "p23-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jine@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jine@1.0.0": 1
+          },
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.2179014151663088,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 393.14578,
+          "scoreScanMs": 119.294539
+        },
+        {
+          "id": "p23-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jine@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "goldVectorRank": {
+            "workshop/jine@1.0.0": 1
+          },
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.5916152621462171,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jine@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 372.990624,
+          "scoreScanMs": 137.505541
+        },
+        {
+          "id": "p24-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/rili@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {
+            "workshop/rili@1.0.0": 1
+          },
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.3426271122517207,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/rili@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/rili@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/rili@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 483.335526,
+          "scoreScanMs": 189.327865
+        },
+        {
+          "id": "p24-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/rili@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {
+            "workshop/rili@1.0.0": 1
+          },
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.44803326702515767,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/rili@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/rili@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/rili@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 335.052331,
+          "scoreScanMs": 166.594151
+        },
+        {
+          "id": "p25-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.19214661530175614,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 482.338082,
+          "scoreScanMs": 172.626496
+        },
+        {
+          "id": "p25-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.19551995521066923,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 499.265846,
+          "scoreScanMs": 205.188362
+        },
+        {
+          "id": "p26-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.11038401413440302,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 364.434,
+          "scoreScanMs": 184.467595
+        },
+        {
+          "id": "p26-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/page-count@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.13494400561523467,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 599.859627,
+          "scoreScanMs": 251.905803
+        },
+        {
+          "id": "p27-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.21667144745545797,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 598.552198,
+          "scoreScanMs": 175.376095
+        },
+        {
+          "id": "p27-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/queshi@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.24821972889429833,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 730.975451,
+          "scoreScanMs": 144.032701
+        },
+        {
+          "id": "p28-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.15294911388419874,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 417.79527,
+          "scoreScanMs": 186.292028
+        },
+        {
+          "id": "p28-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.13457541510179583,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 468.332897,
+          "scoreScanMs": 148.734709
+        },
+        {
+          "id": "p29-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.22468217452829475,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 641.492296,
+          "scoreScanMs": 180.644807
+        },
+        {
+          "id": "p29-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.17468880637552953,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 610.256394,
+          "scoreScanMs": 160.408137
+        },
+        {
+          "id": "p30-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.1727529569120978,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 525.59122,
+          "scoreScanMs": 201.61771
+        },
+        {
+          "id": "p30-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.18441595601560024,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 407.042557,
+          "scoreScanMs": 154.42067
+        },
+        {
+          "id": "alt-en-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 2,
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.30630843864981183,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 918.504598,
+          "scoreScanMs": 123.415372
+        },
+        {
+          "id": "alt-zh-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 2,
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.39161816635565583,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 280.546326,
+          "scoreScanMs": 154.680415
+        },
+        {
+          "id": "alt-en-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1,
+            "workshop/queshi@1.0.0": 2
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.2893085809622469,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0",
+              "workshop/queshi@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0",
+              "workshop/queshi@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/chongfu@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 720.553091,
+          "scoreScanMs": 130.976814
+        },
+        {
+          "id": "alt-zh-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 3,
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.223229179959747,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0",
+              "workshop/jine@1.0.0",
+              "workshop/chongfu@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0",
+              "workshop/jine@1.0.0",
+              "workshop/chongfu@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 560.058531,
+          "scoreScanMs": 74.86261
+        },
+        {
+          "id": "none-en-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/service-letter@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.22077648651249593,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 652.368595,
+          "scoreScanMs": 177.102486
+        },
+        {
+          "id": "none-zh-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.18747226335191947,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 395.54046,
+          "scoreScanMs": 145.945799
+        }
+      ]
+    },
+    "enriched": {
+      "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a|768|query: |passage: |v1|task-examples-v1|public-han-mean-v1|13eaea0adb397daed3ebf473d3f459dedd1f5f04645c6297afeacefea8eebda1",
+      "publicGroupCounts": {
+        "hanDocuments": 18,
+        "otherDocuments": 6
+      },
+      "thresholds": {
+        "sameDeployedThreshold": 0.15870347518780634,
+        "calibratedOnOriginalFourNegatives": 0.14263463142707872,
+        "retrospectiveZeroVectorFalsePositive": 0.25679914704452383
+      },
+      "metrics": {
+        "sameDeployedThreshold": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 6,
+            "vectorHitAt1": 6,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 0,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                1,
+                1
+              ],
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 45,
+            "vectorHitAt1": 45,
+            "vectorHitAt5": 48,
+            "vectorHitAt20": 48,
+            "emptyPositive": 3,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 7,
+            "directionalHitAt5": {
+              "en->en": [
+                11,
+                12
+              ],
+              "en->zh": [
+                12,
+                12
+              ],
+              "zh->en": [
+                10,
+                12
+              ],
+              "zh->zh": [
+                12,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 4,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 0,
+            "multipleExpected": 4,
+            "multipleReturned": 4,
+            "noAnswer": 2,
+            "falsePositive": 2,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "calibratedOnOriginalFourNegatives": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 6,
+            "vectorHitAt1": 6,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 0,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                1,
+                1
+              ],
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 45,
+            "vectorHitAt1": 45,
+            "vectorHitAt5": 48,
+            "vectorHitAt20": 48,
+            "emptyPositive": 3,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 9,
+            "directionalHitAt5": {
+              "en->en": [
+                11,
+                12
+              ],
+              "en->zh": [
+                12,
+                12
+              ],
+              "zh->en": [
+                10,
+                12
+              ],
+              "zh->zh": [
+                12,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 4,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 0,
+            "multipleExpected": 4,
+            "multipleReturned": 4,
+            "noAnswer": 2,
+            "falsePositive": 2,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "retrospectiveZeroVectorFalsePositive": {
+          "calibration": {
+            "positive": 6,
+            "hitAt5": 4,
+            "vectorHitAt1": 6,
+            "vectorHitAt5": 6,
+            "vectorHitAt20": 6,
+            "emptyPositive": 2,
+            "noAnswer": 4,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                0,
+                1
+              ],
+              "en->zh": [
+                1,
+                2
+              ],
+              "zh->en": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                1
+              ]
+            },
+            "multipleExpected": 0,
+            "multipleReturned": 0
+          },
+          "paired-development": {
+            "positive": 48,
+            "hitAt5": 27,
+            "vectorHitAt1": 45,
+            "vectorHitAt5": 48,
+            "vectorHitAt20": 48,
+            "emptyPositive": 21,
+            "multipleExpected": 2,
+            "multipleReturned": 0,
+            "noAnswer": 12,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->en": [
+                6,
+                12
+              ],
+              "en->zh": [
+                6,
+                12
+              ],
+              "zh->en": [
+                5,
+                12
+              ],
+              "zh->zh": [
+                10,
+                12
+              ]
+            }
+          },
+          "fixed-list-control": {
+            "positive": 4,
+            "hitAt5": 3,
+            "vectorHitAt1": 4,
+            "vectorHitAt5": 4,
+            "vectorHitAt20": 4,
+            "emptyPositive": 1,
+            "multipleExpected": 4,
+            "multipleReturned": 3,
+            "noAnswer": 2,
+            "falsePositive": 0,
+            "directionalHitAt5": {
+              "en->zh": [
+                2,
+                2
+              ],
+              "zh->zh": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      },
+      "queryEmbeddingMsP50P95": [
+        407.99,
+        921.49
+      ],
+      "scoreScanMsP50P95": [
+        178.55,
+        348.77
+      ],
+      "rows": [
+        {
+          "id": "d01",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.3345686298094761,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-stitcher@2.0.1"
+            ]
+          },
+          "queryEmbeddingMs": 960.6901,
+          "scoreScanMs": 414.882112
+        },
+        {
+          "id": "d02",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 1
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.3559295979591405,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/gonggao@1.0.0",
+              "workshop/change-digest@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/gonggao@1.0.0",
+              "workshop/change-digest@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/gonggao@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 368.989873,
+          "scoreScanMs": 172.850392
+        },
+        {
+          "id": "d03",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/gonggao@1.0.0",
+            "workshop/flake-triage@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.3856050857085467,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yilai@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 305.407215,
+          "scoreScanMs": 214.763685
+        },
+        {
+          "id": "d04",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.22204207212364135,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 281.528059,
+          "scoreScanMs": 243.429096
+        },
+        {
+          "id": "d05",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 1
+          },
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.36824961550522906,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/sales-pivots@1.2.0"
+            ]
+          },
+          "queryEmbeddingMs": 294.383155,
+          "scoreScanMs": 313.180519
+        },
+        {
+          "id": "d06",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 1
+          },
+          "bestVector": "workshop/jiaojie@1.0.0",
+          "highestSimilarity": 0.2376870315131956,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jiaojie@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jiaojie@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 543.232107,
+          "scoreScanMs": 166.432364
+        },
+        {
+          "id": "d07",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/tuomin@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.09428493959560813,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 240.354163,
+          "scoreScanMs": 192.1936
+        },
+        {
+          "id": "d08",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.08061551372829978,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 339.036286,
+          "scoreScanMs": 205.068703
+        },
+        {
+          "id": "d09",
+          "split": "calibration",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/decision-register@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.11879260077013432,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 253.102677,
+          "scoreScanMs": 176.868129
+        },
+        {
+          "id": "d10",
+          "split": "calibration",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.1426246314270787,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 332.75024,
+          "scoreScanMs": 140.321562
+        },
+        {
+          "id": "p01-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "vectorTop5": [
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/decision-register@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/minutes-to-actions@1.1.0": 1,
+            "team/minutes-to-actions@1.0.2": 16
+          },
+          "bestVector": "workshop/minutes-to-actions@1.1.0",
+          "highestSimilarity": 0.1057028658430963,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 677.814492,
+          "scoreScanMs": 221.210625
+        },
+        {
+          "id": "p01-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/minutes-to-actions@1.1.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/tongzhi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/minutes-to-actions@1.1.0": 2,
+            "team/minutes-to-actions@1.0.2": 6
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.12158375856296078,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 354.853272,
+          "scoreScanMs": 162.444802
+        },
+        {
+          "id": "p02-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/contract-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.2306654808520261,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 487.721923,
+          "scoreScanMs": 181.30289
+        },
+        {
+          "id": "p02-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {
+            "workshop/contract-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.24029651942520536,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 839.625624,
+          "scoreScanMs": 199.858538
+        },
+        {
+          "id": "p03-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.24926592422737093,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 537.543171,
+          "scoreScanMs": 389.213845
+        },
+        {
+          "id": "p03-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-stitcher@2.0.1": 1
+          },
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.28204996310771224,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-stitcher@2.0.1"
+            ]
+          },
+          "queryEmbeddingMs": 421.45368,
+          "scoreScanMs": 193.211964
+        },
+        {
+          "id": "p04-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/queshi@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 1
+          },
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.3037025305958866,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/sales-pivots@1.2.0"
+            ]
+          },
+          "queryEmbeddingMs": 338.002186,
+          "scoreScanMs": 141.049522
+        },
+        {
+          "id": "p04-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/sales-pivots@1.2.0": 1
+          },
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.32636001706123585,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 493.298098,
+          "scoreScanMs": 173.862678
+        },
+        {
+          "id": "p05-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/change-digest@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/change-digest@1.0.0": 1
+          },
+          "bestVector": "workshop/change-digest@1.0.0",
+          "highestSimilarity": 0.31386568272069826,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/change-digest@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/change-digest@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/change-digest@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 652.79422,
+          "scoreScanMs": 168.428422
+        },
+        {
+          "id": "p05-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/change-digest@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/change-digest@1.0.0": 1
+          },
+          "bestVector": "workshop/change-digest@1.0.0",
+          "highestSimilarity": 0.20415107147877853,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/change-digest@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/change-digest@1.0.0",
+              "workshop/gonggao@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 290.375202,
+          "scoreScanMs": 166.151864
+        },
+        {
+          "id": "p06-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/service-letter@1.0.0": 1
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.24043156809085997,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 578.815068,
+          "scoreScanMs": 186.282076
+        },
+        {
+          "id": "p06-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/service-letter@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/tongzhi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/service-letter@1.0.0": 1
+          },
+          "bestVector": "workshop/service-letter@1.0.0",
+          "highestSimilarity": 0.17207295631492658,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/service-letter@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 303.314965,
+          "scoreScanMs": 246.473715
+        },
+        {
+          "id": "p07-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/decision-register@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/decision-register@1.0.0": 1
+          },
+          "bestVector": "workshop/decision-register@1.0.0",
+          "highestSimilarity": 0.17233022483226956,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/decision-register@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/decision-register@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 300.282694,
+          "scoreScanMs": 150.541966
+        },
+        {
+          "id": "p07-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/jiaojie@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/decision-register@1.0.0": 2
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.12090601460546302,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 317.957123,
+          "scoreScanMs": 180.302855
+        },
+        {
+          "id": "p08-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.22085515560280522,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 293.074555,
+          "scoreScanMs": 161.458012
+        },
+        {
+          "id": "p08-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "goldVectorRank": {
+            "workshop/caption-localizer@1.0.0": 1
+          },
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.2693549474882322,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0",
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0",
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/caption-localizer@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 400.729493,
+          "scoreScanMs": 156.316335
+        },
+        {
+          "id": "p09-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/table-harvest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/table-harvest@1.0.0": 1
+          },
+          "bestVector": "workshop/table-harvest@1.0.0",
+          "highestSimilarity": 0.3454181860761558,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/table-harvest@1.0.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/table-harvest@1.0.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/table-harvest@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 353.124723,
+          "scoreScanMs": 163.635265
+        },
+        {
+          "id": "p09-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/table-harvest@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/table-harvest@1.0.0": 1
+          },
+          "bestVector": "workshop/table-harvest@1.0.0",
+          "highestSimilarity": 0.21256705636494688,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/table-harvest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 378.83283,
+          "scoreScanMs": 161.913163
+        },
+        {
+          "id": "p10-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/flake-triage@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/flake-triage@1.0.0": 1
+          },
+          "bestVector": "workshop/flake-triage@1.0.0",
+          "highestSimilarity": 0.3591542741360132,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/flake-triage@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 424.263666,
+          "scoreScanMs": 193.979726
+        },
+        {
+          "id": "p10-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/flake-triage@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/flake-triage@1.0.0": 1
+          },
+          "bestVector": "workshop/flake-triage@1.0.0",
+          "highestSimilarity": 0.16757183767641137,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/flake-triage@1.0.0",
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 245.215365,
+          "scoreScanMs": 144.232888
+        },
+        {
+          "id": "p11-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yicheng@1.0.0": 2
+          },
+          "bestVector": "workshop/meeting-clock@1.0.0",
+          "highestSimilarity": 0.19883941671948602,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 622.25793,
+          "scoreScanMs": 202.991968
+        },
+        {
+          "id": "p11-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yicheng@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yicheng@1.0.0": 1
+          },
+          "bestVector": "workshop/yicheng@1.0.0",
+          "highestSimilarity": 0.16878359579551094,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yicheng@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yicheng@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 363.222892,
+          "scoreScanMs": 139.969446
+        },
+        {
+          "id": "p12-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/shuyu@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/shuyu@1.0.0": 1
+          },
+          "bestVector": "workshop/shuyu@1.0.0",
+          "highestSimilarity": 0.18653842806816234,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 379.346576,
+          "scoreScanMs": 127.685803
+        },
+        {
+          "id": "p12-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/shuyu@1.0.0",
+            "workshop/contract-localizer@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/shuyu@1.0.0": 1
+          },
+          "bestVector": "workshop/shuyu@1.0.0",
+          "highestSimilarity": 0.28022631282179256,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/shuyu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/shuyu@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 419.763213,
+          "scoreScanMs": 121.060753
+        },
+        {
+          "id": "p13-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 1
+          },
+          "bestVector": "workshop/tuomin@1.0.0",
+          "highestSimilarity": 0.16262185197417645,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tuomin@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 466.531737,
+          "scoreScanMs": 224.068641
+        },
+        {
+          "id": "p13-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/chongfu@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 1
+          },
+          "bestVector": "workshop/tuomin@1.0.0",
+          "highestSimilarity": 0.30959245064417185,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tuomin@1.0.0",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tuomin@1.0.0",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/tuomin@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 717.770781,
+          "scoreScanMs": 202.693835
+        },
+        {
+          "id": "p14-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.20902866125109187,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 921.485546,
+          "scoreScanMs": 348.769498
+        },
+        {
+          "id": "p14-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.22635667871594156,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 381.018316,
+          "scoreScanMs": 199.58362
+        },
+        {
+          "id": "p15-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/jiaojie@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.41867047135195135,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yilai@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 632.635907,
+          "scoreScanMs": 213.788674
+        },
+        {
+          "id": "p15-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yilai@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yilai@1.0.0": 1
+          },
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.40548694379044936,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yilai@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 443.87656,
+          "scoreScanMs": 233.481697
+        },
+        {
+          "id": "p16-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/decision-register@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 1
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.38915569412441875,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/gonggao@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 606.590513,
+          "scoreScanMs": 237.429755
+        },
+        {
+          "id": "p16-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/gonggao@1.0.0": 1
+          },
+          "bestVector": "workshop/gonggao@1.0.0",
+          "highestSimilarity": 0.4224954671411357,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/gonggao@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/gonggao@1.0.0",
+              "workshop/service-letter@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/gonggao@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 614.791404,
+          "scoreScanMs": 217.001862
+        },
+        {
+          "id": "p17-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jiaojie@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 1
+          },
+          "bestVector": "workshop/jiaojie@1.0.0",
+          "highestSimilarity": 0.22885619155818793,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jiaojie@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jiaojie@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 587.738538,
+          "scoreScanMs": 125.927427
+        },
+        {
+          "id": "p17-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/tongzhi@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jiaojie@1.0.0": 1
+          },
+          "bestVector": "workshop/jiaojie@1.0.0",
+          "highestSimilarity": 0.26952440582579473,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jiaojie@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jiaojie@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jiaojie@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 242.234793,
+          "scoreScanMs": 129.553869
+        },
+        {
+          "id": "p18-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.39600658917584797,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 392.207052,
+          "scoreScanMs": 349.629051
+        },
+        {
+          "id": "p18-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.49589665270782046,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 541.312104,
+          "scoreScanMs": 115.432767
+        },
+        {
+          "id": "p19-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.25431075743565046,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 414.800487,
+          "scoreScanMs": 153.911621
+        },
+        {
+          "id": "p19-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.27772218652900893,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/queshi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 570.784751,
+          "scoreScanMs": 202.875073
+        },
+        {
+          "id": "p20-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tongzhi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tongzhi@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/jiaojie@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tongzhi@1.0.0": 1
+          },
+          "bestVector": "workshop/tongzhi@1.0.0",
+          "highestSimilarity": 0.3414088196821947,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tongzhi@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/tongzhi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 290.090431,
+          "scoreScanMs": 128.139489
+        },
+        {
+          "id": "p20-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/tongzhi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/tongzhi@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/jiaojie@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tongzhi@1.0.0": 1
+          },
+          "bestVector": "workshop/tongzhi@1.0.0",
+          "highestSimilarity": 0.41943641056473524,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/tongzhi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/tongzhi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 280.591116,
+          "scoreScanMs": 141.25147
+        },
+        {
+          "id": "p21-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/meeting-clock@1.0.0": 1
+          },
+          "bestVector": "workshop/meeting-clock@1.0.0",
+          "highestSimilarity": 0.3812742872185383,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/meeting-clock@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/meeting-clock@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/meeting-clock@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 150.214335,
+          "scoreScanMs": 122.192158
+        },
+        {
+          "id": "p21-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/meeting-clock@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/jine@1.0.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "goldVectorRank": {
+            "workshop/meeting-clock@1.0.0": 1
+          },
+          "bestVector": "workshop/meeting-clock@1.0.0",
+          "highestSimilarity": 0.3145620210077198,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/meeting-clock@1.0.0",
+              "workshop/yicheng@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/meeting-clock@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 478.301496,
+          "scoreScanMs": 164.388476
+        },
+        {
+          "id": "p22-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-count@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/page-count@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-count@1.0.0": 1
+          },
+          "bestVector": "workshop/page-count@1.0.0",
+          "highestSimilarity": 0.48014111876067356,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/table-harvest@1.0.0",
+              "workshop/yinzhang@1.0.0",
+              "workshop/queshi@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-count@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 320.089737,
+          "scoreScanMs": 238.14174
+        },
+        {
+          "id": "p22-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "en",
+          "kind": "positive",
+          "gold": [
+            "workshop/page-count@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/page-count@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/page-count@1.0.0": 1
+          },
+          "bestVector": "workshop/page-count@1.0.0",
+          "highestSimilarity": 0.4921210848201294,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0",
+              "workshop/table-harvest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0",
+              "workshop/table-harvest@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/page-count@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ]
+          },
+          "queryEmbeddingMs": 668.822173,
+          "scoreScanMs": 215.05577
+        },
+        {
+          "id": "p23-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jine@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jine@1.0.0": 1
+          },
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.34842161881284395,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jine@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 417.070782,
+          "scoreScanMs": 154.803125
+        },
+        {
+          "id": "p23-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/jine@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/jine@1.0.0": 1
+          },
+          "bestVector": "workshop/jine@1.0.0",
+          "highestSimilarity": 0.5604643461320881,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/jine@1.0.0",
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/jine@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 300.94206,
+          "scoreScanMs": 138.882559
+        },
+        {
+          "id": "p24-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/rili@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/rili@1.0.0": 1
+          },
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.413959617254712,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/rili@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/rili@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/rili@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 401.179334,
+          "scoreScanMs": 161.610257
+        },
+        {
+          "id": "p24-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "positive",
+          "gold": [
+            "workshop/rili@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "team/minutes-to-actions@1.0.2",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "goldVectorRank": {
+            "workshop/rili@1.0.0": 1
+          },
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.44159239878700496,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/rili@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/rili@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/rili@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 258.73847,
+          "scoreScanMs": 183.527755
+        },
+        {
+          "id": "p25-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.13105129949330685,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 370.098064,
+          "scoreScanMs": 133.451336
+        },
+        {
+          "id": "p25-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/caption-localizer@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/caption-localizer@1.0.0",
+          "highestSimilarity": 0.17244285654936975,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/caption-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 330.851368,
+          "scoreScanMs": 324.165772
+        },
+        {
+          "id": "p26-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.16486599993093054,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yilai@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 538.575515,
+          "scoreScanMs": 170.890772
+        },
+        {
+          "id": "p26-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/page-count@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.14264485235554192,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 375.683788,
+          "scoreScanMs": 119.852033
+        },
+        {
+          "id": "p27-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/jine@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.15470165829385207,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 238.349414,
+          "scoreScanMs": 162.741241
+        },
+        {
+          "id": "p27-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jine@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/sales-pivots@1.2.0",
+          "highestSimilarity": 0.22097072697385123,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/sales-pivots@1.2.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 259.723782,
+          "scoreScanMs": 138.243571
+        },
+        {
+          "id": "p28-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/rili@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/rili@1.0.0",
+          "highestSimilarity": 0.20515920221805717,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/rili@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/rili@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 426.229322,
+          "scoreScanMs": 262.644677
+        },
+        {
+          "id": "p28-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/jiaojie@1.0.0",
+            "workshop/rili@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/jiaojie@1.0.0",
+          "highestSimilarity": 0.14176089838989714,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 401.092235,
+          "scoreScanMs": 177.30003
+        },
+        {
+          "id": "p29-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/gonggao@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.20415371842103758,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 476.181646,
+          "scoreScanMs": 249.85711
+        },
+        {
+          "id": "p29-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/contract-localizer@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/minutes-to-actions@1.1.0",
+            "workshop/decision-register@1.0.0",
+            "team/minutes-to-actions@1.0.2"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/contract-localizer@1.0.0",
+          "highestSimilarity": 0.22671486020950127,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/contract-localizer@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 440.053346,
+          "scoreScanMs": 243.389626
+        },
+        {
+          "id": "p30-en",
+          "split": "paired-development",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/yilai@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/yilai@1.0.0",
+          "highestSimilarity": 0.11458970016623393,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [],
+            "calibratedOnOriginalFourNegatives": [],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 458.397179,
+          "scoreScanMs": 179.796831
+        },
+        {
+          "id": "p30-zh",
+          "split": "paired-development",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/rili@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.16853604222943686,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 263.496836,
+          "scoreScanMs": 150.839835
+        },
+        {
+          "id": "alt-en-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 2,
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.3733136240600241,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 519.493374,
+          "scoreScanMs": 172.412914
+        },
+        {
+          "id": "alt-zh-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/page-stitcher@2.0.1",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-count@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/tuomin@1.0.0": 2,
+            "workshop/yinzhang@1.0.0": 1
+          },
+          "bestVector": "workshop/yinzhang@1.0.0",
+          "highestSimilarity": 0.39968747489154377,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0",
+              "workshop/page-stitcher@2.0.1"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/yinzhang@1.0.0",
+              "workshop/tuomin@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 531.604244,
+          "scoreScanMs": 228.870481
+        },
+        {
+          "id": "alt-en-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/change-digest@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/table-harvest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 1,
+            "workshop/queshi@1.0.0": 2
+          },
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.30024981491273683,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0",
+              "workshop/queshi@1.0.0",
+              "workshop/change-digest@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0",
+              "workshop/queshi@1.0.0",
+              "workshop/change-digest@1.0.0",
+              "workshop/yilai@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": [
+              "workshop/chongfu@1.0.0",
+              "workshop/queshi@1.0.0"
+            ]
+          },
+          "queryEmbeddingMs": 1077.817758,
+          "scoreScanMs": 140.989031
+        },
+        {
+          "id": "alt-zh-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "zh",
+          "kind": "ambiguous",
+          "gold": [
+            "workshop/chongfu@1.0.0",
+            "workshop/queshi@1.0.0"
+          ],
+          "vectorTop5": [
+            "workshop/queshi@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/change-digest@1.0.0"
+          ],
+          "goldVectorRank": {
+            "workshop/chongfu@1.0.0": 2,
+            "workshop/queshi@1.0.0": 1
+          },
+          "bestVector": "workshop/queshi@1.0.0",
+          "highestSimilarity": 0.22356957075790884,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/queshi@1.0.0",
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/queshi@1.0.0",
+              "workshop/chongfu@1.0.0",
+              "workshop/jine@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 500.534107,
+          "scoreScanMs": 233.536383
+        },
+        {
+          "id": "none-en-pdf",
+          "split": "fixed-list-control",
+          "queryLanguage": "en",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/page-stitcher@2.0.1",
+            "workshop/yinzhang@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/tuomin@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/page-stitcher@2.0.1",
+          "highestSimilarity": 0.2567891470445238,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/page-stitcher@2.0.1",
+              "workshop/yinzhang@1.0.0",
+              "workshop/yilai@1.0.0",
+              "workshop/gonggao@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 985.311381,
+          "scoreScanMs": 219.527006
+        },
+        {
+          "id": "none-zh-data",
+          "split": "fixed-list-control",
+          "queryLanguage": "zh",
+          "targetLanguage": "-",
+          "kind": "none",
+          "gold": [],
+          "vectorTop5": [
+            "workshop/chongfu@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0",
+            "workshop/yilai@1.0.0"
+          ],
+          "goldVectorRank": {},
+          "bestVector": "workshop/chongfu@1.0.0",
+          "highestSimilarity": 0.17220425871432987,
+          "lexical": [],
+          "results": {
+            "sameDeployedThreshold": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "calibratedOnOriginalFourNegatives": [
+              "workshop/chongfu@1.0.0"
+            ],
+            "retrospectiveZeroVectorFalsePositive": []
+          },
+          "queryEmbeddingMs": 573.62585,
+          "scoreScanMs": 182.758361
+        }
+      ]
+    }
+  },
+  "normalDiscoveryCrossCheck": [
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1",
+        "workshop/yinzhang@1.0.0"
+      ],
+      "id": "d01"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [],
+      "id": "d07"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [],
+      "id": "p01-en"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [],
+      "id": "p01-zh"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/change-digest@1.0.0"
+      ],
+      "id": "p05-en"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/yinzhang@1.0.0",
+        "workshop/tuomin@1.0.0"
+      ],
+      "id": "p13-zh"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "id": "p25-zh"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "id": "p29-en"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "id": "p29-zh"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/yinzhang@1.0.0",
+        "workshop/tuomin@1.0.0"
+      ],
+      "id": "alt-en-pdf"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/queshi@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "id": "alt-zh-data"
+    },
+    {
+      "arm": "baseline",
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "id": "none-en-pdf"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1",
+        "workshop/yinzhang@1.0.0",
+        "workshop/tuomin@1.0.0"
+      ],
+      "id": "d01"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [],
+      "id": "d07"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [],
+      "id": "p01-en"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [],
+      "id": "p01-zh"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/change-digest@1.0.0",
+        "workshop/gonggao@1.0.0"
+      ],
+      "id": "p05-en"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/tuomin@1.0.0",
+        "workshop/yinzhang@1.0.0"
+      ],
+      "id": "p13-zh"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "id": "p25-zh"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "id": "p29-en"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "id": "p29-zh"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/yinzhang@1.0.0",
+        "workshop/tuomin@1.0.0"
+      ],
+      "id": "alt-en-pdf"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/queshi@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/jine@1.0.0"
+      ],
+      "id": "alt-zh-data"
+    },
+    {
+      "arm": "enriched",
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1",
+        "workshop/yinzhang@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/gonggao@1.0.0"
+      ],
+      "id": "none-en-pdf"
+    }
+  ]
+}

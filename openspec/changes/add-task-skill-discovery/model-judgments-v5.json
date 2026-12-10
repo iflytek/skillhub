@@ -1,0 +1,298 @@
+{
+  "modelRole": "default",
+  "catalog": "isolated-market-v1",
+  "authoredSeparately": true,
+  "blindedTo": [
+    "intended coordinates",
+    "case kind",
+    "language direction",
+    "rankings"
+  ],
+  "judgments": [
+    {
+      "id": "v5-c01",
+      "acceptable": [
+        "workshop/minutes-to-actions"
+      ]
+    },
+    {
+      "id": "v5-c02",
+      "acceptable": [
+        "workshop/contract-localizer"
+      ]
+    },
+    {
+      "id": "v5-c03",
+      "acceptable": [
+        "workshop/page-stitcher"
+      ]
+    },
+    {
+      "id": "v5-c04",
+      "acceptable": [
+        "workshop/sales-pivots"
+      ]
+    },
+    {
+      "id": "v5-c05",
+      "acceptable": [
+        "workshop/change-digest"
+      ]
+    },
+    {
+      "id": "v5-c06",
+      "acceptable": [
+        "workshop/service-letter"
+      ]
+    },
+    {
+      "id": "v5-c07",
+      "acceptable": [
+        "workshop/decision-register"
+      ]
+    },
+    {
+      "id": "v5-c08",
+      "acceptable": [
+        "workshop/caption-localizer"
+      ]
+    },
+    {
+      "id": "v5-c09",
+      "acceptable": [
+        "workshop/meeting-clock"
+      ]
+    },
+    {
+      "id": "v5-c10",
+      "acceptable": [
+        "workshop/page-count"
+      ]
+    },
+    {
+      "id": "v5-c11",
+      "acceptable": [
+        "workshop/yicheng"
+      ]
+    },
+    {
+      "id": "v5-c12",
+      "acceptable": [
+        "workshop/shuyu"
+      ]
+    },
+    {
+      "id": "v5-c13",
+      "acceptable": [
+        "workshop/tuomin"
+      ]
+    },
+    {
+      "id": "v5-c14",
+      "acceptable": [
+        "workshop/chongfu"
+      ]
+    },
+    {
+      "id": "v5-c15",
+      "acceptable": [
+        "workshop/yilai"
+      ]
+    },
+    {
+      "id": "v5-c16",
+      "acceptable": [
+        "workshop/gonggao"
+      ]
+    },
+    {
+      "id": "v5-c17",
+      "acceptable": [
+        "workshop/jiaojie"
+      ]
+    },
+    {
+      "id": "v5-c18",
+      "acceptable": [
+        "workshop/yinzhang"
+      ]
+    },
+    {
+      "id": "v5-c19",
+      "acceptable": [
+        "workshop/jine"
+      ]
+    },
+    {
+      "id": "v5-c20",
+      "acceptable": [
+        "workshop/rili"
+      ]
+    },
+    {
+      "id": "v5-c21",
+      "acceptable": [
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions"
+      ]
+    },
+    {
+      "id": "v5-c22",
+      "acceptable": [
+        "workshop/contract-localizer"
+      ]
+    },
+    {
+      "id": "v5-c23",
+      "acceptable": [
+        "workshop/page-stitcher"
+      ]
+    },
+    {
+      "id": "v5-c24",
+      "acceptable": [
+        "workshop/sales-pivots"
+      ]
+    },
+    {
+      "id": "v5-c25",
+      "acceptable": [
+        "workshop/change-digest"
+      ]
+    },
+    {
+      "id": "v5-c26",
+      "acceptable": [
+        "workshop/service-letter"
+      ]
+    },
+    {
+      "id": "v5-c27",
+      "acceptable": [
+        "workshop/decision-register"
+      ]
+    },
+    {
+      "id": "v5-c28",
+      "acceptable": [
+        "workshop/caption-localizer"
+      ]
+    },
+    {
+      "id": "v5-c29",
+      "acceptable": [
+        "workshop/meeting-clock"
+      ]
+    },
+    {
+      "id": "v5-c30",
+      "acceptable": [
+        "workshop/page-count"
+      ]
+    },
+    {
+      "id": "v5-c31",
+      "acceptable": [
+        "workshop/yicheng"
+      ]
+    },
+    {
+      "id": "v5-c32",
+      "acceptable": [
+        "workshop/shuyu"
+      ]
+    },
+    {
+      "id": "v5-c33",
+      "acceptable": [
+        "workshop/tuomin"
+      ]
+    },
+    {
+      "id": "v5-c34",
+      "acceptable": [
+        "workshop/chongfu"
+      ]
+    },
+    {
+      "id": "v5-c35",
+      "acceptable": [
+        "workshop/yilai"
+      ]
+    },
+    {
+      "id": "v5-c36",
+      "acceptable": [
+        "workshop/gonggao"
+      ]
+    },
+    {
+      "id": "v5-c37",
+      "acceptable": [
+        "workshop/jiaojie"
+      ]
+    },
+    {
+      "id": "v5-c38",
+      "acceptable": [
+        "workshop/yinzhang"
+      ]
+    },
+    {
+      "id": "v5-c39",
+      "acceptable": [
+        "workshop/jine"
+      ]
+    },
+    {
+      "id": "v5-c40",
+      "acceptable": [
+        "workshop/rili"
+      ]
+    },
+    {
+      "id": "v5-c41",
+      "acceptable": []
+    },
+    {
+      "id": "v5-c42",
+      "acceptable": []
+    },
+    {
+      "id": "v5-c43",
+      "acceptable": []
+    },
+    {
+      "id": "v5-c44",
+      "acceptable": []
+    },
+    {
+      "id": "v5-c45",
+      "acceptable": [
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions"
+      ]
+    },
+    {
+      "id": "v5-c46",
+      "acceptable": [
+        "workshop/tuomin",
+        "workshop/yinzhang"
+      ]
+    },
+    {
+      "id": "v5-c47",
+      "acceptable": [
+        "workshop/gonggao",
+        "workshop/service-letter"
+      ]
+    },
+    {
+      "id": "v5-c48",
+      "acceptable": [
+        "workshop/chongfu",
+        "workshop/queshi"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3002 @@
+{
+  "model": "codex/gpt-6.2-sol",
+  "transport": "Configured Magpie loopback gateway",
+  "concurrency": 4,
+  "apiDeadlineMs": 20000,
+  "rows": [
+    {
+      "id": "d01",
+      "split": "development",
+      "gold": [
+        "workshop/page-stitcher"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/chongfu",
+        "workshop/jiaojie",
+        "workshop/caption-localizer",
+        "workshop/change-digest",
+        "workshop/tuomin",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/table-harvest",
+        "workshop/shuyu",
+        "workshop/page-count",
+        "team/minutes-to-actions",
+        "workshop/yilai",
+        "workshop/queshi",
+        "workshop/contract-localizer",
+        "workshop/tongzhi",
+        "workshop/sales-pivots",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/page-stitcher"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Merge PDF files and reorder selected pages into a single document.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2257.55
+    },
+    {
+      "id": "d02",
+      "split": "development",
+      "gold": [
+        "workshop/gonggao"
+      ],
+      "presented": [
+        "workshop/gonggao",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/minutes-to-actions",
+        "workshop/rili",
+        "workshop/tongzhi",
+        "workshop/queshi",
+        "workshop/chongfu",
+        "team/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/yinzhang",
+        "workshop/decision-register",
+        "workshop/contract-localizer",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/jine",
+        "workshop/caption-localizer",
+        "workshop/table-harvest",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/gonggao"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 3029.65
+    },
+    {
+      "id": "d03",
+      "split": "development",
+      "gold": [
+        "workshop/yilai"
+      ],
+      "presented": [
+        "workshop/yilai",
+        "workshop/flake-triage",
+        "workshop/yicheng",
+        "workshop/rili",
+        "workshop/page-stitcher",
+        "workshop/queshi",
+        "workshop/change-digest",
+        "workshop/caption-localizer",
+        "workshop/service-letter",
+        "workshop/decision-register",
+        "workshop/yinzhang",
+        "workshop/tongzhi",
+        "workshop/tuomin",
+        "workshop/chongfu",
+        "workshop/meeting-clock",
+        "workshop/table-harvest",
+        "workshop/sales-pivots",
+        "workshop/shuyu",
+        "workshop/jine",
+        "workshop/contract-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yilai"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "从项目模块的引用关系中列出循环依赖和完整路径。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 5681.68
+    },
+    {
+      "id": "d04",
+      "split": "development",
+      "gold": [
+        "workshop/caption-localizer"
+      ],
+      "presented": [
+        "workshop/caption-localizer",
+        "workshop/yicheng",
+        "workshop/meeting-clock",
+        "workshop/contract-localizer",
+        "workshop/yinzhang",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/jiaojie",
+        "workshop/minutes-to-actions",
+        "workshop/tuomin",
+        "workshop/flake-triage",
+        "team/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/queshi",
+        "workshop/gonggao",
+        "workshop/change-digest",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/caption-localizer"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Translate subtitle text while keeping existing timestamps and cue numbering intact.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 5088.51
+    },
+    {
+      "id": "d05",
+      "split": "development",
+      "gold": [
+        "workshop/sales-pivots"
+      ],
+      "presented": [
+        "workshop/sales-pivots",
+        "workshop/queshi",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/chongfu",
+        "workshop/yinzhang",
+        "workshop/change-digest",
+        "workshop/shuyu",
+        "workshop/flake-triage",
+        "workshop/tongzhi",
+        "workshop/table-harvest",
+        "workshop/yilai",
+        "workshop/minutes-to-actions",
+        "workshop/page-count",
+        "workshop/service-letter",
+        "workshop/decision-register",
+        "workshop/caption-localizer",
+        "workshop/tuomin",
+        "workshop/gonggao",
+        "workshop/contract-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/sales-pivots"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Group spreadsheet sales by region and month and chart revenue trends.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 3538.07
+    },
+    {
+      "id": "d06",
+      "split": "development",
+      "gold": [
+        "workshop/jiaojie"
+      ],
+      "presented": [
+        "workshop/jiaojie",
+        "workshop/service-letter",
+        "team/minutes-to-actions",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/gonggao",
+        "workshop/tongzhi",
+        "workshop/chongfu",
+        "workshop/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/yinzhang",
+        "workshop/contract-localizer",
+        "workshop/change-digest",
+        "workshop/yilai",
+        "workshop/meeting-clock",
+        "workshop/queshi",
+        "workshop/page-stitcher",
+        "workshop/sales-pivots",
+        "workshop/flake-triage",
+        "workshop/caption-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/jiaojie"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将当班记录整理为下班次的未结事项、联系人和处置进度。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 4379.04
+    },
+    {
+      "id": "d07",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/flake-triage",
+        "workshop/shuyu",
+        "workshop/jine",
+        "workshop/chongfu",
+        "workshop/yilai",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/jiaojie",
+        "workshop/gonggao",
+        "workshop/sales-pivots",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/page-stitcher",
+        "workshop/service-letter",
+        "workshop/caption-localizer",
+        "workshop/tuomin",
+        "workshop/table-harvest",
+        "workshop/meeting-clock",
+        "workshop/change-digest",
+        "workshop/decision-register"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 2902.01
+    },
+    {
+      "id": "d08",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/decision-register",
+        "workshop/caption-localizer",
+        "workshop/meeting-clock",
+        "workshop/change-digest",
+        "workshop/shuyu",
+        "workshop/chongfu",
+        "team/minutes-to-actions",
+        "workshop/yilai",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "workshop/jiaojie",
+        "workshop/table-harvest",
+        "workshop/tongzhi",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1582.12
+    },
+    {
+      "id": "d09",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/queshi",
+        "workshop/table-harvest",
+        "workshop/shuyu",
+        "workshop/flake-triage",
+        "workshop/gonggao",
+        "workshop/caption-localizer",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/tongzhi",
+        "workshop/chongfu",
+        "workshop/yicheng",
+        "team/minutes-to-actions",
+        "workshop/yilai",
+        "workshop/yinzhang",
+        "workshop/service-letter",
+        "workshop/decision-register",
+        "workshop/page-count",
+        "workshop/minutes-to-actions",
+        "workshop/sales-pivots",
+        "workshop/meeting-clock"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 2241.85
+    },
+    {
+      "id": "d10",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/tongzhi",
+        "workshop/page-stitcher",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "workshop/caption-localizer",
+        "workshop/shuyu",
+        "workshop/rili",
+        "workshop/yicheng",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/tuomin",
+        "workshop/table-harvest",
+        "workshop/flake-triage",
+        "workshop/gonggao",
+        "team/minutes-to-actions",
+        "workshop/change-digest",
+        "workshop/chongfu",
+        "workshop/jiaojie",
+        "workshop/decision-register",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1587.51
+    },
+    {
+      "id": "p01-en",
+      "split": "development",
+      "gold": [
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions"
+      ],
+      "presented": [
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/decision-register",
+        "workshop/tongzhi",
+        "workshop/yicheng",
+        "workshop/shuyu",
+        "workshop/rili",
+        "workshop/chongfu",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/yinzhang",
+        "workshop/gonggao",
+        "workshop/caption-localizer",
+        "workshop/yilai",
+        "workshop/meeting-clock",
+        "workshop/jine",
+        "workshop/service-letter",
+        "workshop/sales-pivots",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Extract decisions, owners, due dates and action items from a meeting transcript.",
+            "id": 1
+          },
+          {
+            "evidence": "Convert meeting transcripts into owners, deadlines and a to-do list for the team.",
+            "id": 2
+          }
+        ]
+      },
+      "elapsedMs": 3717.61
+    },
+    {
+      "id": "p01-zh",
+      "split": "development",
+      "gold": [
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions"
+      ],
+      "presented": [
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/decision-register",
+        "workshop/yicheng",
+        "workshop/queshi",
+        "team/minutes-to-actions",
+        "workshop/chongfu",
+        "workshop/rili",
+        "workshop/change-digest",
+        "workshop/tongzhi",
+        "workshop/yinzhang",
+        "workshop/meeting-clock",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/service-letter",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/caption-localizer",
+        "workshop/table-harvest",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Convert meeting transcripts into owners, deadlines and a to-do list for the team.",
+            "id": 6
+          },
+          {
+            "evidence": "Extract decisions, owners, due dates and action items from a meeting transcript.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 3124.24
+    },
+    {
+      "id": "p02-en",
+      "split": "development",
+      "gold": [
+        "workshop/contract-localizer"
+      ],
+      "presented": [
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/shuyu",
+        "workshop/yicheng",
+        "workshop/change-digest",
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/tongzhi",
+        "workshop/jine",
+        "workshop/sales-pivots",
+        "workshop/meeting-clock",
+        "workshop/chongfu",
+        "workshop/yilai",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/flake-triage",
+        "workshop/tuomin",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/contract-localizer"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Translate contract clauses into another language while preserving defined terms and numbering.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2320.34
+    },
+    {
+      "id": "p02-zh",
+      "split": "development",
+      "gold": [
+        "workshop/contract-localizer"
+      ],
+      "presented": [
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/caption-localizer",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/yicheng",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "team/minutes-to-actions",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/chongfu",
+        "workshop/gonggao",
+        "workshop/jine",
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/table-harvest",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/contract-localizer"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Translate contract clauses into another language while preserving defined terms and numbering.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2040.36
+    },
+    {
+      "id": "p03-en",
+      "split": "development",
+      "gold": [
+        "workshop/page-stitcher"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/page-count",
+        "workshop/jine",
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/table-harvest",
+        "workshop/service-letter",
+        "workshop/rili",
+        "workshop/change-digest",
+        "workshop/tuomin",
+        "workshop/caption-localizer",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/chongfu",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/queshi",
+        "workshop/gonggao",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/page-stitcher"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Merge PDF files and reorder selected pages into a single document.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2305.85
+    },
+    {
+      "id": "p03-zh",
+      "split": "development",
+      "gold": [
+        "workshop/page-stitcher"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/change-digest",
+        "workshop/jine",
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/rili",
+        "workshop/tuomin",
+        "workshop/caption-localizer",
+        "workshop/tongzhi",
+        "workshop/chongfu",
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/sales-pivots",
+        "team/minutes-to-actions",
+        "workshop/shuyu",
+        "workshop/contract-localizer",
+        "workshop/queshi",
+        "workshop/yilai",
+        "workshop/service-letter"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/page-stitcher"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Merge PDF files and reorder selected pages into a single document.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2371.48
+    },
+    {
+      "id": "p04-en",
+      "split": "development",
+      "gold": [
+        "workshop/sales-pivots"
+      ],
+      "presented": [
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/chongfu",
+        "workshop/change-digest",
+        "workshop/table-harvest",
+        "workshop/decision-register",
+        "workshop/flake-triage",
+        "team/minutes-to-actions",
+        "workshop/yinzhang",
+        "workshop/minutes-to-actions",
+        "workshop/page-count",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/tongzhi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/sales-pivots"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Group spreadsheet sales by region and month and chart revenue trends.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2678.43
+    },
+    {
+      "id": "p04-zh",
+      "split": "development",
+      "gold": [
+        "workshop/sales-pivots"
+      ],
+      "presented": [
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/yinzhang",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/table-harvest",
+        "workshop/change-digest",
+        "workshop/page-count",
+        "workshop/page-stitcher",
+        "workshop/minutes-to-actions",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/decision-register",
+        "workshop/meeting-clock",
+        "workshop/flake-triage",
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/contract-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/sales-pivots"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Group spreadsheet sales by region and month and chart revenue trends.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2230.87
+    },
+    {
+      "id": "p05-en",
+      "split": "development",
+      "gold": [
+        "workshop/change-digest"
+      ],
+      "presented": [
+        "workshop/change-digest",
+        "workshop/jine",
+        "workshop/service-letter",
+        "workshop/chongfu",
+        "team/minutes-to-actions",
+        "workshop/rili",
+        "workshop/gonggao",
+        "workshop/jiaojie",
+        "workshop/sales-pivots",
+        "workshop/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/yinzhang",
+        "workshop/contract-localizer",
+        "workshop/tongzhi",
+        "workshop/queshi",
+        "workshop/table-harvest",
+        "workshop/yilai",
+        "workshop/tuomin",
+        "workshop/flake-triage",
+        "workshop/shuyu"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/change-digest"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Summarize merged code changes as customer-facing release notes.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2361.6
+    },
+    {
+      "id": "p05-zh",
+      "split": "development",
+      "gold": [
+        "workshop/change-digest"
+      ],
+      "presented": [
+        "workshop/change-digest",
+        "workshop/jine",
+        "workshop/yinzhang",
+        "workshop/rili",
+        "workshop/gonggao",
+        "workshop/queshi",
+        "workshop/page-stitcher",
+        "workshop/chongfu",
+        "workshop/tuomin",
+        "workshop/decision-register",
+        "workshop/sales-pivots",
+        "workshop/table-harvest",
+        "workshop/caption-localizer",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/yilai",
+        "workshop/contract-localizer",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/change-digest"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Summarize merged code changes as customer-facing release notes.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1741.71
+    },
+    {
+      "id": "p06-en",
+      "split": "development",
+      "gold": [
+        "workshop/service-letter"
+      ],
+      "presented": [
+        "workshop/service-letter",
+        "workshop/jiaojie",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/minutes-to-actions",
+        "workshop/queshi",
+        "workshop/caption-localizer",
+        "workshop/contract-localizer",
+        "workshop/rili",
+        "workshop/gonggao",
+        "workshop/meeting-clock",
+        "workshop/page-stitcher",
+        "workshop/jine",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/flake-triage",
+        "workshop/page-count"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/service-letter"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Draft a customer reply acknowledging a delivery problem and explaining the next step.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 3149.85
+    },
+    {
+      "id": "p06-zh",
+      "split": "development",
+      "gold": [
+        "workshop/service-letter"
+      ],
+      "presented": [
+        "workshop/service-letter",
+        "workshop/jiaojie",
+        "workshop/yinzhang",
+        "workshop/minutes-to-actions",
+        "workshop/jine",
+        "workshop/queshi",
+        "workshop/shuyu",
+        "workshop/change-digest",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/gonggao",
+        "workshop/page-count",
+        "workshop/caption-localizer",
+        "workshop/yilai",
+        "workshop/flake-triage",
+        "workshop/page-stitcher",
+        "workshop/sales-pivots",
+        "workshop/contract-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/service-letter"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Draft a customer reply acknowledging a delivery problem and explaining the next step.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 3583.85
+    },
+    {
+      "id": "p07-en",
+      "split": "development",
+      "gold": [
+        "workshop/decision-register"
+      ],
+      "presented": [
+        "workshop/decision-register",
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/jiaojie",
+        "workshop/page-stitcher",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/page-count",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/yilai",
+        "workshop/meeting-clock",
+        "workshop/flake-triage",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/yinzhang",
+        "workshop/table-harvest"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/decision-register"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Record alternatives considered and the rationale behind a team decision.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1995.93
+    },
+    {
+      "id": "p07-zh",
+      "split": "development",
+      "gold": [
+        "workshop/decision-register"
+      ],
+      "presented": [
+        "workshop/decision-register",
+        "workshop/jiaojie",
+        "workshop/minutes-to-actions",
+        "workshop/yicheng",
+        "workshop/change-digest",
+        "workshop/caption-localizer",
+        "workshop/flake-triage",
+        "workshop/yinzhang",
+        "workshop/tongzhi",
+        "workshop/yilai",
+        "workshop/service-letter",
+        "workshop/queshi",
+        "workshop/gonggao",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/contract-localizer",
+        "workshop/sales-pivots",
+        "workshop/tuomin",
+        "workshop/table-harvest",
+        "workshop/page-stitcher"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/decision-register"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Record alternatives considered and the rationale behind a team decision.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1920.26
+    },
+    {
+      "id": "p08-en",
+      "split": "development",
+      "gold": [
+        "workshop/caption-localizer"
+      ],
+      "presented": [
+        "workshop/caption-localizer",
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/decision-register",
+        "workshop/change-digest",
+        "workshop/flake-triage",
+        "workshop/tongzhi",
+        "workshop/meeting-clock",
+        "team/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "workshop/rili",
+        "workshop/yilai",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/chongfu",
+        "workshop/jiaojie",
+        "workshop/tuomin",
+        "workshop/jine",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/caption-localizer"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Translate subtitle text while keeping existing timestamps and cue numbering intact.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2697.88
+    },
+    {
+      "id": "p08-zh",
+      "split": "development",
+      "gold": [
+        "workshop/caption-localizer"
+      ],
+      "presented": [
+        "workshop/caption-localizer",
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/yicheng",
+        "workshop/yinzhang",
+        "workshop/change-digest",
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/yilai",
+        "workshop/gonggao",
+        "workshop/rili",
+        "workshop/tongzhi",
+        "workshop/service-letter",
+        "workshop/jine",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/caption-localizer"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Translate subtitle text while keeping existing timestamps and cue numbering intact.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1900.38
+    },
+    {
+      "id": "p09-en",
+      "split": "development",
+      "gold": [
+        "workshop/table-harvest"
+      ],
+      "presented": [
+        "workshop/table-harvest",
+        "workshop/page-count",
+        "workshop/page-stitcher",
+        "workshop/queshi",
+        "workshop/flake-triage",
+        "workshop/yinzhang",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/tuomin",
+        "workshop/gonggao",
+        "workshop/minutes-to-actions",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/chongfu",
+        "workshop/shuyu",
+        "workshop/decision-register",
+        "workshop/jiaojie",
+        "workshop/change-digest",
+        "workshop/service-letter",
+        "workshop/tongzhi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/table-harvest"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Extract tables from PDF reports to editable spreadsheet cells.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2531.64
+    },
+    {
+      "id": "p09-zh",
+      "split": "development",
+      "gold": [
+        "workshop/table-harvest"
+      ],
+      "presented": [
+        "workshop/table-harvest",
+        "workshop/page-stitcher",
+        "workshop/page-count",
+        "workshop/yinzhang",
+        "workshop/queshi",
+        "workshop/change-digest",
+        "workshop/contract-localizer",
+        "workshop/tuomin",
+        "workshop/shuyu",
+        "workshop/yilai",
+        "workshop/jine",
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions",
+        "workshop/flake-triage",
+        "workshop/rili",
+        "workshop/chongfu",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/tongzhi",
+        "workshop/service-letter"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/table-harvest"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Extract tables from PDF reports to editable spreadsheet cells.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2089.69
+    },
+    {
+      "id": "p10-en",
+      "split": "development",
+      "gold": [
+        "workshop/flake-triage"
+      ],
+      "presented": [
+        "workshop/flake-triage",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/decision-register",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/table-harvest",
+        "workshop/service-letter",
+        "workshop/meeting-clock",
+        "workshop/jiaojie",
+        "workshop/change-digest",
+        "workshop/page-stitcher",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/sales-pivots",
+        "workshop/contract-localizer",
+        "workshop/rili",
+        "workshop/yinzhang",
+        "workshop/gonggao",
+        "workshop/jine"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/flake-triage"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Compare repeated test runs and isolate order-dependent failures.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2494.02
+    },
+    {
+      "id": "p10-zh",
+      "split": "development",
+      "gold": [
+        "workshop/flake-triage"
+      ],
+      "presented": [
+        "workshop/flake-triage",
+        "workshop/rili",
+        "workshop/decision-register",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/chongfu",
+        "workshop/minutes-to-actions",
+        "workshop/contract-localizer",
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/yinzhang",
+        "workshop/caption-localizer",
+        "workshop/tuomin",
+        "workshop/table-harvest",
+        "workshop/page-stitcher",
+        "workshop/page-count"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/flake-triage"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Compare repeated test runs and isolate order-dependent failures.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2177.19
+    },
+    {
+      "id": "p11-en",
+      "split": "development",
+      "gold": [
+        "workshop/yicheng"
+      ],
+      "presented": [
+        "workshop/yicheng",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/rili",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/jine",
+        "workshop/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/page-count",
+        "workshop/caption-localizer",
+        "workshop/gonggao",
+        "workshop/table-harvest",
+        "workshop/service-letter",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yicheng"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按参会人和议题安排讨论顺序、发言时长与休息时间。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2519.35
+    },
+    {
+      "id": "p11-zh",
+      "split": "development",
+      "gold": [
+        "workshop/yicheng"
+      ],
+      "presented": [
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/jine",
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/decision-register",
+        "team/minutes-to-actions",
+        "workshop/meeting-clock",
+        "workshop/queshi",
+        "workshop/yilai",
+        "workshop/yinzhang",
+        "workshop/change-digest",
+        "workshop/page-stitcher",
+        "workshop/caption-localizer",
+        "workshop/table-harvest",
+        "workshop/sales-pivots",
+        "workshop/flake-triage",
+        "workshop/service-letter",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yicheng"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按参会人和议题安排讨论顺序、发言时长与休息时间。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2208.68
+    },
+    {
+      "id": "p12-en",
+      "split": "development",
+      "gold": [
+        "workshop/shuyu"
+      ],
+      "presented": [
+        "workshop/shuyu",
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/flake-triage",
+        "workshop/page-stitcher",
+        "workshop/meeting-clock",
+        "workshop/yinzhang",
+        "workshop/rili",
+        "workshop/service-letter",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/table-harvest",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/yicheng",
+        "workshop/gonggao",
+        "workshop/tuomin",
+        "workshop/tongzhi",
+        "workshop/yilai",
+        "workshop/jine"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/shuyu"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "对照原稿与译稿，找出同一术语的不同译法并建议统一用词。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2427.88
+    },
+    {
+      "id": "p12-zh",
+      "split": "development",
+      "gold": [
+        "workshop/shuyu"
+      ],
+      "presented": [
+        "workshop/shuyu",
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/yicheng",
+        "workshop/yinzhang",
+        "workshop/chongfu",
+        "workshop/decision-register",
+        "workshop/change-digest",
+        "workshop/flake-triage",
+        "workshop/page-stitcher",
+        "workshop/minutes-to-actions",
+        "workshop/queshi",
+        "workshop/service-letter",
+        "workshop/sales-pivots",
+        "workshop/tuomin",
+        "workshop/yilai",
+        "team/minutes-to-actions",
+        "workshop/table-harvest",
+        "workshop/gonggao",
+        "workshop/jine"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/shuyu"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "对照原稿与译稿，找出同一术语的不同译法并建议统一用词。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2213.79
+    },
+    {
+      "id": "p13-en",
+      "split": "development",
+      "gold": [
+        "workshop/tuomin"
+      ],
+      "presented": [
+        "workshop/tuomin",
+        "workshop/chongfu",
+        "workshop/page-stitcher",
+        "workshop/jiaojie",
+        "workshop/contract-localizer",
+        "workshop/minutes-to-actions",
+        "workshop/yinzhang",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/caption-localizer",
+        "workshop/decision-register",
+        "workshop/table-harvest",
+        "workshop/page-count",
+        "workshop/queshi",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/flake-triage",
+        "workshop/sales-pivots",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/tuomin"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2124.8
+    },
+    {
+      "id": "p13-zh",
+      "split": "development",
+      "gold": [
+        "workshop/tuomin"
+      ],
+      "presented": [
+        "workshop/tuomin",
+        "workshop/chongfu",
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/contract-localizer",
+        "workshop/decision-register",
+        "workshop/table-harvest",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/page-count",
+        "workshop/jine",
+        "workshop/change-digest",
+        "workshop/caption-localizer",
+        "workshop/service-letter",
+        "workshop/minutes-to-actions",
+        "workshop/shuyu",
+        "workshop/tongzhi",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/tuomin"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2687.42
+    },
+    {
+      "id": "p14-en",
+      "split": "development",
+      "gold": [
+        "workshop/chongfu"
+      ],
+      "presented": [
+        "workshop/chongfu",
+        "workshop/page-stitcher",
+        "workshop/shuyu",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/table-harvest",
+        "workshop/contract-localizer",
+        "workshop/rili",
+        "workshop/caption-localizer",
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/yinzhang",
+        "workshop/flake-triage",
+        "workshop/queshi",
+        "workshop/tongzhi",
+        "workshop/yilai",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/jiaojie",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/chongfu"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2150.63
+    },
+    {
+      "id": "p14-zh",
+      "split": "development",
+      "gold": [
+        "workshop/chongfu"
+      ],
+      "presented": [
+        "workshop/chongfu",
+        "workshop/jiaojie",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/jine",
+        "workshop/page-stitcher",
+        "workshop/rili",
+        "workshop/yinzhang",
+        "workshop/shuyu",
+        "workshop/caption-localizer",
+        "workshop/tuomin",
+        "workshop/flake-triage",
+        "workshop/queshi",
+        "workshop/minutes-to-actions",
+        "workshop/contract-localizer",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/table-harvest",
+        "workshop/service-letter",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/chongfu"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2750.82
+    },
+    {
+      "id": "p15-en",
+      "split": "development",
+      "gold": [
+        "workshop/yilai"
+      ],
+      "presented": [
+        "workshop/yilai",
+        "workshop/jiaojie",
+        "workshop/flake-triage",
+        "workshop/meeting-clock",
+        "workshop/page-stitcher",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/caption-localizer",
+        "workshop/sales-pivots",
+        "workshop/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/change-digest",
+        "workshop/table-harvest",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "workshop/shuyu",
+        "workshop/tongzhi",
+        "workshop/jine",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yilai"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "从项目模块的引用关系中列出循环依赖和完整路径。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2707.36
+    },
+    {
+      "id": "p15-zh",
+      "split": "development",
+      "gold": [
+        "workshop/yilai"
+      ],
+      "presented": [
+        "workshop/yilai",
+        "workshop/jiaojie",
+        "workshop/decision-register",
+        "workshop/queshi",
+        "workshop/change-digest",
+        "workshop/flake-triage",
+        "workshop/minutes-to-actions",
+        "workshop/chongfu",
+        "workshop/meeting-clock",
+        "workshop/rili",
+        "workshop/table-harvest",
+        "workshop/page-stitcher",
+        "workshop/caption-localizer",
+        "workshop/yinzhang",
+        "workshop/service-letter",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/page-count"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yilai"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "从项目模块的引用关系中列出循环依赖和完整路径。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2157.06
+    },
+    {
+      "id": "p16-en",
+      "split": "development",
+      "gold": [
+        "workshop/gonggao"
+      ],
+      "presented": [
+        "workshop/gonggao",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/queshi",
+        "workshop/chongfu",
+        "workshop/tongzhi",
+        "workshop/meeting-clock",
+        "workshop/decision-register",
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/rili",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/jine",
+        "workshop/flake-triage",
+        "workshop/page-stitcher",
+        "workshop/page-count",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/gonggao"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2020.83
+    },
+    {
+      "id": "p16-zh",
+      "split": "development",
+      "gold": [
+        "workshop/gonggao"
+      ],
+      "presented": [
+        "workshop/gonggao",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/yinzhang",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/jiaojie",
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/tuomin",
+        "workshop/decision-register",
+        "workshop/jine",
+        "team/minutes-to-actions",
+        "workshop/rili",
+        "workshop/caption-localizer",
+        "workshop/sales-pivots",
+        "workshop/contract-localizer",
+        "workshop/page-stitcher",
+        "workshop/flake-triage",
+        "workshop/table-harvest"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/gonggao"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2551.68
+    },
+    {
+      "id": "p17-en",
+      "split": "development",
+      "gold": [
+        "workshop/jiaojie"
+      ],
+      "presented": [
+        "workshop/jiaojie",
+        "workshop/rili",
+        "workshop/yicheng",
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions",
+        "workshop/gonggao",
+        "workshop/decision-register",
+        "workshop/meeting-clock",
+        "workshop/service-letter",
+        "workshop/chongfu",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/yinzhang",
+        "workshop/caption-localizer",
+        "workshop/contract-localizer",
+        "workshop/tongzhi",
+        "workshop/flake-triage",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/shuyu"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/jiaojie"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将当班记录整理为下班次的未结事项、联系人和处置进度。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2325.41
+    },
+    {
+      "id": "p17-zh",
+      "split": "development",
+      "gold": [
+        "workshop/jiaojie"
+      ],
+      "presented": [
+        "workshop/jiaojie",
+        "workshop/rili",
+        "workshop/decision-register",
+        "workshop/yinzhang",
+        "workshop/yicheng",
+        "workshop/gonggao",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/jine",
+        "workshop/change-digest",
+        "workshop/service-letter",
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/meeting-clock",
+        "workshop/page-stitcher",
+        "workshop/page-count",
+        "workshop/flake-triage",
+        "workshop/caption-localizer",
+        "workshop/contract-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/jiaojie"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "将当班记录整理为下班次的未结事项、联系人和处置进度。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2695.34
+    },
+    {
+      "id": "p18-en",
+      "split": "development",
+      "gold": [
+        "workshop/yinzhang"
+      ],
+      "presented": [
+        "workshop/yinzhang",
+        "workshop/tuomin",
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/page-stitcher",
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/tongzhi",
+        "workshop/change-digest",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/shuyu",
+        "workshop/flake-triage",
+        "workshop/sales-pivots",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yinzhang"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1952.24
+    },
+    {
+      "id": "p18-zh",
+      "split": "development",
+      "gold": [
+        "workshop/yinzhang"
+      ],
+      "presented": [
+        "workshop/yinzhang",
+        "workshop/tuomin",
+        "workshop/page-stitcher",
+        "workshop/caption-localizer",
+        "workshop/page-count",
+        "workshop/change-digest",
+        "workshop/contract-localizer",
+        "workshop/table-harvest",
+        "workshop/decision-register",
+        "workshop/queshi",
+        "workshop/minutes-to-actions",
+        "workshop/rili",
+        "workshop/shuyu",
+        "workshop/chongfu",
+        "workshop/jine",
+        "workshop/yilai",
+        "workshop/service-letter",
+        "workshop/sales-pivots",
+        "workshop/gonggao",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yinzhang"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2188
+    },
+    {
+      "id": "p19-en",
+      "split": "development",
+      "gold": [
+        "workshop/queshi"
+      ],
+      "presented": [
+        "workshop/queshi",
+        "workshop/meeting-clock",
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/tongzhi",
+        "workshop/table-harvest",
+        "workshop/flake-triage",
+        "workshop/chongfu",
+        "workshop/yilai",
+        "workshop/page-count",
+        "workshop/change-digest",
+        "workshop/jine",
+        "workshop/caption-localizer",
+        "workshop/service-letter",
+        "workshop/shuyu",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/gonggao",
+        "workshop/tuomin"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/queshi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "逐列统计空值比例，按字段给出缺失情况清单。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2251.78
+    },
+    {
+      "id": "p19-zh",
+      "split": "development",
+      "gold": [
+        "workshop/queshi"
+      ],
+      "presented": [
+        "workshop/queshi",
+        "workshop/yinzhang",
+        "workshop/chongfu",
+        "workshop/decision-register",
+        "workshop/rili",
+        "team/minutes-to-actions",
+        "workshop/jine",
+        "workshop/flake-triage",
+        "workshop/meeting-clock",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/yilai",
+        "workshop/service-letter",
+        "workshop/change-digest",
+        "workshop/table-harvest",
+        "workshop/sales-pivots",
+        "workshop/page-count",
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/caption-localizer"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/queshi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "逐列统计空值比例，按字段给出缺失情况清单。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2835.81
+    },
+    {
+      "id": "p20-en",
+      "split": "development",
+      "gold": [
+        "workshop/tongzhi"
+      ],
+      "presented": [
+        "workshop/tongzhi",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/yicheng",
+        "team/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/rili",
+        "workshop/change-digest",
+        "workshop/decision-register",
+        "workshop/caption-localizer",
+        "workshop/page-stitcher",
+        "workshop/chongfu",
+        "workshop/yinzhang",
+        "workshop/gonggao",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/flake-triage",
+        "workshop/sales-pivots",
+        "workshop/jine"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/tongzhi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "起草参会邀请邮件，包含日期、地点、报名方式与回复截止时间。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2077.56
+    },
+    {
+      "id": "p20-zh",
+      "split": "development",
+      "gold": [
+        "workshop/tongzhi"
+      ],
+      "presented": [
+        "workshop/tongzhi",
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/change-digest",
+        "team/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/yinzhang",
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/meeting-clock",
+        "workshop/jine",
+        "workshop/chongfu",
+        "workshop/sales-pivots",
+        "workshop/tuomin",
+        "workshop/page-stitcher",
+        "workshop/caption-localizer",
+        "workshop/table-harvest",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/tongzhi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "起草参会邀请邮件，包含日期、地点、报名方式与回复截止时间。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2207.08
+    },
+    {
+      "id": "p21-en",
+      "split": "development",
+      "gold": [
+        "workshop/meeting-clock"
+      ],
+      "presented": [
+        "workshop/meeting-clock",
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/jine",
+        "team/minutes-to-actions",
+        "workshop/rili",
+        "workshop/decision-register",
+        "workshop/jiaojie",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/yilai",
+        "workshop/page-count",
+        "workshop/caption-localizer",
+        "workshop/change-digest",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/flake-triage",
+        "workshop/gonggao",
+        "workshop/yinzhang"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/meeting-clock"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Measure the duration of each topic during a live meeting.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2369.94
+    },
+    {
+      "id": "p21-zh",
+      "split": "development",
+      "gold": [
+        "workshop/meeting-clock"
+      ],
+      "presented": [
+        "workshop/meeting-clock",
+        "workshop/yicheng",
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/rili",
+        "team/minutes-to-actions",
+        "workshop/jine",
+        "workshop/queshi",
+        "workshop/decision-register",
+        "workshop/change-digest",
+        "workshop/tongzhi",
+        "workshop/yilai",
+        "workshop/sales-pivots",
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/flake-triage",
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/yinzhang"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/meeting-clock"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Measure the duration of each topic during a live meeting.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 1890.88
+    },
+    {
+      "id": "p22-en",
+      "split": "development",
+      "gold": [
+        "workshop/page-count"
+      ],
+      "presented": [
+        "workshop/page-count",
+        "workshop/page-stitcher",
+        "workshop/jine",
+        "workshop/table-harvest",
+        "workshop/yinzhang",
+        "workshop/queshi",
+        "workshop/chongfu",
+        "workshop/rili",
+        "workshop/tuomin",
+        "workshop/yilai",
+        "workshop/sales-pivots",
+        "workshop/meeting-clock",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/decision-register",
+        "workshop/jiaojie",
+        "workshop/yicheng",
+        "workshop/flake-triage",
+        "workshop/gonggao",
+        "workshop/tongzhi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/page-count"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Count pages and report file sizes for a directory of PDF documents.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2953.94
+    },
+    {
+      "id": "p22-zh",
+      "split": "development",
+      "gold": [
+        "workshop/page-count"
+      ],
+      "presented": [
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/page-stitcher",
+        "workshop/yinzhang",
+        "workshop/queshi",
+        "workshop/jine",
+        "workshop/change-digest",
+        "workshop/tuomin",
+        "workshop/rili",
+        "workshop/chongfu",
+        "workshop/yilai",
+        "workshop/sales-pivots",
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/flake-triage",
+        "workshop/meeting-clock",
+        "workshop/yicheng",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/page-count"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "Count pages and report file sizes for a directory of PDF documents.",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2371.82
+    },
+    {
+      "id": "p23-en",
+      "split": "development",
+      "gold": [
+        "workshop/jine"
+      ],
+      "presented": [
+        "workshop/jine",
+        "workshop/sales-pivots",
+        "workshop/chongfu",
+        "workshop/page-stitcher",
+        "workshop/page-count",
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/yicheng",
+        "workshop/decision-register",
+        "workshop/queshi",
+        "workshop/yinzhang",
+        "workshop/change-digest",
+        "workshop/meeting-clock",
+        "team/minutes-to-actions",
+        "workshop/yilai",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/flake-triage",
+        "workshop/service-letter",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/jine"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按月份统计报销单金额并核对票据张数。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2297.35
+    },
+    {
+      "id": "p23-zh",
+      "split": "development",
+      "gold": [
+        "workshop/jine"
+      ],
+      "presented": [
+        "workshop/jine",
+        "workshop/yinzhang",
+        "workshop/shuyu",
+        "workshop/queshi",
+        "workshop/jiaojie",
+        "workshop/chongfu",
+        "workshop/change-digest",
+        "workshop/page-stitcher",
+        "workshop/rili",
+        "workshop/sales-pivots",
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/decision-register",
+        "workshop/yilai",
+        "workshop/minutes-to-actions",
+        "workshop/service-letter",
+        "workshop/flake-triage",
+        "workshop/contract-localizer",
+        "workshop/meeting-clock",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/jine"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按月份统计报销单金额并核对票据张数。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2000.18
+    },
+    {
+      "id": "p24-en",
+      "split": "development",
+      "gold": [
+        "workshop/rili"
+      ],
+      "presented": [
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/page-stitcher",
+        "workshop/contract-localizer",
+        "workshop/chongfu",
+        "team/minutes-to-actions",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/decision-register",
+        "workshop/meeting-clock",
+        "workshop/yicheng",
+        "workshop/jine",
+        "workshop/change-digest",
+        "workshop/minutes-to-actions",
+        "workshop/queshi",
+        "workshop/tongzhi",
+        "workshop/sales-pivots",
+        "workshop/service-letter",
+        "workshop/yilai",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/rili"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "从值班表生成每人的日历文件。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2079.64
+    },
+    {
+      "id": "p24-zh",
+      "split": "development",
+      "gold": [
+        "workshop/rili"
+      ],
+      "presented": [
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/yinzhang",
+        "workshop/page-stitcher",
+        "workshop/table-harvest",
+        "team/minutes-to-actions",
+        "workshop/queshi",
+        "workshop/chongfu",
+        "workshop/jine",
+        "workshop/yicheng",
+        "workshop/caption-localizer",
+        "workshop/change-digest",
+        "workshop/page-count",
+        "workshop/decision-register",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/sales-pivots",
+        "workshop/flake-triage",
+        "workshop/service-letter"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/rili"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "从值班表生成每人的日历文件。",
+            "id": 1
+          }
+        ]
+      },
+      "elapsedMs": 2340.28
+    },
+    {
+      "id": "p25-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/caption-localizer",
+        "workshop/decision-register",
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/tuomin",
+        "workshop/yinzhang",
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/flake-triage",
+        "workshop/meeting-clock",
+        "workshop/gonggao",
+        "workshop/change-digest",
+        "workshop/rili",
+        "workshop/tongzhi",
+        "workshop/service-letter",
+        "workshop/chongfu",
+        "workshop/yilai",
+        "workshop/queshi",
+        "workshop/jine",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1609.47
+    },
+    {
+      "id": "p25-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/caption-localizer",
+        "workshop/service-letter",
+        "workshop/yinzhang",
+        "workshop/shuyu",
+        "workshop/tuomin",
+        "workshop/gonggao",
+        "workshop/jiaojie",
+        "workshop/queshi",
+        "workshop/minutes-to-actions",
+        "team/minutes-to-actions",
+        "workshop/change-digest",
+        "workshop/rili",
+        "workshop/meeting-clock",
+        "workshop/yilai",
+        "workshop/contract-localizer",
+        "workshop/page-stitcher",
+        "workshop/chongfu",
+        "workshop/jine",
+        "workshop/flake-triage",
+        "workshop/table-harvest"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 3156.36
+    },
+    {
+      "id": "p26-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/yinzhang",
+        "workshop/contract-localizer",
+        "workshop/minutes-to-actions",
+        "workshop/page-count",
+        "workshop/table-harvest",
+        "workshop/page-stitcher",
+        "workshop/decision-register",
+        "workshop/tuomin",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/jine",
+        "workshop/tongzhi",
+        "workshop/chongfu",
+        "workshop/rili",
+        "workshop/flake-triage",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1435.31
+    },
+    {
+      "id": "p26-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/yinzhang",
+        "workshop/tuomin",
+        "workshop/queshi",
+        "workshop/page-stitcher",
+        "workshop/change-digest",
+        "workshop/page-count",
+        "workshop/caption-localizer",
+        "workshop/chongfu",
+        "workshop/decision-register",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/table-harvest",
+        "workshop/contract-localizer",
+        "workshop/tongzhi",
+        "workshop/service-letter",
+        "workshop/minutes-to-actions",
+        "workshop/jine",
+        "workshop/gonggao",
+        "workshop/sales-pivots",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 2413.16
+    },
+    {
+      "id": "p27-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/sales-pivots",
+        "workshop/jine",
+        "workshop/jiaojie",
+        "workshop/meeting-clock",
+        "workshop/chongfu",
+        "workshop/minutes-to-actions",
+        "workshop/change-digest",
+        "workshop/queshi",
+        "workshop/table-harvest",
+        "workshop/flake-triage",
+        "workshop/yilai",
+        "workshop/service-letter",
+        "workshop/page-count",
+        "workshop/yinzhang",
+        "workshop/tongzhi",
+        "workshop/shuyu",
+        "workshop/yicheng",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1494.24
+    },
+    {
+      "id": "p27-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/jine",
+        "workshop/sales-pivots",
+        "workshop/decision-register",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/change-digest",
+        "workshop/chongfu",
+        "workshop/jiaojie",
+        "team/minutes-to-actions",
+        "workshop/minutes-to-actions",
+        "workshop/table-harvest",
+        "workshop/tongzhi",
+        "workshop/page-count",
+        "workshop/meeting-clock",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/page-stitcher",
+        "workshop/flake-triage",
+        "workshop/service-letter",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1512.29
+    },
+    {
+      "id": "p28-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/jiaojie",
+        "workshop/yicheng",
+        "workshop/rili",
+        "workshop/meeting-clock",
+        "team/minutes-to-actions",
+        "workshop/chongfu",
+        "workshop/decision-register",
+        "workshop/queshi",
+        "workshop/caption-localizer",
+        "workshop/service-letter",
+        "workshop/yilai",
+        "workshop/flake-triage",
+        "workshop/shuyu",
+        "workshop/minutes-to-actions",
+        "workshop/table-harvest",
+        "workshop/yinzhang",
+        "workshop/gonggao",
+        "workshop/page-stitcher",
+        "workshop/tongzhi",
+        "workshop/sales-pivots"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 2392.56
+    },
+    {
+      "id": "p28-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/jiaojie",
+        "workshop/yicheng",
+        "workshop/rili",
+        "workshop/queshi",
+        "workshop/yinzhang",
+        "workshop/decision-register",
+        "workshop/tongzhi",
+        "workshop/service-letter",
+        "workshop/yilai",
+        "workshop/shuyu",
+        "workshop/table-harvest",
+        "workshop/change-digest",
+        "team/minutes-to-actions",
+        "workshop/gonggao",
+        "workshop/meeting-clock",
+        "workshop/jine",
+        "workshop/flake-triage",
+        "workshop/sales-pivots",
+        "workshop/minutes-to-actions",
+        "workshop/page-stitcher"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1749.05
+    },
+    {
+      "id": "p29-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/contract-localizer",
+        "workshop/caption-localizer",
+        "workshop/shuyu",
+        "workshop/decision-register",
+        "workshop/minutes-to-actions",
+        "workshop/change-digest",
+        "workshop/yilai",
+        "workshop/jiaojie",
+        "workshop/yinzhang",
+        "workshop/yicheng",
+        "workshop/chongfu",
+        "workshop/queshi",
+        "workshop/flake-triage",
+        "workshop/service-letter",
+        "workshop/rili",
+        "workshop/tuomin",
+        "workshop/tongzhi",
+        "workshop/jine",
+        "workshop/sales-pivots",
+        "workshop/gonggao"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1844.05
+    },
+    {
+      "id": "p29-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/contract-localizer",
+        "workshop/shuyu",
+        "workshop/decision-register",
+        "workshop/caption-localizer",
+        "workshop/yilai",
+        "workshop/minutes-to-actions",
+        "workshop/change-digest",
+        "workshop/rili",
+        "workshop/jine",
+        "workshop/gonggao",
+        "workshop/yicheng",
+        "team/minutes-to-actions",
+        "workshop/yinzhang",
+        "workshop/tongzhi",
+        "workshop/tuomin",
+        "workshop/page-stitcher",
+        "workshop/sales-pivots",
+        "workshop/queshi",
+        "workshop/service-letter",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1616.35
+    },
+    {
+      "id": "p30-en",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/chongfu",
+        "workshop/rili",
+        "workshop/change-digest",
+        "workshop/sales-pivots",
+        "workshop/table-harvest",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/jine",
+        "workshop/contract-localizer",
+        "workshop/service-letter",
+        "workshop/meeting-clock",
+        "workshop/queshi",
+        "workshop/caption-localizer",
+        "team/minutes-to-actions",
+        "workshop/decision-register",
+        "workshop/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/gonggao",
+        "workshop/tongzhi",
+        "workshop/flake-triage"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1435.44
+    },
+    {
+      "id": "p30-zh",
+      "split": "development",
+      "gold": [],
+      "presented": [
+        "workshop/chongfu",
+        "workshop/rili",
+        "workshop/caption-localizer",
+        "workshop/change-digest",
+        "workshop/table-harvest",
+        "workshop/sales-pivots",
+        "workshop/contract-localizer",
+        "workshop/yinzhang",
+        "workshop/yilai",
+        "workshop/service-letter",
+        "workshop/queshi",
+        "team/minutes-to-actions",
+        "workshop/jiaojie",
+        "workshop/jine",
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/page-count",
+        "workshop/gonggao",
+        "workshop/minutes-to-actions",
+        "workshop/tongzhi"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 1526.72
+    },
+    {
+      "id": "alt-en-pdf",
+      "split": "fixed-list-control",
+      "gold": [
+        "workshop/tuomin",
+        "workshop/yinzhang"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yinzhang",
+        "workshop/tuomin"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 4
+          },
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 2
+          }
+        ]
+      },
+      "elapsedMs": 3634.51
+    },
+    {
+      "id": "alt-zh-pdf",
+      "split": "fixed-list-control",
+      "gold": [
+        "workshop/tuomin",
+        "workshop/yinzhang"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/yinzhang",
+        "workshop/tuomin"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 4
+          },
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 2
+          }
+        ]
+      },
+      "elapsedMs": 3305.58
+    },
+    {
+      "id": "alt-en-data",
+      "split": "fixed-list-control",
+      "gold": [
+        "workshop/chongfu",
+        "workshop/queshi"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/chongfu",
+        "workshop/queshi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 6
+          },
+          {
+            "evidence": "逐列统计空值比例，按字段给出缺失情况清单。",
+            "id": 8
+          }
+        ]
+      },
+      "elapsedMs": 2816.52
+    },
+    {
+      "id": "alt-zh-data",
+      "split": "fixed-list-control",
+      "gold": [
+        "workshop/chongfu",
+        "workshop/queshi"
+      ],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [
+        "workshop/chongfu",
+        "workshop/queshi"
+      ],
+      "output": {
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 6
+          },
+          {
+            "evidence": "逐列统计空值比例，按字段给出缺失情况清单。",
+            "id": 8
+          }
+        ]
+      },
+      "elapsedMs": 2981.61
+    },
+    {
+      "id": "none-en-pdf",
+      "split": "fixed-list-control",
+      "gold": [],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 2859.7
+    },
+    {
+      "id": "none-zh-data",
+      "split": "fixed-list-control",
+      "gold": [],
+      "presented": [
+        "workshop/page-stitcher",
+        "workshop/tuomin",
+        "workshop/sales-pivots",
+        "workshop/yinzhang",
+        "workshop/table-harvest",
+        "workshop/chongfu",
+        "workshop/page-count",
+        "workshop/queshi"
+      ],
+      "httpStatus": 200,
+      "selected": [],
+      "output": {
+        "selections": []
+      },
+      "elapsedMs": 7419.74
+    }
+  ]
+}

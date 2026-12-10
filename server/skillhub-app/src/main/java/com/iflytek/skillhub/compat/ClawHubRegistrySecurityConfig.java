@@ -51,6 +51,7 @@ public class ClawHubRegistrySecurityConfig {
                                 new AntPathRequestMatcher("/api/v1/download"),
                                 new AntPathRequestMatcher("/api/v1/skills/*")),
                         new NegatedRequestMatcher(new OrRequestMatcher(
+                                new AntPathRequestMatcher("/api/v1/skills/discover", HttpMethod.POST.name()),
                                 new AntPathRequestMatcher("/api/v1/skills/package-preview", HttpMethod.POST.name()),
                                 new AntPathRequestMatcher("/api/v1/skills/avatar-uploads", HttpMethod.POST.name())))
                 ))

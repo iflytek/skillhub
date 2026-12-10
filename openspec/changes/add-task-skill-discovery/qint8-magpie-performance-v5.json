@@ -1,0 +1,1763 @@
+{
+  "encoderAndSql": {
+    "task": "把开会时说好的事列成待办",
+    "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a+qint8-avx512-vnni-2523551878658b305550d8759443822dbfda9ed9c8012ef2c354ba2c5b9de503|768|query: |passage: |v1|public-han-mean-v1|7d72179c37335d3d4153556ddf838ab1cd963536452fa4dc98f20b1aa51b02d0",
+    "cache": "warm",
+    "concurrency": 1,
+    "samples": [
+      {
+        "embeddingHttpMs": 45.38,
+        "sqlExecutionMs": 30.72,
+        "sqlPlanningMs": 11.969
+      },
+      {
+        "embeddingHttpMs": 43.28,
+        "sqlExecutionMs": 2.834,
+        "sqlPlanningMs": 36.505
+      },
+      {
+        "embeddingHttpMs": 30.5,
+        "sqlExecutionMs": 3.461,
+        "sqlPlanningMs": 10.901
+      },
+      {
+        "embeddingHttpMs": 39.61,
+        "sqlExecutionMs": 6.338,
+        "sqlPlanningMs": 15.962
+      },
+      {
+        "embeddingHttpMs": 33.81,
+        "sqlExecutionMs": 3.086,
+        "sqlPlanningMs": 8.036
+      },
+      {
+        "embeddingHttpMs": 50.43,
+        "sqlExecutionMs": 5.862,
+        "sqlPlanningMs": 27.062
+      },
+      {
+        "embeddingHttpMs": 30.83,
+        "sqlExecutionMs": 3.01,
+        "sqlPlanningMs": 19.412
+      },
+      {
+        "embeddingHttpMs": 19.66,
+        "sqlExecutionMs": 2.913,
+        "sqlPlanningMs": 15.634
+      },
+      {
+        "embeddingHttpMs": 39.87,
+        "sqlExecutionMs": 3.131,
+        "sqlPlanningMs": 12.246
+      },
+      {
+        "embeddingHttpMs": 23.9,
+        "sqlExecutionMs": 3.696,
+        "sqlPlanningMs": 17.165
+      }
+    ],
+    "summary": {
+      "embeddingHttpMs": {
+        "p50": 33.81,
+        "p95": 50.43
+      },
+      "sqlExecutionMs": {
+        "p50": 3.131,
+        "p95": 30.72
+      },
+      "sqlPlanningMs": {
+        "p50": 15.634,
+        "p95": 36.505
+      }
+    }
+  },
+  "selector": {
+    "positiveFullCandidateRecall": 40,
+    "positiveCases": 40,
+    "requests": 48,
+    "p50": 2537.58,
+    "p95": 4273.67,
+    "cases": [
+      {
+        "id": "v5-c01",
+        "taskSha256": "ce1484caa021f28007bbf7bca89e5a3fd30c969738f4688d169202f4fbf30159",
+        "candidates": [
+          "workshop/minutes-to-actions",
+          "workshop/gonggao",
+          "workshop/meeting-clock",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/change-digest",
+          "workshop/yicheng",
+          "workshop/caption-localizer",
+          "workshop/service-letter",
+          "team/minutes-to-actions",
+          "workshop/queshi",
+          "workshop/contract-localizer",
+          "workshop/table-harvest",
+          "workshop/rili",
+          "workshop/jine",
+          "workshop/decision-register",
+          "workshop/page-count",
+          "workshop/yinzhang",
+          "workshop/tuomin",
+          "workshop/flake-triage"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Extract decisions, owners, due dates and action items from a meeting transcript.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2438.75
+      },
+      {
+        "id": "v5-c02",
+        "taskSha256": "4ae7feea58ef3f28ae795eb0478b68fa5d1dcf3e09487758aa0e3ea00c71f75d",
+        "candidates": [
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/contract-localizer",
+          "workshop/service-letter",
+          "workshop/shuyu",
+          "workshop/caption-localizer",
+          "workshop/jine",
+          "workshop/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/tuomin",
+          "workshop/rili",
+          "workshop/tongzhi",
+          "workshop/yinzhang",
+          "workshop/flake-triage",
+          "workshop/yilai",
+          "workshop/meeting-clock",
+          "team/minutes-to-actions",
+          "workshop/queshi",
+          "workshop/table-harvest",
+          "workshop/decision-register"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Translate contract clauses into another language while preserving defined terms and numbering.",
+            "id": 3
+          }
+        ],
+        "elapsedMs": 2316.25
+      },
+      {
+        "id": "v5-c03",
+        "taskSha256": "bb780061b2628bc4982afd6caa7e30278d3a7b4fb0037117987150f1d3d7dcef",
+        "candidates": [
+          "workshop/page-stitcher",
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/page-count",
+          "workshop/jiaojie",
+          "workshop/table-harvest",
+          "workshop/yinzhang",
+          "workshop/jine",
+          "workshop/gonggao",
+          "workshop/rili",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/chongfu",
+          "workshop/tongzhi",
+          "workshop/shuyu",
+          "team/minutes-to-actions",
+          "workshop/flake-triage",
+          "workshop/yilai",
+          "workshop/yicheng",
+          "workshop/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Merge PDF files and reorder selected pages into a single document.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 1658.74
+      },
+      {
+        "id": "v5-c04",
+        "taskSha256": "4438f8d7582a79fc9bb08a6aece5a180963ac1d1fcb2c53d1314186e97ed2287",
+        "candidates": [
+          "workshop/jine",
+          "workshop/sales-pivots",
+          "workshop/change-digest",
+          "workshop/queshi",
+          "workshop/rili",
+          "workshop/page-stitcher",
+          "workshop/table-harvest",
+          "workshop/service-letter",
+          "workshop/chongfu",
+          "workshop/yilai",
+          "workshop/yinzhang",
+          "workshop/page-count",
+          "workshop/contract-localizer",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/caption-localizer",
+          "workshop/flake-triage",
+          "team/minutes-to-actions",
+          "workshop/gonggao",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Group spreadsheet sales by region and month and chart revenue trends.",
+            "id": 2
+          }
+        ],
+        "elapsedMs": 2207.16
+      },
+      {
+        "id": "v5-c05",
+        "taskSha256": "2b2853ff8c5edc1c9651719f054614d782e50d1610d24fc4f0ed16f2314da76b",
+        "candidates": [
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/service-letter",
+          "workshop/jine",
+          "workshop/yinzhang",
+          "workshop/caption-localizer",
+          "workshop/tuomin",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/jiaojie",
+          "workshop/decision-register",
+          "workshop/flake-triage",
+          "workshop/rili",
+          "team/minutes-to-actions",
+          "workshop/sales-pivots",
+          "workshop/meeting-clock",
+          "workshop/queshi",
+          "workshop/shuyu",
+          "workshop/page-stitcher"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Summarize merged code changes as customer-facing release notes.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2306.93
+      },
+      {
+        "id": "v5-c06",
+        "taskSha256": "3836b946454a6f46c1c925e579bf6338b1412973e4345c479815e587c40b95bf",
+        "candidates": [
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/chongfu",
+          "workshop/yinzhang",
+          "workshop/tongzhi",
+          "workshop/flake-triage",
+          "workshop/jine",
+          "workshop/caption-localizer",
+          "workshop/queshi",
+          "workshop/jiaojie",
+          "workshop/rili",
+          "workshop/tuomin",
+          "workshop/minutes-to-actions",
+          "workshop/table-harvest",
+          "workshop/contract-localizer",
+          "workshop/sales-pivots",
+          "team/minutes-to-actions",
+          "workshop/shuyu",
+          "workshop/yilai"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Draft a customer reply acknowledging a delivery problem and explaining the next step.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2222.87
+      },
+      {
+        "id": "v5-c07",
+        "taskSha256": "0d727fc6485c0c9dcb2d7a3a7b510c21394d80423fa4cbb23b613f37623e88b2",
+        "candidates": [
+          "workshop/jiaojie",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/rili",
+          "workshop/yicheng",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/jine",
+          "workshop/gonggao",
+          "workshop/meeting-clock",
+          "workshop/flake-triage",
+          "team/minutes-to-actions",
+          "workshop/tuomin",
+          "workshop/table-harvest",
+          "workshop/sales-pivots",
+          "workshop/yinzhang",
+          "workshop/caption-localizer",
+          "workshop/queshi",
+          "workshop/shuyu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Record alternatives considered and the rationale behind a team decision.",
+            "id": 4
+          }
+        ],
+        "elapsedMs": 2358.89
+      },
+      {
+        "id": "v5-c08",
+        "taskSha256": "320f281739b4d7e050d9d166cb2de4bb7ba18cebb6ac110aed4afe20f0c31dea",
+        "candidates": [
+          "workshop/caption-localizer",
+          "workshop/contract-localizer",
+          "workshop/rili",
+          "workshop/meeting-clock",
+          "workshop/shuyu",
+          "workshop/yinzhang",
+          "workshop/jine",
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/table-harvest",
+          "workshop/yilai",
+          "workshop/tuomin",
+          "workshop/service-letter",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/flake-triage",
+          "workshop/queshi",
+          "workshop/yicheng",
+          "team/minutes-to-actions",
+          "workshop/page-stitcher"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Translate subtitle text while keeping existing timestamps and cue numbering intact.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 4571.39
+      },
+      {
+        "id": "v5-c09",
+        "taskSha256": "6c4fab69ab608f10e6d7f4801c64fc987c8dd6b081eaddd8c96101e0f2be6f5b",
+        "candidates": [
+          "workshop/meeting-clock",
+          "workshop/tongzhi",
+          "workshop/yicheng",
+          "workshop/minutes-to-actions",
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/jiaojie",
+          "team/minutes-to-actions",
+          "workshop/flake-triage",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/tuomin",
+          "workshop/caption-localizer",
+          "workshop/jine",
+          "workshop/sales-pivots",
+          "workshop/rili",
+          "workshop/yilai",
+          "workshop/yinzhang",
+          "workshop/chongfu",
+          "workshop/shuyu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Measure the duration of each topic during a live meeting.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2540.58
+      },
+      {
+        "id": "v5-c10",
+        "taskSha256": "21d3af2df0f0cf35a49c7055b5c67e27d355a21a8b06e4a9661f6e9694f2c932",
+        "candidates": [
+          "workshop/page-count",
+          "workshop/page-stitcher",
+          "workshop/table-harvest",
+          "workshop/queshi",
+          "workshop/yinzhang",
+          "workshop/jine",
+          "workshop/rili",
+          "workshop/shuyu",
+          "workshop/change-digest",
+          "workshop/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/jiaojie",
+          "workshop/flake-triage",
+          "workshop/service-letter",
+          "team/minutes-to-actions",
+          "workshop/yilai",
+          "workshop/gonggao",
+          "workshop/tongzhi"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Count pages and report file sizes for a directory of PDF documents.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2236.82
+      },
+      {
+        "id": "v5-c11",
+        "taskSha256": "0ed28ae586e95bdcaabbdcaf039964c4468c7ea252582b492c3a7b1631218978",
+        "candidates": [
+          "workshop/meeting-clock",
+          "workshop/jiaojie",
+          "workshop/service-letter",
+          "workshop/flake-triage",
+          "workshop/rili",
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions",
+          "workshop/change-digest",
+          "workshop/jine",
+          "workshop/gonggao",
+          "workshop/tongzhi",
+          "workshop/yicheng",
+          "workshop/queshi",
+          "workshop/decision-register",
+          "workshop/tuomin",
+          "workshop/caption-localizer",
+          "workshop/yinzhang",
+          "workshop/sales-pivots",
+          "workshop/contract-localizer",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按参会人和议题安排讨论顺序、发言时长与休息时间。",
+            "id": 12
+          }
+        ],
+        "elapsedMs": 3061.77
+      },
+      {
+        "id": "v5-c12",
+        "taskSha256": "bc8aeeb0d2c2e87164e12bd018b07aedf8040298eddbdd2b204ad0706a5c50bb",
+        "candidates": [
+          "workshop/shuyu",
+          "workshop/caption-localizer",
+          "workshop/flake-triage",
+          "workshop/change-digest",
+          "workshop/contract-localizer",
+          "workshop/yilai",
+          "workshop/queshi",
+          "workshop/rili",
+          "workshop/decision-register",
+          "workshop/meeting-clock",
+          "workshop/service-letter",
+          "workshop/yinzhang",
+          "workshop/gonggao",
+          "workshop/tuomin",
+          "workshop/jine",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/page-stitcher",
+          "workshop/sales-pivots",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "对照原稿与译稿，找出同一术语的不同译法并建议统一用词。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3465.19
+      },
+      {
+        "id": "v5-c13",
+        "taskSha256": "57e7b691040e1d83a3f9f095dfcd34ad2966b65f5d34b2e3c668cbe3815a23e3",
+        "candidates": [
+          "workshop/tuomin",
+          "workshop/service-letter",
+          "workshop/flake-triage",
+          "workshop/page-stitcher",
+          "workshop/change-digest",
+          "workshop/queshi",
+          "workshop/yinzhang",
+          "workshop/table-harvest",
+          "workshop/meeting-clock",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/yilai",
+          "workshop/minutes-to-actions",
+          "workshop/tongzhi",
+          "workshop/chongfu",
+          "workshop/page-count",
+          "workshop/caption-localizer",
+          "workshop/rili",
+          "workshop/jiaojie",
+          "workshop/jine"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2400.51
+      },
+      {
+        "id": "v5-c14",
+        "taskSha256": "eee03561527738aac15d433c9a5f002f61a460f3d36a84034321f16b9abbb570",
+        "candidates": [
+          "workshop/chongfu",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/sales-pivots",
+          "workshop/queshi",
+          "workshop/jine",
+          "workshop/flake-triage",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/tongzhi",
+          "workshop/table-harvest",
+          "workshop/minutes-to-actions",
+          "workshop/contract-localizer",
+          "workshop/jiaojie",
+          "workshop/yilai",
+          "workshop/shuyu",
+          "workshop/meeting-clock",
+          "workshop/yinzhang",
+          "workshop/rili",
+          "workshop/tuomin"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2393.98
+      },
+      {
+        "id": "v5-c15",
+        "taskSha256": "520a3a7ae76afca81ea6fc82a46d3eabe25dfe3c5c7442c2d3c7838c817b88c8",
+        "candidates": [
+          "workshop/yilai",
+          "workshop/queshi",
+          "workshop/flake-triage",
+          "workshop/meeting-clock",
+          "workshop/change-digest",
+          "workshop/rili",
+          "workshop/service-letter",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/sales-pivots",
+          "workshop/tongzhi",
+          "workshop/caption-localizer",
+          "workshop/chongfu",
+          "workshop/shuyu",
+          "workshop/jine",
+          "workshop/jiaojie",
+          "workshop/minutes-to-actions",
+          "workshop/contract-localizer",
+          "workshop/table-harvest",
+          "workshop/page-count"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "从项目模块的引用关系中列出循环依赖和完整路径。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 7398.29
+      },
+      {
+        "id": "v5-c16",
+        "taskSha256": "361b6d60d7f748cde97d5b97f196c909de4aab82d197659c93973b5e7aa7873d",
+        "candidates": [
+          "workshop/jine",
+          "workshop/jiaojie",
+          "workshop/yinzhang",
+          "workshop/gonggao",
+          "workshop/queshi",
+          "workshop/flake-triage",
+          "workshop/change-digest",
+          "workshop/decision-register",
+          "workshop/service-letter",
+          "workshop/table-harvest",
+          "workshop/sales-pivots",
+          "workshop/tuomin",
+          "workshop/caption-localizer",
+          "workshop/rili",
+          "workshop/chongfu",
+          "workshop/minutes-to-actions",
+          "workshop/contract-localizer",
+          "workshop/tongzhi",
+          "workshop/meeting-clock",
+          "workshop/page-stitcher"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 4
+          }
+        ],
+        "elapsedMs": 3268.75
+      },
+      {
+        "id": "v5-c17",
+        "taskSha256": "8e08f164292ac3c0be3e71ff0e4492270a7bdc6df06c2689a03d7f7bb821e82e",
+        "candidates": [
+          "workshop/flake-triage",
+          "workshop/jiaojie",
+          "workshop/service-letter",
+          "workshop/rili",
+          "workshop/meeting-clock",
+          "workshop/contract-localizer",
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/caption-localizer",
+          "workshop/tuomin",
+          "workshop/queshi",
+          "workshop/sales-pivots",
+          "workshop/yilai",
+          "workshop/jine",
+          "workshop/minutes-to-actions",
+          "workshop/yinzhang",
+          "workshop/tongzhi",
+          "workshop/decision-register",
+          "workshop/page-count",
+          "team/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "将当班记录整理为下班次的未结事项、联系人和处置进度。",
+            "id": 2
+          }
+        ],
+        "elapsedMs": 2024.11
+      },
+      {
+        "id": "v5-c18",
+        "taskSha256": "5b42ea9d4605d66e587abc5916aea94e3c52b27aa9284052ec39f8d115b453e2",
+        "candidates": [
+          "workshop/yinzhang",
+          "workshop/queshi",
+          "workshop/table-harvest",
+          "workshop/jine",
+          "workshop/page-stitcher",
+          "workshop/page-count",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/meeting-clock",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/caption-localizer",
+          "workshop/contract-localizer",
+          "workshop/chongfu",
+          "workshop/flake-triage",
+          "workshop/gonggao",
+          "workshop/shuyu",
+          "workshop/rili",
+          "workshop/tongzhi",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3046.95
+      },
+      {
+        "id": "v5-c19",
+        "taskSha256": "a3f876a9f58717487b17b9cd695164f1a664956fc641bddff3dca3cf88ddbb0b",
+        "candidates": [
+          "workshop/jine",
+          "workshop/queshi",
+          "workshop/sales-pivots",
+          "workshop/flake-triage",
+          "workshop/chongfu",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/rili",
+          "workshop/jiaojie",
+          "workshop/yilai",
+          "workshop/decision-register",
+          "workshop/page-count",
+          "workshop/table-harvest",
+          "workshop/yinzhang",
+          "workshop/meeting-clock",
+          "workshop/contract-localizer",
+          "workshop/minutes-to-actions",
+          "workshop/tuomin",
+          "workshop/gonggao",
+          "workshop/shuyu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按月份统计报销单金额并核对票据张数。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3783.35
+      },
+      {
+        "id": "v5-c20",
+        "taskSha256": "464dbcac896852fb6d151831d781191d61c295323be9c37fbec00cea0db882a7",
+        "candidates": [
+          "workshop/rili",
+          "workshop/meeting-clock",
+          "workshop/flake-triage",
+          "workshop/gonggao",
+          "workshop/jiaojie",
+          "workshop/change-digest",
+          "workshop/yilai",
+          "workshop/jine",
+          "workshop/tongzhi",
+          "workshop/queshi",
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/caption-localizer",
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions",
+          "workshop/sales-pivots",
+          "workshop/yinzhang",
+          "workshop/table-harvest",
+          "workshop/page-stitcher",
+          "workshop/chongfu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "从值班表生成每人的日历文件。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2360.19
+      },
+      {
+        "id": "v5-c21",
+        "taskSha256": "26ce72d81dd6597f34b6ed402d7d41420646338f5efcf141b32a2dbd3f58c8e3",
+        "candidates": [
+          "workshop/minutes-to-actions",
+          "workshop/change-digest",
+          "team/minutes-to-actions",
+          "workshop/meeting-clock",
+          "workshop/queshi",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/gonggao",
+          "workshop/rili",
+          "workshop/flake-triage",
+          "workshop/jine",
+          "workshop/chongfu",
+          "workshop/yilai",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/shuyu",
+          "workshop/page-stitcher",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Convert meeting transcripts into owners, deadlines and a to-do list for the team.",
+            "id": 3
+          },
+          {
+            "evidence": "Extract decisions, owners, due dates and action items from a meeting transcript.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3320.46
+      },
+      {
+        "id": "v5-c22",
+        "taskSha256": "848532d19f1e8182b85098b6f60c6451d254e24ba5f20597e0b599ebb2374bee",
+        "candidates": [
+          "workshop/contract-localizer",
+          "workshop/caption-localizer",
+          "workshop/gonggao",
+          "workshop/yinzhang",
+          "workshop/shuyu",
+          "workshop/change-digest",
+          "workshop/flake-triage",
+          "workshop/queshi",
+          "workshop/jine",
+          "workshop/service-letter",
+          "workshop/chongfu",
+          "workshop/meeting-clock",
+          "workshop/rili",
+          "workshop/yilai",
+          "workshop/decision-register",
+          "workshop/jiaojie",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Translate contract clauses into another language while preserving defined terms and numbering.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3307.9
+      },
+      {
+        "id": "v5-c23",
+        "taskSha256": "9422a9eb5dfc715d9b975df061296f5003057f5f1d3246f9a84b5c4d5f5b5e54",
+        "candidates": [
+          "workshop/page-stitcher",
+          "workshop/page-count",
+          "workshop/yinzhang",
+          "workshop/flake-triage",
+          "workshop/yilai",
+          "workshop/tongzhi",
+          "workshop/decision-register",
+          "workshop/queshi",
+          "workshop/table-harvest",
+          "workshop/change-digest",
+          "workshop/tuomin",
+          "workshop/shuyu",
+          "workshop/rili",
+          "workshop/jine",
+          "workshop/service-letter",
+          "workshop/chongfu",
+          "workshop/meeting-clock",
+          "workshop/minutes-to-actions",
+          "workshop/yicheng",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Merge PDF files and reorder selected pages into a single document.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3024.86
+      },
+      {
+        "id": "v5-c24",
+        "taskSha256": "1bda592d60fd10caece61eec856f1b64a09485b3088084570a4362eddf0755ff",
+        "candidates": [
+          "workshop/sales-pivots",
+          "workshop/jine",
+          "workshop/queshi",
+          "workshop/table-harvest",
+          "workshop/service-letter",
+          "workshop/rili",
+          "workshop/flake-triage",
+          "workshop/change-digest",
+          "workshop/yilai",
+          "workshop/meeting-clock",
+          "workshop/gonggao",
+          "workshop/yinzhang",
+          "workshop/decision-register",
+          "workshop/shuyu",
+          "workshop/jiaojie",
+          "workshop/chongfu",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/tuomin",
+          "workshop/page-count"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Group spreadsheet sales by region and month and chart revenue trends.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3651.28
+      },
+      {
+        "id": "v5-c25",
+        "taskSha256": "462f62929c96c5c1b213d01e5bee656f7c6f750b0d96fc2d72d8f0f17ae7a512",
+        "candidates": [
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/flake-triage",
+          "workshop/jiaojie",
+          "workshop/queshi",
+          "workshop/gonggao",
+          "workshop/tongzhi",
+          "workshop/yicheng",
+          "workshop/jine",
+          "workshop/sales-pivots",
+          "workshop/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/rili",
+          "workshop/caption-localizer",
+          "workshop/tuomin",
+          "workshop/meeting-clock",
+          "team/minutes-to-actions",
+          "workshop/yinzhang",
+          "workshop/yilai"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Summarize merged code changes as customer-facing release notes.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3134.65
+      },
+      {
+        "id": "v5-c26",
+        "taskSha256": "55aee762bfc7b8108f60303750f74406102decdfedaaefca4df72aeb821ed8f6",
+        "candidates": [
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/queshi",
+          "workshop/flake-triage",
+          "workshop/jiaojie",
+          "workshop/yinzhang",
+          "workshop/jine",
+          "workshop/contract-localizer",
+          "workshop/caption-localizer",
+          "workshop/yilai",
+          "workshop/tongzhi",
+          "workshop/rili",
+          "workshop/tuomin",
+          "workshop/decision-register",
+          "workshop/shuyu",
+          "workshop/sales-pivots",
+          "workshop/meeting-clock",
+          "workshop/chongfu",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Draft a customer reply acknowledging a delivery problem and explaining the next step.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2027.54
+      },
+      {
+        "id": "v5-c27",
+        "taskSha256": "6395ac4b5eebfb60de06a20462b7e10939aba6677c5b860b54dbca9d29118f0e",
+        "candidates": [
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/flake-triage",
+          "workshop/change-digest",
+          "workshop/chongfu",
+          "workshop/table-harvest",
+          "workshop/queshi",
+          "workshop/sales-pivots",
+          "workshop/tuomin",
+          "workshop/yilai",
+          "workshop/shuyu",
+          "workshop/tongzhi",
+          "workshop/jine",
+          "workshop/gonggao",
+          "workshop/rili",
+          "workshop/contract-localizer",
+          "workshop/jiaojie",
+          "workshop/meeting-clock",
+          "workshop/yinzhang",
+          "workshop/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Record alternatives considered and the rationale behind a team decision.",
+            "id": 2
+          }
+        ],
+        "elapsedMs": 2064.27
+      },
+      {
+        "id": "v5-c28",
+        "taskSha256": "4ef9ea4b047def677e90823ab4150043ed061417932db8f604ec0e5d410f32e4",
+        "candidates": [
+          "workshop/caption-localizer",
+          "workshop/meeting-clock",
+          "workshop/contract-localizer",
+          "workshop/queshi",
+          "workshop/shuyu",
+          "workshop/yilai",
+          "workshop/flake-triage",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/rili",
+          "workshop/tongzhi",
+          "workshop/jiaojie",
+          "workshop/gonggao",
+          "workshop/jine",
+          "workshop/decision-register",
+          "workshop/tuomin",
+          "workshop/yinzhang",
+          "workshop/chongfu",
+          "team/minutes-to-actions",
+          "workshop/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Translate subtitle text while keeping existing timestamps and cue numbering intact.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2679.93
+      },
+      {
+        "id": "v5-c29",
+        "taskSha256": "cdfda83b1aad3ad2623e72404fc3357ed6d7d229629d1cbb23af714dd23518bc",
+        "candidates": [
+          "workshop/meeting-clock",
+          "workshop/yicheng",
+          "workshop/change-digest",
+          "workshop/tongzhi",
+          "workshop/flake-triage",
+          "workshop/jine",
+          "workshop/jiaojie",
+          "workshop/caption-localizer",
+          "workshop/shuyu",
+          "workshop/yinzhang",
+          "workshop/gonggao",
+          "workshop/queshi",
+          "workshop/minutes-to-actions",
+          "workshop/rili",
+          "team/minutes-to-actions",
+          "workshop/contract-localizer",
+          "workshop/decision-register",
+          "workshop/yilai",
+          "workshop/page-stitcher",
+          "workshop/service-letter"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Measure the duration of each topic during a live meeting.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2033.85
+      },
+      {
+        "id": "v5-c30",
+        "taskSha256": "674559954d01aeea351a43ec2d43235d268c13531945dc467d2802d41462f6f9",
+        "candidates": [
+          "workshop/page-count",
+          "workshop/table-harvest",
+          "workshop/queshi",
+          "workshop/rili",
+          "workshop/yinzhang",
+          "workshop/meeting-clock",
+          "workshop/jine",
+          "workshop/page-stitcher",
+          "workshop/tongzhi",
+          "workshop/gonggao",
+          "workshop/tuomin",
+          "workshop/flake-triage",
+          "workshop/yilai",
+          "workshop/chongfu",
+          "workshop/change-digest",
+          "workshop/minutes-to-actions",
+          "workshop/sales-pivots",
+          "workshop/decision-register",
+          "workshop/shuyu",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Count pages and report file sizes for a directory of PDF documents.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3681.54
+      },
+      {
+        "id": "v5-c31",
+        "taskSha256": "094c42bc3e87138b8440ce5f268abe48f98b74cd5ddb9bdbe90349d298b37f6a",
+        "candidates": [
+          "workshop/yicheng",
+          "workshop/meeting-clock",
+          "workshop/tongzhi",
+          "workshop/service-letter",
+          "workshop/jiaojie",
+          "workshop/change-digest",
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions",
+          "workshop/jine",
+          "workshop/caption-localizer",
+          "workshop/flake-triage",
+          "workshop/gonggao",
+          "workshop/shuyu",
+          "workshop/decision-register",
+          "workshop/rili",
+          "workshop/contract-localizer",
+          "workshop/yilai",
+          "workshop/page-stitcher",
+          "workshop/tuomin",
+          "workshop/queshi"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按参会人和议题安排讨论顺序、发言时长与休息时间。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 4145.74
+      },
+      {
+        "id": "v5-c32",
+        "taskSha256": "2d950f8065b5924ee58f60e10950201d56bfe8c3b6adb305be9d277e91c3bdc1",
+        "candidates": [
+          "workshop/shuyu",
+          "workshop/caption-localizer",
+          "workshop/contract-localizer",
+          "workshop/change-digest",
+          "workshop/tongzhi",
+          "workshop/yinzhang",
+          "workshop/service-letter",
+          "workshop/tuomin",
+          "workshop/yilai",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/rili",
+          "workshop/minutes-to-actions",
+          "workshop/page-stitcher",
+          "workshop/table-harvest",
+          "workshop/jine",
+          "workshop/meeting-clock",
+          "workshop/yicheng",
+          "workshop/flake-triage",
+          "team/minutes-to-actions"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "对照原稿与译稿，找出同一术语的不同译法并建议统一用词。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3413.67
+      },
+      {
+        "id": "v5-c33",
+        "taskSha256": "fa851e3a13f0df5668adda695eff681f6316b1cfa3baf9f0206a2041165e8b2c",
+        "candidates": [
+          "workshop/page-count",
+          "workshop/page-stitcher",
+          "workshop/caption-localizer",
+          "workshop/table-harvest",
+          "workshop/change-digest",
+          "workshop/yinzhang",
+          "workshop/contract-localizer",
+          "workshop/queshi",
+          "workshop/service-letter",
+          "workshop/tuomin",
+          "workshop/chongfu",
+          "workshop/shuyu",
+          "workshop/gonggao",
+          "workshop/jine",
+          "workshop/rili",
+          "workshop/minutes-to-actions",
+          "workshop/tongzhi",
+          "workshop/yilai",
+          "workshop/flake-triage",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 10
+          }
+        ],
+        "elapsedMs": 2491.31
+      },
+      {
+        "id": "v5-c34",
+        "taskSha256": "3ac60f87bdca8897f2d6675f3f09cdf04a04ad413d6cf66fad63b60957e97f94",
+        "candidates": [
+          "workshop/chongfu",
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/jine",
+          "workshop/table-harvest",
+          "workshop/rili",
+          "workshop/jiaojie",
+          "workshop/sales-pivots",
+          "workshop/queshi",
+          "workshop/contract-localizer",
+          "workshop/tongzhi",
+          "workshop/flake-triage",
+          "workshop/caption-localizer",
+          "workshop/gonggao",
+          "workshop/yinzhang",
+          "workshop/page-count",
+          "workshop/yilai",
+          "workshop/minutes-to-actions",
+          "workshop/shuyu",
+          "workshop/tuomin"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按电话、地址和名称找出表格中的重复客户并合并记录。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2293.54
+      },
+      {
+        "id": "v5-c35",
+        "taskSha256": "e4fdad774fd42ed85294b277e9278492860c8ad27f4a0bd24fd72f6d1ecc2d0c",
+        "candidates": [
+          "workshop/yilai",
+          "workshop/chongfu",
+          "workshop/flake-triage",
+          "workshop/rili",
+          "workshop/change-digest",
+          "workshop/sales-pivots",
+          "workshop/jine",
+          "workshop/queshi",
+          "workshop/service-letter",
+          "workshop/decision-register",
+          "workshop/page-stitcher",
+          "workshop/table-harvest",
+          "workshop/caption-localizer",
+          "workshop/page-count",
+          "workshop/meeting-clock",
+          "workshop/shuyu",
+          "workshop/minutes-to-actions",
+          "workshop/tuomin",
+          "workshop/contract-localizer",
+          "workshop/jiaojie"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "从项目模块的引用关系中列出循环依赖和完整路径。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3092.28
+      },
+      {
+        "id": "v5-c36",
+        "taskSha256": "ad23a3b4658c0c2ab8c55f98390f4706bcb88ac7aba28c5da75d53651a5caad3",
+        "candidates": [
+          "workshop/gonggao",
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/chongfu",
+          "workshop/tuomin",
+          "workshop/yinzhang",
+          "workshop/jine",
+          "workshop/page-stitcher",
+          "workshop/flake-triage",
+          "workshop/yicheng",
+          "workshop/tongzhi",
+          "workshop/minutes-to-actions",
+          "workshop/table-harvest",
+          "workshop/queshi",
+          "workshop/page-count",
+          "workshop/meeting-clock",
+          "workshop/caption-localizer",
+          "workshop/decision-register",
+          "workshop/sales-pivots",
+          "workshop/contract-localizer"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2603.79
+      },
+      {
+        "id": "v5-c37",
+        "taskSha256": "bb197dbb2a351aa05d16c68d322b26f74af8a8e48473f0ea883b847c2070a1ca",
+        "candidates": [
+          "workshop/jiaojie",
+          "workshop/rili",
+          "workshop/service-letter",
+          "workshop/minutes-to-actions",
+          "workshop/change-digest",
+          "workshop/jine",
+          "team/minutes-to-actions",
+          "workshop/tongzhi",
+          "workshop/meeting-clock",
+          "workshop/gonggao",
+          "workshop/chongfu",
+          "workshop/caption-localizer",
+          "workshop/decision-register",
+          "workshop/flake-triage",
+          "workshop/table-harvest",
+          "workshop/page-stitcher",
+          "workshop/yinzhang",
+          "workshop/queshi",
+          "workshop/sales-pivots",
+          "workshop/shuyu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "将当班记录整理为下班次的未结事项、联系人和处置进度。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2646.01
+      },
+      {
+        "id": "v5-c38",
+        "taskSha256": "3fc47215f189f98ac15b3f12596b5df1754cac91c33dc5e751ebfb48ce5e98fb",
+        "candidates": [
+          "workshop/yinzhang",
+          "workshop/change-digest",
+          "workshop/page-stitcher",
+          "workshop/page-count",
+          "workshop/jine",
+          "workshop/table-harvest",
+          "workshop/queshi",
+          "workshop/service-letter",
+          "workshop/tuomin",
+          "workshop/gonggao",
+          "workshop/sales-pivots",
+          "workshop/jiaojie",
+          "workshop/chongfu",
+          "workshop/minutes-to-actions",
+          "workshop/rili",
+          "workshop/tongzhi",
+          "workshop/flake-triage",
+          "workshop/decision-register",
+          "workshop/contract-localizer",
+          "workshop/shuyu"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2346.86
+      },
+      {
+        "id": "v5-c39",
+        "taskSha256": "6db52e51c997993947559148168209b26d9819ed5062fec7b29533b2eec8e3cf",
+        "candidates": [
+          "workshop/jine",
+          "workshop/sales-pivots",
+          "workshop/table-harvest",
+          "workshop/page-count",
+          "workshop/change-digest",
+          "workshop/rili",
+          "workshop/queshi",
+          "workshop/minutes-to-actions",
+          "workshop/page-stitcher",
+          "workshop/shuyu",
+          "workshop/yinzhang",
+          "workshop/chongfu",
+          "workshop/flake-triage",
+          "workshop/jiaojie",
+          "workshop/yilai",
+          "workshop/contract-localizer",
+          "workshop/caption-localizer",
+          "workshop/gonggao",
+          "workshop/service-letter",
+          "workshop/decision-register"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "按月份统计报销单金额并核对票据张数。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2537.58
+      },
+      {
+        "id": "v5-c40",
+        "taskSha256": "3b4d0748f7f0a996cf50187f5e4a8aa75619d989d56095b54d13446c8216666d",
+        "candidates": [
+          "workshop/rili",
+          "workshop/flake-triage",
+          "workshop/jiaojie",
+          "workshop/change-digest",
+          "workshop/jine",
+          "workshop/meeting-clock",
+          "workshop/decision-register",
+          "workshop/sales-pivots",
+          "workshop/gonggao",
+          "workshop/table-harvest",
+          "workshop/caption-localizer",
+          "workshop/service-letter",
+          "workshop/minutes-to-actions",
+          "workshop/yinzhang",
+          "workshop/queshi",
+          "workshop/page-stitcher",
+          "workshop/page-count",
+          "team/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/tongzhi"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "从值班表生成每人的日历文件。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 2497.53
+      },
+      {
+        "id": "v5-c41",
+        "taskSha256": "e5e4ecb0a92ab9e1de3d4efe080a29782dd9f1b39ae7ffbc6401c760dd6b53a4",
+        "candidates": [
+          "workshop/queshi",
+          "workshop/jine",
+          "workshop/change-digest",
+          "workshop/yinzhang",
+          "workshop/service-letter",
+          "workshop/page-count",
+          "workshop/table-harvest",
+          "workshop/page-stitcher",
+          "workshop/tuomin",
+          "workshop/sales-pivots",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/tongzhi",
+          "workshop/jiaojie",
+          "workshop/flake-triage",
+          "workshop/rili",
+          "workshop/chongfu",
+          "workshop/yilai",
+          "workshop/shuyu",
+          "workshop/contract-localizer"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [],
+        "elapsedMs": 1773.26
+      },
+      {
+        "id": "v5-c42",
+        "taskSha256": "d4f22a374d4775fb0e4bd6fc7f7448127f0c640186f8f5f19e053f7ad4dd36d8",
+        "candidates": [
+          "workshop/rili",
+          "workshop/jiaojie",
+          "workshop/sales-pivots",
+          "workshop/queshi",
+          "workshop/change-digest",
+          "workshop/jine",
+          "workshop/meeting-clock",
+          "workshop/service-letter",
+          "workshop/minutes-to-actions",
+          "workshop/flake-triage",
+          "workshop/chongfu",
+          "workshop/caption-localizer",
+          "team/minutes-to-actions",
+          "workshop/table-harvest",
+          "workshop/tuomin",
+          "workshop/yinzhang",
+          "workshop/yicheng",
+          "workshop/tongzhi",
+          "workshop/decision-register",
+          "workshop/page-count"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [],
+        "elapsedMs": 1630.28
+      },
+      {
+        "id": "v5-c43",
+        "taskSha256": "9e8c641ebc830d4b19115d9c31163a5b543558ed3b9a333e247091975c107a52",
+        "candidates": [
+          "workshop/queshi",
+          "workshop/yinzhang",
+          "workshop/change-digest",
+          "workshop/page-count",
+          "workshop/page-stitcher",
+          "workshop/jine",
+          "workshop/flake-triage",
+          "workshop/minutes-to-actions",
+          "workshop/yilai",
+          "workshop/service-letter",
+          "workshop/gonggao",
+          "workshop/meeting-clock",
+          "workshop/rili",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/shuyu",
+          "workshop/contract-localizer",
+          "workshop/tuomin",
+          "workshop/decision-register",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [],
+        "elapsedMs": 1487.88
+      },
+      {
+        "id": "v5-c44",
+        "taskSha256": "baa36eadb354da334f486dfb26e7fc62be586fd41a73b56bcbea94d8c81bcdec",
+        "candidates": [
+          "workshop/caption-localizer",
+          "workshop/rili",
+          "workshop/change-digest",
+          "workshop/meeting-clock",
+          "workshop/contract-localizer",
+          "workshop/gonggao",
+          "workshop/shuyu",
+          "workshop/minutes-to-actions",
+          "workshop/service-letter",
+          "workshop/jine",
+          "team/minutes-to-actions",
+          "workshop/queshi",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/yinzhang",
+          "workshop/yicheng",
+          "workshop/yilai",
+          "workshop/flake-triage",
+          "workshop/tuomin",
+          "workshop/table-harvest"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [],
+        "elapsedMs": 1812.33
+      },
+      {
+        "id": "v5-c45",
+        "taskSha256": "7aa0acd4bcf067cf01abeab7bdd5e09cb18d1745fbdf0d79fd505ae66ffb31ae",
+        "candidates": [
+          "workshop/change-digest",
+          "workshop/queshi",
+          "workshop/rili",
+          "workshop/meeting-clock",
+          "team/minutes-to-actions",
+          "workshop/tongzhi",
+          "workshop/flake-triage",
+          "workshop/minutes-to-actions",
+          "workshop/jiaojie",
+          "workshop/decision-register",
+          "workshop/service-letter",
+          "workshop/yilai",
+          "workshop/tuomin",
+          "workshop/jine",
+          "workshop/caption-localizer",
+          "workshop/yinzhang",
+          "workshop/table-harvest",
+          "workshop/contract-localizer",
+          "workshop/sales-pivots",
+          "workshop/yicheng"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "Convert meeting transcripts into owners, deadlines and a to-do list for the team.",
+            "id": 5
+          },
+          {
+            "evidence": "Extract decisions, owners, due dates and action items from a meeting transcript.",
+            "id": 8
+          }
+        ],
+        "elapsedMs": 3572.06
+      },
+      {
+        "id": "v5-c46",
+        "taskSha256": "a225a020c6f1cfb1a8c981898450a4372b943a4a4420187b8016826f5c613731",
+        "candidates": [
+          "workshop/yinzhang",
+          "workshop/tuomin",
+          "workshop/change-digest",
+          "workshop/table-harvest",
+          "workshop/page-stitcher",
+          "workshop/tongzhi",
+          "workshop/jine",
+          "workshop/page-count",
+          "workshop/minutes-to-actions",
+          "workshop/sales-pivots",
+          "workshop/rili",
+          "workshop/gonggao",
+          "workshop/flake-triage",
+          "team/minutes-to-actions",
+          "workshop/chongfu",
+          "workshop/decision-register",
+          "workshop/caption-localizer",
+          "workshop/service-letter",
+          "workshop/meeting-clock",
+          "workshop/contract-localizer"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "在便携文档中永久移除个人信息并生成可分享的副本。",
+            "id": 2
+          },
+          {
+            "evidence": "给便携文档的每一页叠加保密水印并保留原排版。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3170.2
+      },
+      {
+        "id": "v5-c47",
+        "taskSha256": "137656fc77dc650b0d1c2d79d16fc3f9bd9702638146bfafd249a31dd8fa10a8",
+        "candidates": [
+          "workshop/service-letter",
+          "workshop/change-digest",
+          "workshop/gonggao",
+          "workshop/flake-triage",
+          "workshop/yinzhang",
+          "workshop/queshi",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/yilai",
+          "workshop/decision-register",
+          "workshop/page-count",
+          "workshop/page-stitcher",
+          "workshop/jine",
+          "workshop/meeting-clock",
+          "workshop/tuomin",
+          "workshop/rili",
+          "workshop/table-harvest",
+          "workshop/shuyu",
+          "workshop/chongfu",
+          "workshop/sales-pivots"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。",
+            "id": 3
+          },
+          {
+            "evidence": "Draft a customer reply acknowledging a delivery problem and explaining the next step.",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 4273.67
+      },
+      {
+        "id": "v5-c48",
+        "taskSha256": "0f2c8d27ec0fa127c4a438f49de8f6b4d0cab0212895fd59b70a3ddf950fc60e",
+        "candidates": [
+          "workshop/chongfu",
+          "workshop/jine",
+          "workshop/queshi",
+          "workshop/change-digest",
+          "workshop/service-letter",
+          "workshop/page-stitcher",
+          "workshop/sales-pivots",
+          "workshop/table-harvest",
+          "workshop/minutes-to-actions",
+          "workshop/jiaojie",
+          "workshop/tongzhi",
+          "workshop/yinzhang",
+          "workshop/rili",
+          "workshop/page-count",
+          "team/minutes-to-actions",
+          "workshop/tuomin",
+          "workshop/gonggao",
+          "workshop/decision-register",
+          "workshop/caption-localizer",
+          "workshop/flake-triage"
+        ],
+        "status": 200,
+        "finishReason": "stop",
+        "selections": [
+          {
+            "evidence": "逐列统计空值比例，按字段给出缺失情况清单。",
+            "id": 3
+          },
+          {
+            "evidence": "按电话、地址和 名称找出表格中的重复客户并合并记录。",
+            "id": 1
+          }
+        ],
+        "elapsedMs": 3028.83
+      }
+    ]
+  }
+}

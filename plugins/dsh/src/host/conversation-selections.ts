@@ -6,7 +6,8 @@ export interface SelectionScope { sessionId: string; cwd: string; sourceRevision
 export interface SelectionSnapshot {
   namespace: string; slug: string; version: string; versionId: number; fingerprint: string;
 }
-type Candidate = SelectionScope & { callId: string; namespace: string; slug: string; version: string };
+type Coordinate = Pick<SelectionSnapshot, 'namespace' | 'slug' | 'version'> & { requiresConfirmation?: boolean };
+type Candidate = SelectionScope & Coordinate & { callId: string };
 type Verified = { detailToken: string; snapshot: SelectionSnapshot };
 type Search = Candidate & { kind: 'search'; pending?: string; viewed?: string; identity?: string; ambiguous?: boolean; verified?: Verified; verifying?: Promise<Verified> };
 type Fixed = Candidate & { kind: 'fixed'; parent: string; detailToken: string; snapshot: SelectionSnapshot; viewed: boolean };
@@ -16,13 +17,13 @@ export class ConversationSelections {
   private readonly records = new Map<string, Search | Fixed>();
   clear(): void { this.records.clear(); }
 
-  add(context: ConversationSearchContext & { sourceRevision: string }, coordinate: Pick<SelectionSnapshot, 'namespace' | 'slug' | 'version'>): string {
+  add(context: ConversationSearchContext & { sourceRevision: string }, coordinate: Coordinate): string {
     return this.put({ ...context, ...coordinate, kind: 'search' });
   }
 
   read(reference: string, scope: SelectionScope): Readonly<Candidate> {
-    const { sessionId, cwd, sourceRevision, callId, namespace, slug, version } = this.lookup(reference, scope);
-    return { sessionId, cwd, sourceRevision, callId, namespace, slug, version };
+    const { sessionId, cwd, sourceRevision, callId, namespace, slug, version, requiresConfirmation } = this.lookup(reference, scope);
+    return { sessionId, cwd, sourceRevision, callId, namespace, slug, version, ...(requiresConfirmation && { requiresConfirmation }) };
   }
 
   private lookup(reference: string, scope: SelectionScope): Search | Fixed {
@@ -38,6 +39,7 @@ export class ConversationSelections {
     if (parent.kind !== 'search' || snapshot.namespace !== candidate.namespace || snapshot.slug !== candidate.slug || snapshot.version !== candidate.version) this.stale();
     const fixed = this.put({ sessionId: parent.sessionId, cwd: parent.cwd, callId: parent.callId,
       sourceRevision: parent.sourceRevision, namespace: snapshot.namespace, slug: snapshot.slug, version: snapshot.version,
+      ...(parent.requiresConfirmation && { requiresConfirmation: true }),
       kind: 'fixed', parent: parentRef, detailToken, snapshot: { ...snapshot }, viewed: false });
     parent.pending = fixed;
     return fixed;

@@ -38,7 +38,7 @@ import java.util.TreeSet;
  */
 @Service
 public class PostgresSearchRebuildService implements SearchRebuildService {
-    private static final Set<String> RESERVED_FRONTMATTER_FIELDS = Set.of("name", "description", "version");
+    private static final Set<String> RESERVED_FRONTMATTER_FIELDS = Set.of("name", "description", "version", "x-astron-discovery-examples");
     private static final Set<String> KEYWORD_FIELD_NAMES = Set.of("keywords", "keyword", "tags", "tag");
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
 

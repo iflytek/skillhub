@@ -425,6 +425,16 @@
     }
   },
   "search": {
+    "discovery": {
+      "mode": "Search mode", "keyword": "Keyword search", "task": "Search by task",
+      "placeholder": "Describe the task you want to complete",
+      "example": "For example, turn meeting notes into action items",
+      "guestDescription": "Describe what you want to do in one sentence to find skills for the task.",
+      "submit": "Find skills", "signInAction": "Sign in to search", "matches": "Skills for your task", "dismiss": "Close task results",
+      "login": "Sign in to search for skills by task.", "loading": "Finding skills for your task…",
+      "failed": "Could not find skills for this task. Try again.", "denied": "Your account cannot search by task.",
+      "emptyPage": "No matches in this batch. You can keep looking.", "restart": "The results changed. Retry to start from the beginning."
+    },
     "market": {
       "appendFailed": "Could not load more. Your current results are kept.",
       "loadingMore": "Loading more skills…",

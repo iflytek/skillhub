@@ -1,0 +1,354 @@
+{
+  "model": "magpie/codex/gpt-6.2-astra",
+  "system": "Act as a bilingual registry relevance assessor. For each task independently list every catalog coordinate whose stated purpose directly delivers the requested outcome. For vague tasks list multiple plausible interpretations supported by the descriptions. Shared vocabulary or incidental compatibility is insufficient. Equivalent skills in different namespaces both count. Return [] if none. Consider both languages. Return a JSON object keyed by the supplied opaque IDs with arrays of coordinate strings. No prose.",
+  "shuffleSeed": 10832,
+  "catalogSha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287",
+  "batches": [
+    [
+      {
+        "caseId": "c09",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/table-harvest"
+        ]
+      },
+      {
+        "caseId": "c35",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/yilai"
+        ]
+      },
+      {
+        "caseId": "c04",
+        "opaqueId": "2",
+        "accepted": [
+          "workshop/sales-pivots"
+        ]
+      },
+      {
+        "caseId": "c29",
+        "opaqueId": "3",
+        "accepted": [
+          "workshop/table-harvest"
+        ]
+      },
+      {
+        "caseId": "c21",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions"
+        ]
+      },
+      {
+        "caseId": "c25",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/change-digest"
+        ]
+      },
+      {
+        "caseId": "c08",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/caption-localizer"
+        ]
+      },
+      {
+        "caseId": "c23",
+        "opaqueId": "7",
+        "accepted": [
+          "workshop/page-stitcher"
+        ]
+      }
+    ],
+    [
+      {
+        "caseId": "c26",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/service-letter"
+        ]
+      },
+      {
+        "caseId": "c40",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/tongzhi"
+        ]
+      },
+      {
+        "caseId": "c36",
+        "opaqueId": "2",
+        "accepted": [
+          "workshop/gonggao"
+        ]
+      },
+      {
+        "caseId": "c38",
+        "opaqueId": "3",
+        "accepted": [
+          "workshop/yinzhang"
+        ]
+      },
+      {
+        "caseId": "c31",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/yicheng"
+        ]
+      },
+      {
+        "caseId": "c34",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/chongfu"
+        ]
+      },
+      {
+        "caseId": "c16",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/gonggao"
+        ]
+      },
+      {
+        "caseId": "c41",
+        "opaqueId": "7",
+        "accepted": []
+      }
+    ],
+    [
+      {
+        "caseId": "c48",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/queshi",
+          "workshop/chongfu"
+        ]
+      },
+      {
+        "caseId": "c02",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/contract-localizer"
+        ]
+      },
+      {
+        "caseId": "c28",
+        "opaqueId": "2",
+        "accepted": [
+          "workshop/caption-localizer"
+        ]
+      },
+      {
+        "caseId": "c42",
+        "opaqueId": "3",
+        "accepted": []
+      },
+      {
+        "caseId": "c03",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/page-stitcher"
+        ]
+      },
+      {
+        "caseId": "c33",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/tuomin"
+        ]
+      },
+      {
+        "caseId": "c47",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/gonggao",
+          "workshop/service-letter"
+        ]
+      },
+      {
+        "caseId": "c44",
+        "opaqueId": "7",
+        "accepted": []
+      }
+    ],
+    [
+      {
+        "caseId": "c06",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/service-letter"
+        ]
+      },
+      {
+        "caseId": "c01",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions"
+        ]
+      },
+      {
+        "caseId": "c27",
+        "opaqueId": "2",
+        "accepted": [
+          "workshop/decision-register"
+        ]
+      },
+      {
+        "caseId": "c19",
+        "opaqueId": "3",
+        "accepted": [
+          "workshop/queshi"
+        ]
+      },
+      {
+        "caseId": "c37",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/jiaojie"
+        ]
+      },
+      {
+        "caseId": "c39",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/queshi"
+        ]
+      },
+      {
+        "caseId": "c11",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/yicheng"
+        ]
+      },
+      {
+        "caseId": "c17",
+        "opaqueId": "7",
+        "accepted": [
+          "workshop/jiaojie"
+        ]
+      }
+    ],
+    [
+      {
+        "caseId": "c07",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/decision-register"
+        ]
+      },
+      {
+        "caseId": "c46",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/tuomin",
+          "workshop/yinzhang"
+        ]
+      },
+      {
+        "caseId": "c20",
+        "opaqueId": "2",
+        "accepted": [
+          "workshop/tongzhi"
+        ]
+      },
+      {
+        "caseId": "c24",
+        "opaqueId": "3",
+        "accepted": [
+          "workshop/sales-pivots"
+        ]
+      },
+      {
+        "caseId": "c30",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/flake-triage"
+        ]
+      },
+      {
+        "caseId": "c12",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/shuyu"
+        ]
+      },
+      {
+        "caseId": "c32",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/shuyu"
+        ]
+      },
+      {
+        "caseId": "c22",
+        "opaqueId": "7",
+        "accepted": [
+          "workshop/contract-localizer"
+        ]
+      }
+    ],
+    [
+      {
+        "caseId": "c18",
+        "opaqueId": "0",
+        "accepted": [
+          "workshop/yinzhang"
+        ]
+      },
+      {
+        "caseId": "c13",
+        "opaqueId": "1",
+        "accepted": [
+          "workshop/tuomin"
+        ]
+      },
+      {
+        "caseId": "c43",
+        "opaqueId": "2",
+        "accepted": []
+      },
+      {
+        "caseId": "c14",
+        "opaqueId": "3",
+        "accepted": [
+          "workshop/chongfu"
+        ]
+      },
+      {
+        "caseId": "c15",
+        "opaqueId": "4",
+        "accepted": [
+          "workshop/yilai"
+        ]
+      },
+      {
+        "caseId": "c05",
+        "opaqueId": "5",
+        "accepted": [
+          "workshop/change-digest"
+        ]
+      },
+      {
+        "caseId": "c10",
+        "opaqueId": "6",
+        "accepted": [
+          "workshop/flake-triage"
+        ]
+      },
+      {
+        "caseId": "c45",
+        "opaqueId": "7",
+        "accepted": [
+          "workshop/minutes-to-actions",
+          "team/minutes-to-actions"
+        ]
+      }
+    ]
+  ]
+}

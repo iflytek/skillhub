@@ -30,6 +30,7 @@ export interface HostInstallRequest {
 
 export interface SkillHubConfig {
   registryUrl: string;
+  discoveryEnabled?: boolean;
   savedRegistries?: { name: string; url: string }[];
   detailTabs: { versions: TabMode; securityAudit: TabMode; reviews: TabMode };
 }

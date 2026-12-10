@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.policy;
 
+import com.iflytek.skillhub.auth.token.ApiTokenScopes;
 import java.util.List;
 import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,6 +68,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/web/skills/*/subscription"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/skills/*/subscription"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/skills"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/discover"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/avatar-uploads"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/package-preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/skills/avatar-uploads/*/image"),
@@ -201,6 +203,7 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/whoami"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/search"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/skills"),
+            ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skills/discover", ApiTokenScopes.READ),
             ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skills/package-preview", "skill:submit"),
             ApiTokenPolicy.require(HttpMethod.POST, "/api/web/skills/package-preview", "skill:submit"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/skills/**"),
@@ -469,6 +472,7 @@ public class RouteSecurityPolicyRegistry {
             return false;
         }
         return "/api/v1/auth/device/code".equals(path)
+                || (!hasSessionCookie && "/api/v1/skills/discover".equals(path))
                 || "/api/v1/auth/device/token".equals(path)
                 || "/api/v1/auth/enterprise/discovery".equals(path);
     }

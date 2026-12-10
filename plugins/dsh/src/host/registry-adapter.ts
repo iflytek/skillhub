@@ -30,6 +30,11 @@ const searchSchema = z.object({
   })).max(20),
   total: z.number().int().nonnegative(), limit: z.number().int().positive().max(20),
 }).refine(value => value.items.length <= value.limit && value.items.length <= value.total);
+const discoverySchema = z.object({ items: z.array(z.object({
+  namespace: z.string().min(1), slug: z.string().min(1), latestVersion: z.string().min(1),
+  displayName: z.string().nullable(), summary: z.string().nullable(), source: z.enum(['platform', 'github']),
+  rank: z.number().int().positive(), matchType: z.enum(['exact', 'lexical', 'semantic', 'hybrid']), fitReason: z.string().min(1),
+})).max(8), nextCursor: z.string().min(1).max(68).optional() }).refine(result => result.items.every((item, index) => item.rank === index + 1));
 const resolveSchema = z.object({
   namespace: z.string().min(1), slug: z.string().min(1), version: z.string().min(1),
   versionId: z.number().int().positive(), fingerprint: z.string().min(1),
@@ -107,6 +112,15 @@ export class RegistryAdapter {
   async search(query = '', signal?: AbortSignal): Promise<SearchResult> {
     const params = new URLSearchParams({ q: query, limit: '20' });
     return this.json(`/api/cli/v1/skills/search?${params}`, searchSchema, signal);
+  }
+
+  async discover(task: string, signal: AbortSignal, cursor?: string) {
+    if (!this.token) throw new RegistryError('AUTH_REQUIRED', false);
+    const { items, nextCursor } = await this.json('/api/v1/skills/discover', discoverySchema, signal, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, cursor }),
+    });
+    return { items: items.map(item => ({ ...item, summary: item.summary ?? '', displayName: item.displayName ?? item.slug })),
+      total: items.length, returned: items.length, limit: 8, nextCursor };
   }
 
   async catalog(query: string, page: number, sort: CatalogSort, signal?: AbortSignal, label = ''): Promise<CatalogPageResult> {
@@ -240,8 +254,8 @@ export class RegistryAdapter {
     catch { throw new RegistryError(options ? 'WRITE_UNKNOWN' : 'INVALID_RESPONSE', false); }
   }
 
-  private async json<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-    const body = await this.read(path, 'application/json', signal);
+  private async json<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal, options?: RequestInit): Promise<T> {
+    const body = await this.read(path, 'application/json', signal, 1024 * 1024, options, false);
     try {
       return z.object({ data: schema }).parse(JSON.parse(body)).data;
     } catch {
@@ -249,7 +263,7 @@ export class RegistryAdapter {
     }
   }
 
-  private async read(path: string, accept: string, signal?: AbortSignal, maxBytes = 1024 * 1024, options?: RequestInit): Promise<string> {
+  private async read(path: string, accept: string, signal?: AbortSignal, maxBytes = 1024 * 1024, options?: RequestInit, writing = Boolean(options)): Promise<string> {
     // Both JSON and SKILL.md are bounded; archive downloads use the install core.
     const deadline = new AbortController();
     const requestSignal = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
@@ -302,7 +316,7 @@ export class RegistryAdapter {
     } catch (error) {
       if (signal?.aborted) throw new RegistryError('CANCELLED', false);
       if (error instanceof RegistryError) throw error;
-      throw new RegistryError(options ? 'WRITE_UNKNOWN' : 'NETWORK_ERROR', !options);
+      throw new RegistryError(writing ? 'WRITE_UNKNOWN' : 'NETWORK_ERROR', !writing);
     } finally {
       clearTimeout(timer);
     }

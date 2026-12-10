@@ -10,12 +10,16 @@ export interface SearchCommandOptions {
   json?: boolean
 }
 
-export async function searchCommand(query: string, options: SearchCommandOptions): Promise<string> {
+async function registryClient(options: SearchCommandOptions): Promise<SkillHubClient> {
   const configStore = new ConfigStore()
   const credentialsStore = new CredentialsStore()
   const registry = resolveRegistry(options, process.env, await configStore.read())
   const token = resolveToken(options, process.env, await credentialsStore.getToken(registry))
-  const client = new SkillHubClient(registry, token)
+  return new SkillHubClient(registry, token)
+}
+
+export async function searchCommand(query: string, options: SearchCommandOptions): Promise<string> {
+  const client = await registryClient(options)
   const result = await client.search(query ?? '', options.limit ?? 20)
   if (options.json) {
     return JSON.stringify({ ok: true, items: result.items, total: result.total })
@@ -24,4 +28,23 @@ export async function searchCommand(query: string, options: SearchCommandOptions
   return result.items
     .map(item => `${item.namespace}/${item.slug}  ${item.latestVersion ?? '-'}  ${item.summary ?? ''}`)
     .join('\n')
+}
+
+export interface DiscoveryCommandOptions extends SearchCommandOptions {
+  namespace?: string
+  topK?: number
+  cursor?: string
+  locale?: string
+  source?: string
+}
+
+export async function discoverCommand(task: string, options: DiscoveryCommandOptions): Promise<string> {
+  const client = await registryClient(options)
+  const { limit, topK, cursor, namespace, locale, source } = options
+  const { items, nextCursor } = await client.discover(task, { limit, topK, cursor, namespace, locale, source })
+  if (options.json) return JSON.stringify({ ok: true, items, nextCursor })
+  const lines = items.map(item => `${item.rank}. ${item.namespace}/${item.slug}@${item.latestVersion}  ${item.summary ?? ''}\n   ${item.fitReason}`)
+  if (!items.length) lines.push(nextCursor ? 'No matches on this page.' : 'No skills found.')
+  if (nextCursor) lines.push(`Continue with the same search options and --cursor ${nextCursor}`)
+  return lines.join('\n')
 }
