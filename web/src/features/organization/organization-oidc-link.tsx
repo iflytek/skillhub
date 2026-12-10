@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { organizationOidcLinkApi } from '@/api/client'
+import { organizationFeishuLinkApi, organizationOidcLinkApi } from '@/api/client'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
@@ -13,6 +13,7 @@ interface OrganizationOidcLinkProps {
   hasLinkedOidc?: boolean
   organizationId: string
   organizationName: string
+  protocol?: 'oidc' | 'feishu'
 }
 
 function readAuthorizationUrl(value: unknown): URL {
@@ -26,15 +27,17 @@ function readAuthorizationUrl(value: unknown): URL {
   return url
 }
 
-export function OrganizationOidcLink({ viewerId, organizationId, organizationName, hasLinkedOidc }: OrganizationOidcLinkProps) {
+export function OrganizationOidcLink({ viewerId, organizationId, organizationName, hasLinkedOidc,
+  protocol = 'oidc' }: OrganizationOidcLinkProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const action = hasLinkedOidc ? 'organizationOidcLink.openAnother' : 'organizationOidcLink.open'
+  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : 'organizationOidcLink'
+  const action = hasLinkedOidc ? `${labels}.openAnother` : `${labels}.open`
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={t(hasLinkedOidc ? 'organizationOidcLink.openAnotherFor' : 'organizationOidcLink.openFor', { organizationName })}>
+        <Button variant="outline" size="sm" aria-label={t(hasLinkedOidc ? `${labels}.openAnotherFor` : `${labels}.openFor`, { organizationName })}>
           {t(action)}
         </Button>
       </DialogTrigger>
@@ -42,17 +45,19 @@ export function OrganizationOidcLink({ viewerId, organizationId, organizationNam
         <DialogHeader>
           <DialogTitle>{t(action)}</DialogTitle>
           <DialogDescription className="break-words">
-            {t('organizationOidcLink.description', { organizationName })}
+            {t(`${labels}.description`, { organizationName })}
           </DialogDescription>
         </DialogHeader>
-        {open ? <OrganizationOidcLinkForm viewerId={viewerId} organizationId={organizationId} /> : null}
+        {open ? <OrganizationOidcLinkForm viewerId={viewerId} organizationId={organizationId} protocol={protocol} /> : null}
       </DialogContent>
     </Dialog>
   )
 }
 
-function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<OrganizationOidcLinkProps, 'viewerId' | 'organizationId'>) {
+function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' }: Pick<OrganizationOidcLinkProps, 'viewerId' | 'organizationId' | 'protocol'>) {
   const { t } = useTranslation()
+  const api = protocol === 'feishu' ? organizationFeishuLinkApi : organizationOidcLinkApi
+  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : 'organizationOidcLink' 
   const passwordId = useId()
   const connectionId = useId()
   const errorId = useId()
@@ -61,8 +66,8 @@ function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<Organizatio
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(false)
   const options = useQuery({
-    queryKey: ['organizations', viewerId, 'oidcLinkOptions', organizationId],
-    queryFn: ({ signal }) => organizationOidcLinkApi.options(organizationId, signal),
+    queryKey: ['organizations', viewerId, `${protocol}LinkOptions`, organizationId],
+    queryFn: ({ signal }) => api.options(organizationId, signal),
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
@@ -93,7 +98,7 @@ function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<Organizatio
     setError(false)
     setSubmitting(true)
     try {
-      const result = await organizationOidcLinkApi.start(organizationId, selected.publicHandle, password, controller.signal)
+      const result = await api.start(organizationId, selected.publicHandle, password, controller.signal)
       if (!controller.signal.aborted) window.location.assign(readAuthorizationUrl(result?.authorizationUrl).href)
     } catch {
       if (!controller.signal.aborted) {
@@ -108,9 +113,9 @@ function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<Organizatio
     return (
       <>
         {options.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p> : null}
-        {options.isError ? <p role="alert" className="text-sm text-destructive">{t('organizationOidcLink.optionsError')}</p> : null}
+        {options.isError ? <p role="alert" className="text-sm text-destructive">{t(`${labels}.optionsError`)}</p> : null}
         {options.isSuccess && connections.length === 0 ? (
-          <p role="status" className="text-sm text-muted-foreground">{t('organizationOidcLink.unavailable')}</p>
+          <p role="status" className="text-sm text-muted-foreground">{t(`${labels}.unavailable`)}</p>
         ) : null}
         <DialogFooter>
           <DialogClose asChild><Button variant="outline">{t('dialog.cancel')}</Button></DialogClose>
@@ -125,15 +130,15 @@ function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<Organizatio
       <div className="space-y-2">
         {connections.length === 1 ? (
           <>
-            <p className="text-sm font-medium">{t('organizationOidcLink.connection')}</p>
+            <p className="text-sm font-medium">{t(`${labels}.connection`)}</p>
             <p className="break-words text-sm text-muted-foreground">{selected?.displayName}</p>
           </>
         ) : (
           <>
-            <Label htmlFor={connectionId}>{t('organizationOidcLink.connection')}</Label>
+            <Label htmlFor={connectionId}>{t(`${labels}.connection`)}</Label>
             <Select value={selectedHandle} onValueChange={setSelectedHandle} disabled={submitting}>
               <SelectTrigger id={connectionId}>
-                <SelectValue placeholder={t('organizationOidcLink.selectConnection')} />
+                <SelectValue placeholder={t(`${labels}.selectConnection`)} />
               </SelectTrigger>
               <SelectContent>
                 {connections.map(connection => (
@@ -145,16 +150,16 @@ function OrganizationOidcLinkForm({ viewerId, organizationId }: Pick<Organizatio
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor={passwordId}>{t('organizationOidcLink.password')}</Label>
+        <Label htmlFor={passwordId}>{t(`${labels}.password`)}</Label>
         <Input id={passwordId} name="password" type="password" autoComplete="current-password" maxLength={1024} required
           disabled={!selected || submitting} aria-invalid={error || undefined} aria-describedby={error ? errorId : undefined}
         />
-        {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{t('organizationOidcLink.startError')}</p> : null}
+        {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{t(`${labels}.startError`)}</p> : null}
       </div>
       <DialogFooter>
         <DialogClose asChild><Button type="button" variant="outline">{t('dialog.cancel')}</Button></DialogClose>
         <Button type="submit" disabled={!selected || submitting}>
-          {t(submitting ? 'organizationOidcLink.starting' : 'organizationOidcLink.start')}
+          {t(submitting ? `${labels}.starting` : `${labels}.start`)}
         </Button>
       </DialogFooter>
     </form>

@@ -182,7 +182,9 @@ public class EnterpriseLoginCallbackService {
             } catch (EnterpriseIdentityAssociationException rejected) {
                 throw OrganizationOidcSelfLinkService.unavailable();
             }
-            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=linked";
+            String parameter = SubjectType.FEISHU.equals(pending.assertion().subject().type())
+                    ? "?feishuLink=linked" : "?oidcLink=linked";
+            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + parameter;
         }
         EnterpriseIdentityAssociation association;
         try {

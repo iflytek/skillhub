@@ -24,6 +24,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.mockito.ArgumentCaptor;
 
 class FeishuLoginCallbackServiceTest {
@@ -45,9 +46,10 @@ class FeishuLoginCallbackServiceTest {
             mock(com.iflytek.skillhub.observability.RequestIdAccessor.class);
     private final org.springframework.transaction.PlatformTransactionManager transactionManager =
             mock(org.springframework.transaction.PlatformTransactionManager.class);
+    private final FeishuSelfLinkService selfLinks = mock(FeishuSelfLinkService.class);
     private final FeishuLoginCallbackService service = new FeishuLoginCallbackService(
             transactions, connections, revisions, organizations, secrets, protocol, confirmations, rollout,
-            authorization, probes, requestIds, transactionManager, Clock.fixed(now, ZoneOffset.UTC));
+            authorization, probes, requestIds, selfLinks, transactionManager, Clock.fixed(now, ZoneOffset.UTC));
 
     FeishuLoginCallbackServiceTest() {
         rollout.setOidcCallbackBaseUri("https://hub.example");
@@ -118,6 +120,39 @@ class FeishuLoginCallbackServiceTest {
         org.mockito.Mockito.verify(probes).record(eq("org-1"), eq(connection.getId()), eq(revision.getId()),
                 eq("request-1"), any(), org.mockito.ArgumentMatchers.argThat(outcome ->
                         "SUCCEEDED".equals(outcome.status()) && "ou_1…5678".equals(outcome.maskedSubject())));
+    }
+
+    @Test
+    void stagesASelfLinkPendingLoginWithTheActorProof() {
+        var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of("tenant-1"), null, null, null);
+        var revision = LoginConnectionRevision.createFeishu(connection.getId(), 1, configuration, 7L, "admin", now);
+        connection.recordSuccessfulTest(revision.getId(), now);
+        connection.activate(revision.getId(), now);
+        var proof = new OrganizationOidcSelfLinkService.ActorProof("user-1", "member-1", 1,
+                "b".repeat(64), now);
+        var transaction = new FeishuLoginStartService.SelfLinkTransaction("b" + "a".repeat(43),
+                connection.getPublicHandle(), connection.getId(), "org-1", revision.getId(),
+                "https://hub.example/api/v1/auth/enterprise/" + connection.getPublicHandle() + "/callback", proof);
+        when(transactions.consumeSelfLink(transaction.state(), "b".repeat(43))).thenReturn(transaction);
+        when(connections.findByPublicHandle(connection.getPublicHandle())).thenReturn(Optional.of(connection));
+        Organization organization = activeOrganization();
+        when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
+        when(revisions.findByConnectionIdAndId(connection.getId(), revision.getId())).thenReturn(Optional.of(revision));
+        when(secrets.read("org-1", connection.getId(), 7L)).thenReturn(Optional.of("secret"));
+        when(protocol.exchangeCode(configuration, "secret", "code", transaction.callbackUri())).thenReturn("token");
+        when(protocol.userInfo(configuration, "token")).thenReturn(new FeishuProtocolClient.FeishuUser(
+                "ou_12345678", "tenant-1", null, "Alice", null));
+        when(confirmations.save(any())).thenReturn(new EnterpriseLoginConfirmationStore.Ticket("attempt", "binding"));
+
+        service.prepareSelfLink(connection.getPublicHandle(), transaction.state(), "code", "b".repeat(43),
+                new MockHttpServletRequest());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(EnterpriseLoginConfirmationStore.PendingLogin.class);
+        org.mockito.Mockito.verify(confirmations).save(saved.capture());
+        assertThat(saved.getValue().selfLink()).isNotNull();
+        assertThat(saved.getValue().selfLink().userId()).isEqualTo("user-1");
+        org.mockito.Mockito.verify(selfLinks).requireProof(eq("org-1"), eq(proof), any());
     }
 
     @Test

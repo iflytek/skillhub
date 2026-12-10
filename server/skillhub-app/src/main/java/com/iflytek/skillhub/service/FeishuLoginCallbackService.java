@@ -21,6 +21,7 @@ import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import java.net.URI;
 import java.time.Clock;
@@ -51,6 +52,7 @@ public class FeishuLoginCallbackService {
     private final OrganizationAuthorizationService authorization;
     private final LoginConnectionProbeRepository probes;
     private final RequestIdAccessor requestIds;
+    private final FeishuSelfLinkService selfLinks;
     private final TransactionTemplate recordingTransactions;
     private final Clock clock;
 
@@ -66,6 +68,7 @@ public class FeishuLoginCallbackService {
             OrganizationAuthorizationService authorization,
             LoginConnectionProbeRepository probes,
             RequestIdAccessor requestIds,
+            FeishuSelfLinkService selfLinks,
             PlatformTransactionManager transactionManager,
             Clock clock
     ) {
@@ -80,6 +83,7 @@ public class FeishuLoginCallbackService {
         this.authorization = authorization;
         this.probes = probes;
         this.requestIds = requestIds;
+        this.selfLinks = selfLinks;
         this.recordingTransactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -87,22 +91,46 @@ public class FeishuLoginCallbackService {
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
                                                            String binding) {
         FeishuLoginStartService.Transaction transaction = transactions.consume(state, binding);
-        if (!publicHandle.equals(transaction.publicHandle()) || code == null || code.isBlank()
-                || !transaction.callbackUri().equals(rollout.callbackUri(publicHandle).toString())) {
+        requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
+        return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
+                transaction.revisionId(), transaction.callbackUri(), transaction.returnTo(), code, null);
+    }
+
+    public EnterpriseLoginConfirmationStore.Ticket prepareSelfLink(String publicHandle, String state, String code,
+                                                                   String binding, HttpServletRequest request) {
+        FeishuLoginStartService.SelfLinkTransaction transaction = transactions.consumeSelfLink(state, binding);
+        requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
+        selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
+        return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
+                transaction.revisionId(), transaction.callbackUri(), null, code, transaction.selfLink());
+    }
+
+    private static void requireCallback(String publicHandle, String transactionHandle, String callbackUri,
+                                        String code) {
+        if (!publicHandle.equals(transactionHandle) || code == null || code.isBlank()) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+    }
+
+    private EnterpriseLoginConfirmationStore.Ticket complete(
+            String publicHandle, String connectionId, String organizationId, String revisionId,
+            String callbackUri, String returnTo, String code,
+            OrganizationOidcSelfLinkService.ActorProof selfLink) {
+        if (!callbackUri.equals(rollout.callbackUri(publicHandle).toString())) {
             throw EnterpriseLoginConfirmationStore.unavailable();
         }
         LoginConnection connection = connections.findByPublicHandle(publicHandle)
                 .filter(item -> LoginConnection.FEISHU_ADAPTER_KEY.equals(item.getAdapterKey()))
-                .filter(item -> item.getId().equals(transaction.connectionId()))
-                .filter(item -> item.getOrganizationId().equals(transaction.organizationId()))
+                .filter(item -> item.getId().equals(connectionId))
+                .filter(item -> item.getOrganizationId().equals(organizationId))
                 .filter(item -> item.getStatus() == LoginConnectionStatus.ACTIVE)
-                .filter(item -> transaction.revisionId().equals(item.getActiveRevisionId()))
+                .filter(item -> revisionId.equals(item.getActiveRevisionId()))
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
-        organizations.findById(transaction.organizationId())
+        organizations.findById(organizationId)
                 .filter(org -> org.getStatus() == OrganizationStatus.ACTIVE)
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         LoginConnectionRevision revision = revisions
-                .findByConnectionIdAndId(connection.getId(), transaction.revisionId())
+                .findByConnectionIdAndId(connection.getId(), revisionId)
                 .filter(item -> item.getFeishuConfiguration() != null)
                 .filter(item -> item.getSecretBindingVersion() != null && item.getSecretBindingVersion() > 0)
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
@@ -110,7 +138,7 @@ public class FeishuLoginCallbackService {
         String secret = secrets.read(connection.getOrganizationId(), connection.getId(),
                         revision.getSecretBindingVersion())
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
-        String accessToken = protocol.exchangeCode(configuration, secret, code, transaction.callbackUri());
+        String accessToken = protocol.exchangeCode(configuration, secret, code, callbackUri);
         FeishuProtocolClient.FeishuUser user = protocol.userInfo(configuration, accessToken);
         if (user.openId() == null || !configuration.allowsTenant(user.tenantKey())) {
             throw EnterpriseLoginConfirmationStore.unavailable();
@@ -135,8 +163,7 @@ public class FeishuLoginCallbackService {
                 Map.of()
         );
         return confirmations.save(new EnterpriseLoginConfirmationStore.PendingLogin(
-                publicHandle, revision.getId(), transaction.returnTo(), assertion,
-                accountName(user), null));
+                publicHandle, revision.getId(), returnTo, assertion, accountName(user), selfLink));
     }
 
     public TrialResult completeTrial(String publicHandle, String state, String code, String binding, String actorId) {

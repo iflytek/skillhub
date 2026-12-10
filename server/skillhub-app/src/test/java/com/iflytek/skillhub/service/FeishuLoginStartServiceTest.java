@@ -42,12 +42,14 @@ class FeishuLoginStartServiceTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final FeishuLoginStartService service = new FeishuLoginStartService(
-            connections, revisions, organizations, authorization, rollout, protocol, redis, new ObjectMapper());
+            connections, revisions, organizations, authorization, rollout, protocol, redis,
+            new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule()));
 
     FeishuLoginStartServiceTest() {
         rollout.setOidcLoginEnabled(true);
         rollout.setOrganizationAllowlist(Set.of("org-1"));
         rollout.setOidcCallbackBaseUri("https://hub.example");
+        rollout.setOidcSelfLinkEnabled(true);
         when(redis.opsForValue()).thenReturn(values);
     }
 
@@ -93,6 +95,27 @@ class FeishuLoginStartServiceTest {
         assertThat(result.authorizationUri().toString()).contains("accounts.feishu.cn");
         verify(authorization).requireAllowed(eq("org-1"), eq("admin"),
                 eq(com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS));
+    }
+
+    @Test
+    void startsAFeishuSelfLinkTransactionForAnActiveConnection() {
+        var now = Instant.parse("2026-12-10T00:00:00Z");
+        var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of(), null, null, null);
+        var revision = LoginConnectionRevision.createFeishu(connection.getId(), 1, configuration, 1L, "admin", now);
+        connection.recordSuccessfulTest(revision.getId(), now);
+        connection.activate(revision.getId(), now);
+        when(connections.findByPublicHandle(connection.getPublicHandle())).thenReturn(Optional.of(connection));
+        when(revisions.findByConnectionIdAndId(connection.getId(), revision.getId())).thenReturn(Optional.of(revision));
+        when(protocol.authorizationUri(eq(configuration), anyString(), anyString()))
+                .thenReturn(URI.create("https://accounts.feishu.cn/open-apis/authen/v1/authorize?state=self-link"));
+        var proof = new OrganizationOidcSelfLinkService.ActorProof("user-1", "member-1", 1,
+                "a".repeat(64), now);
+
+        var result = service.startSelfLink(connection.getPublicHandle(), "org-1", revision.getId(), proof);
+
+        assertThat(result.authorizationUri().toString()).contains("accounts.feishu.cn");
+        verify(values).set(anyString(), anyString(), eq(300L), eq(TimeUnit.SECONDS));
     }
 
     @Test

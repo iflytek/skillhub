@@ -16,6 +16,8 @@ public record OrganizationSummaryResponse(
         Instant updatedAt,
         OrganizationPermissionsResponse permissions,
         boolean canSelfLinkOidc,
-        boolean hasLinkedOidc
+        boolean hasLinkedOidc,
+        boolean canSelfLinkFeishu,
+        boolean hasLinkedFeishu
 ) {
 }

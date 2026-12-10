@@ -30,6 +30,7 @@ public class FeishuLoginStartService {
     private static final Duration LIFETIME = Duration.ofMinutes(5);
     private static final String KEY_PREFIX = "skillhub:enterprise:feishu:transaction:";
     private static final String TRIAL_KEY_PREFIX = "skillhub:enterprise:feishu:trial:";
+    private static final String SELF_LINK_KEY_PREFIX = "skillhub:enterprise:feishu:self-link:";
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>("""
             local value = redis.call('GET', KEYS[1])
             if not value then return nil end
@@ -113,6 +114,37 @@ public class FeishuLoginStartService {
         return new StartResult(protocol.authorizationUri(configuration, callback.toString(), state), binding);
     }
 
+    public StartResult startSelfLink(String publicHandle, String organizationId, String revisionId,
+                                     OrganizationOidcSelfLinkService.ActorProof proof) {
+        if (!rollout.isOidcSelfLinkEnabled() || !rollout.isOidcLoginEnabled()) {
+            throw unavailable();
+        }
+        LoginConnection connection = connections.findByPublicHandle(publicHandle)
+                .filter(item -> LoginConnection.FEISHU_ADAPTER_KEY.equals(item.getAdapterKey()))
+                .filter(item -> organizationId.equals(item.getOrganizationId()))
+                .filter(item -> item.getStatus() == LoginConnectionStatus.ACTIVE)
+                .filter(item -> item.getActiveRevisionId() != null)
+                .orElseThrow(FeishuLoginStartService::unavailable);
+        LoginConnectionRevision revision = revisions
+                .findByConnectionIdAndId(connection.getId(), connection.getActiveRevisionId())
+                .filter(item -> item.getFeishuConfiguration() != null)
+                .filter(item -> item.getSecretBindingVersion() != null && item.getSecretBindingVersion() > 0)
+                .orElseThrow(FeishuLoginStartService::unavailable);
+        URI callback = rollout.callbackUri(publicHandle);
+        String state = "b" + token(32);
+        String binding = token(32);
+        SelfLinkTransaction transaction = new SelfLinkTransaction(state, publicHandle, connection.getId(),
+                organizationId, revision.getId(), callback.toString(), proof);
+        try {
+            redis.opsForValue().set(selfLinkKey(state), binding + "\n" + mapper.writeValueAsString(transaction),
+                    LIFETIME.toSeconds(), TimeUnit.SECONDS);
+        } catch (JsonProcessingException invalid) {
+            throw unavailable();
+        }
+        return new StartResult(protocol.authorizationUri(revision.getFeishuConfiguration(),
+                callback.toString(), state), binding);
+    }
+
     public TrialStartResult startTrial(String organizationId, String connectionId, String revisionId,
                                        String actorId, String returnTo) {
         if (!rollout.isOidcLoginEnabled()) {
@@ -148,6 +180,33 @@ public class FeishuLoginStartService {
         }
         return new TrialStartResult(protocol.authorizationUri(revision.getFeishuConfiguration(),
                 callback.toString(), state), binding, connection.getPublicHandle());
+    }
+
+    public SelfLinkTransaction consumeSelfLink(String state, String binding) {
+        if (!isSelfLinkState(state) || !isOpaqueToken(binding)) {
+            throw unavailable();
+        }
+        String value = redis.execute(CONSUME_SCRIPT, List.of(selfLinkKey(state)), binding);
+        if (value == null || "__BINDING_MISMATCH__".equals(value)) {
+            throw unavailable();
+        }
+        try {
+            SelfLinkTransaction transaction = mapper.readValue(value, SelfLinkTransaction.class);
+            if (!state.equals(transaction.state())) {
+                throw unavailable();
+            }
+            return transaction;
+        } catch (JsonProcessingException invalid) {
+            throw unavailable();
+        }
+    }
+
+    public static boolean isSelfLinkState(String state) {
+        return state != null && state.length() == 44 && state.startsWith("b") && isOpaqueToken(state);
+    }
+
+    private static String selfLinkKey(String state) {
+        return SELF_LINK_KEY_PREFIX + state;
     }
 
     public TrialTransaction consumeTrial(String state, String binding) {
@@ -229,6 +288,15 @@ public class FeishuLoginStartService {
         @Override
         public String toString() {
             return "StartResult[redacted]";
+        }
+    }
+
+    public record SelfLinkTransaction(String state, String publicHandle, String connectionId, String organizationId,
+                                      String revisionId, String callbackUri,
+                                      OrganizationOidcSelfLinkService.ActorProof selfLink) {
+        @Override
+        public String toString() {
+            return "SelfLinkTransaction[redacted]";
         }
     }
 

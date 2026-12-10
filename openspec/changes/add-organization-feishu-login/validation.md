@@ -48,3 +48,7 @@ Known limits of this run: personal tenant, local HTTPS endpoint with a certifica
 ## 2026-12-10 multi-node revocation
 
 Two backend instances (ports 8080 and 8081) shared PostgreSQL and Redis, with the same session namespace. A Feishu employee session established through node 8080 was accepted by node 8081 (`/api/v1/auth/me` returned 200). After suspending the connection through the admin API on node 8080, `/api/v1/auth/me` returned 401 on both nodes; resuming the connection and logging in again restored access. This is a local two-node check, not a distributed-cluster rehearsal.
+
+## 2026-12-10 existing-account binding
+
+A local account `bindtest` was added to the pilot organization and linked to the real Feishu account after re-entering the local SkillHub password. The organization card showed `飞书账号已绑定`; logging out and signing in through enterprise Feishu resolved to the same `usr_0484afde-…` account instead of creating a new one. The confirmation page used the Feishu binding copy and the link result displayed `飞书账号已绑定`. The browser run used the real Feishu app and tenant. Cancellation, expiry, cross-session proof mismatch and suspended-connection rejection are covered by the self-link proof checks and the existing confirmation tests; no separate browser matrix was run for those negative cases.

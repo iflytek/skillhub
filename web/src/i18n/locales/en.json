@@ -6040,5 +6040,29 @@
     "revoked": "Feishu registration revoked.",
     "revokeError": "Could not revoke the registration. Try again.",
     "revokeDescription": "After revocation, {{subject}} can no longer complete first login through this connection."
+  },
+  "organizationFeishuLink": {
+    "bound": "Feishu account linked",
+    "openAnother": "Link another Feishu account",
+    "openAnotherFor": "Link another Feishu account for {{organizationName}}",
+    "open": "Link Feishu account",
+    "openFor": "Link a Feishu account for {{organizationName}}",
+    "description": "Verify your current SkillHub password, then sign in through {{organizationName}}'s Feishu connection.",
+    "connection": "Feishu connection",
+    "selectConnection": "Choose a Feishu connection",
+    "password": "Current SkillHub password",
+    "start": "Continue to Feishu",
+    "starting": "Verifying…",
+    "optionsError": "Could not load Feishu connections. Try again.",
+    "unavailable": "Feishu linking is not available for this organization or account.",
+    "startError": "Could not verify the password or start Feishu authorization. Check the password and retry.",
+    "linked": "Feishu account linked. Next time use enterprise Feishu to enter SkillHub.",
+    "restart": "To use another Feishu account, choose the organization again and verify your SkillHub password.",
+    "callbackUnavailable": "Feishu linking did not complete. Choose the organization again and retry.",
+    "confirmTitle": "Link Feishu account",
+    "confirmDescription": "Review the organization and Feishu account to link to this SkillHub account.",
+    "confirmAction": "Confirm link",
+    "confirmUnavailable": "Could not link this Feishu account. Return to My organizations and retry.",
+    "backToOrganizations": "Back to organizations"
   }
 }

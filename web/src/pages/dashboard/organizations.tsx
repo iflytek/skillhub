@@ -49,7 +49,7 @@ function useOrganizationViewer(routeUserId: string | undefined) {
 export function OrganizationsPage() {
   const { t } = useTranslation()
   const { user } = useRouteContext({ from: '/dashboard/organizations' })
-  const { oidcLink, casLink, samlLink } = useSearch({ from: '/dashboard/organizations' })
+  const { oidcLink, casLink, samlLink, feishuLink } = useSearch({ from: '/dashboard/organizations' })
   const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
   const ldapEnabled = getEnterpriseLdapRuntimeConfig().enabled
   const casEnabled = getEnterpriseCasRuntimeConfig().enabled
@@ -88,6 +88,12 @@ export function OrganizationsPage() {
           {t(`organizationCas.linkResult.${casLink}`)}
         </p>
       ) : null}
+      {feishuLink ? (
+        <p role={feishuLink === 'unavailable' ? 'alert' : 'status'}
+          className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          {t(feishuLink === 'linked' ? 'organizationFeishuLink.linked' : 'organizationFeishuLink.callbackUnavailable')}
+        </p>
+      ) : null}
       {isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
       {error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -119,11 +125,26 @@ export function OrganizationsPage() {
                   {t('organizationOidcLink.bound')}
                 </span>
               ) : null}
+              {organization.hasLinkedFeishu === true ? (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                  {t('organizationFeishuLink.bound')}
+                </span>
+              ) : null}
               {oidcEnabled && viewerId && organization.id && organization.canSelfLinkOidc === true ? (
                 <OrganizationOidcLink
                   key={viewerId}
                   viewerId={viewerId}
                   hasLinkedOidc={organization.hasLinkedOidc === true}
+                  organizationId={organization.id}
+                  organizationName={organization.displayName || organization.slug || organization.id}
+                />
+              ) : null}
+              {organization.canSelfLinkFeishu === true && viewerId && organization.id ? (
+                <OrganizationOidcLink
+                  key={`feishu:${viewerId}:${organization.id}`}
+                  protocol="feishu"
+                  viewerId={viewerId}
+                  hasLinkedOidc={organization.hasLinkedFeishu === true}
                   organizationId={organization.id}
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />

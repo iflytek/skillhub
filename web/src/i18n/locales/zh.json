@@ -6033,5 +6033,29 @@
     "revoked": "已撤销飞书登记。",
     "revokeError": "撤销失败，请重试。",
     "revokeDescription": "撤销后，{{subject}} 将无法再通过该连接首次登录。"
+  },
+  "organizationFeishuLink": {
+    "bound": "飞书账号已绑定",
+    "openAnother": "绑定其他飞书账号",
+    "openAnotherFor": "为 {{organizationName}} 绑定其他飞书账号",
+    "open": "绑定飞书账号",
+    "openFor": "为 {{organizationName}} 绑定飞书账号",
+    "description": "先验证当前 SkillHub 密码，再通过 {{organizationName}} 的企业飞书登录。",
+    "connection": "企业飞书连接",
+    "selectConnection": "选择飞书连接",
+    "password": "当前 SkillHub 密码",
+    "start": "继续前往飞书授权",
+    "starting": "正在验证…",
+    "optionsError": "暂时无法获取飞书连接，请重试。",
+    "unavailable": "当前组织或账号暂未开放飞书绑定。",
+    "startError": "无法验证密码或发起飞书授权，请核对密码后重试。",
+    "linked": "飞书账号已绑定。下次可通过企业飞书进入 SkillHub。",
+    "restart": "要换个飞书账号，请重新选择组织并验证 SkillHub 密码。",
+    "callbackUnavailable": "飞书绑定未完成。请重新选择组织后重试。",
+    "confirmTitle": "绑定飞书账号",
+    "confirmDescription": "请核对要与当前 SkillHub 账号绑定的组织和飞书账号。",
+    "confirmAction": "确认绑定",
+    "confirmUnavailable": "未能绑定此飞书账号。请返回「我的组织」重试。",
+    "backToOrganizations": "返回我的组织"
   }
 }

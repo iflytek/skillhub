@@ -142,6 +142,16 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             if (EnterpriseLoginStartService.isOriginalProofState(state)) {
                 return completeOriginalProof(publicHandle, state, code, basePath, request);
             }
+            if (FeishuLoginStartService.isSelfLinkState(state)) {
+                var ticket = feishuCallback.prepareSelfLink(publicHandle, state, code, binding, request);
+                return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
+                        .header(HttpHeaders.SET_COOKIE,
+                                clearAuthorizationBinding(basePath, publicHandle),
+                                bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
+                                        confirmationPath(basePath, ticket.attempt()),
+                                        EnterpriseLoginConfirmationStore.LIFETIME))
+                        .build();
+            }
             if (FeishuLoginStartService.isTrialState(state)) {
                 if (principal == null) {
                     return redirect(basePath + "/dashboard/organizations?feishuTrial=unavailable")
