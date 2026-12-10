@@ -228,3 +228,35 @@ their security tests together.
 Release 1 is technically ready for review and merge. It must still follow normal repository CI,
 DCO/CLA and human review gates. This verification does not authorize a push, PR, merge, tag,
 deployment or package release.
+
+## 2026-12-10 登录/注册 UI exact-SHA 复核（8.7，待用户验收）
+
+候选提交 `05f3e2ae9ab9d064cab63f07e690c19ffd3150b2`（当时的 `main`）。产物由该提交本地构建：
+
+| 项 | 值 |
+|---|---|
+| Server jar | `skillhub-app-0.1.0.jar`，SHA-256 `fd8bd5118d1637bf51a80a9d395957a528e7c3708297068745e562ee5256bcf7` |
+| Server 镜像 | `skillhub-server:exact87`（`eclipse-temurin:21-jre-noble` + 该 jar；非发布流水线多架构镜像） |
+| Web 制品 | 该提交 `pnpm install --frozen-lockfile --offline` + `vite build` |
+| Web 镜像 | `skillhub-web:exact87`（`nginx:alpine` + dist + `/api/` 反代），附测试用 `runtime-config.js`（`authEnterpriseOidcEnabled=true`） |
+| 依赖/入口 | PostgreSQL 16、Redis 7；web `127.0.0.1:18090`，server actuator `18091` |
+| 证据 | `skillhub-local-reports/identity-8.7-stack/`（`app.jar.sha256`、`compose.yml`、`stack.env`、`verify87.mjs`、`evidence-login-enterprise.png`） |
+
+Windows Ego 结果：
+
+| 检查 | 结果 |
+|---|---|
+| 站内 `returnTo=%2F%3Fq%3Dplayer%23results` | 登录后落在 `/`，保留 `?q=player#results` |
+| 登录后连续 3 次刷新 | `/auth/me` 均 200，会话保持 |
+| 退出后访问 `/dashboard/organizations` | 重定向到 `/login` |
+| 站外 `returnTo=https%3A%2F%2Fexample.com` | 仍停留在本站 origin，路径 `/` |
+| 自助注册新账号 | 页面标题与表单渲染；注册后 `/auth/me` 返回 userId；`/api/v1/organizations` 为空（未自动入会） |
+| 企业登录入口（启用 OIDC runtime flag） | 显示个人/组织模式切换；带 `?organization=` 时渲染 `#enterprise-identifier`；提交未知租户后仍停留本站 |
+
+范围限制：
+
+- 本栈未配置企业 IdP，因此**未重跑**企业 OIDC 回调；此前隔离 Keycloak 的回调证据仍属更早的候选，不构成本 SHA 的实时回调证明。
+- 未执行管理员只读的连接检查（需要已配置的组织连接）。
+- 镜像由提交制品本地构建，不等同于发布流水线产物。
+
+结论：8.7 的 exact-SHA 复核部分已完成；**用户验收仍未取得**，任务保持未勾选。
