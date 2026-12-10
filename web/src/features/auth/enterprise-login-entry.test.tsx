@@ -146,13 +146,14 @@ describe('EnterpriseLoginEntry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Acme LDAP' }))
     fireEvent.change(screen.getByLabelText('login.ldapUsername'), { target: { value: 'employee' } })
-    const password = screen.getByLabelText<HTMLInputElement>('login.ldapPassword')
-    fireEvent.change(password, { target: { value: 'directory-password' } })
+    const passwordField = () => screen.getByLabelText<HTMLInputElement>('login.ldapPassword')
+    fireEvent.change(passwordField(), { target: { value: 'directory-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.ldapSignIn' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('login.ldapFailed')
-    expect(password.value).toBe('')
-    expect(document.activeElement).toBe(password)
+    // Clearing the failure re-renders the field, so compare against the current node.
+    expect(passwordField().value).toBe('')
+    expect(document.activeElement).toBe(passwordField())
     expect(screen.getByLabelText<HTMLInputElement>('login.ldapUsername').value).toBe('employee')
     expect(screen.queryByText('private directory diagnostic')).toBeNull()
     expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'acme', returnTo: '/' })
