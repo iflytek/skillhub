@@ -27,8 +27,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -214,6 +216,18 @@ class BootstrapAdminInitializerTest {
 
         verify(localCredentialRepository, never()).findByUsernameIgnoreCase(any());
         verify(userAccountRepository, never()).save(any(UserAccount.class));
+    }
+
+    @Test
+    void rejectsBootstrapPasswordThatTheEncoderCannotStore() {
+        bootstrapAdminProperties.setEnabled(true);
+        bootstrapAdminProperties.setPassword("Aa1!" + "密".repeat(24));
+
+        assertThrows(IllegalStateException.class,
+                () -> initializer.run(new DefaultApplicationArguments(new String[0])));
+
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(localCredentialRepository, never()).save(any(LocalCredential.class));
     }
 
     private static void setField(Object target, String fieldName, Object value) throws Exception {

@@ -166,8 +166,11 @@ class LocalAuthServiceTest {
     void reauthenticationAcceptsAnExistingValidMultibytePasswordOver72Bytes() {
         String password = "Ab1!" + "密".repeat(24);
         var passwordPolicy = new PasswordPolicyValidator();
-        assertThat(passwordPolicy.validate(password)).isEmpty();
-        assertThat(password.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(72);
+        assertThat(password.getBytes(StandardCharsets.UTF_8).length)
+                .isGreaterThan(PasswordPolicyValidator.MAX_BYTES);
+        // New passwords are limited to the encoder's 72-byte window; legacy hashes still verify.
+        assertThat(passwordPolicy.validate(password))
+                .containsExactly("error.auth.local.password.tooLong");
         var bcrypt = new BCryptPasswordEncoder(4);
         var localAuth = new LocalAuthService(
                 credentialRepository, userAccountRepository, userRoleBindingRepository, globalNamespaceMembershipService,
