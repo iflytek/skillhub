@@ -27,3 +27,20 @@ Observed through the browser (ego):
 - Exhaustive Redis concurrency cases (two tabs, cross-browser, expiry) in the browser.
 - Real Feishu tenant credentials; the run above is a reference-service acceptance, not a production-vendor acceptance.
 - Post-merge multi-node revocation rehearsal.
+
+## 2026-12-10 real Feishu personal tenant run
+
+A real Feishu self-built app (`cli_ab90d5eedd789c15`, named "SkillHub Enterprise Login") was created in the developer console with redirect URL `https://localhost:8443/api/v1/auth/enterprise/<handle>/callback`, `contact:user.base:readonly` and `contact:contact.base:readonly` permissions. The personal tenant exposed one user.
+
+Observed through the browser (ego):
+
+1. Credential probe with the real app id/secret passed.
+2. Live trial completed the real Feishu consent screen and recorded a masked `open_id`.
+3. The real app revision was activated; the real `open_id` was resolved through the contact API and pre-registered.
+4. The employee completed a real Feishu authorization, saw the real account name on the confirmation page, and entered the organization.
+5. A repeat login returned the same SkillHub user id (`usr_6cb3cb24-…`), with no duplicate account.
+6. Suspending the connection immediately invalidated the existing employee session; the next organization request landed on the login page. Resuming and logging in again restored access.
+7. An invalid callback state redirected to the login error path without creating a session.
+8. The app secret was absent from page HTML, local/session storage, cookies, and the connection detail API response.
+
+Known limits of this run: personal tenant, local HTTPS endpoint with a certificate bypass, no multi-node backend, and no full error matrix for wrong tenant/missing `open_id` in the real vendor UI (those remain covered by unit tests).
