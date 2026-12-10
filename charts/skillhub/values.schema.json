@@ -459,11 +459,13 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "replicaCount", "suiteReviewWritesEnabled", "image", "dependencyWait", "service", "storage", "podSecurityContext", "resources", "javaOpts", "extraEnv", "podAnnotations", "imagePullSecrets", "nodeSelector", "tolerations", "affinity", "probes", "autoscaling", "podDisruptionBudget"],
+          "required": ["enabled", "replicaCount", "suiteReviewWritesEnabled", "handoverEnabled", "ownershipConversionEnabled", "image", "dependencyWait", "service", "storage", "podSecurityContext", "resources", "javaOpts", "extraEnv", "podAnnotations", "imagePullSecrets", "nodeSelector", "tolerations", "affinity", "probes", "autoscaling", "podDisruptionBudget"],
           "properties": {
             "enabled": { "type": "boolean" },
             "replicaCount": { "type": "integer", "minimum": 1 },
             "suiteReviewWritesEnabled": { "type": "boolean" },
+            "handoverEnabled": { "type": "boolean" },
+            "ownershipConversionEnabled": { "type": "boolean" },
             "actuatorExposureInclude": { "enum": ["health,info", "health,info,metrics,prometheus"] },
             "businessLogs": {
               "type": "object",
@@ -484,6 +486,28 @@
               },
               "if": { "properties": { "enabled": { "const": true } } },
               "then": { "properties": { "endpoint": { "minLength": 1 } } }
+            },
+            "enterpriseCas": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "selfLinkEnabled", "allowedOrganizations", "approvedEndpoints"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "selfLinkEnabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            },
+            "enterpriseSaml": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "allowedOrganizations", "approvedEndpoints", "envelopeSecretName"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "pattern": "^[^,\\s]+$" } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "pattern": "^https://[^,\\s#]+$" } },
+                "envelopeSecretName": { "$ref": "#/definitions/optionalDnsLabel" }
+              }
             },
             "image": { "$ref": "#/definitions/image" },
             "dependencyWait": {

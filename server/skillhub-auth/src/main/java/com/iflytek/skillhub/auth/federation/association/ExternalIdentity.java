@@ -118,10 +118,19 @@ public class ExternalIdentity {
                 authenticatedAt,
                 "authenticatedAt must not be null"
         );
-        if (observedAt.isAfter(lastAuthenticatedAt)) {
+        if (lastAuthenticatedAt == null || observedAt.isAfter(lastAuthenticatedAt)) {
             lastAuthenticatedAt = observedAt;
             updatedAt = observedAt;
         }
+    }
+
+    public boolean revoke(Instant now) {
+        if (status == ExternalIdentityStatus.REVOKED) {
+            return false;
+        }
+        status = ExternalIdentityStatus.REVOKED;
+        updatedAt = Objects.requireNonNull(now);
+        return true;
     }
 
     public void requireActive() {

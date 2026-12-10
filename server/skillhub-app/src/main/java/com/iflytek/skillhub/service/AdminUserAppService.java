@@ -4,6 +4,7 @@ import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.repository.RoleRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
@@ -103,7 +104,8 @@ public class AdminUserAppService {
 
     @Transactional
     public AdminUserMutationResponse updateUserRole(String userId, String roleCode, Set<String> actorPlatformRoles) {
-        UserAccount user = loadUser(userId);
+        UserAccount user = userAccountRepository.findLockedFreshById(userId)
+                .orElseThrow(() -> new DomainNotFoundException("error.admin.user.notFound", userId));
         rejectSystemAccountMutation(user);
         String normalizedRoleCode = normalizeRoleCode(roleCode);
         boolean targetHasSuperAdminRole = userRoleBindingRepository.findByUserId(user.getId()).stream()
@@ -136,6 +138,9 @@ public class AdminUserAppService {
         UserStatus previousStatus = user.getStatus();
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
+        if (previousStatus == UserStatus.PENDING && nextStatus == UserStatus.DISABLED) {
+            eventPublisher.publishEvent(new NamespaceEnrollmentIdentityEvent.Pending(userId));
+        }
         if (nextStatus != UserStatus.ACTIVE) {
             handoverService.invalidateForAccountStatus(userId, "ACCOUNT_INACTIVE");
         }
@@ -144,6 +149,8 @@ public class AdminUserAppService {
         }
         if (nextStatus == UserStatus.ACTIVE && previousStatus != UserStatus.ACTIVE) {
             emailLifecycle.markActive(userId);
+            eventPublisher.publishEvent(new NamespaceEnrollmentIdentityEvent.Approved(
+                    userId, previousStatus == UserStatus.PENDING));
             eventPublisher.publishEvent(
                     new UserActivatedEvent(user.getId(), user.getDisplayName(), user.getEmail()));
         }

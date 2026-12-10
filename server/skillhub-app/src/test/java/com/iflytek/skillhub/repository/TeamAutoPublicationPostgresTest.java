@@ -68,10 +68,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
@@ -103,7 +103,9 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers
-@Import({SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
         SkillGovernanceService.class, SkillVisibilityService.class, ReviewService.class,
         ReviewPermissionChecker.class, SecurityScanService.class, TeamAutoPublicationPolicy.class,
         TeamAutoPublicationService.class, ReviewAutoPublicationHandoff.class, NamespaceMemberService.class,
@@ -171,18 +173,18 @@ class TeamAutoPublicationPostgresTest {
         }
     }
 
-    @MockBean private ScanTaskProducer scanTaskProducer;
-    @MockBean private GovernanceNotificationService notifications;
-    @MockBean private ReviewAvatarParticipant avatars;
-    @MockBean private ObjectStorageService storage;
-    @MockBean private SkillStorageDeletionCompensationService compensation;
-    @MockBean private SkillPackageValidator validator;
-    @MockBean private PrePublishValidator prePublish;
-    @MockBean private com.iflytek.skillhub.domain.skill.service.SkillDownloadService downloads;
-    @MockBean private com.iflytek.skillhub.domain.authoring.SkillDraftRepository drafts;
-    @MockBean private com.iflytek.skillhub.domain.review.PromotionRequestRepository promotions;
-    @MockBean private com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handover;
-    @MockBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
+    @MockitoBean private ScanTaskProducer scanTaskProducer;
+    @MockitoBean private GovernanceNotificationService notifications;
+    @MockitoBean private ReviewAvatarParticipant avatars;
+    @MockitoBean private ObjectStorageService storage;
+    @MockitoBean private SkillStorageDeletionCompensationService compensation;
+    @MockitoBean private SkillPackageValidator validator;
+    @MockitoBean private PrePublishValidator prePublish;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillDownloadService downloads;
+    @MockitoBean private com.iflytek.skillhub.domain.authoring.SkillDraftRepository drafts;
+    @MockitoBean private com.iflytek.skillhub.domain.review.PromotionRequestRepository promotions;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handover;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
 
     @Autowired private SkillPublishService publishing;
     @Autowired private SecurityScanService scanning;

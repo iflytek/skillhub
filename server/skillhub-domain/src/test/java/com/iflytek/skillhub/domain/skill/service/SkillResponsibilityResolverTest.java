@@ -27,7 +27,11 @@ class SkillResponsibilityResolverTest {
     private final NamespaceMemberRepository namespaceMemberRepository = mock(NamespaceMemberRepository.class);
     private final SkillOwnershipConversionService conversionService = mock(SkillOwnershipConversionService.class);
     private final SkillResponsibilityResolver resolver =
-            new SkillResponsibilityResolver(skillRepository, namespaceRepository, namespaceMemberRepository,
+            new SkillResponsibilityResolver(
+                    skillRepository,
+                    namespaceRepository,
+                    com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                            .manual(namespaceMemberRepository),
                     conversionService);
 
     @Test
@@ -126,6 +130,30 @@ class SkillResponsibilityResolverTest {
 
         // The bounded walk stops instead of looping; responsibility comes from a visited record.
         assertTrue(resolver.recordedResponsibleUser(first).isPresent());
+    }
+
+    @Test
+    void leavingOneNamespaceDoesNotRemoveResponsibilityInAnother() throws Exception {
+        // A user who left namespace 1 but still owns a Skill in namespace 2 stays responsible there.
+        Skill inLeftNamespace = userOwned(71L, "publisher", 1L);
+        Skill inOtherNamespace = userOwned(72L, "publisher", 2L);
+        stubNamespace(1L, NamespaceType.TEAM);
+        stubNamespace(2L, NamespaceType.TEAM);
+        stubMembership(2L, "publisher");
+
+        assertFalse(resolver.isResponsible(inLeftNamespace, "publisher"));
+        assertTrue(resolver.isResponsible(inOtherNamespace, "publisher"));
+    }
+
+    @Test
+    void pendingRemovalKeepsTheRecordedUserOutOfTheirOldSkillAfterRejoining() throws Exception {
+        // REQ-DEP-09: rejoining alone does not restore responsibility a pending conversion took away.
+        Skill skill = userOwned(73L, "publisher", 1L);
+        stubNamespace(1L, NamespaceType.TEAM);
+        stubMembership(1L, "publisher");
+        when(conversionService.isRestricted(skill, "publisher")).thenReturn(true);
+
+        assertFalse(resolver.isResponsible(skill, "publisher"));
     }
 
     private Skill userOwned(Long id, String ownerId, Long namespaceId) throws Exception {

@@ -22,6 +22,11 @@ interface OrganizationMembershipSpringDataRepository
             String membershipId
     );
 
+    List<OrganizationMembership> findByOrganizationIdAndIdIn(
+            String organizationId,
+            List<String> membershipIds
+    );
+
     Optional<OrganizationMembership> findByOrganizationIdAndUserIdAndStatusNot(
             String organizationId,
             String userId,

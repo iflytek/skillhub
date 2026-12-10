@@ -11,6 +11,8 @@ public interface PreProvisionedLoginSubjectRepository {
             ExternalIdentityCoordinate coordinate
     );
 
+    Optional<PreProvisionedLoginSubject> findByOrganizationIdAndId(String organizationId, String id);
+
     List<PreProvisionedLoginSubject> findActiveByMembership(
             String organizationId,
             String membershipId

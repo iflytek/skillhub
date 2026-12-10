@@ -33,9 +33,9 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -48,8 +48,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class RecommendationControllerTest {
     private static final String ADMIN = "/api/v1/admin/system-config/recommendations";
     @Autowired private MockMvc mvc;
-    @MockBean private RecommendationService service;
-    @MockBean private NamespaceMemberRepository namespaceMemberRepository;
+    @MockitoBean private RecommendationService service;
+    @MockitoBean private NamespaceMemberRepository namespaceMemberRepository;
     @Test void publicReadHasNoDraftAndCannotBeCached() throws Exception {
         when(service.published()).thenReturn(new RecommendationPublicResponse(List.of(), List.of()));
         mvc.perform(get("/api/v1/site-recommendations")).andExpect(status().isOk())

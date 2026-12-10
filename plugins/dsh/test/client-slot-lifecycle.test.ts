@@ -8,6 +8,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import * as clientPlugin from '../src/client/index.js';
+import { zhT } from '../src/client/strings.js';
+
+const localeMock = { register: () => () => {}, bind: () => zhT };
 
 // Exercise the published slot lifecycle without mounting a React DOM tree.
 async function loadSlotRegistry() {
@@ -48,6 +51,7 @@ test('official slot declaration loss preserves catalog and independently removes
     ctx.provide('layout', { selectPanel: () => {} } as never),
   ];
   providers.push(ctx.provide('uiSession', {} as never));
+  providers.push(ctx.provide('locale', localeMock as never));
   const plugin = ctx.plugin(clientPlugin);
   const flush = async () => { await new Promise(resolve => setTimeout(resolve, 25)); };
   try {
@@ -115,6 +119,7 @@ test('session adapter loss removes scoped catalog contributions and restoration 
     ctx.provide('remote.skillhub', {} as never),
     ctx.provide('sessions', { scope: () => undefined } as never),
     ctx.provide('layout', { selectPanel: () => {} } as never),
+    ctx.provide('locale', localeMock as never),
   ];
   const plugin = ctx.plugin(clientPlugin);
   const flush = async () => { await new Promise(resolve => setTimeout(resolve, 25)); };

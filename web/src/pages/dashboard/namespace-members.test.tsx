@@ -8,13 +8,16 @@ const state = vi.hoisted(() => ({
   status: 'ACTIVE',
   type: 'TEAM',
   granted: false,
+  view: undefined as 'ownership-remediation' | undefined,
   update: vi.fn(),
   remove: vi.fn(),
   autoPublication: vi.fn(),
   removalImpact: undefined as undefined | { userId: string; ownedSkills: number; maintainedSkills: number; losesInternalAccessImmediately: boolean },
 }))
-vi.mock('@tanstack/react-router', () => ({ useParams: () => ({ slug: 'team' }) }))
-vi.mock('react-i18next', () => ({
+vi.mock('@tanstack/react-router', () => ({ useParams: () => ({ slug: 'team' }), useSearch: () => ({ view: state.view }) }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'viewer' }, hasRole: () => false }) }))
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) => (values?.userId ? `${key}:${values.userId}` : key),
     i18n: { language: 'en' },
@@ -26,6 +29,7 @@ vi.mock('@/features/namespace/invitation-controls', () => ({ InvitationControls:
 vi.mock('@/features/namespace/invitation-history', () => ({ InvitationHistory: () => <span>Read-only invitation history</span> }))
 vi.mock('@/features/namespace/departed-skill-remediation', () => ({ DepartedSkillRemediation: () => <span>Departed remediation</span> }))
 vi.mock('@/features/namespace/skills-without-maintainer', () => ({ SkillsWithoutMaintainer: () => <span>Skills without maintainer</span> }))
+vi.mock('@/features/namespace/ownership-conversions', () => ({ OwnershipConversions: () => <span>Conversion progress</span> }))
 vi.mock('@/features/namespace/add-namespace-member-dialog', () => ({ AddNamespaceMemberDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/batch-import-members-dialog', () => ({ BatchImportMembersDialog: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/namespace/transfer-ownership-dialog', () => ({ TransferOwnershipDialog: ({ children }: { children: ReactNode }) => children }))
@@ -80,6 +84,7 @@ beforeEach(() => {
   state.role = 'OWNER'
   state.status = 'ACTIVE'
   state.type = 'TEAM'
+  state.view = undefined
   state.granted = false
   state.removalImpact = undefined
   state.update.mockReset().mockResolvedValue({})
@@ -103,6 +108,13 @@ describe('NamespaceMembersPage permissions and role actions', () => {
     render(<NamespaceMembersPage />)
     expect(screen.queryByRole('button', { name: 'invitation.historyTitle' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'namespaceManagement.invite' })).toBeNull()
+  })
+  it.each(['OWNER', 'MEMBER'])('checks namespace management rights before opening a shared ownership link for %s', async (role) => {
+    state.role = role
+    state.view = 'ownership-remediation'
+    render(<NamespaceMembersPage />)
+    if (role === 'OWNER') expect(await screen.findByText('Departed remediation')).toBeTruthy()
+    else expect(screen.queryByText('Departed remediation')).toBeNull()
   })
   it('places back navigation before the namespace header', () => {
     const { container } = render(<NamespaceMembersPage />)

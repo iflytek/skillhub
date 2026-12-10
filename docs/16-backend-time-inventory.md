@@ -1,5 +1,7 @@
 # skillhub 后端时间字段台账
 
+> 状态：历史记录，已完成或已被后续实现取代。当前行为以代码与正式文档为准。
+
 ## 1. 扫描范围
 
 本台账基于 `server/skillhub-app`、`server/skillhub-auth`、`server/skillhub-domain`、`server/skillhub-infra`、`server/skillhub-storage` 的当前生产代码与 Flyway migration。

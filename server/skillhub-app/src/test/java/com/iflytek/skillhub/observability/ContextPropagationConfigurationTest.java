@@ -6,10 +6,14 @@ import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskDecorator;
@@ -173,96 +177,95 @@ class ContextPropagationConfigurationTest {
     }
 
     @Test
-    void otelSpanShouldPropagateAndBeClearedAfterTask() {
-        contextRunner
-                .withPropertyValues(
-                        "skillhub.observability.tracing-mode=otel-sdk",
-                        "management.tracing.sampling.probability=1.0"
-                )
-                .run(context -> {
-                    RequestIdAccessor requestIdAccessor =
-                            context.getBean(RequestIdAccessor.class);
-                    TaskDecorator taskDecorator = context.getBean(TaskDecorator.class);
-                    Tracer tracer = context.getBean(Tracer.class);
-                    ExecutorService worker = Executors.newSingleThreadExecutor();
-                    Span span = tracer.nextSpan().name("parent").start();
-                    try {
-                        ContextValues propagated;
-                        try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
-                            propagated = execute(
-                                    worker,
-                                    taskDecorator,
-                                    () -> currentValues(requestIdAccessor, tracer)
-                            );
-                        }
+    @Tag("process-global-otel-context")
+    void otelSpanShouldPropagateAndBeClearedAfterTask() throws Exception {
+        try (var context = startOtelApplication()) {
+            RequestIdAccessor requestIdAccessor =
+                    context.getBean(RequestIdAccessor.class);
+            TaskDecorator taskDecorator = context.getBean(TaskDecorator.class);
+            Tracer tracer = context.getBean(Tracer.class);
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            Span span = tracer.nextSpan().name("parent").start();
+            try {
+                ContextValues propagated;
+                try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
+                    propagated = execute(
+                            worker,
+                            taskDecorator,
+                            () -> currentValues(requestIdAccessor, tracer)
+                    );
+                }
 
-                        assertThat(propagated.traceId())
-                                .isEqualTo(span.context().traceId());
-                        assertThat(propagated.mdcTraceId())
-                                .isEqualTo(span.context().traceId());
+                assertThat(propagated.traceId())
+                        .isEqualTo(span.context().traceId());
+                assertThat(propagated.mdcTraceId())
+                        .isEqualTo(span.context().traceId());
 
-                        ContextValues clean = execute(
-                                worker,
-                                taskDecorator,
-                                () -> currentValues(requestIdAccessor, tracer)
-                        );
-                        assertThat(clean.traceId()).isNull();
-                        assertThat(clean.mdcTraceId()).isNull();
-                    } finally {
-                        span.end();
-                        worker.shutdownNow();
-                        MDC.clear();
-                    }
-                });
+                ContextValues clean = execute(
+                        worker,
+                        taskDecorator,
+                        () -> currentValues(requestIdAccessor, tracer)
+                );
+                assertThat(clean.traceId()).isNull();
+                assertThat(clean.mdcTraceId()).isNull();
+            } finally {
+                span.end();
+                worker.shutdownNow();
+                MDC.clear();
+            }
+        }
     }
 
     @Test
-    void otelObservationShouldPropagateItsTraceAndRestoreWorker() {
-        contextRunner
-                .withPropertyValues(
-                        "skillhub.observability.tracing-mode=otel-sdk",
-                        "management.tracing.sampling.probability=1.0"
-                )
-                .run(context -> {
-                    RequestIdAccessor requestIdAccessor =
-                            context.getBean(RequestIdAccessor.class);
-                    TaskDecorator taskDecorator = context.getBean(TaskDecorator.class);
-                    Tracer tracer = context.getBean(Tracer.class);
-                    ObservationRegistry observationRegistry =
-                            context.getBean(ObservationRegistry.class);
-                    ExecutorService worker = Executors.newSingleThreadExecutor();
-                    Observation observation = Observation
-                            .createNotStarted("parent-observation", observationRegistry)
-                            .start();
-                    try {
-                        ContextValues propagated;
-                        String parentTraceId;
-                        try (Observation.Scope ignored = observation.openScope()) {
-                            assertThat(tracer.currentSpan()).isNotNull();
-                            parentTraceId = tracer.currentSpan().context().traceId();
-                            propagated = execute(
-                                    worker,
-                                    taskDecorator,
-                                    () -> currentValues(requestIdAccessor, tracer)
-                            );
-                        }
+    @Tag("process-global-otel-context")
+    void otelObservationShouldPropagateItsTraceAndRestoreWorker() throws Exception {
+        try (var context = startOtelApplication()) {
+            RequestIdAccessor requestIdAccessor =
+                    context.getBean(RequestIdAccessor.class);
+            TaskDecorator taskDecorator = context.getBean(TaskDecorator.class);
+            Tracer tracer = context.getBean(Tracer.class);
+            ObservationRegistry observationRegistry =
+                    context.getBean(ObservationRegistry.class);
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            Observation observation = Observation
+                    .createNotStarted("parent-observation", observationRegistry)
+                    .start();
+            try {
+                ContextValues propagated;
+                String parentTraceId;
+                try (Observation.Scope ignored = observation.openScope()) {
+                    assertThat(tracer.currentSpan()).isNotNull();
+                    parentTraceId = tracer.currentSpan().context().traceId();
+                    propagated = execute(
+                            worker,
+                            taskDecorator,
+                            () -> currentValues(requestIdAccessor, tracer)
+                    );
+                }
 
-                        assertThat(propagated.traceId()).isEqualTo(parentTraceId);
-                        assertThat(propagated.mdcTraceId()).isEqualTo(parentTraceId);
+                assertThat(propagated.traceId()).isEqualTo(parentTraceId);
+                assertThat(propagated.mdcTraceId()).isEqualTo(parentTraceId);
 
-                        ContextValues clean = execute(
-                                worker,
-                                taskDecorator,
-                                () -> currentValues(requestIdAccessor, tracer)
-                        );
-                        assertThat(clean.traceId()).isNull();
-                        assertThat(clean.mdcTraceId()).isNull();
-                    } finally {
-                        observation.stop();
-                        worker.shutdownNow();
-                        MDC.clear();
-                    }
-                });
+                ContextValues clean = execute(
+                        worker,
+                        taskDecorator,
+                        () -> currentValues(requestIdAccessor, tracer)
+                );
+                assertThat(clean.traceId()).isNull();
+                assertThat(clean.mdcTraceId()).isNull();
+            } finally {
+                observation.stop();
+                worker.shutdownNow();
+                MDC.clear();
+            }
+        }
+    }
+
+    private ConfigurableApplicationContext startOtelApplication() {
+        return new SpringApplicationBuilder(TestApplication.class).web(WebApplicationType.NONE)
+                .run("--spring.config.name=tracing-mdc-test", "--spring.flyway.enabled=false",
+                        "--spring.jpa.hibernate.ddl-auto=none", "--skillhub.observability.tracing-mode=otel-sdk",
+                        "--management.tracing.sampling.probability=1.0");
     }
 
     private ContextValues currentValues(

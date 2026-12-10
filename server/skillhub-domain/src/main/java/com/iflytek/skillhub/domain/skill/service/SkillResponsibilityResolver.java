@@ -1,7 +1,7 @@
 package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.skill.Skill;
@@ -33,16 +33,16 @@ public class SkillResponsibilityResolver {
 
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillOwnershipConversionService conversionService;
 
     public SkillResponsibilityResolver(SkillRepository skillRepository,
                                        NamespaceRepository namespaceRepository,
-                                       NamespaceMemberRepository namespaceMemberRepository,
+                                       NamespaceAccessService namespaceAccessService,
                                        SkillOwnershipConversionService conversionService) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.conversionService = conversionService;
     }
 
@@ -61,9 +61,8 @@ public class SkillResponsibilityResolver {
         if (recorded.isEmpty() || !requiresMembership(effective)) {
             return recorded;
         }
-        return recorded.filter(userId -> namespaceMemberRepository
-                        .findByNamespaceIdAndUserId(effective.getNamespaceId(), userId)
-                        .isPresent())
+        return recorded.filter(userId ->
+                        namespaceAccessService.isMember(effective.getNamespaceId(), userId))
                 // REQ-DEP-09: a recorded removal restricts the responsibility it took away until
                 // that responsibility changes, so a rejoin alone does not restore it.
                 .filter(userId -> !conversionService.isRestricted(effective, userId));

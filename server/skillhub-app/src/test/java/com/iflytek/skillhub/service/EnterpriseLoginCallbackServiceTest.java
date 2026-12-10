@@ -95,13 +95,14 @@ class EnterpriseLoginCallbackServiceTest {
         transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state-1234567890123456789012345678901234567890123", "handle-1", "connection-1",
                 "org-1", "revision-1", "nonce-1", "verifier-1", "binding-1234567890123456789012345678901234567890123",
-                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null);
+                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null, null);
         when(transactions.consume(anyString(), anyString())).thenReturn(transaction);
         when(connections.findByPublicHandle("handle-1")).thenReturn(Optional.of(connection));
         when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(connection));
         when(connection.getPublicHandle()).thenReturn("handle-1");
         when(connection.getId()).thenReturn("connection-1");
         when(connection.getOrganizationId()).thenReturn("org-1");
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
         when(connection.getActiveRevisionId()).thenReturn("revision-1");
         when(revisions.findById("revision-1")).thenReturn(Optional.of(revision));
@@ -180,7 +181,24 @@ class EnterpriseLoginCallbackServiceTest {
         lockOrder.verify(connections).findByOrganizationIdAndIdForRead("org-1", "connection-1");
         verify(sessions).establishSession(any(PlatformPrincipal.class), any(HttpServletRequest.class), ArgumentMatchers.eq(true));
         verify(origins).record(anyString(), ArgumentMatchers.eq("user-1"), ArgumentMatchers.eq(organization),
-                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"), any(EnterpriseIdentityAssociation.class));
+                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"),
+                ArgumentMatchers.eq("revision-1"), any(EnterpriseIdentityAssociation.class));
+    }
+
+    @Test
+    void failedSessionEstablishmentDoesNotRecordALogin() {
+        stubConsumedPendingLogin();
+        var request = new MockHttpServletRequest();
+        request.getSession();
+        doThrow(new IllegalStateException("session establishment failed"))
+                .when(sessions).establishSession(any(PlatformPrincipal.class), ArgumentMatchers.eq(request),
+                        ArgumentMatchers.eq(true));
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), request))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(request.getSession(false)).isNull();
+        verifyNoInteractions(origins);
     }
 
     @Test
@@ -369,7 +387,7 @@ class EnterpriseLoginCallbackServiceTest {
         var linkTransaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(transaction.state(),
                 transaction.publicHandle(), transaction.connectionId(), transaction.organizationId(),
                 transaction.revisionId(), transaction.nonce(), transaction.codeVerifier(), transaction.browserBinding(),
-                transaction.redirectUri(), transaction.returnTo(), proof);
+                transaction.redirectUri(), transaction.returnTo(), proof, null);
         when(transactions.consume(transaction.state(), transaction.browserBinding())).thenReturn(linkTransaction);
         doThrow(OrganizationOidcSelfLinkService.unavailable()).when(selfLinks).requireProof(eq("org-1"), same(proof), any());
 

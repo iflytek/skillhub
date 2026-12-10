@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.security.*;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.dto.BatchReviewRequest;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
@@ -45,8 +46,10 @@ class BatchReviewAppServiceTest {
         when(ns.getType()).thenReturn(NamespaceType.TEAM);
         when(ns.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
         when(namespaces.findById(10L)).thenReturn(Optional.of(ns));
+        when(namespaces.findLockedById(10L)).thenReturn(Optional.of(ns));
         service = new BatchReviewAppService(portal, reviews, skills, versions, audits,
-                namespaces, members, new ReviewPermissionChecker(), rbac, em,
+                namespaces, NamespaceAccessTestSupport.manual(members),
+                new ReviewPermissionChecker(), rbac, em,
                 new StaticMessageSource(), transactions);
     }
 

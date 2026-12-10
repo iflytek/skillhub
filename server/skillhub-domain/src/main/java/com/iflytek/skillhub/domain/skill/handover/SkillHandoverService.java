@@ -1,8 +1,7 @@
 package com.iflytek.skillhub.domain.skill.handover;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -35,7 +34,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * Starts and completes Skill handovers (REQ-HO-01 to REQ-HO-06, REQ-HO-09).
@@ -53,7 +51,7 @@ public class SkillHandoverService {
     private final SkillRepository skillRepository;
     private final SkillHandoverRequestRepository requestRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository memberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final UserAccountRepository userAccountRepository;
     private final SkillResponsibilityResolver responsibilityResolver;
     private final AuditLogService auditLogService;
@@ -64,7 +62,7 @@ public class SkillHandoverService {
     public SkillHandoverService(SkillRepository skillRepository,
                                 SkillHandoverRequestRepository requestRepository,
                                 NamespaceRepository namespaceRepository,
-                                NamespaceMemberRepository memberRepository,
+                                NamespaceAccessService namespaceAccessService,
                                 UserAccountRepository userAccountRepository,
                                 SkillResponsibilityResolver responsibilityResolver,
                                 AuditLogService auditLogService,
@@ -74,7 +72,7 @@ public class SkillHandoverService {
         this.skillRepository = skillRepository;
         this.requestRepository = requestRepository;
         this.namespaceRepository = namespaceRepository;
-        this.memberRepository = memberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.userAccountRepository = userAccountRepository;
         this.responsibilityResolver = responsibilityResolver;
         this.auditLogService = auditLogService;
@@ -316,7 +314,7 @@ public class SkillHandoverService {
         switch (kind) {
             case VOLUNTARY -> {
                 boolean responsible = responsibilityResolver.isResponsible(skill, initiatorId);
-                boolean activeMember = activeMember(namespaceId, initiatorId).isPresent();
+                boolean activeMember = isActiveMember(namespaceId, initiatorId);
                 if (!responsible || !activeMember) {
                     throw new DomainForbiddenException("error.skill.handover.initiator.notResponsible");
                 }
@@ -340,37 +338,34 @@ public class SkillHandoverService {
     }
 
     private boolean ownerStillActiveMember(Long namespaceId, String ownerId) {
-        boolean active = userAccountRepository.findById(ownerId).map(UserAccount::isActive).orElse(false);
-        return active && memberRepository.findByNamespaceIdAndUserId(namespaceId, ownerId).isPresent();
+        return isActiveMember(namespaceId, ownerId);
     }
 
     private void requireRecipient(Long namespaceId, String userId) {
         UserAccount user = userAccountRepository.findById(userId)
                 .filter(account -> account.isActive() && !account.isSystemAccount())
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.handover.recipient.ineligible", userId));
-        activeMember(namespaceId, user.getId())
-                .orElseThrow(() -> new DomainBadRequestException("error.skill.handover.recipient.notMember", userId));
+        if (!isActiveMember(namespaceId, user.getId())) {
+            throw new DomainBadRequestException("error.skill.handover.recipient.notMember", userId);
+        }
     }
 
-    private Optional<NamespaceMember> activeMember(Long namespaceId, String userId) {
-        if (userAccountRepository.findById(userId).filter(UserAccount::isActive).isEmpty()) {
-            return Optional.empty();
-        }
-        return memberRepository.findByNamespaceIdAndUserId(namespaceId, userId);
+    private boolean isActiveMember(Long namespaceId, String userId) {
+        return userAccountRepository.findById(userId).filter(UserAccount::isActive).isPresent()
+                && namespaceAccessService.isMember(namespaceId, userId);
     }
 
     private boolean hasRole(Long namespaceId, String userId, NamespaceRole... roles) {
-        return memberRepository.findByNamespaceIdAndUserId(namespaceId, userId)
-                .map(NamespaceMember::getRole)
-                .map(role -> {
-                    for (NamespaceRole allowed : roles) {
-                        if (role == allowed) {
-                            return true;
-                        }
-                    }
-                    return false;
-                })
-                .orElse(false);
+        NamespaceRole role = namespaceAccessService.findRole(namespaceId, userId).orElse(null);
+        if (role == null) {
+            return false;
+        }
+        for (NamespaceRole allowed : roles) {
+            if (role == allowed) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void requireReason(SkillHandoverKind kind, String reason) {
@@ -429,24 +424,10 @@ public class SkillHandoverService {
         }
 
         String excluded = responsibilityResolver.responsibleUser(skill).orElse("");
-        Page<NamespaceMember> members = keyword == null || keyword.isBlank()
-                ? memberRepository.searchEligibleMembers(namespace.getId(), excluded, pageable)
-                : memberRepository.searchEligibleMembersByKeyword(
-                        namespace.getId(), keyword.trim(), excluded, pageable);
-        Map<String, UserAccount> accounts = userAccountRepository.findByIdIn(
-                        members.getContent().stream()
-                                .map(NamespaceMember::getUserId)
-                                .toList())
-                .stream()
-                .collect(Collectors.toMap(UserAccount::getId, account -> account));
-        return members.map(member -> {
-            UserAccount account = accounts.get(member.getUserId());
-            return new SkillHandoverRecipient(
-                    member.getUserId(),
-                    account == null ? member.getUserId() : account.getDisplayName(),
-                    account == null ? null : account.getAvatarUrl(),
-                    member.getRole());
-        });
+        return namespaceAccessService
+                .searchMembers(namespace.getId(), excluded, keyword, pageable)
+                .map(member -> new SkillHandoverRecipient(
+                        member.userId(), member.displayName(), member.avatarUrl(), member.role()));
     }
 
     /**

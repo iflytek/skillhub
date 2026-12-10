@@ -4,13 +4,16 @@ import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.dto.CasLoginConnectionRequest;
 import com.iflytek.skillhub.dto.ConfirmedConnectionActionRequest;
+import com.iflytek.skillhub.dto.LdapLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionManagementResponse;
 import com.iflytek.skillhub.dto.LoginConnectionResponse;
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
+import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.service.EnterpriseConnectionAppService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -66,6 +70,62 @@ public class EnterpriseConnectionController extends BaseApiController {
     ) {
         return ok("response.success.created",
                 connections.createRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @PostMapping("/ldap")
+    public ApiResponse<LoginConnectionResponse> createLdapLoginConnection(
+            @PathVariable String organizationId, @Valid @RequestBody LdapLoginConnectionRequest.Create request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", connections.createLdap(organizationId, request, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/ldap-revisions")
+    public ApiResponse<LoginConnectionResponse> createLdapLoginConnectionRevision(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody LdapLoginConnectionRequest.Revision request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created",
+                connections.createLdapRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @GetMapping("/{connectionId}/ldap-revisions")
+    public ApiResponse<PageResponse<LoginConnectionResponse.LoginConnectionRevisionResponse>> listLdapLoginConnectionRevisions(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.read", connections.ldapRevisions(organizationId, connectionId,
+                principal.userId(), page, size));
+    }
+
+    @PostMapping("/cas")
+    public ApiResponse<LoginConnectionResponse> createCasLoginConnection(
+            @PathVariable String organizationId, @Valid @RequestBody CasLoginConnectionRequest.Create request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", connections.createCas(organizationId, request, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/cas-revisions")
+    public ApiResponse<LoginConnectionResponse> createCasLoginConnectionRevision(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody CasLoginConnectionRequest.Revision request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created",
+                connections.createCasRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @GetMapping("/{connectionId}/cas-revisions")
+    public ApiResponse<PageResponse<LoginConnectionResponse.LoginConnectionRevisionResponse>> listCasLoginConnectionRevisions(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.read", connections.casRevisions(organizationId, connectionId,
+                principal.userId(), page, size));
     }
 
     @PostMapping("/{connectionId}/revisions/{revisionId}/secret")

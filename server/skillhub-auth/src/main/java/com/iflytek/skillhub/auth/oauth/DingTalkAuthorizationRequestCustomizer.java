@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.auth.oauth;
 
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.oauth2.core.endpoint.PkceParameterNames;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -32,6 +33,12 @@ public class DingTalkAuthorizationRequestCustomizer implements ProviderAuthoriza
 
     @Override
     public void customize(OAuth2AuthorizationRequest.Builder builder) {
+        // DingTalk's JSON token exchange cannot answer Spring Security 7's default challenge.
+        builder.additionalParameters(parameters -> {
+            parameters.remove(PkceParameterNames.CODE_CHALLENGE);
+            parameters.remove(PkceParameterNames.CODE_CHALLENGE_METHOD);
+        });
+        builder.attributes(attributes -> attributes.remove(PkceParameterNames.CODE_VERIFIER));
         String authorizationRequestUri = UriComponentsBuilder
                 .fromUriString(builder.build().getAuthorizationRequestUri())
                 .replaceQueryParam("scope", DingTalkOAuth2Constants.AUTHORIZATION_SCOPE)

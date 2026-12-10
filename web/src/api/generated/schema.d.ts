@@ -369,8 +369,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preferences_2"];
-        put: operations["preferences"];
+        get: operations["preferences"];
+        put: operations["preferences_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -385,8 +385,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preferences_3"];
-        put: operations["preferences_1"];
+        get: operations["preferences_2"];
+        put: operations["preferences_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -648,6 +648,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update one explicit directory-group to Namespace entitlement mapping */
+        put: operations["updateOrganizationNamespaceEntitlement"];
+        post?: never;
+        /** Archive one Namespace entitlement mapping and revoke its source-owned grants */
+        delete: operations["removeOrganizationNamespaceEntitlement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set public email discovery for a verified domain */
+        put: operations["setOrganizationDomainDiscovery"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users/{membershipId}": {
         parameters: {
             query?: never;
@@ -662,6 +697,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["patchUser"];
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGroup"];
+        put: operations["replaceGroup"];
+        post?: never;
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        patch: operations["patchGroup"];
         trace?: never;
     };
     "/api/v1/admin/users/{userId}/status": {
@@ -738,7 +789,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read managed site presentation settings */
-        get: operations["current_5"];
+        get: operations["current"];
         /** Update site presentation settings */
         put: operations["update"];
         post?: never;
@@ -755,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_6"];
+        get: operations["current_1"];
         put: operations["update_1"];
         post?: never;
         delete?: never;
@@ -771,7 +822,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_7"];
+        get: operations["current_2"];
         put: operations["update_2"];
         post?: never;
         delete?: never;
@@ -888,7 +939,7 @@ export interface paths {
             cookie?: never;
         };
         /** 读取平台技能采集控制状态 */
-        get: operations["get_2"];
+        get: operations["get"];
         /** 暂停或恢复平台技能采集 */
         put: operations["update_3"];
         post?: never;
@@ -943,7 +994,7 @@ export interface paths {
          * 读取官方 GitHub 深度探索配置
          * @description 配置启用与采集服务在线及执行状态独立
          */
-        get: operations["get_3"];
+        get: operations["get_1"];
         /** 按配置版本更新官方 GitHub 深度探索设置 */
         put: operations["update_4"];
         post?: never;
@@ -1974,9 +2025,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_2"];
+        get: operations["current_3"];
         put?: never;
-        post: operations["submit_2"];
+        post: operations["submit"];
         delete: operations["delete"];
         options?: never;
         head?: never;
@@ -1990,9 +2041,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_3"];
+        get: operations["current_4"];
         put?: never;
-        post: operations["submit_1_1"];
+        post: operations["submit_1"];
         delete: operations["delete_1"];
         options?: never;
         head?: never;
@@ -2520,7 +2571,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit"];
+        post: operations["submit_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2536,7 +2587,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit_1"];
+        post: operations["submit_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2806,7 +2857,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_2"];
+        get: operations["status"];
         put?: never;
         post: operations["create"];
         delete: operations["revoke"];
@@ -2822,7 +2873,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_3"];
+        get: operations["status_1"];
         put?: never;
         post: operations["create_1"];
         delete: operations["revoke_1"];
@@ -3005,7 +3056,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_6"];
+        get: operations["list"];
         put?: never;
         /** 为团队登记 GitHub 公开仓库 */
         post: operations["create_2"];
@@ -3023,7 +3074,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_7"];
+        get: operations["list_1"];
         put?: never;
         /** 为团队登记 GitHub 公开仓库 */
         post: operations["create_3"];
@@ -3402,7 +3453,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_2"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -3475,22 +3526,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/skills/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["discover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/publish": {
         parameters: {
             query?: never;
@@ -3507,6 +3542,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareSamlSelfLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/saml-connections/{connectionId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startSamlDraftTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createOidcPreauthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/oidc-link/start": {
         parameters: {
             query?: never;
@@ -3517,6 +3600,252 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["startOrganizationOidcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List explicit Organization directory-group to Namespace entitlement mappings */
+        get: operations["listOrganizationNamespaceEntitlements"];
+        put?: never;
+        /** Create an explicit directory-group to Namespace entitlement mapping */
+        post: operations["createOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend one Namespace entitlement mapping without deleting its grants or history */
+        post: operations["suspendOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs/{runId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply one current Namespace entitlement preview */
+        post: operations["applyOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume one suspended Namespace entitlement mapping */
+        post: operations["resumeOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the exact grant changes for one Namespace entitlement mapping */
+        post: operations["previewOrganizationNamespaceEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListPolicies"];
+        put?: never;
+        post: operations["orgNamespaceEnrollmentCreatePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/work/{workId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRetryWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentPausePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentPreviewImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/impact-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentApplyImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/grants/{grantId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRevokeGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentEnablePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentRetryBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentCreateBackfillPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["orgNamespaceEnrollmentConfirmBackfill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3581,6 +3910,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["suspendLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRevisions"];
+        put?: never;
+        post: operations["reviseSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRegistrations"];
+        put?: never;
+        post: operations["createSamlRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSamlMetadata"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3667,6 +4092,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLdapLoginConnectionRevisions"];
+        put?: never;
+        post: operations["createLdapLoginConnectionRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/{registrationId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeLdapRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lookupLdapRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmLdapRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareLdapLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmLdapLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelLdapLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings/{bindingId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeLdapBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/disable": {
         parameters: {
             query?: never;
@@ -3683,6 +4236,267 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasLoginConnectionRevisions"];
+        put?: never;
+        post: operations["createCasLoginConnectionRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasRegistrations"];
+        put?: never;
+        post: operations["createCasRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeCasBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createSamlConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/ldap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createLdapLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/cas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCasLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization domain claims */
+        get: operations["listOrganizationDomains"];
+        put?: never;
+        /** Claim an organization domain */
+        post: operations["createOrganizationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the current DNS TXT challenge */
+        post: operations["verifyOrganizationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a new DNS TXT challenge */
+        post: operations["reissueOrganizationDomainChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/domains/{domainId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable and release a domain claim */
+        post: operations["disableOrganizationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuSources"];
+        put?: never;
+        post: operations["createFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suspendFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs/{runId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyFeishuReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewFeishuReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["activateFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-connections": {
         parameters: {
             query?: never;
@@ -3690,7 +4504,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_5"];
         delete?: never;
@@ -3725,6 +4539,22 @@ export interface paths {
         get: operations["listUsers"];
         put?: never;
         post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGroups"];
+        put?: never;
+        post: operations["createGroup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3773,6 +4603,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/cas-self-link/{connectionId}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareCasSelfLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3891,6 +4737,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/enterprise/saml/{publicHandle}/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveEnterpriseSamlResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelSamlConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptSamlConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/ldap/{publicHandle}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loginWithLdap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/enterprise/discovery": {
         parameters: {
             query?: never;
@@ -3900,7 +4810,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["discover_1"];
+        post: operations["discover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4406,6 +5316,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/namespace-enrollment/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListPolicies"];
+        put?: never;
+        post: operations["adminNamespaceEnrollmentCreatePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/work/{workId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRetryWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentPausePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentPreviewImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/impact-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentApplyImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/grants/{grantId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRevokeGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentEnablePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentRetryBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentCreateBackfillPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminNamespaceEnrollmentConfirmBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/labels": {
         parameters: {
             query?: never;
@@ -4413,7 +5483,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_2"];
+        get: operations["listLabels"];
         put?: never;
         post: operations["createLabel"];
         delete?: never;
@@ -4532,7 +5602,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看系统级公开 GitHub 凭证的脱敏状态 */
-        get: operations["list_14"];
+        get: operations["list_4"];
         put?: never;
         /** 加密保存系统级公开 GitHub 凭证 */
         post: operations["create_6"];
@@ -4932,7 +6002,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4948,7 +6018,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4964,7 +6034,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current"];
+        get: operations["current_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4980,7 +6050,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_1"];
+        get: operations["current_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5444,7 +6514,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels"];
+        get: operations["listLabels_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5460,7 +6530,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_1"];
+        get: operations["listLabels_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5508,7 +6578,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status"];
+        get: operations["status_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5524,7 +6594,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_1"];
+        get: operations["status_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5575,7 +6645,7 @@ export interface paths {
         get: operations["getSkillDetail"];
         put?: never;
         post?: never;
-        delete: operations["deleteSkill_1"];
+        delete: operations["deleteSkill"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5591,7 +6661,7 @@ export interface paths {
         get: operations["getSkillDetail_1"];
         put?: never;
         post?: never;
-        delete: operations["deleteSkill"];
+        delete: operations["deleteSkill_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5961,7 +7031,7 @@ export interface paths {
             cookie?: never;
         };
         /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_2"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5978,7 +7048,7 @@ export interface paths {
             cookie?: never;
         };
         /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_3"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6286,7 +7356,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6302,7 +7372,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6446,7 +7516,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6462,7 +7532,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7542,7 +8612,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7558,7 +8628,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7657,7 +8727,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read public site presentation settings */
-        get: operations["current_4"];
+        get: operations["current_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7763,6 +8833,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/saml-self-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSamlSelfLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/onboarding-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization onboarding overview */
+        get: operations["getOrganizationOnboardingOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOidcPreauthorizationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/oidc-link/options": {
         parameters: {
             query?: never;
@@ -7771,6 +8890,167 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getOrganizationOidcLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the preview, apply and conflict history for one entitlement mapping */
+        get: operations["listOrganizationNamespaceEntitlementRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentSearchTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/targets/{namespaceSlug}/member-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListBackfillRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetBackfillRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentGetBackfillPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/namespace-enrollment/policies/{policyId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orgNamespaceEnrollmentListAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7795,6 +9075,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLdapRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLdapRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLdapBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCasBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SAML connection audit events
+         * @description Returns an organization- and SAML-connection-scoped audit projection without raw detail JSON.
+         */
+        get: operations["listSamlAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/management": {
         parameters: {
             query?: never;
@@ -7803,6 +9215,89 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getLoginConnectionManagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/ldap-link-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLdapLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuReconciliations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization directory employees */
+        get: operations["listOrganizationDirectoryEmployees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-employees/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an organization directory employee */
+        get: operations["getOrganizationDirectoryEmployee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-employees/{membershipId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read visible directory employee access */
+        get: operations["getOrganizationDirectoryEmployeeAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7851,6 +9346,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["resourceTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/cas-self-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCasSelfLinkOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8003,6 +9514,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/enterprise/saml/{publicHandle}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startEnterpriseSamlLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/saml/confirmations/{attempt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewSamlConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/enterprise/confirmation/{attempt}": {
         parameters: {
             query?: never;
@@ -8011,6 +9554,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["enterpriseLoginConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/cas/{publicHandle}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startEnterpriseCasLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/cas/{publicHandle}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["enterpriseCasCallback"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8091,7 +9666,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8140,6 +9715,166 @@ export interface paths {
             cookie?: never;
         };
         get: operations["searchMemberCandidates_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentSearchTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/targets/{namespaceSlug}/member-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListBackfillRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetBackfillRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/backfill/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentGetBackfillPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/namespace-enrollment/policies/{policyId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminNamespaceEnrollmentListAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8343,7 +10078,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查看 GitHub 发现规则与精选入口 */
-        get: operations["list_13"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8804,6 +10539,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeOrganizationRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeOidcPreauthorization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeSamlRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeCasRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9291,6 +11074,74 @@ export interface components {
             capabilities?: string[];
             legacyCompat?: boolean;
         };
+        EntitlementMappingUpdateRequest: {
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementMapping: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementMapping"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementMapping: {
+            id?: string;
+            connectionId?: string;
+            connectionProtocol?: string;
+            externalGroupId?: string;
+            groupDisplayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            namespaceSlug?: string;
+            namespaceDisplayName?: string;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status?: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            /** Format: int64 */
+            revision?: number;
+            latestRunStatus?: string;
+            manageable?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        OrganizationDomainDiscoveryRequest: {
+            enabled: boolean;
+        };
+        ApiResponseOrganizationDomainResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDomainResponse: {
+            id: string;
+            domain: string;
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "DISABLED";
+            /** Format: int64 */
+            version: number;
+            discoveryEnabled: boolean;
+            emailDiscoveryEligible: boolean;
+            /** Format: date-time */
+            challengeExpiresAt?: string;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
         ScimEmail: {
             value?: string;
             type?: string;
@@ -9305,7 +11156,6 @@ export interface components {
             familyName?: string;
         };
         ScimUserRequest: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
             schemas?: string[];
             externalId?: string;
             userName?: string;
@@ -9313,6 +11163,7 @@ export interface components {
             active?: boolean;
             name?: components["schemas"]["ScimName"];
             emails?: components["schemas"]["ScimEmail"][];
+            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
         };
         ScimMeta: {
             resourceType?: string;
@@ -9322,7 +11173,6 @@ export interface components {
             version?: string;
         };
         ScimUserResource: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
             schemas?: string[];
             id?: string;
             externalId?: string;
@@ -9331,6 +11181,30 @@ export interface components {
             active?: boolean;
             name?: components["schemas"]["ScimName"];
             emails?: components["schemas"]["ScimEmail"][];
+            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
+            meta?: components["schemas"]["ScimMeta"];
+        };
+        ScimGroupMemberRequest: {
+            value: string;
+            type?: string;
+            $ref?: string;
+        };
+        ScimGroupRequest: {
+            schemas?: string[];
+            externalId?: string;
+            displayName: string;
+            members?: components["schemas"]["ScimGroupMemberRequest"][];
+        };
+        ScimGroupMember: {
+            value?: string;
+            type?: string;
+        };
+        ScimGroupResource: {
+            schemas?: string[];
+            id?: string;
+            externalId?: string;
+            displayName?: string;
+            members?: components["schemas"]["ScimGroupMember"][];
             meta?: components["schemas"]["ScimMeta"];
         };
         AdminUserStatusUpdateRequest: {
@@ -10719,56 +12593,53 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
-        SkillDiscoveryRequest: {
-            task: string;
-            /**
-             * Format: int32
-             * @default 8
-             */
-            limit: number;
-            locale?: string;
-            namespace?: string;
-            /**
-             * @default all
-             * @enum {string}
-             */
-            source: "all" | "platform" | "github";
-            /**
-             * Format: int32
-             * @default 100
-             */
-            topK: number;
-            /** @description Continuation from the previous page for the same task and filters */
-            cursor?: string;
+        SamlPrepareRequest: {
+            /** @enum {string} */
+            method: "PASSWORD" | "OIDC";
+            /** Format: password */
+            currentPassword?: string;
         };
-        ApiResponseSkillDiscoveryResponse: {
+        ApiResponseSamlAuthorizationResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillDiscoveryResponse"];
+            data?: components["schemas"]["SamlAuthorizationResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        SkillDiscoveryItem: {
-            namespace: string;
-            slug: string;
-            latestVersion: string;
-            displayName: string;
-            summary: string;
-            source: string;
-            /** Format: int32 */
-            rank: number;
-            /** @enum {string} */
-            matchType: "exact" | "lexical" | "semantic" | "hybrid";
-            fitReason: string;
+        SamlAuthorizationResponse: {
+            authorizationUrl: string;
         };
-        SkillDiscoveryResponse: {
-            items: components["schemas"]["SkillDiscoveryItem"][];
-            /** @description Present while candidates remain, even when the current page is empty */
-            nextCursor?: string;
+        SamlTrialRequest: {
+            revision: string;
+            returnTo?: string;
+        };
+        OidcPreauthorizationRequest: {
+            membershipId: string;
+            loginConnectionId: string;
+            expectedActiveRevisionId: string;
+            subject: string;
+        };
+        ApiResponseOidcPreauthorizationCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OidcPreauthorizationCandidateResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OidcPreauthorizationCandidateResponse: {
+            membershipId?: string;
+            displayName?: string;
+            userName?: string;
+            claimId?: string;
+            loginConnectionId?: string;
         };
         OrganizationOidcLinkStartRequest: {
             publicHandle: string;
@@ -10788,6 +12659,290 @@ export interface components {
         };
         OrganizationOidcLinkStartResponse: {
             authorizationUrl: string;
+        };
+        EntitlementMappingRequest: {
+            connectionId: string;
+            externalGroupId: string;
+            /** Format: int64 */
+            namespaceId: number;
+            /** @enum {string} */
+            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        ApiResponseEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementChange: {
+            /** @enum {string} */
+            action?: "ADD" | "UPDATE" | "REMOVE";
+            /** @description Platform account ID for an effective grant change */
+            userId?: string | null;
+            /** @description Organization membership ID for a first-login approval change */
+            membershipId?: string;
+            displayName?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** @enum {string} */
+            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        EntitlementRun: {
+            id?: string;
+            mappingId?: string;
+            status?: string;
+            /** Format: int64 */
+            mappingRevision?: number;
+            sourceRevision?: string;
+            /** Format: int64 */
+            namespaceRevision?: number;
+            changes?: components["schemas"]["EntitlementChange"][];
+            errorCode?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            appliedAt?: string;
+        };
+        NamespaceEnrollmentCreatePolicyRequest: {
+            /** @enum {string} */
+            audience: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
+            targetNamespaceIds: number[];
+            sourceIds?: string[];
+            role?: string;
+            confirmAllAccounts?: boolean;
+            /** Format: int64 */
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
+        };
+        ApiResponseNamespaceEnrollmentPolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentPolicyResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentPolicyResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            audience?: "ORGANIZATION" | "EXTERNAL_SOURCES" | "ALL_ACCOUNTS";
+            organizationId?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            targets?: components["schemas"]["NamespaceEnrollmentTargetResponse"][];
+            sources?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
+            enabled?: boolean;
+            manageable?: boolean;
+            /** Format: int64 */
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
+        };
+        NamespaceEnrollmentSourceResponse: {
+            id?: string;
+            label?: string;
+            /** @enum {string} */
+            kind?: "PUBLIC" | "ENTERPRISE";
+        };
+        NamespaceEnrollmentTargetResponse: {
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+            displayName?: string;
+        };
+        ApiResponseNamespaceEnrollmentWorkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentWorkResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentWorkResponse: {
+            /** Format: int64 */
+            id?: number;
+            userId?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** Format: int64 */
+            version?: number;
+            status?: string;
+            reason?: string;
+            /** Format: int32 */
+            attempts?: number;
+            retryable?: boolean;
+        };
+        NamespaceEnrollmentVersionRequest: {
+            /** Format: int64 */
+            version?: number;
+        };
+        NamespaceEnrollmentImpactRequest: {
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            action: "UPDATE" | "ARCHIVE";
+            targetNamespaceIds?: number[];
+            sourceIds?: string[];
+        };
+        ApiResponseNamespaceEnrollmentImpactResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentImpactResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentImpactResponse: {
+            /** Format: uuid */
+            previewId?: string;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            action?: "UPDATE" | "ARCHIVE";
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int64 */
+            affectedAccounts?: number;
+            /** Format: int64 */
+            affectedGrants?: number;
+            /** @enum {string} */
+            source?: "DEFAULT_ENROLLMENT";
+        };
+        NamespaceEnrollmentImpactConfirmRequest: {
+            /** Format: int64 */
+            version?: number;
+            /** Format: uuid */
+            previewId: string;
+            confirmed?: boolean;
+        };
+        ApiResponseNamespaceEnrollmentGrantResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentGrantResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentGrantResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            policyId?: number;
+            userId?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            policyVersion?: number;
+            /** @enum {string} */
+            source?: "DEFAULT_ENROLLMENT";
+            /** @enum {string} */
+            origin?: "AUTOMATIC" | "BACKFILL";
+            /** @enum {string} */
+            status?: "EFFECTIVE" | "SUSPENDED" | "REVOKED";
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+        };
+        ApiResponseNamespaceEnrollmentBackfillRunResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentBackfillRunResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentBackfillItemResponse: {
+            userId?: string;
+            username?: string;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** @enum {string} */
+            status?: "PENDING" | "GRANTED" | "EXISTING_ACCESS" | "REAPPROVAL_REQUIRED" | "SKIPPED" | "FAILED";
+            reason?: string;
+        };
+        NamespaceEnrollmentBackfillRunResponse: {
+            id?: string;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            status?: "PENDING" | "RUNNING" | "COMPLETED" | "STOPPED";
+            retryable?: boolean;
+            /** Format: int64 */
+            failedItems?: number;
+            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentBackfillPreviewRequest: {
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            selection: "ALL" | "SELECTED" | "REPLACEMENT";
+            userIds?: string[];
+        };
+        ApiResponseNamespaceEnrollmentBackfillPreviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentBackfillPreviewResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentBackfillPreviewResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            selection?: "ALL" | "SELECTED" | "REPLACEMENT";
+            /** Format: date-time */
+            expiresAt?: string;
+            items?: components["schemas"]["NamespaceEnrollmentBackfillItemResponse"][];
+            /** Format: int64 */
+            total?: number;
+            statusCounts?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            predecessorPolicyId?: number;
+            /** Format: int64 */
+            predecessorPolicyVersion?: number;
+        };
+        NamespaceEnrollmentBackfillConfirmRequest: {
+            confirmed?: boolean;
+            reapprovedUserIds?: string[];
         };
         OrganizationMemberRequest: {
             userId: string;
@@ -10813,6 +12968,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             roles?: components["schemas"]["OrganizationRoleBindingResponse"][];
+            directoryManaged?: boolean;
         };
         OrganizationRoleBindingResponse: {
             id?: string;
@@ -10851,11 +13007,20 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        CasLoginConnectionSettings: {
+            authority: string;
+            serverUrl: string;
+            /** @enum {string} */
+            version: "CAS_2_0" | "CAS_3_0";
+            subjectAttribute?: string;
+        };
         LoginConnectionHealthResponse: {
             status?: string;
             failureReason?: string;
             /** Format: date-time */
             checkedAt?: string;
+            maskedSubject?: string;
+            requestId?: string;
         };
         LoginConnectionResponse: {
             id?: string;
@@ -10870,6 +13035,10 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            protocol?: string;
+            casCallbackUrl?: string;
+            samlSpEntityId?: string;
+            samlAcsUrl?: string;
         };
         LoginConnectionRevisionResponse: {
             id?: string;
@@ -10880,9 +13049,96 @@ export interface components {
             secretConfigured?: boolean;
             /** Format: date-time */
             createdAt?: string;
+            ldapConfiguration?: components["schemas"]["Settings"];
+            casConfiguration?: components["schemas"]["CasLoginConnectionSettings"];
+            samlConfiguration?: components["schemas"]["SamlLoginConnectionSettings"];
+        };
+        SamlCertificateSummary: {
+            fingerprint?: string;
+            /** Format: date-time */
+            notBefore?: string;
+            /** Format: date-time */
+            notAfter?: string;
+            revoked?: boolean;
+        };
+        SamlLoginConnectionSettings: {
+            issuer?: string;
+            ssoUrl?: string;
+            subjectAttribute?: string;
+            idpCertificates?: components["schemas"]["SamlCertificateSummary"][];
+            spCertificate?: components["schemas"]["SamlCertificateSummary"];
+        };
+        Settings: {
+            authority: string;
+            url: string;
+            /** @enum {string} */
+            directoryType: "OPENLDAP" | "ACTIVE_DIRECTORY";
+            baseDn: string;
+            loginAttribute?: string;
+            bindDn: string;
         };
         ConfirmedConnectionActionRequest: {
             confirmed: boolean;
+        };
+        SamlLoginConnectionRotate: {
+            expectedRevisionId: string;
+        };
+        SamlLoginConnectionRollback: {
+            expectedRevisionId: string;
+            sourceRevisionId: string;
+        };
+        SamlCertificateRevoke: {
+            fingerprint: string;
+            confirmed?: boolean;
+        };
+        SamlLoginConnectionRevision: {
+            expectedRevisionId: string;
+            metadataXml: string;
+            subjectAttribute?: string;
+            approvedFingerprints: string[];
+            stableSubjectConfirmed?: boolean;
+        };
+        CasRegistrationRequest: {
+            expectedRevisionId: string;
+            subject: string;
+            membershipId?: string;
+            displayName?: string;
+        };
+        ApiResponseLdapRegistrationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["LdapRegistrationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationResponse: {
+            id?: string;
+            membershipId?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        SamlMetadataImport: {
+            metadataXml: string;
+        };
+        ApiResponseSamlMetadataPreview: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlMetadataPreview"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlMetadataPreview: {
+            issuer?: string;
+            ssoUrl?: string;
+            idpCertificates?: components["schemas"]["SamlCertificateSummary"][];
         };
         LoginConnectionRevisionCreateRequest: {
             expectedRevisionId: string;
@@ -10910,6 +13166,144 @@ export interface components {
         LoginConnectionSecretRequest: {
             clientSecret: string;
         };
+        Revision: {
+            expectedRevisionId: string;
+            configuration: components["schemas"]["Settings"];
+        };
+        LdapRegistrationLookupRequest: {
+            username: string;
+            membershipId?: string;
+        };
+        ApiResponseLdapRegistrationLookupResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["LdapRegistrationLookupResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationLookupResponse: {
+            attempt?: string;
+            loginName?: string;
+            displayName?: string;
+        };
+        LdapRegistrationConfirmRequest: {
+            attempt: string;
+        };
+        PrepareLinkRequest: {
+            username: string;
+            /** Format: password */
+            password: string;
+            /** Format: password */
+            currentPassword: string;
+        };
+        ApiResponsePreparedLink: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PreparedLink"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PreparedLink: {
+            attempt?: string;
+            accountName?: string;
+        };
+        LinkAttemptRequest: {
+            attempt: string;
+        };
+        CasLoginConnectionRevision: {
+            expectedRevisionId: string;
+            configuration: components["schemas"]["CasLoginConnectionSettings"];
+        };
+        SamlLoginConnectionCreate: {
+            displayName: string;
+        };
+        Create: {
+            displayName: string;
+            configuration: components["schemas"]["Settings"];
+        };
+        CasLoginConnectionCreate: {
+            displayName: string;
+            configuration: components["schemas"]["CasLoginConnectionSettings"];
+        };
+        OrganizationDomainCreateRequest: {
+            domain: string;
+        };
+        ApiResponseOrganizationDomainChallengeResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainChallengeResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDomainChallengeResponse: {
+            claim: components["schemas"]["OrganizationDomainResponse"];
+            recordName?: string;
+            recordValue?: string;
+        };
+        OrganizationDomainReissueRequest: {
+            /** Format: int64 */
+            version: number;
+        };
+        FeishuDirectorySourceRequest: {
+            groupId: string;
+        };
+        ApiResponseFeishuDirectorySource: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectorySource"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectorySource: {
+            id?: string;
+            groupId?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+        };
+        ApiResponseFeishuDirectoryRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryRun"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectoryChange: {
+            /** @enum {string} */
+            action?: "ADD" | "UPDATE" | "REMOVE";
+            /** @enum {string} */
+            resource?: "GROUP" | "USER" | "MEMBERSHIP";
+            label?: string;
+        };
+        FeishuDirectoryRun: {
+            id?: string;
+            /** @enum {string} */
+            status?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
+            /** Format: date-time */
+            createdAt?: string;
+            groupName?: string;
+            changes?: components["schemas"]["FeishuDirectoryChange"][];
+            errorCode?: string;
+        };
         ApiResponseDirectoryConnectionResponse: {
             /** Format: int32 */
             code?: number;
@@ -10935,6 +13329,24 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             bootstrapToken?: string;
+        };
+        PrepareCasSelfLinkRequest: {
+            /** Format: password */
+            currentPassword: string;
+        };
+        ApiResponsePrepareCasSelfLinkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PrepareCasSelfLinkResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PrepareCasSelfLinkResponse: {
+            authorizationUrl?: string;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -10966,12 +13378,15 @@ export interface components {
         LocalRegisterRequest: {
             username: string;
             password: string;
+            /** Format: email */
             email: string;
         };
         PasswordResetRequestDto: {
+            /** Format: email */
             email: string;
         };
         PasswordResetConfirmRequest: {
+            /** Format: email */
             email: string;
             code: string;
             newPassword: string;
@@ -10984,8 +13399,48 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        SamlPostForm: {
+            SAMLResponse: string;
+            RelayState: string;
+        };
+        ApiResponseSamlCompletionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlCompletionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlCompletionResponse: {
+            returnTo: string;
+        };
+        LoginRequest: {
+            username: string;
+            /** Format: password */
+            password: string;
+            returnTo?: string;
+        };
+        ApiResponseLoginResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["LoginResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LoginResponse: {
+            returnTo?: string;
+        };
+        /** @description Provide exactly one selector: the organization short name or the domain from a work email address. */
         EnterpriseLoginDiscoveryRequest: {
-            identifier: string;
+            identifier?: string;
+            emailDomain?: string;
             returnTo?: string;
         };
         ApiResponseEnterpriseLoginDiscoveryResponse: {
@@ -11013,6 +13468,8 @@ export interface components {
         LoginOption: {
             displayName?: string;
             actionUrl?: string;
+            /** @enum {string} */
+            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML";
         };
         OrganizationLoginOptions: {
             slug?: string;
@@ -11255,7 +13712,31 @@ export interface components {
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
-        JsonNode: Record<string, never>;
+        JsonNode: {
+            array?: boolean;
+            empty?: boolean;
+            null?: boolean;
+            float?: boolean;
+            number?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            int?: boolean;
+            long?: boolean;
+            short?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            containerNode?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            object?: boolean;
+            pojo?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+        };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
             repositoryName: string;
@@ -11357,6 +13838,22 @@ export interface components {
             pendingFields?: {
                 [key: string]: string;
             };
+        };
+        ScimGroupPatchFields: {
+            displayName?: string;
+            externalId?: string;
+            members?: components["schemas"]["ScimGroupMemberRequest"][];
+        };
+        ScimGroupPatchOperation: {
+            /** @enum {string} */
+            op: "add" | "replace" | "remove";
+            path?: string;
+            /** @description Display name, member array, or attributes when path is omitted */
+            value?: (string | components["schemas"]["ScimGroupMemberRequest"][] | components["schemas"]["ScimGroupPatchFields"]) | null;
+        };
+        ScimGroupPatchRequest: {
+            schemas?: string[];
+            Operations: components["schemas"]["ScimGroupPatchOperation"][];
         };
         ApiResponseListSkillSuiteVersionSummaryResponse: {
             /** Format: int32 */
@@ -13280,8 +15777,8 @@ export interface components {
             newValue?: string;
         };
         FixSuggestion: {
-            patches?: components["schemas"]["FilePatch"][];
             description?: string;
+            patches?: components["schemas"]["FilePatch"][];
         };
         ValidationFindingResponse: {
             /** Format: int64 */
@@ -13662,6 +16159,7 @@ export interface components {
             canViewManagement?: boolean;
             canViewRoles?: boolean;
             canViewDomains?: boolean;
+            canManageDomains?: boolean;
             canViewMembers?: boolean;
             canViewLoginConnections?: boolean;
             canManageLoginConnections?: boolean;
@@ -13669,6 +16167,7 @@ export interface components {
             canViewDirectoryConnections?: boolean;
             canManageDirectoryConnections?: boolean;
             canRotateDirectorySecrets?: boolean;
+            canManageNamespaceEntitlements?: boolean;
             canManageMembers?: boolean;
             canViewAudit?: boolean;
         };
@@ -13689,6 +16188,7 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
             canSelfLinkOidc?: boolean;
+            hasLinkedOidc?: boolean;
         };
         PageResponseOrganizationSummaryResponse: {
             items?: components["schemas"]["OrganizationSummaryResponse"][];
@@ -13729,6 +16229,137 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
         };
+        ApiResponseListSamlSelfLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlSelfLinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlSelfLinkOption: {
+            connectionId: string;
+            displayName: string;
+            passwordAvailable?: boolean;
+            oidcAvailable?: boolean;
+        };
+        ApiResponseOrganizationOnboardingOverviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationOnboardingOverviewResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationOnboardingOverviewConnection: {
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+            activeRevisionTested: boolean;
+            /** @enum {string} */
+            protocol: "OIDC" | "LDAP" | "CAS" | "SAML";
+            publiclyAvailable: boolean;
+            /** Format: int64 */
+            activeRevisionNumber?: number;
+            /** @enum {string} */
+            activeProbeStatus: "SUCCEEDED" | "FAILED" | "UNTESTED";
+            /** Format: date-time */
+            activeRevisionLastSuccessfulLoginAt?: string;
+            /** Format: date-time */
+            lastSuccessfulLoginAt?: string;
+        };
+        OrganizationOnboardingOverviewDirectory: {
+            unavailable: boolean;
+            scimEnabled?: boolean;
+            feishuEnabled?: boolean;
+            canManage?: boolean;
+            canRotateSecrets?: boolean;
+            sources?: components["schemas"]["OrganizationOnboardingOverviewSource"][];
+        };
+        OrganizationOnboardingOverviewDomains: {
+            unavailable: boolean;
+            /** Format: int64 */
+            enabledCount?: number;
+        };
+        OrganizationOnboardingOverviewEntitlements: {
+            unavailable: boolean;
+            canManage?: boolean;
+            mappings?: components["schemas"]["OrganizationOnboardingOverviewMapping"][];
+        };
+        OrganizationOnboardingOverviewFirstLogin: {
+            unavailable: boolean;
+            registrationEnabled?: boolean;
+            /** Format: int64 */
+            eligibleCount?: number;
+            /** Format: int64 */
+            pendingCount?: number;
+        };
+        OrganizationOnboardingOverviewLogin: {
+            unavailable: boolean;
+            available?: boolean;
+            canManage?: boolean;
+            canRotateSecrets?: boolean;
+            shareableOrganizationSlug?: string;
+            connections?: components["schemas"]["OrganizationOnboardingOverviewConnection"][];
+        };
+        OrganizationOnboardingOverviewMapping: {
+            id: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            groupDisplayName?: string;
+            namespaceDisplayName?: string;
+            namespaceSlug?: string;
+            latestRunStatus?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            manageable: boolean;
+        };
+        OrganizationOnboardingOverviewResponse: {
+            login?: components["schemas"]["OrganizationOnboardingOverviewLogin"];
+            domains?: components["schemas"]["OrganizationOnboardingOverviewDomains"];
+            directory?: components["schemas"]["OrganizationOnboardingOverviewDirectory"];
+            firstLogin?: components["schemas"]["OrganizationOnboardingOverviewFirstLogin"];
+            entitlements?: components["schemas"]["OrganizationOnboardingOverviewEntitlements"];
+        };
+        OrganizationOnboardingOverviewSource: {
+            id: string;
+            /** @enum {string} */
+            protocol: "SCIM_2_0" | "FEISHU";
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+            hasReceivedMembers?: boolean;
+            /** @enum {string} */
+            latestRunStatus?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
+            /** Format: date-time */
+            latestRunAt?: string;
+        };
+        ApiResponsePageResponseOidcPreauthorizationCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseOidcPreauthorizationCandidateResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseOidcPreauthorizationCandidateResponse: {
+            items?: components["schemas"]["OidcPreauthorizationCandidateResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
         ApiResponseOrganizationOidcLinkOptionsResponse: {
             /** Format: int32 */
             code?: number;
@@ -13746,6 +16377,195 @@ export interface components {
         };
         OrganizationOidcLinkOptionsResponse: {
             connections: components["schemas"]["Connection"][];
+        };
+        ApiResponseEntitlementIndex: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementIndex"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EntitlementConnection: {
+            id?: string;
+            protocol?: string;
+            groups?: components["schemas"]["EntitlementGroup"][];
+        };
+        EntitlementGroup: {
+            externalId?: string;
+            displayName?: string;
+            /** Format: int32 */
+            memberCount?: number;
+        };
+        EntitlementIndex: {
+            manageable?: boolean;
+            mappings?: components["schemas"]["EntitlementMapping"][];
+            connections?: components["schemas"]["EntitlementConnection"][];
+            namespaces?: components["schemas"]["EntitlementNamespace"][];
+            /** Format: int32 */
+            candidateLimit?: number;
+            groupCandidatesTruncated?: boolean;
+            namespaceCandidatesTruncated?: boolean;
+        };
+        EntitlementNamespace: {
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+            displayName?: string;
+            canGrantOwner?: boolean;
+        };
+        ApiResponseListEntitlementRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EntitlementRun"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseNamespaceEnrollmentTargetPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentTargetPageResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentTargetPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentTargetResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        ApiResponseNamespaceEnrollmentMemberAccessResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentMemberAccessResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentMemberAccessResponse: {
+            /** Format: int64 */
+            namespaceId?: number;
+            userId?: string;
+            manualRole?: string;
+            directoryRole?: string;
+            grants?: components["schemas"]["NamespaceEnrollmentGrantResponse"][];
+        };
+        ApiResponseNamespaceEnrollmentPolicyListResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentPolicyListResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentPolicyListResponse: {
+            enabled?: boolean;
+            policies?: components["schemas"]["NamespaceEnrollmentPolicyResponse"][];
+        };
+        ApiResponseNamespaceEnrollmentWorkPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentWorkPageResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentWorkPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentWorkResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        ApiResponseNamespaceEnrollmentGrantPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentGrantPageResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentGrantPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentGrantResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        ApiResponseNamespaceEnrollmentRunPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentRunPageResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentRunPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentRunSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentRunSummaryResponse: {
+            id?: string;
+            /** Format: int64 */
+            version?: number;
+            /** @enum {string} */
+            status?: "PENDING" | "RUNNING" | "COMPLETED" | "STOPPED";
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            actorId?: string;
+            retryable?: boolean;
+            /** Format: int64 */
+            failedItems?: number;
+        };
+        ApiResponseNamespaceEnrollmentAuditPageResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentAuditPageResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceEnrollmentAuditPageResponse: {
+            items?: components["schemas"]["NamespaceEnrollmentAuditResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        NamespaceEnrollmentAuditResponse: {
+            /** Format: int64 */
+            id?: number;
+            action?: string;
+            result?: string;
+            actorId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            detail?: string;
         };
         ApiResponsePageResponseOrganizationMemberResponse: {
             /** Format: int32 */
@@ -13802,6 +16622,163 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponsePageResponseLoginConnectionRevisionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLoginConnectionRevisionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseLoginConnectionRevisionResponse: {
+            items?: components["schemas"]["LoginConnectionRevisionResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseCasRegistrationListItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseCasRegistrationListItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CasRegistrationListItem: {
+            id?: string;
+            membershipId?: string;
+            displayName?: string;
+            subject?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        PageResponseCasRegistrationListItem: {
+            items?: components["schemas"]["CasRegistrationListItem"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseLdapRegistrationCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLdapRegistrationCandidateResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationCandidateResponse: {
+            membershipId?: string;
+            displayName?: string;
+        };
+        PageResponseLdapRegistrationCandidateResponse: {
+            items?: components["schemas"]["LdapRegistrationCandidateResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseLdapRegistrationListItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLdapRegistrationListItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapRegistrationListItem: {
+            id?: string;
+            membershipId?: string;
+            displayName?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        PageResponseLdapRegistrationListItem: {
+            items?: components["schemas"]["LdapRegistrationListItem"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseLdapBindingResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLdapBindingResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LdapBindingResponse: {
+            id?: string;
+            userId?: string;
+            displayName?: string;
+            status?: string;
+        };
+        PageResponseLdapBindingResponse: {
+            items?: components["schemas"]["LdapBindingResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseSamlConnectionAuditItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseSamlConnectionAuditItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseSamlConnectionAuditItem: {
+            items?: components["schemas"]["SamlConnectionAuditItem"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        SamlConnectionAuditItem: {
+            /** Format: int64 */
+            id?: number;
+            action?: string;
+            category?: string;
+            result?: string;
+            revisionId?: string;
+            requestId?: string;
+            actorUserId?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
         ApiResponseLoginConnectionManagementResponse: {
             /** Format: int32 */
             code?: number;
@@ -13815,6 +16792,174 @@ export interface components {
         };
         LoginConnectionManagementResponse: {
             enabled?: boolean;
+            ldapEnabled?: boolean;
+            casEnabled?: boolean;
+            samlEnabled?: boolean;
+        };
+        ApiResponseListLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["LinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LinkOption: {
+            connectionId?: string;
+            displayName?: string;
+        };
+        ApiResponseListOrganizationDomainResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDomainResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseFeishuDirectoryIndex: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryIndex"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FeishuDirectoryIndex: {
+            enabled?: boolean;
+            sources?: components["schemas"]["FeishuDirectorySource"][];
+        };
+        ApiResponseListFeishuDirectoryRun: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["FeishuDirectoryRun"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponsePageResponseOrganizationDirectoryEmployeeSummary: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseOrganizationDirectoryEmployeeSummary"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeePendingRegistration: {
+            claimId: string;
+            loginConnectionId: string;
+        };
+        OrganizationDirectoryEmployeeSummary: {
+            membershipId: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+            /** @enum {string} */
+            membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
+            oidcLinked: boolean;
+            pendingRegistration?: components["schemas"]["OrganizationDirectoryEmployeePendingRegistration"];
+            registrationAllowed: boolean;
+        };
+        PageResponseOrganizationDirectoryEmployeeSummary: {
+            items?: components["schemas"]["OrganizationDirectoryEmployeeSummary"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponseOrganizationDirectoryEmployeeResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDirectoryEmployeeResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeeResponse: {
+            membershipId: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+            /** @enum {string} */
+            membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
+            oidcLinked: boolean;
+            pendingRegistration?: components["schemas"]["OrganizationDirectoryEmployeePendingRegistration"];
+            registrationAllowed: boolean;
+            directoryConnectionId?: string;
+        };
+        ApiResponseOrganizationDirectoryEmployeeAccessResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationDirectoryEmployeeAccessResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationDirectoryEmployeeAccessResponse: {
+            groups: components["schemas"]["OrganizationDirectoryEmployeeGroup"][];
+            namespaces: components["schemas"]["OrganizationDirectoryEmployeeNamespaceAccess"][];
+            groupsUnavailable: boolean;
+            namespacesUnavailable: boolean;
+        };
+        OrganizationDirectoryEmployeeDirectoryAccess: {
+            mappingId: string;
+            groupDisplayName?: string;
+            /** @enum {string} */
+            mappingStatus: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            grantStatus?: "ACTIVE" | "REVOKED";
+            /** @enum {string} */
+            grantedRole?: "OWNER" | "ADMIN" | "MEMBER";
+            firstLoginApprovalPending?: boolean;
+            currentGroupMember: boolean;
+            latestRunId?: string;
+            latestRunStatus?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            /** @enum {string} */
+            pendingAction?: "ADD" | "UPDATE" | "REMOVE";
+            previewExpired?: boolean;
+            canManage: boolean;
+        };
+        OrganizationDirectoryEmployeeGroup: {
+            id: string;
+            displayName?: string;
+            /** @enum {string} */
+            source: "SCIM_2_0" | "FEISHU";
+        };
+        OrganizationDirectoryEmployeeNamespaceAccess: {
+            namespaceSlug: string;
+            namespaceDisplayName?: string;
+            directory: components["schemas"]["OrganizationDirectoryEmployeeDirectoryAccess"][];
+            /** @enum {string} */
+            manualRole?: "OWNER" | "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            effectiveRole?: "OWNER" | "ADMIN" | "MEMBER";
+            canManageOwnership: boolean;
         };
         ApiResponseListDirectoryConnectionResponse: {
             /** Format: int32 */
@@ -13828,7 +16973,6 @@ export interface components {
             errorArgs?: string[];
         };
         ScimListResponse: {
-            Resources?: components["schemas"]["ScimUserResource"][];
             schemas?: string[];
             /** Format: int32 */
             totalResults?: number;
@@ -13836,6 +16980,32 @@ export interface components {
             startIndex?: number;
             /** Format: int32 */
             itemsPerPage?: number;
+            Resources?: components["schemas"]["ScimUserResource"][];
+        };
+        ScimGroupListResponse: {
+            schemas?: string[];
+            /** Format: int64 */
+            totalResults?: number;
+            /** Format: int32 */
+            startIndex?: number;
+            /** Format: int32 */
+            itemsPerPage?: number;
+            Resources?: components["schemas"]["ScimGroupResource"][];
+        };
+        ApiResponseListCasSelfLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CasSelfLinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CasSelfLinkOption: {
+            connectionId?: string;
+            displayName?: string;
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -13880,6 +17050,26 @@ export interface components {
             selfRegistrationEnabled?: boolean;
             registrationAvailable?: boolean;
         };
+        ApiResponseSamlConfirmationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SamlConfirmationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SamlConfirmationResponse: {
+            /** @enum {string} */
+            purpose: "LOGIN" | "SELF_LINK" | "TRIAL";
+            organizationName: string;
+            connectionName: string;
+            subjectSummary: string;
+            currentUserId?: string;
+            currentAccountName?: string;
+        };
         ApiResponseEnterpriseLoginConfirmationResponse: {
             /** Format: int32 */
             code?: number;
@@ -13895,6 +17085,9 @@ export interface components {
             organizationName: string;
             accountName?: string | null;
             linking: boolean;
+            /** @enum {string} */
+            protocol: "OIDC" | "CAS";
+            platformAccountName?: string;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -14069,6 +17262,17 @@ export interface components {
             code?: number;
             msg?: string;
             data?: components["schemas"]["AdminNamespaceListResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseListNamespaceEnrollmentSourceResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespaceEnrollmentSourceResponse"][];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -15842,7 +19046,7 @@ export interface operations {
             };
         };
     };
-    preferences_2: {
+    preferences: {
         parameters: {
             query?: never;
             header?: never;
@@ -15862,7 +19066,7 @@ export interface operations {
             };
         };
     };
-    preferences: {
+    preferences_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -15886,7 +19090,7 @@ export interface operations {
             };
         };
     };
-    preferences_3: {
+    preferences_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -15906,7 +19110,7 @@ export interface operations {
             };
         };
     };
-    preferences_1: {
+    preferences_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -16558,6 +19762,83 @@ export interface operations {
             };
         };
     };
+    updateOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    removeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    setOrganizationDomainDiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
     getUser: {
         parameters: {
             query?: never;
@@ -16664,6 +19945,118 @@ export interface operations {
                 };
                 content: {
                     "application/scim+json": components["schemas"]["ScimUserResource"];
+                };
+            };
+        };
+    };
+    getGroup: {
+        parameters: {
+            query?: {
+                excludedAttributes?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
+    replaceGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupRequest"];
+                "application/json": components["schemas"]["ScimGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patchGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+                connectionId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupPatchRequest"];
+                "application/json": components["schemas"]["ScimGroupPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
                 };
             };
         };
@@ -16814,7 +20207,7 @@ export interface operations {
             };
         };
     };
-    current_5: {
+    current: {
         parameters: {
             query?: never;
             header?: never;
@@ -16858,7 +20251,7 @@ export interface operations {
             };
         };
     };
-    current_6: {
+    current_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16902,7 +20295,7 @@ export interface operations {
             };
         };
     };
-    current_7: {
+    current_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -17181,7 +20574,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get: {
         parameters: {
             query?: never;
             header?: never;
@@ -17277,7 +20670,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -18911,7 +22304,7 @@ export interface operations {
             };
         };
     };
-    current_2: {
+    current_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -18934,7 +22327,7 @@ export interface operations {
             };
         };
     };
-    submit_2: {
+    submit: {
         parameters: {
             query?: never;
             header?: never;
@@ -18988,7 +22381,7 @@ export interface operations {
             };
         };
     };
-    current_3: {
+    current_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -19011,7 +22404,7 @@ export interface operations {
             };
         };
     };
-    submit_1_1: {
+    submit_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -20025,7 +23418,7 @@ export interface operations {
             };
         };
     };
-    submit: {
+    submit_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -20049,7 +23442,7 @@ export interface operations {
             };
         };
     };
-    submit_1: {
+    submit_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -20515,7 +23908,7 @@ export interface operations {
             };
         };
     };
-    status_2: {
+    status: {
         parameters: {
             query?: never;
             header?: never;
@@ -20585,7 +23978,7 @@ export interface operations {
             };
         };
     };
-    status_3: {
+    status_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -20913,7 +24306,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list: {
         parameters: {
             query?: never;
             header?: never;
@@ -20961,7 +24354,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21653,7 +25046,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_2: {
         parameters: {
             query?: {
                 page?: number;
@@ -21841,30 +25234,6 @@ export interface operations {
             };
         };
     };
-    discover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SkillDiscoveryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillDiscoveryResponse"];
-                };
-            };
-        };
-    };
     publish_2: {
         parameters: {
             query: {
@@ -21895,6 +25264,86 @@ export interface operations {
             };
         };
     };
+    prepareSamlSelfLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlPrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlAuthorizationResponse"];
+                };
+            };
+        };
+    };
+    startSamlDraftTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlAuthorizationResponse"];
+                };
+            };
+        };
+    };
+    createOidcPreauthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcPreauthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOidcPreauthorizationCandidateResponse"];
+                };
+            };
+        };
+    };
     startOrganizationOidcLink: {
         parameters: {
             query?: never;
@@ -21917,6 +25366,434 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationNamespaceEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementIndex"];
+                };
+            };
+        };
+    };
+    createOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntitlementMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    suspendOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    applyOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
+                };
+            };
+        };
+    };
+    resumeOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
+                };
+            };
+        };
+    };
+    previewOrganizationNamespaceEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyListResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentCreatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentCreatePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRetryWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                workId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentPausePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentPreviewImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentImpactResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentApplyImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRevokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                grantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentEnablePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentRetryBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentCreateBackfillPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentConfirmBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
                 };
             };
         };
@@ -22077,6 +25954,220 @@ export interface operations {
             };
         };
     };
+    rotateSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRotate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    rollbackSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRollback"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    revokeSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlCertificateRevoke"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listSamlRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    reviseSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listSamlRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
+    previewSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlMetadataImport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlMetadataPreview"];
+                };
+            };
+        };
+    };
     createLoginConnectionRevision: {
         parameters: {
             query?: never;
@@ -22212,6 +26303,246 @@ export interface operations {
             };
         };
     };
+    listLdapLoginConnectionRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    createLdapLoginConnectionRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    revokeLdapRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    lookupLdapRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LdapRegistrationLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationLookupResponse"];
+                };
+            };
+        };
+    };
+    confirmLdapRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LdapRegistrationConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
+    prepareLdapLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePreparedLink"];
+                };
+            };
+        };
+    };
+    confirmLdapLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    cancelLdapLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeLdapBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     disableLoginConnection: {
         parameters: {
             query?: never;
@@ -22239,7 +26570,504 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    listCasLoginConnectionRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    createCasLoginConnectionRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listCasRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createCasRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
+    revokeCasBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    createSamlConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlLoginConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createLdapLoginConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createCasLoginConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasLoginConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    createOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    verifyOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    reissueOrganizationDomainChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainReissueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    disableOrganizationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    listFeishuSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryIndex"];
+                };
+            };
+        };
+    };
+    createFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeishuDirectorySourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    testFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    suspendFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    applyFeishuReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    previewFeishuReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    activateFeishuSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -22361,6 +27189,71 @@ export interface operations {
             };
         };
     };
+    listGroups: {
+        parameters: {
+            query?: {
+                startIndex?: number;
+                count?: number;
+                filter?: string;
+                excludedAttributes?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupListResponse"];
+                };
+            };
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": components["schemas"]["ScimGroupRequest"];
+                "application/json": components["schemas"]["ScimGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing group returned for a replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+            /** @description Group created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
     rotateSecret: {
         parameters: {
             query?: never;
@@ -22426,6 +27319,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
+                };
+            };
+        };
+    };
+    prepareCasSelfLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareCasSelfLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePrepareCasSelfLinkResponse"];
                 };
             };
         };
@@ -22598,7 +27518,101 @@ export interface operations {
             };
         };
     };
-    discover_1: {
+    receiveEnterpriseSamlResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["SamlPostForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlCompletionResponse"];
+                };
+            };
+        };
+    };
+    acceptSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlCompletionResponse"];
+                };
+            };
+        };
+    };
+    loginWithLdap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginResponse"];
+                };
+            };
+        };
+    };
+    discover: {
         parameters: {
             query?: never;
             header?: never;
@@ -23410,7 +28424,281 @@ export interface operations {
             };
         };
     };
-    listLabels_2: {
+    adminNamespaceEnrollmentListPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyListResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentCreatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentCreatePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRetryWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                workId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentPausePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentPreviewImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentImpactResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentApplyImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentImpactConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRevokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                grantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentEnablePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentRetryBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentCreateBackfillPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentConfirmBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamespaceEnrollmentBackfillConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    listLabels: {
         parameters: {
             query?: never;
             header?: never;
@@ -23598,7 +28886,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -24229,7 +29517,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -24254,7 +29542,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -24279,7 +29567,7 @@ export interface operations {
             };
         };
     };
-    current: {
+    current_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -24301,7 +29589,7 @@ export interface operations {
             };
         };
     };
-    current_1: {
+    current_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -25113,7 +30401,7 @@ export interface operations {
             };
         };
     };
-    listLabels: {
+    listLabels_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -25136,7 +30424,7 @@ export interface operations {
             };
         };
     };
-    listLabels_1: {
+    listLabels_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -25209,7 +30497,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    status_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -25232,7 +30520,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    status_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -25328,7 +30616,7 @@ export interface operations {
             };
         };
     };
-    deleteSkill_1: {
+    deleteSkill: {
         parameters: {
             query?: {
                 ownerId?: string;
@@ -25378,7 +30666,7 @@ export interface operations {
             };
         };
     };
-    deleteSkill: {
+    deleteSkill_1: {
         parameters: {
             query?: {
                 ownerId?: string;
@@ -25937,7 +31225,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_7: {
         parameters: {
             query: {
                 status: string;
@@ -25963,7 +31251,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_8: {
         parameters: {
             query: {
                 status: string;
@@ -26409,7 +31697,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -26431,7 +31719,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -26623,7 +31911,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_9: {
         parameters: {
             query?: {
                 category?: string;
@@ -26647,7 +31935,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_10: {
         parameters: {
             query?: {
                 category?: string;
@@ -28243,7 +33531,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_11: {
         parameters: {
             query?: {
                 status?: string;
@@ -28267,7 +33555,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_12: {
         parameters: {
             query?: {
                 status?: string;
@@ -28422,7 +33710,7 @@ export interface operations {
             };
         };
     };
-    current_4: {
+    current_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -28581,6 +33869,75 @@ export interface operations {
             };
         };
     };
+    getSamlSelfLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSamlSelfLinkOption"];
+                };
+            };
+        };
+    };
+    getOrganizationOnboardingOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOnboardingOverviewResponse"];
+                };
+            };
+        };
+    };
+    listOidcPreauthorizationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseOidcPreauthorizationCandidateResponse"];
+                };
+            };
+        };
+    };
     getOrganizationOidcLinkOptions: {
         parameters: {
             query?: never;
@@ -28599,6 +33956,269 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkOptionsResponse"];
+                };
+            };
+        };
+    };
+    listOrganizationNamespaceEntitlementRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEntitlementRun"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentSearchTargets: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentTargetPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetMemberAccess: {
+        parameters: {
+            query: {
+                userId: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                namespaceSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentMemberAccessResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListWork: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListGrants: {
+        parameters: {
+            query?: {
+                namespaceId?: number;
+                userId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListBackfillRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentRunPageResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetBackfillRun: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentGetBackfillPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    orgNamespaceEnrollmentListAudit: {
+        parameters: {
+            query?: {
+                userId?: string;
+                namespaceId?: number;
+                sourceKey?: string;
+                action?: string;
+                revision?: number;
+                result?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentAuditPageResponse"];
                 };
             };
         };
@@ -28626,6 +34246,217 @@ export interface operations {
             };
         };
     };
+    listSamlRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
+    exportSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+        };
+    };
+    listLdapRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationListItem"];
+                };
+            };
+        };
+    };
+    listLdapRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
+    listLdapBindings: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
+    listCasRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
+    listCasBindings: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
+    listSamlAudit: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                revision?: string;
+                category?: string;
+                result?: string;
+                requestId?: string;
+                startTime?: string;
+                endTime?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseSamlConnectionAuditItem"];
+                };
+            };
+        };
+    };
     getLoginConnectionManagement: {
         parameters: {
             query?: never;
@@ -28644,6 +34475,123 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginConnectionManagementResponse"];
+                };
+            };
+        };
+    };
+    getLdapLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListLinkOption"];
+                };
+            };
+        };
+    };
+    listFeishuReconciliations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListFeishuDirectoryRun"];
+                };
+            };
+        };
+    };
+    listOrganizationDirectoryEmployees: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseOrganizationDirectoryEmployeeSummary"];
+                };
+            };
+        };
+    };
+    getOrganizationDirectoryEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDirectoryEmployeeResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationDirectoryEmployeeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDirectoryEmployeeAccessResponse"];
                 };
             };
         };
@@ -28674,7 +34622,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -28696,7 +34647,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -28710,6 +34664,28 @@ export interface operations {
                     "application/scim+json": {
                         [key: string]: Record<string, never>;
                     }[];
+                };
+            };
+        };
+    };
+    getCasSelfLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListCasSelfLinkOption"];
                 };
             };
         };
@@ -28909,6 +34885,50 @@ export interface operations {
             };
         };
     };
+    startEnterpriseSamlLogin: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewSamlConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSamlConfirmationResponse"];
+                };
+            };
+        };
+    };
     enterpriseLoginConfirmation: {
         parameters: {
             query?: never;
@@ -28930,6 +34950,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationResponse"];
                 };
+            };
+        };
+    };
+    startEnterpriseCasLogin: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enterpriseCasCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -29027,7 +35089,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: {
                 status?: string;
@@ -29121,6 +35183,256 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListNamespaceCandidateUserResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentSearchTargets: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentTargetPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetMemberAccess: {
+        parameters: {
+            query: {
+                userId: string;
+            };
+            header?: never;
+            path: {
+                namespaceSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentMemberAccessResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListNamespaceEnrollmentSourceResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentPolicyResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListWork: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentWorkPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListGrants: {
+        parameters: {
+            query?: {
+                namespaceId?: number;
+                userId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentGrantPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListBackfillRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentRunPageResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetBackfillRun: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillRunResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentGetBackfillPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentBackfillPreviewResponse"];
+                };
+            };
+        };
+    };
+    adminNamespaceEnrollmentListAudit: {
+        parameters: {
+            query?: {
+                userId?: string;
+                namespaceId?: number;
+                sourceKey?: string;
+                action?: string;
+                revision?: number;
+                result?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNamespaceEnrollmentAuditPageResponse"];
                 };
             };
         };
@@ -29392,7 +35704,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -30060,6 +36372,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationRoleBindingResponse"];
+                };
+            };
+        };
+    };
+    revokeOidcPreauthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeCasRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '@tanstack/react-router'
 import { Search, UserRound } from 'lucide-react'
 import { useDebounce } from '@/shared/hooks/use-debounce'
 import { useHandoverCapabilities, useHandoverRecipients, useStartHandover } from '@/shared/hooks/use-handover-queries'
@@ -81,6 +82,9 @@ export function SkillHandoverDialog({
   }
 
   const unavailable = capabilities.isSuccess && kinds.length === 0
+  // An existing pending request and a missing permission are different problems with different
+  // next steps, so the server's pendingRequestId splits the merged message (REQ-HO-01).
+  const hasPendingRequest = capabilities.isSuccess && capabilities.data?.pendingRequestId != null
 
   return (
     <Dialog open={Boolean(target)} onOpenChange={(open) => { if (!open && !mutation.isPending) close() }}>
@@ -93,9 +97,23 @@ export function SkillHandoverDialog({
         {capabilities.isLoading ? (
           <p className="text-sm text-muted-foreground">{t('handover.capabilitiesLoading')}</p>
         ) : capabilities.isError ? (
-          <p role="alert" className="text-sm text-destructive">{t('handover.capabilitiesFailed')}</p>
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-destructive">{t('handover.capabilitiesFailed')}</p>
+            <Button size="sm" variant="outline" data-analytics-id="skill.handover.capabilities.retry" disabled={capabilities.isFetching} onClick={() => void capabilities.refetch()}>
+              {t('handover.retry')}
+            </Button>
+          </div>
         ) : unavailable ? (
-          <p className="text-sm text-muted-foreground">{t('handover.unavailable')}</p>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              {hasPendingRequest ? t('handover.unavailablePending') : t('handover.unavailableNoPermission')}
+            </p>
+            {hasPendingRequest && (
+              <Link to="/dashboard/handover" data-analytics-id="skill.handover.view.requests" className="inline-block text-sm text-primary hover:underline">
+                {t('handover.viewAllRequests')}
+              </Link>
+            )}
+          </div>
         ) : (
           <div className="space-y-3">
             {kinds.length > 1 && (
@@ -134,7 +152,14 @@ export function SkillHandoverDialog({
 
             <div role="listbox" aria-label={t('handover.recipientLabel')} className="max-h-56 overflow-y-auto rounded-lg border border-border/70">
               {recipients.isLoading ? <p className="p-3 text-sm text-muted-foreground">{t('handover.recipientsLoading')}</p>
-                : recipients.isError ? <p role="alert" className="p-3 text-sm text-destructive">{t('handover.recipientsFailed')}</p>
+                : recipients.isError ? (
+                  <div className="space-y-2 p-3">
+                    <p role="alert" className="text-sm text-destructive">{t('handover.recipientsFailed')}</p>
+                    <Button size="sm" variant="outline" data-analytics-id="skill.handover.recipients.retry" disabled={recipients.isFetching} onClick={() => void recipients.refetch()}>
+                      {t('handover.retry')}
+                    </Button>
+                  </div>
+                )
                   : options.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{t('handover.recipientsEmpty')}</p>
                     : options.map((option) => {
                       const active = selected?.userId === option.userId

@@ -16,7 +16,7 @@ public class SessionRecoveryConfig {
     @Bean
     CorruptSessionRemover corruptSessionRemover(
             StringRedisTemplate redisTemplate,
-            @Value("${spring.session.redis.namespace:spring:session}") String namespace) {
+            @Value("${spring.session.data.redis.namespace:spring:session}") String namespace) {
         String keyPrefix = namespace.endsWith(":") ? namespace : namespace + ":";
         return sessionId -> redisTemplate.delete(List.of(
                 keyPrefix + "sessions:" + sessionId,

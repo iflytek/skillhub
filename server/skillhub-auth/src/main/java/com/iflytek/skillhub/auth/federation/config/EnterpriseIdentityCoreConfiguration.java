@@ -11,7 +11,7 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import java.time.Clock;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import com.iflytek.skillhub.auth.federation.migration.IdentityBindingReadMetrics;
@@ -22,7 +22,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Binds conservative rollout controls and enables enterprise association only for the OIDC pilot. */
+/** Binds conservative rollout controls and enables association for enterprise login. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
         IdentityCoreProperties.class,
@@ -54,7 +54,9 @@ public class EnterpriseIdentityCoreConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "skillhub.enterprise", name = "oidc-login-enabled", havingValue = "true")
+    @ConditionalOnExpression("${skillhub.enterprise.oidc-login-enabled:false}"
+            + " || ${skillhub.auth.enterprise.ldap.enabled:false}"
+            + " || ${skillhub.auth.enterprise.cas.enabled:false}")
     EnterpriseIdentityAssociationService enterpriseIdentityAssociationService(
             IdentityCoreActivation activation,
             ExternalIdentityRepository externalIdentities,

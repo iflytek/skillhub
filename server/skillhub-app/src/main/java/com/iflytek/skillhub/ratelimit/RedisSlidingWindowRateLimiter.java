@@ -9,6 +9,7 @@ import org.springframework.scripting.support.ResourceScriptSource;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.UUID;
 
 /**
  * Production rate limiter backed by Redis and a Lua script for atomic sliding-window checks.
@@ -33,15 +34,14 @@ public class RedisSlidingWindowRateLimiter implements RateLimiter {
 
     @Override
     public boolean tryAcquire(String key, int limit, int windowSeconds) {
-        long now = System.currentTimeMillis();
         long windowMillis = windowSeconds * 1000L;
 
         Long result = redisTemplate.execute(
                 rateLimitScript,
                 Collections.singletonList(key),
-                String.valueOf(now),
                 String.valueOf(windowMillis),
-                String.valueOf(limit)
+                String.valueOf(limit),
+                UUID.randomUUID().toString()
         );
 
         return result != null && result == 1L;

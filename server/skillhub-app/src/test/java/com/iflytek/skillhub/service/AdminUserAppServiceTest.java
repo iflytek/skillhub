@@ -39,14 +39,17 @@ class AdminUserAppServiceTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final com.iflytek.skillhub.notification.email.NotificationEmailPolicyProvider emailPolicy = mock(com.iflytek.skillhub.notification.email.NotificationEmailPolicyProvider.class);
     private final com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation emailCancellation = mock(com.iflytek.skillhub.notification.email.delivery.NotificationEmailCancellation.class);
+    private final com.iflytek.skillhub.domain.skill.handover.SkillHandoverService handoverService =
+            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class);
     private final AdminUserAppService service = new AdminUserAppService(
             adminUserSearchRepository,
             userAccountRepository,
             userRoleBindingRepository,
             roleRepository,
             eventPublisher, emailPolicy, emailCancellation, mock(com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle.class),
-            mock(com.iflytek.skillhub.domain.skill.handover.SkillHandoverService.class)
+            handoverService
     );
+
 
     @Test
     void listUsers_returnsPagedUsersFromRepository() {
@@ -88,7 +91,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_nonSuperAdminCannotAssignSuperAdmin() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
 
         assertThrows(DomainForbiddenException.class,
@@ -97,7 +100,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_nonSuperAdminCannotReplaceExistingSuperAdminRole() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
         when(userRoleBindingRepository.findByUserId("user-1"))
                 .thenReturn(List.of(new UserRoleBinding("user-1", role("SUPER_ADMIN"))));
@@ -111,7 +114,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_rejectsSystemAccount() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findLockedFreshById("builtin-skill-publisher"))
                 .thenReturn(Optional.of(systemUser()));
 
         assertThrows(DomainForbiddenException.class,
@@ -123,7 +126,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_replacesExistingBindings() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
         when(roleRepository.findByCode("AUDITOR")).thenReturn(Optional.of(role("AUDITOR")));
 
@@ -138,7 +141,7 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_userPseudoRoleClearsBindingsWithoutSavingNewRole() {
-        when(userAccountRepository.findById("user-1"))
+        when(userAccountRepository.findLockedFreshById("user-1"))
                 .thenReturn(Optional.of(user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE)));
 
         var response = service.updateUserRole("user-1", "USER", Set.of("SUPER_ADMIN"));
@@ -167,6 +170,22 @@ class AdminUserAppServiceTest {
         verify(userAccountRepository).save(user);
         assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
         assertThat(response.status()).isEqualTo("DISABLED");
+    }
+
+    @Test
+    void disablingAnAccountOnlyInvalidatesPendingHandoversAndKeepsOwnership() {
+        // REQ-OWN-04: disabling keeps membership and ownership. This service has no conversion
+        // dependency, and the only skill-side effect is invalidating the user's pending requests.
+        UserAccount user = user("user-1", "alice", "alice@example.com", UserStatus.ACTIVE);
+        when(userAccountRepository.findLockedFreshById("user-1")).thenReturn(Optional.of(user));
+        when(userAccountRepository.save(user)).thenReturn(user);
+
+        service.updateUserStatus("user-1", "DISABLED");
+
+        verify(userAccountRepository).save(user);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.DISABLED);
+        verify(handoverService).invalidateForAccountStatus("user-1", "ACCOUNT_INACTIVE");
+        verifyNoMoreInteractions(handoverService);
     }
 
     @Test

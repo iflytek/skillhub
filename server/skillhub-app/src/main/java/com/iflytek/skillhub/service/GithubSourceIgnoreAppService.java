@@ -2,7 +2,7 @@ package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -25,18 +25,18 @@ public class GithubSourceIgnoreAppService {
     private final GithubSourceIgnoreRepository sources;
     private final GithubSyncManagementQueryRepository management;
     private final NamespaceRepository namespaces;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final AuditLogService auditLogs;
     private final RequestIdAccessor requestIds;
 
     public GithubSourceIgnoreAppService(GithubSourceIgnoreRepository sources,
             GithubSyncManagementQueryRepository management, NamespaceRepository namespaces,
-            NamespaceMemberRepository members, AuditLogService auditLogs,
+            NamespaceAccessService namespaceAccess, AuditLogService auditLogs,
             RequestIdAccessor requestIds) {
         this.sources = sources;
         this.management = management;
         this.namespaces = namespaces;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.auditLogs = auditLogs;
         this.requestIds = requestIds;
     }
@@ -89,8 +89,7 @@ public class GithubSourceIgnoreAppService {
         if (namespace.getType() != NamespaceType.TEAM) {
             throw new DomainNotFoundException("error.namespace.slug.notFound", slug);
         }
-        NamespaceRole role = members.findByNamespaceIdAndUserId(namespace.getId(), userId)
-                .map(member -> member.getRole()).orElse(null);
+        NamespaceRole role = namespaceAccess.findRole(namespace.getId(), userId).orElse(null);
         if (role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) {
             throw new DomainForbiddenException("error.githubSync.teamSource.forbidden");
         }

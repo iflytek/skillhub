@@ -3,8 +3,8 @@ package com.iflytek.skillhub.service;
 import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
@@ -30,18 +30,18 @@ public class SkillDeleteAppService {
 
     private final SkillRepository skillRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final SkillHardDeleteService skillHardDeleteService;
     private final SearchIndexService searchIndexService;
 
     public SkillDeleteAppService(SkillOwnerAccessPolicy ownerAccess, SkillRepository skillRepository,
-                                 NamespaceRepository namespaceRepository, NamespaceMemberRepository members,
+                                 NamespaceRepository namespaceRepository, NamespaceAccessService namespaceAccess,
                                  SkillHardDeleteService skillHardDeleteService,
                                  SearchIndexService searchIndexService) {
         this.ownerAccess = ownerAccess;
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.skillHardDeleteService = skillHardDeleteService;
         this.searchIndexService = searchIndexService;
     }
@@ -126,7 +126,7 @@ public class SkillDeleteAppService {
             if (targetNamespace.getType() == NamespaceType.TEAM) {
                 namespaceRepository.findLockedById(skill.getNamespaceId())
                         .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
-                if (members.findByNamespaceIdAndUserId(skill.getNamespaceId(), principal.userId()).isEmpty()) {
+                if (!namespaceAccess.isMember(skill.getNamespaceId(), principal.userId())) {
                     throw new DomainForbiddenException("error.namespace.membership.required");
                 }
             }

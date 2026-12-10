@@ -27,7 +27,9 @@ class NamespaceInvitationServiceTest {
     private final AuditLogService audit = mock(AuditLogService.class);
     private final NamespaceInvitationHistoryRepository histories = mock(NamespaceInvitationHistoryRepository.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-12T00:00:00Z"), ZoneOffset.UTC);
-    private final NamespaceInvitationService service = new NamespaceInvitationService(namespaces, invitations, members, users, audit, clock, histories);
+    private final NamespaceInvitationService service = new NamespaceInvitationService(
+            namespaces, invitations, members, NamespaceAccessTestSupport.manual(members),
+            users, audit, clock, histories);
 
     @BeforeEach
     void setup() {

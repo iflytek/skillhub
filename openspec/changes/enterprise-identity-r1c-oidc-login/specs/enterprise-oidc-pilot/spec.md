@@ -37,10 +37,26 @@
 
 系统 SHALL 基于同一组织、连接、issuer 和不可变 subject 的有效绑定或预授权记录决定企业身份；在 Session 提交前及后续企业资源访问重新检查相关授权状态。
 
+#### Scenario: An identity administrator pre-authorizes a directory member
+
+- **WHEN** 本组织身份管理员选择未绑定的有效 SCIM 预配成员及启用的 OIDC 连接，登记身份源为该客户端签发的精确 subject
+- **THEN** 系统按所选连接的有效 issuer 保存预授权，审计操作且不回显原始 subject。该员工确认首登后激活同一成员记录，现有目录群组关系可参与 Namespace 授权预览与应用。
+
+登记请求 SHALL 绑定管理员核对发行方和客户端时选中的活动连接版本。提交时活动版本发生变化，服务端 SHALL 拒绝写入并要求重新核对。
+
+#### Scenario: An unused registration is withdrawn
+
+- **WHEN** 身份管理员在员工完成首次登录前撤销登记
+- **THEN** 该登记失效并留下审计记录。使用已失效登记的身份不能据此完成首登，撤销操作也不能解除已建立的账号绑定。
+
+成员暂停或移除、目录供给关闭后，仍具该组织身份管理权限的管理员 SHALL 能查阅并撤销该组织尚未使用的目录首登登记。关闭新登记入口时，只展示可撤销的登记。
+
 #### Scenario: Pre-authorized employee signs in repeatedly
 
 - **WHEN** 员工使用符合预授权坐标的企业账号首登，随后再次登录
 - **THEN** 系统收敛到同一个 Platform Account、Membership 和 External Identity，不重复授权
+
+SCIM 暂停后恢复已绑定成员时，企业登录 SHALL 复用原账号和成员，原有组织和账号限制仍然适用。未绑定成员恢复后仍需首登关联。
 
 #### Scenario: The verified identity is unknown or its authorization changes
 
@@ -75,6 +91,11 @@
 
 - **WHEN** the self-link rollout is disabled or the current member has no usable local password or active organization OIDC connection
 - **THEN** the organization list omits the self-link action. Existing organization sign-in continues to follow its own rollout.
+
+#### Scenario: The member returns after binding
+
+- **WHEN** a member views the organization list with a persisted active OIDC binding
+- **THEN** the organization shows a linked status after navigation and reload. The action for binding another account is shown only if another eligible connection is available, and already-linked connections are omitted from its choices.
 
 #### Scenario: Employee confirms a valid first link
 

@@ -30,6 +30,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
 import com.iflytek.skillhub.repository.OrganizationQueryRepository;
+import com.iflytek.skillhub.repository.OrganizationQueryRepository.OidcConnectionAvailability;
 import com.nimbusds.jwt.JWTClaimsSet;
 import java.time.Clock;
 import java.time.Duration;
@@ -85,8 +86,6 @@ class OrganizationOidcSelfLinkServiceTest {
         when(membership.getAuthorityVersion()).thenReturn(4L);
         when(localAuth.canReauthenticate(USER_ID)).thenReturn(true);
         when(connections.findByPublicHandle(HANDLE)).thenReturn(Optional.of(connection));
-        when(connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc(ORGANIZATION_ID, LoginConnectionStatus.ACTIVE))
-                .thenReturn(List.of(connection));
         when(connection.getOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(connection.getPublicHandle()).thenReturn(HANDLE);
         when(connection.getDisplayName()).thenReturn("Company sign-in");
@@ -107,32 +106,40 @@ class OrganizationOidcSelfLinkServiceTest {
     }
 
     @Test
-    void organizationListSkipsConnectionLookupWithRolloutOffOrNoUsableCredential() {
+    void organizationListHidesLinkActionButShowsPersistedBindingWithSelfLinkOff() {
         var page = List.of(ORGANIZATION_ID, "other-org");
-        assertThat(service.discoverForActiveMemberships(USER_ID, page)).isEmpty();
-        verifyNoInteractions(queries, localAuth);
-
-        rollout.setOidcSelfLinkEnabled(true);
-        when(localAuth.canReauthenticate(USER_ID)).thenReturn(false);
-        assertThat(service.discoverForActiveMemberships(USER_ID, page)).isEmpty();
-        verifyNoInteractions(queries);
+        when(queries.findOidcConnectionAvailability(USER_ID, List.of(ORGANIZATION_ID)))
+                .thenReturn(List.of(new OidcConnectionAvailability(ORGANIZATION_ID, HANDLE, "Company sign-in", true, false)));
+        var availability = service.discoverForActiveMemberships(USER_ID, page);
+        assertThat(availability.linked()).containsExactly(ORGANIZATION_ID);
+        assertThat(availability.linkable()).isEmpty();
+        verifyNoInteractions(localAuth);
     }
 
     @Test
-    void organizationListOnlyChecksConnectionsWithinThePageAndRollout() {
+    void organizationListCanOfferASecondConnectionWithoutHidingTheFirstBinding() {
         rollout.setOidcSelfLinkEnabled(true);
-        when(queries.findOrganizationsWithActiveOidcConnection(List.of(ORGANIZATION_ID)))
-                .thenReturn(Set.of(ORGANIZATION_ID));
+        when(queries.findOidcConnectionAvailability(USER_ID, List.of(ORGANIZATION_ID)))
+                .thenReturn(List.of(
+                        new OidcConnectionAvailability(ORGANIZATION_ID, HANDLE, "Company sign-in", true, false),
+                        new OidcConnectionAvailability(ORGANIZATION_ID, "another", "Other sign-in", false, true)));
 
-        assertThat(service.discoverForActiveMemberships(USER_ID, List.of("other-org", ORGANIZATION_ID)))
-                .containsExactly(ORGANIZATION_ID);
-        verify(queries).findOrganizationsWithActiveOidcConnection(List.of(ORGANIZATION_ID));
-        verify(localAuth).canReauthenticate(USER_ID);
+        var availability = service.discoverForActiveMemberships(USER_ID, List.of("other-org", ORGANIZATION_ID));
+        assertThat(availability.linked()).containsExactly(ORGANIZATION_ID);
+        assertThat(availability.linkable()).containsExactly(ORGANIZATION_ID);
+        assertThat(service.options(ORGANIZATION_ID, request).connections()).singleElement()
+                .extracting(option -> option.publicHandle()).isEqualTo("another");
+
+        when(localAuth.canReauthenticate(USER_ID)).thenReturn(false);
+        assertThat(service.discoverForActiveMemberships(USER_ID, List.of(ORGANIZATION_ID)).linkable()).isEmpty();
+        assertThat(service.options(ORGANIZATION_ID, request).connections()).isEmpty();
     }
 
     @Test
     void authenticatedMemberSeesOnlyPublicLabelAndHandleOfTheEligibleConnection() {
         rollout.setOidcSelfLinkEnabled(true);
+        when(queries.findOidcConnectionAvailability(USER_ID, List.of(ORGANIZATION_ID)))
+                .thenReturn(List.of(new OidcConnectionAvailability(ORGANIZATION_ID, HANDLE, "Company sign-in", false, true)));
         assertThat(service.options(ORGANIZATION_ID, request).connections()).singleElement()
                 .satisfies(option -> {
                     assertThat(option.publicHandle()).isEqualTo(HANDLE);

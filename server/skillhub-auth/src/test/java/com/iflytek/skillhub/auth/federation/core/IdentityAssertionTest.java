@@ -87,6 +87,15 @@ class IdentityAssertionTest {
     }
 
     @Test
+    void rejectsUnpairedSurrogatesBeforeUtf8PersistenceCanReplaceThem() {
+        String malformed = "employee" + Character.MIN_HIGH_SURROGATE;
+        assertThatThrownBy(() -> new SubjectRef(SubjectType.OIDC, malformed))
+                .isInstanceOf(IllegalArgumentException.class);
+        String valid = "employee" + Character.toString(0x1F600);
+        assertThat(new SubjectRef(SubjectType.OIDC, valid).value()).isEqualTo(valid);
+    }
+
+    @Test
     void rejectsMismatchedAttributeMapKey() {
         AttributeKey mapKey = new AttributeKey("profile.department");
         AttributeKey attributeKey = new AttributeKey("profile.cost-center");

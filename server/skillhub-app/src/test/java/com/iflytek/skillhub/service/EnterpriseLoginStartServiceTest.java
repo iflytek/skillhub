@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -56,6 +58,7 @@ class EnterpriseLoginStartServiceTest {
         revision = mock(LoginConnectionRevision.class);
         configuration = new OidcConnectionConfiguration("https://idp.example.test", "client-1");
         when(connections.findByPublicHandle("conn-public")).thenReturn(Optional.of(connection));
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
         when(connection.getPublicHandle()).thenReturn("conn-public");
         when(connection.getId()).thenReturn("conn-1");
@@ -94,6 +97,15 @@ class EnterpriseLoginStartServiceTest {
         verify(values).set(any(), any(), eq(300L), any());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"https://outside.example.test", "/%2foutside.example.test", "/x/%2e%2e/login",
+            "/portal/login/organization-confirmation", "/skills/acme/shared?%73tate=opaque", "/skills/acme/shared#ticket=opaque"})
+    void excludesUnsafeDestinationsFromTheOidcTransaction(String target) {
+        rollout.setOidcCallbackBaseUri("https://skillhub.example.test/portal");
+
+        assertThat(service.start("conn-public", target, false).transaction().returnTo()).isEqualTo("/");
+    }
+
     @Test
     void switchAccountUsesFreshStateNonceAndPkceAndRequestsReauthentication() {
         var original = service.start("conn-public", "/dashboard?tab=members", false);
@@ -109,7 +121,6 @@ class EnterpriseLoginStartServiceTest {
 
     @Test
     void selfLinkRetainsTheActorAndRequiresFreshIdentityProviderAuthentication() {
-        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof",
                 Instant.parse("2026-11-30T10:40:00Z"));
 
@@ -130,7 +141,7 @@ class EnterpriseLoginStartServiceTest {
         String state = "s" + "a".repeat(43);
         String binding = "c".repeat(43);
         var wrongPurpose = new EnterpriseLoginStartService.EnterpriseLoginTransaction(state, "conn-public",
-                "conn-1", "org-1", "rev-1", "nonce", "verifier", binding, "https://skillhub.example.test", "/", null);
+                "conn-1", "org-1", "rev-1", "nonce", "verifier", binding, "https://skillhub.example.test", "/", null, null);
         when(redis.execute(any(DefaultRedisScript.class),
                 eq(List.of("skillhub:enterprise:oidc:self-link:tx:" + state)), eq(binding)))
                 .thenReturn(mapper.writeValueAsString(wrongPurpose));
@@ -142,7 +153,7 @@ class EnterpriseLoginStartServiceTest {
         String ordinaryStateStartingWithS = "s" + "b".repeat(42);
         var ordinary = new EnterpriseLoginStartService.EnterpriseLoginTransaction(ordinaryStateStartingWithS,
                 "conn-public", "conn-1", "org-1", "rev-1", "nonce", "verifier", binding,
-                "https://skillhub.example.test", "/", null);
+                "https://skillhub.example.test", "/", null, null);
         when(redis.execute(any(DefaultRedisScript.class),
                 eq(List.of("skillhub:enterprise:oidc:tx:" + ordinaryStateStartingWithS)), eq(binding)))
                 .thenReturn(mapper.writeValueAsString(ordinary));
@@ -151,7 +162,6 @@ class EnterpriseLoginStartServiceTest {
 
     @Test
     void selfLinkRejectsTheConnectionIfItsRevisionOrOrganizationChangedAfterPasswordVerification() {
-        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
 
         assertThatThrownBy(() -> service.startSelfLink("conn-public", "org-1", "previous-revision", proof))
@@ -169,12 +179,32 @@ class EnterpriseLoginStartServiceTest {
     }
 
     @Test
+    void ldapHandleCannotStartAnOidcRedirect() {
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.LDAP_ADAPTER_KEY);
+
+        assertThatThrownBy(() -> service.start("conn-public", "/dashboard", false))
+                .isInstanceOf(IllegalStateException.class);
+        org.mockito.Mockito.verifyNoInteractions(revisions, oidc);
+    }
+
+    @Test
     void disabledRolloutDoesNotReadConnection() {
         rollout.setOidcLoginEnabled(false);
 
         assertThatThrownBy(() -> service.start("conn-public", "/", false))
                 .isInstanceOf(IllegalStateException.class);
         org.mockito.Mockito.verifyNoInteractions(connections);
+    }
+
+    @Test
+    void suspendedOrganizationCannotStartLoginUsingAnActiveConnection() {
+        Organization suspended = Organization.create("team", "Company", "owner", Instant.now());
+        suspended.suspend(Instant.now());
+        when(organizations.findById("org-1")).thenReturn(Optional.of(suspended));
+
+        assertThatThrownBy(() -> service.start("conn-public", "/", false))
+                .isInstanceOf(IllegalStateException.class);
+        verify(oidc, never()).metadata(any());
     }
 
     @Test

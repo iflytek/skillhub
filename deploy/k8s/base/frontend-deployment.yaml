@@ -19,13 +19,48 @@ spec:
           image: ghcr.io/iflytek/skillhub-web:edge
           imagePullPolicy: IfNotPresent
           env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SKILLHUB_CLUSTER_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: web-cluster-domain
             - name: SKILLHUB_API_UPSTREAM
-              value: http://skillhub-server:8080
+              value: http://skillhub-server.$(POD_NAMESPACE).svc.$(SKILLHUB_CLUSTER_DOMAIN):8080
             # Leave empty so a fixed-base image keeps its baked base; set to e.g. /skillhub/ to override.
             - name: SKILLHUB_WEB_BASE_PATH
-              value: ""
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: web-base-path
             - name: SKILLHUB_WEB_API_BASE_URL
-              value: ""
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: web-api-base-url
+            - name: SKILLHUB_TRUST_FORWARDED_PROTO
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: trust-forwarded-proto
+            - name: SKILLHUB_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-enabled
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-saml-enabled
           ports:
             - containerPort: 80
               name: http

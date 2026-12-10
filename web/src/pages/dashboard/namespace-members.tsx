@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Trash2, X } from 'lucide-react'
-import { useParams } from '@tanstack/react-router'
+import { useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { MemberRemovalImpact } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { useAuth } from '@/features/auth/use-auth'
+import { EnrollmentMemberAccessButton } from '@/features/namespace-enrollment/enrollment-member-access'
 import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-member-dialog'
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
 import { InvitationControls } from '@/features/namespace/invitation-controls'
 import { DepartedSkillRemediation } from '@/features/namespace/departed-skill-remediation'
+import { OwnershipConversions } from '@/features/namespace/ownership-conversions'
 import { SkillsWithoutMaintainer } from '@/features/namespace/skills-without-maintainer'
 import { InvitationHistory } from '@/features/namespace/invitation-history'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
@@ -54,8 +57,10 @@ const MEMBER_PAGE_SIZE = 20
  */
 export function NamespaceMembersPage() {
   const { t, i18n } = useTranslation()
+  const { user, error: authError, hasRole } = useAuth()
   const params = useParams({ from: '/dashboard/namespaces/$slug/members' })
   const slug = params.slug
+  const { view } = useSearch({ from: '/dashboard/namespaces/$slug/members' })
   const [page, setPage] = useState(0)
   const [draftRoles, setDraftRoles] = useState<Record<string, string>>({})
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
@@ -94,6 +99,8 @@ export function NamespaceMembersPage() {
   const canViewInvitations = namespace?.type === 'TEAM' && (currentUserRole === 'OWNER' || currentUserRole === 'ADMIN')
   const canEditNamespace = canManageMembers
   const canTransferOwnership = !isReadOnly && currentUserRole === 'OWNER'
+  const canUseEnrollmentPlatform = hasRole('SUPER_ADMIN')
+  const canUseEnrollmentOrganization = currentUserRole === 'OWNER'
   // The permission exists only for TEAM namespaces; managers see the grant controls.
   const showAutoPublication = namespace?.type === 'TEAM'
 
@@ -275,6 +282,22 @@ export function NamespaceMembersPage() {
           {canManageMembers ? (
             <Dialog>
               <DialogTrigger asChild>
+                <Button data-analytics-id="namespace.conversions.open" variant="outline">
+                  {t('members.conversionsTitle')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogTitle>{t('members.conversionsTitle')}</DialogTitle>
+                <DialogDescription className="break-words">
+                  {namespace.displayName} <span className="text-muted-foreground">@{slug}</span>
+                </DialogDescription>
+                <OwnershipConversions slug={slug} />
+              </DialogContent>
+            </Dialog>
+          ) : null}
+          {canManageMembers ? (
+            <Dialog key={view} defaultOpen={view === 'ownership-remediation'}>
+              <DialogTrigger asChild>
                 <Button data-analytics-id="namespace.remediation.open" variant="outline">
                   {t('members.remediationTitle')}
                 </Button>
@@ -299,6 +322,13 @@ export function NamespaceMembersPage() {
             </>
           ) : null}
         </div> : null}
+
+        {namespace.type === 'TEAM' && !authError && user?.userId && (canUseEnrollmentOrganization || canUseEnrollmentPlatform) ? (
+          <div className="flex justify-end">
+            <EnrollmentMemberAccessButton key={JSON.stringify([user.userId, slug])} actorId={user.userId} slug={slug}
+              canUsePlatform={canUseEnrollmentPlatform} canUseOrganization={canUseEnrollmentOrganization} canRevoke={!isReadOnly} />
+          </div>
+        ) : null}
 
         {membersError ? (
           <Card className="p-6 text-center text-red-600">

@@ -22,6 +22,37 @@ class RouteSecurityPolicyRegistryTest {
     private final RouteSecurityPolicyRegistry registry = new RouteSecurityPolicyRegistry();
 
     @Test
+    void casPublicEntryAndSessionOnlyWritesHaveSeparateSecurityRules() {
+        String cas = "/api/v1/auth/enterprise/cas/public-handle";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", cas + "/start"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", cas + "/callback"));
+
+        String prepare = "/api/v1/organizations/org/cas-self-link/connection/prepare";
+        String confirmation = "/api/v1/auth/enterprise/confirmation/cas-attempt/continue";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED, registry.accessLevel("POST", prepare));
+        for (String path : List.of(prepare, confirmation)) {
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, null));
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer fixture"));
+            assertFalse(registry.authorizeApiToken("POST", path, ALL_SCOPES).allowed());
+        }
+    }
+
+    @Test
+    void onlyTheExactFormCallbackAcceptsCrossSiteSamlPosts() {
+        String base = "/api/v1/auth/enterprise/saml/";
+        String acs = base + "7a10f042-5348-4c77-8e5c-a6ec02b4083c/acs";
+        assertTrue(registry.shouldIgnoreCsrf("POST", acs, null, true));
+        assertFalse(registry.shouldIgnoreCsrf("PUT", acs, null));
+        for (String path : List.of(acs + "/", acs + "/other", base + "confirmations/attempt/accept",
+                base + "confirmations/attempt/cancel", "/api/v1/organizations/org/saml-self-link/id/prepare",
+                "/api/v1/organizations/org/saml-connections/id/trial")) {
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer fixture", false));
+            assertFalse(registry.authorizeApiToken("POST", path, ALL_SCOPES).allowed());
+        }
+        assertTrue(RouteSecurityPolicyRegistry.isEnterpriseConfirmationPath(base + "confirmations/attempt/accept"));
+    }
+
+    @Test
     void repositoryInstallPlansArePublicReadsButBearerTokensRequireReadCapability() {
         for (String prefix : List.of("/api/web", "/api/cli/v1")) {
             String route = prefix + "/github-repositories/42/install-plan";
@@ -444,6 +475,16 @@ class RouteSecurityPolicyRegistryTest {
     void enterpriseConfirmationAlwaysRequiresCsrfForBrowserCookieActions() {
         for (String action : List.of("continue", "switch-account", "cancel")) {
             String path = "/api/v1/auth/enterprise/confirmation/attempt/" + action;
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, null, false));
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer token", false));
+        }
+    }
+
+    @Test
+    void ldapCredentialRoutesCannotUseBearerCsrfExemption() {
+        var link = "/api/v1/organizations/org/login-connections/connection/ldap-link/";
+        for (String path : List.of("/api/v1/auth/enterprise/ldap/handle/login",
+                link + "prepare", link + "confirm", link + "cancel")) {
             assertFalse(registry.shouldIgnoreCsrf("POST", path, null, false));
             assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer token", false));
         }

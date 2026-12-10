@@ -18,6 +18,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.dto.OrganizationOidcLinkOptionsResponse;
 import com.iflytek.skillhub.repository.OrganizationQueryRepository;
+import com.iflytek.skillhub.repository.OrganizationQueryRepository.OidcConnectionAvailability;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +33,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -74,24 +76,32 @@ public class OrganizationOidcSelfLinkService {
         this.clock = clock;
     }
 
-    Set<String> discoverForActiveMemberships(String userId, List<String> organizationIds) {
-        var candidates = organizationIds.stream().filter(this::isRolloutEnabled).toList();
-        if (candidates.isEmpty() || !localAuth.canReauthenticate(userId)) {
-            return Set.of();
+    LinkAvailability discoverForActiveMemberships(String userId, List<String> organizationIds) {
+        var candidates = organizationIds.stream().filter(rollout.getOrganizationAllowlist()::contains).toList();
+        if (!rollout.isOidcLoginEnabled() || candidates.isEmpty()) {
+            return new LinkAvailability(Set.of(), Set.of());
         }
-        return queries.findOrganizationsWithActiveOidcConnection(candidates);
+        var states = queries.findOidcConnectionAvailability(userId, candidates);
+        var linked = states.stream().filter(OidcConnectionAvailability::linked)
+                .map(OidcConnectionAvailability::organizationId).collect(Collectors.toUnmodifiableSet());
+        var eligible = states.stream().filter(OidcConnectionAvailability::available)
+                .map(OidcConnectionAvailability::organizationId).distinct().filter(this::isRolloutEnabled)
+                .collect(Collectors.toUnmodifiableSet());
+        var linkable = !eligible.isEmpty() && localAuth.canReauthenticate(userId) ? eligible : Set.<String>of();
+        return new LinkAvailability(linked, linkable);
     }
+
+    record LinkAvailability(Set<String> linked, Set<String> linkable) {}
 
     public OrganizationOidcLinkOptionsResponse options(String organizationId, HttpServletRequest request) {
         var actor = requireBrowserActor(request);
         if (eligibleMembership(organizationId, actor.userId()).isEmpty()) {
             return new OrganizationOidcLinkOptionsResponse(List.of());
         }
-        var available = connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc(
-                        organizationId, LoginConnectionStatus.ACTIVE).stream()
-                .filter(OrganizationOidcSelfLinkService::isActiveOidc)
+        var available = queries.findOidcConnectionAvailability(actor.userId(), List.of(organizationId)).stream()
+                .filter(OidcConnectionAvailability::available)
                 .map(connection -> new OrganizationOidcLinkOptionsResponse.Connection(
-                        connection.getPublicHandle(), connection.getDisplayName()))
+                        connection.publicHandle(), connection.displayName()))
                 .toList();
         return new OrganizationOidcLinkOptionsResponse(available);
     }
@@ -177,7 +187,7 @@ public class OrganizationOidcSelfLinkService {
                 && LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
     }
 
-    private static BrowserActor requireBrowserActor(HttpServletRequest request) {
+    static BrowserActor requireBrowserActor(HttpServletRequest request) {
         if (request.getHeader(HttpHeaders.AUTHORIZATION) != null
                 || !(request.getUserPrincipal() instanceof Authentication auth)
                 || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof PlatformPrincipal principal)) {
@@ -208,7 +218,7 @@ public class OrganizationOidcSelfLinkService {
         return new DomainForbiddenException("error.auth.enterprise.linkUnavailable");
     }
 
-    private record BrowserActor(String userId, String sessionHash) {}
+    record BrowserActor(String userId, String sessionHash) {}
 
     /** Server-side only. The user ID comes from the authenticated session. */
     public record ActorProof(String userId, String membershipId, long membershipAuthorityVersion,

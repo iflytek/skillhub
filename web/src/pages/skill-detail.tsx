@@ -44,6 +44,8 @@ import { adminApi, ApiError, buildApiUrl, WEB_API_PREFIX } from '@/api/client'
 import { useSubmitSkillReport } from '@/features/report/use-skill-reports'
 import { SecurityAuditSummary } from '@/features/security-audit/security-audit-summary'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { toRouterPath } from '@/shared/lib/base-path'
+import { validateEnterpriseReturnTo } from '@/features/auth/enterprise-login-recovery'
 import { incrementSkillDownloadCount } from '@/shared/lib/skill-download-cache'
 import { getSkillLabelSearch, getSkillSquareSearch, normalizeSkillDetailReturnTo } from '@/shared/lib/skill-navigation'
 import { formatCompactCount } from '@/shared/lib/number-format'
@@ -178,13 +180,13 @@ export function SkillDetailPage() {
   const overviewQuietGenerationRef = useRef(0)
   const { namespace, slug } = useParams({ from: '/space/$namespace/$slug' })
   const { user, hasRole } = useAuth()
-  const { data: myNamespaces } = useMyNamespaces(Boolean(user))
   const isPromotionAdmin = hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')
   const detailQueriesEnabled = isSkillDetailQueriesEnabled(skillDeleted)
   const qns = detailQueriesEnabled ? namespace : ''
   const qslug = detailQueriesEnabled ? slug : ''
-  const { data: skill, isLoading: isLoadingSkill, isFetching: isFetchingSkill, error: skillError } = useSkillDetail(qns, qslug, detailQueriesEnabled, skillId)
+  const { data: skill, isLoading: isLoadingSkill, isFetching: isFetchingSkill, error: skillError } = useSkillDetail(qns, qslug, detailQueriesEnabled, skillId, true)
   const skillReady = detailQueriesEnabled && Boolean(skill) && !isLoadingSkill && !isFetchingSkill && !skillError
+  const { data: myNamespaces } = useMyNamespaces(skillReady && Boolean(user))
   const { data: versions } = useSkillVersions(qns, qslug, skillReady, skillId)
   const { data: promotionState, isLoading: isLoadingPromotionState, error: promotionStateError } = usePromotionSourceState(
     skill?.id ?? 0,
@@ -379,7 +381,7 @@ export function SkillDetailPage() {
   const archiveMutation = useArchiveSkill()
   const unarchiveMutation = useUnarchiveSkill()
   const deleteSkillMutation = useDeleteSkill()
-  const crossSourceTwin = useCrossSourceTwin(skill ? { slug: skill.slug, namespace: skill.namespace } : undefined)
+  const crossSourceTwin = useCrossSourceTwin(skillReady && skill ? { slug: skill.slug, namespace: skill.namespace } : undefined)
   const deleteVersionMutation = useDeleteSkillVersion()
   const withdrawReviewMutation = useWithdrawSkillReview()
   const rereleaseVersionMutation = useRereleaseSkillVersion()
@@ -472,22 +474,28 @@ export function SkillDetailPage() {
       triggerBrowserDownload(
         buildApiUrl(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersionEntry.version)}/download${selection}`),
       )
-      incrementSkillDownloadCount(queryClient, { namespace, slug })
-      queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
     } catch (error) {
       toast.error(t(resolveSkillActionErrorTitle('download')), error instanceof Error ? error.message : '')
+      return
     }
+
+    try {
+      incrementSkillDownloadCount(queryClient, { namespace, slug })
+    } catch (error) {
+      console.error('Failed to update the cached download count', error)
+    }
+    void queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
   }
 
-  const requireLogin = () => {
+  const requireLogin = (reason?: 'skillAccess') => {
+    const source = new URL(location.publicHref, window.location.origin)
+    const returnTo = validateEnterpriseReturnTo(toRouterPath(source.pathname, source.search, source.hash))
     navigate({
       to: '/login',
-      search: {
-        returnTo: `${location.pathname}${location.searchStr}${location.hash}`,
-      },
+      search: { returnTo, reason },
     })
   }
 
@@ -852,14 +860,15 @@ export function SkillDetailPage() {
   }
 
   if (skillError) {
-    const isForbidden = skillError instanceof Error && skillError.message.includes('403')
+    const isForbidden = skillError instanceof ApiError && skillError.status === 403
+    const isUnauthorized = skillError instanceof ApiError && skillError.status === 401
 
-    if (isForbidden && !user) {
+    if (isUnauthorized || (isForbidden && !user)) {
       return (
         <div className="text-center py-20 animate-fade-up">
           <h2 className="text-2xl font-bold font-heading mb-2">{t('skillDetail.loginRequired')}</h2>
           <p className="text-muted-foreground mb-6">{t('skillDetail.loginRequiredDesc')}</p>
-          <Button data-analytics-id="auth.login.open" onClick={requireLogin}>{t('common.login')}</Button>
+          <Button data-analytics-id="auth.login.open" onClick={() => requireLogin('skillAccess')}>{t('nav.login')}</Button>
         </div>
       )
     }
@@ -876,11 +885,12 @@ export function SkillDetailPage() {
     return (
       <div className="text-center py-20 animate-fade-up">
         <h2 className="text-2xl font-bold font-heading mb-2">{t('skillDetail.accessDenied')}</h2>
-        {/* The server explains the specific reason, e.g. that access ended when the owner left the namespace. */}
         <p className="text-muted-foreground">
-          {(skillError instanceof ApiError && skillError.status === 403 && skillError.serverMessage)
-            || t('skillDetail.accessDeniedDesc')}
+          {isForbidden && skillError.serverMessageKey === 'error.skill.owner.membershipEnded'
+            ? t('skillDetail.accessEndedDesc')
+            : t('skillDetail.accessDeniedDesc')}
         </p>
+        {isForbidden && user ? <p className="mt-2 text-muted-foreground">{t('skillDetail.askAdminForAccess')}</p> : null}
       </div>
     )
   }

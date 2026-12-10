@@ -26,6 +26,7 @@ export interface AuthMethod {
 export interface EnterpriseLoginOption {
   displayName: string
   actionUrl: string
+  protocol?: components['schemas']['LoginOption']['protocol']
 }
 
 export interface EnterpriseLoginOrganization {

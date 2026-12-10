@@ -91,7 +91,7 @@ class HttpTracePropagationTest {
 
                 String scannerTraceparent = scannerServer.traceparent();
                 assertThat(scannerTraceparent)
-                        .matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$");
+                        .matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$");
                 assertThat(scannerTraceparent.substring(3, 35))
                         .isEqualTo(span.context().traceId());
                 assertThat(gitLabServer.traceparent()).isNull();

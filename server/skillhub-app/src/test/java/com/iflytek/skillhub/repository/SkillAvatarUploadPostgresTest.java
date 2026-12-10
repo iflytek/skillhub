@@ -31,9 +31,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -58,7 +58,10 @@ import static org.mockito.Mockito.*;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers
-@Import({com.iflytek.skillhub.auth.rbac.RbacService.class, com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class, com.iflytek.skillhub.domain.review.ReviewService.class, com.iflytek.skillhub.domain.review.ReviewPermissionChecker.class, SkillAvatarAppService.class, SkillAvatarUploadService.class, SkillPublishAppService.class,
+@Import({com.iflytek.skillhub.auth.rbac.RbacService.class,
+        com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class, com.iflytek.skillhub.domain.review.ReviewService.class, com.iflytek.skillhub.domain.review.ReviewPermissionChecker.class, SkillAvatarAppService.class, SkillAvatarUploadService.class, SkillPublishAppService.class,
         SkillPublishService.class, SkillStorageDeletionCompensationService.class, JpaSkillStorageDeletionCompensationRepositoryAdapter.class, SkillAvatarCleanupTask.class,
         SkillAvatarUploadPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -93,18 +96,18 @@ class SkillAvatarUploadPostgresTest {
     @Autowired UserAccountJpaRepository users;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JdbcTemplate jdbc;
-    @MockBean private com.iflytek.skillhub.domain.skill.service.SkillVisibilityService visibilityChanges;
-    @MockBean ObjectStorageService storage;
-    @MockBean SkillAvatarImageProcessor images;
-    @MockBean AvatarReviewSettingsService settings;
-    @MockBean AvatarModerationGateway gateway;
-    @MockBean VisibilityChecker visibility;
-    @MockBean SkillQueryService queries;
-    @MockBean AuditLogService audit;
-    @MockBean RequestIdAccessor requestIds;
-    @MockBean SecurityScanService scanner;
-    @MockBean com.iflytek.skillhub.domain.skill.service.SkillGovernanceService governance;
-    @MockBean com.iflytek.skillhub.domain.governance.GovernanceNotificationService notifications;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillVisibilityService visibilityChanges;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SkillAvatarImageProcessor images;
+    @MockitoBean AvatarReviewSettingsService settings;
+    @MockitoBean AvatarModerationGateway gateway;
+    @MockitoBean VisibilityChecker visibility;
+    @MockitoBean SkillQueryService queries;
+    @MockitoBean AuditLogService audit;
+    @MockitoBean RequestIdAccessor requestIds;
+    @MockitoBean SecurityScanService scanner;
+    @MockitoBean com.iflytek.skillhub.domain.skill.service.SkillGovernanceService governance;
+    @MockitoBean com.iflytek.skillhub.domain.governance.GovernanceNotificationService notifications;
     @Autowired com.iflytek.skillhub.domain.review.ReviewService reviews;
     @Autowired ReviewTaskJpaRepository reviewRows;
 

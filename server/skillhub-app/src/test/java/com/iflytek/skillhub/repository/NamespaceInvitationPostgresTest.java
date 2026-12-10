@@ -34,10 +34,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -57,7 +57,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers
-@Import({NamespaceInvitationService.class, NamespaceMemberService.class, NamespaceService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        NamespaceInvitationService.class, NamespaceMemberService.class, NamespaceService.class,
         AccountMergeService.class,
         NamespaceAccessPolicy.class, NamespaceGovernanceService.class, AuditLogService.class,
         ReviewAutoPublicationHandoff.class, NamespaceInvitationPostgresTest.ClockConfig.class})
@@ -95,11 +97,11 @@ class NamespaceInvitationPostgresTest {
     @Autowired private UserAccountJpaRepository users;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
-    @MockBean private SkillRepository skills;
-    @MockBean private ReviewTaskRepository reviewTasks;
-    @MockBean private PromotionRequestRepository promotions;
-    @MockBean private SkillHandoverService handover;
-    @MockBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversion;
+    @MockitoBean private SkillRepository skills;
+    @MockitoBean private ReviewTaskRepository reviewTasks;
+    @MockitoBean private PromotionRequestRepository promotions;
+    @MockitoBean private SkillHandoverService handover;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversion;
 
     @Test
     void twoConcurrentAcceptsCreateOnlyOneMemberAndOneConsumption() throws Exception {

@@ -15,7 +15,7 @@
 
 - [x] 3.1 在组织管理详情提供 Directory Connection 摘要、endpoint 复制和 token 轮换入口。
 - [x] 3.2 更新 OpenAPI 类型、错误码、审计和部署文档。
-- [ ] 3.3 明确 Casdoor 参考点与不采用的实现点。
+- [x] 3.3 明确 Casdoor 参考点与不采用的实现点。见 [design.md](./design.md#casdoor-scim-参考点与不采用项)（参考 checkout `45d3e714`）。
 
 ## 4. Verification
 

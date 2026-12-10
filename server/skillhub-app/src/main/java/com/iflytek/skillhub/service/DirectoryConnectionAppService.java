@@ -7,6 +7,7 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.DirectoryConnection;
+import com.iflytek.skillhub.domain.organization.DirectoryConnectionProtocol;
 import com.iflytek.skillhub.domain.organization.DirectoryConnectionRepository;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
@@ -60,6 +61,7 @@ public class DirectoryConnectionAppService {
     public List<DirectoryConnectionResponse> list(String organizationId, String actorId) {
         authorization.requireAllowed(organizationId, actorId, VIEW_DIRECTORY_CONNECTIONS);
         return connections.findByOrganizationId(organizationId).stream()
+                .filter(candidate -> candidate.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0)
                 .map(connection -> response(connection, null))
                 .toList();
     }
@@ -130,11 +132,20 @@ public class DirectoryConnectionAppService {
 
     @Transactional(readOnly = true)
     public DirectoryConnection requireActiveScimConnection(String organizationId, String connectionId) {
-        if (!properties.allows(organizationId)) {
-            throw new DomainConflictException("error.directory.provisioning.disabled");
-        }
+        requireEnabled(organizationId);
         DirectoryConnection connection = connections.findByOrganizationIdAndId(organizationId, connectionId)
+                .filter(candidate -> candidate.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0)
                 .orElseThrow(() -> new DomainNotFoundException("error.directory.connection.not-found"));
+        return requireActive(connection);
+    }
+
+    @Transactional
+    public DirectoryConnection lockActiveScimConnection(String organizationId, String connectionId) {
+        requireEnabled(organizationId);
+        return requireActive(lock(organizationId, connectionId));
+    }
+
+    private DirectoryConnection requireActive(DirectoryConnection connection) {
         if (connection.getStatus() != com.iflytek.skillhub.domain.organization.DirectoryConnectionStatus.ACTIVE) {
             throw new DomainConflictException("error.directory.connection.inactive");
         }
@@ -144,11 +155,13 @@ public class DirectoryConnectionAppService {
     @Transactional(readOnly = true)
     public DirectoryConnection requireConnection(String organizationId, String connectionId) {
         return connections.findByOrganizationIdAndId(organizationId, connectionId)
+                .filter(candidate -> candidate.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0)
                 .orElseThrow(() -> new DomainNotFoundException("error.directory.connection.not-found"));
     }
 
     private DirectoryConnection lock(String organizationId, String connectionId) {
         return connections.findByOrganizationIdAndIdForUpdate(organizationId, connectionId)
+                .filter(candidate -> candidate.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0)
                 .orElseThrow(() -> new DomainNotFoundException("error.directory.connection.not-found"));
     }
 

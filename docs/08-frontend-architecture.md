@@ -31,7 +31,7 @@
 | 技能套件市场 | `/suites` | 浏览和搜索已发布的技能套件 |
 | 技能套件详情 | `/suite/{namespace}/{slug}` | 套件说明、成员技能和安装计划 |
 | 命名空间主页 | `/space/{namespace}` | 空间介绍 + 技能列表 |
-| 技能详情页 | `/space/{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载 |
+| 技能详情页 | `/space/{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载；允许匿名访问公开技能 |
 | 版本历史 | `/space/{namespace}/{slug}/versions` | 版本列表 + changelog |
 
 门户区对符合读取条件的 PUBLIC 技能开放匿名浏览；PUBLIC 本身不保证可下载。隐藏及可见性检查、下载时容器须为 ACTIVE、目标版本的发布和可安装门禁仍然生效，归档技能的元数据可读不代表可下载。
@@ -65,7 +65,7 @@
 | 审计日志 | `/admin/audit-log` | AUDITOR | 操作日志查询 |
 | 命名空间管理 | `/admin/namespaces` | SUPER_ADMIN | 创建/归档/冻结 |
 
-SUPER_ADMIN 可访问所有管理页面。路由守卫检查用户是否持有对应角色。
+SUPER_ADMIN 可访问所有管理页面。路由守卫检查用户是否持有对应角色。命名空间主页 `/space/{namespace}` 需要登录；单个技能详情页允许匿名访问公开技能，受限内容仍由服务端校验。
 
 ## 3 布局结构
 

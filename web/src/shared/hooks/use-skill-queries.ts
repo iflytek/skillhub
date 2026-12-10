@@ -103,11 +103,12 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
   })
 }
 
-export function useSkillDetail(namespace: string, slug: string, enabled = true, skillId?: number) {
+export function useSkillDetail(namespace: string, slug: string, enabled = true, skillId?: number, handleAccessErrorsLocally = false) {
   return useQuery({
     queryKey: getSkillDetailQueryKey(namespace, slug, skillId),
     queryFn: () => getSkillDetail(namespace, slug, skillId),
     enabled: enabled && !!namespace && !!slug,
+    meta: { handleAccessErrorsLocally },
     refetchOnMount: 'always',
     refetchInterval: query => query.state.status !== 'error'
       && (query.state.data?.headlineVersion?.status === 'SCANNING'

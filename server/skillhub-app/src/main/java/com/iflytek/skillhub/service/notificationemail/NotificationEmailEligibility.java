@@ -16,19 +16,19 @@ public class NotificationEmailEligibility {
     private final SkillRepository skills;
     private final NamespaceRepository namespaces;
     private final UserAccountRepository accounts;
-    private final NamespaceMemberRepository members;
+    private final NamespaceAccessService namespaceAccess;
     private final SkillSubscriptionRepository subscriptions;
     private final SubscriptionMetadataAccessPolicy access;
     private final RecipientResolver recipients;
     private final NotificationEmailSuiteReviewEligibility suiteReviews;
     public NotificationEmailEligibility(SkillRepository skills, NamespaceRepository namespaces,
-            UserAccountRepository accounts, NamespaceMemberRepository members,
+            UserAccountRepository accounts, NamespaceAccessService namespaceAccess,
             SkillSubscriptionRepository subscriptions, SubscriptionMetadataAccessPolicy access,
             RecipientResolver recipients, NotificationEmailSuiteReviewEligibility suiteReviews) {
         this.skills = skills;
         this.namespaces = namespaces;
         this.accounts = accounts;
-        this.members = members;
+        this.namespaceAccess = namespaceAccess;
         this.subscriptions = subscriptions;
         this.access = access;
         this.recipients = recipients;
@@ -63,8 +63,8 @@ public class NotificationEmailEligibility {
         }
         var account = accounts.findById(user).orElse(null);
         var namespace = namespaces.findById(skill.getNamespaceId()).orElse(null);
-        Map<Long, NamespaceRole> roles = members.findByNamespaceIdAndUserId(skill.getNamespaceId(), user)
-                                                 .map(member -> Map.of(skill.getNamespaceId(), member.getRole()))
+        Map<Long, NamespaceRole> roles = namespaceAccess.findRole(skill.getNamespaceId(), user)
+                                                 .map(role -> Map.of(skill.getNamespaceId(), role))
                                                  .orElse(Map.of());
         if (type.startsWith("SUBSCRIPTION_")) {
             if (subscriptions.findBySkillIdAndUserId(skill.getId(), user).isEmpty()) {

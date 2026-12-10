@@ -22,6 +22,7 @@ import com.iflytek.skillhub.auth.oauth.SystemAccountLoginException;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.repository.IdentityBindingRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -111,13 +112,20 @@ class IdentityBindingServiceTest {
         when(bindingRepo.findByProviderCodeAndSubject("github", "gh_1")).thenReturn(Optional.empty());
         when(userRepo.save(any(UserAccount.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(roleBindingRepo.findByUserId(any())).thenReturn(List.of());
+        when(bindingRepo.saveAndFlush(any(IdentityBinding.class))).thenAnswer(invocation -> {
+            IdentityBinding binding = invocation.getArgument(0);
+            ReflectionTestUtils.setField(binding, "id", 123L);
+            return binding;
+        });
 
-        service.bindOrCreate(claims, UserStatus.ACTIVE);
+        var principal = service.bindOrCreate(claims, UserStatus.ACTIVE);
 
         ArgumentCaptor<UserActivatedEvent> eventCaptor = ArgumentCaptor.forClass(UserActivatedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getValue().username()).isEqualTo("alice");
         assertThat(eventCaptor.getValue().email()).isEqualTo("alice@example.com");
+        verify(eventPublisher).publishEvent(new NamespaceEnrollmentIdentityEvent.PublicRegistration(
+                principal.userId(), "github", 123L, true));
     }
 
     @Test
@@ -134,6 +142,7 @@ class IdentityBindingServiceTest {
         service.bindOrCreate(claims, UserStatus.ACTIVE);
 
         verify(eventPublisher, never()).publishEvent(any(UserActivatedEvent.class));
+        verify(eventPublisher, never()).publishEvent(any(NamespaceEnrollmentIdentityEvent.class));
         verify(initialRoleGrants, never()).grantForNewUser(any(), any());
     }
 

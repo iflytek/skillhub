@@ -85,4 +85,18 @@ public class AuditLogService {
                 actorUserId, action, organizationId, connectionId,
                 requestId, success, detailJson, Instant.now(clock)));
     }
+
+    @Transactional
+    public void recordNamespaceEnrollment(String actorUserId, String action, long grantId,
+                                          String organizationId, String userId, String detailJson) {
+        auditLogRepository.save(AuditLog.namespaceEnrollment(actorUserId, action, "NAMESPACE_ENROLLMENT_GRANT",
+                grantId, organizationId, userId, null, detailJson, Instant.now(clock)));
+    }
+
+    @Transactional
+    public void recordNamespaceEnrollmentPolicy(String actorUserId, String action, long policyId,
+                                                String organizationId, String requestId, String detailJson) {
+        auditLogRepository.save(AuditLog.namespaceEnrollment(actorUserId, action, "NAMESPACE_ENROLLMENT_POLICY",
+                policyId, organizationId, Long.toString(policyId), requestId, detailJson, Instant.now(clock)));
+    }
 }

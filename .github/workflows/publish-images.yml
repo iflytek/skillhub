@@ -14,6 +14,24 @@ permissions:
   packages: write
 
 jobs:
+  release-bundle:
+    # Release assets are published separately; this job only proves the manifests for the
+    # published tag render, agree on one version, and cover every Compose variable.
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'dsh-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check release env template coverage
+        run: python3 scripts/check-release-env-parity.py
+
+      - name: Render the bundle for the published tag
+        if: github.event_name == 'release'
+        run: ./scripts/render-release-bundle.sh "${{ github.event.release.tag_name }}" "$RUNNER_TEMP/release-bundle"
+
   publish:
     # Native DSH packages have their own release lifecycle.
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'dsh-v')

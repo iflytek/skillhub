@@ -123,6 +123,17 @@ public class AuditLog {
         return log;
     }
 
+    static AuditLog namespaceEnrollment(String actorUserId, String action, String targetType, long targetId,
+                                        String organizationId, String targetRef, String requestId, String detailJson,
+                                        Instant createdAt) {
+        AuditLog log = new AuditLog(actorUserId, action, targetType, targetId,
+                requestId, null, null, detailJson, createdAt);
+        log.organizationId = organizationId;
+        log.targetRef = targetRef;
+        log.result = "SUCCESS";
+        return log;
+    }
+
     public Long getId() { return id; }
     public String getActorUserId() { return actorUserId; }
     public String getAction() { return action; }

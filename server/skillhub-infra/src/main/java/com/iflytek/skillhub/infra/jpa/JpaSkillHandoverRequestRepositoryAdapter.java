@@ -3,6 +3,8 @@ package com.iflytek.skillhub.infra.jpa;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequest;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverRequestRepository;
 import com.iflytek.skillhub.domain.skill.handover.SkillHandoverStatus;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,9 +20,12 @@ import java.util.Optional;
 public class JpaSkillHandoverRequestRepositoryAdapter implements SkillHandoverRequestRepository {
 
     private final SkillHandoverRequestJpaRepository delegate;
+    private final EntityManager entityManager;
 
-    public JpaSkillHandoverRequestRepositoryAdapter(SkillHandoverRequestJpaRepository delegate) {
+    public JpaSkillHandoverRequestRepositoryAdapter(SkillHandoverRequestJpaRepository delegate,
+                                                    EntityManager entityManager) {
         this.delegate = delegate;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -40,7 +45,16 @@ public class JpaSkillHandoverRequestRepositoryAdapter implements SkillHandoverRe
 
     @Override
     public Optional<SkillHandoverRequest> findLockedById(Long id) {
-        return delegate.findLockedById(id);
+        // A preview loaded earlier in this transaction may already be stale; locking it directly
+        // makes Hibernate throw StaleObjectStateException. Refresh under the lock instead, so the
+        // caller sees the row as it now is and never locks a version another transaction replaced.
+        Optional<SkillHandoverRequest> existing = delegate.findById(id);
+        if (existing.isEmpty()) {
+            return existing;
+        }
+        SkillHandoverRequest request = existing.get();
+        entityManager.refresh(request, LockModeType.PESSIMISTIC_WRITE);
+        return Optional.of(request);
     }
 
     @Override

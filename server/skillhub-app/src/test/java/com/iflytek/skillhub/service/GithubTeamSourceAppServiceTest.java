@@ -16,10 +16,11 @@ import com.iflytek.skillhub.infra.jpa.NamespaceJpaRepository;
 import com.iflytek.skillhub.infra.jpa.NamespaceMemberJpaRepository;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.repository.GithubSyncManagementQueryRepository;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -102,7 +103,7 @@ class GithubTeamSourceAppServiceTest {
         var management = new GithubSyncManagementQueryRepository(jdbc,
                 new JdbcGithubSourceIgnoreRepository(jdbc, new ObjectMapper()),
                 new JdbcGithubSyncCapacityGate(jdbc));
-        var service = new GithubTeamSourceAppService(namespaces, members,
+        var service = new GithubTeamSourceAppService(namespaces, NamespaceAccessTestSupport.manual(members),
                 new JdbcGithubDiscoveryEntryRepository(jdbc, new ObjectMapper()), management,
                 mock(AuditLogService.class), mock(RequestIdAccessor.class));
 
@@ -151,7 +152,7 @@ class GithubTeamSourceAppServiceTest {
                 "github-managed-team", "GitHub Managed Team", "github-team-owner"));
         members.saveAndFlush(new NamespaceMember(team.getId(), "github-team-owner", NamespaceRole.OWNER));
         members.saveAndFlush(new NamespaceMember(team.getId(), "github-team-member", NamespaceRole.MEMBER));
-        var service = new GithubTeamSourceAppService(namespaces, members,
+        var service = new GithubTeamSourceAppService(namespaces, NamespaceAccessTestSupport.manual(members),
                 new JdbcGithubDiscoveryEntryRepository(jdbc, new ObjectMapper()), null,
                 mock(AuditLogService.class), mock(RequestIdAccessor.class));
         var context = new AuditRequestContext("127.0.0.1", "test");

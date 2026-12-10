@@ -809,10 +809,13 @@ public class SkillQueryService {
                 fingerprint,
                 matched,
                 String.format(
-                        "/api/v1/skills/%s/%s/versions/%s/download",
+                        // Carry the exact record so a slug that exists more than once cannot pick a
+                        // different Skill when the CLI follows this URL (REQ-ADDR-02).
+                        "/api/v1/skills/%s/%s/versions/%s/download?skillId=%d",
                         encodePathSegment(namespaceSlug),
                         encodePathSegment(skill.getSlug()),
-                        encodePathSegment(resolved.getVersion()))
+                        encodePathSegment(resolved.getVersion()),
+                        skill.getId())
         );
     }
 
@@ -837,10 +840,11 @@ public class SkillQueryService {
                 skill.getId(), namespace.getSlug(), skill.getSlug(), version.getVersion(), version.getId(),
                 fingerprint, null,
                 String.format(
-                        "/api/v1/skills/%s/%s/versions/%s/download",
+                        "/api/v1/skills/%s/%s/versions/%s/download?skillId=%d",
                         encodePathSegment(namespace.getSlug()),
                         encodePathSegment(skill.getSlug()),
-                        encodePathSegment(version.getVersion()))
+                        encodePathSegment(version.getVersion()),
+                        skill.getId())
         );
     }
 

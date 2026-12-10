@@ -23,7 +23,7 @@
 
 ### 1.1 技能坐标体系（已冻结）
 
-skillhub 内部使用 namespace 坐标模型：`@{namespace_slug}/{skill_slug}`。
+skillhub 内部使用 namespace 坐标模型：CLI/安装使用 `@{namespace_slug}/{skill_slug}`；Web 页面路由使用 `/space/{namespace_slug}/{skill_slug}`。
 
 ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*[a-z0-9])?`，不允许 `/` 出现。
 

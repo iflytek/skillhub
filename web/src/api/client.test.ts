@@ -43,7 +43,11 @@ import {
   getDirectAuthRuntimeConfig,
   getSessionBootstrapRuntimeConfig,
   namespaceApi,
+  organizationCasLinkApi,
+  organizationCasRegistrationApi,
+  organizationDirectoryEmployeeApi,
   organizationOidcLinkApi,
+  organizationOidcPreauthorizationApi,
 } from './client'
 
 beforeEach(() => {
@@ -159,6 +163,36 @@ describe('organization login confirmation API', () => {
   })
 })
 
+describe('organization CAS self-link and registration APIs', () => {
+  it('uses the deployed subpath for CAS options and protects credential and revoke requests with CSRF', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=cas-test-token' })
+    const options = [{ connectionId: 'connection/a', displayName: 'Staff CAS' }]
+    const prepare = { authorizationUrl: 'https://idp.example.com/cas/login' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: options }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: prepare }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Ftest'
+    const signal = new AbortController().signal
+    const credentials = { currentPassword: 'local-test-password' }
+
+    await expect(organizationCasLinkApi.options('org/test', signal)).resolves.toEqual(options)
+    await expect(organizationCasLinkApi.prepare('org/test', 'connection/a', credentials, signal)).resolves.toEqual(prepare)
+    await organizationCasRegistrationApi.revoke('org/test', 'connection/a', 'registration/b')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}/cas-self-link/options`, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${base}/cas-self-link/connection%2Fa/prepare`, expect.objectContaining({
+      method: 'POST', cache: 'no-store', mode: 'same-origin', redirect: 'error', body: JSON.stringify(credentials),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/login-connections/connection%2Fa/cas-registrations/registration%2Fb`,
+      expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('cas-test-token')
+    expect(fetchMock.mock.calls[2][1].headers.get('X-XSRF-TOKEN')).toBe('cas-test-token')
+  })
+})
+
 describe('organization OIDC link API', () => {
   it('scopes the options and protected password request to the selected organization', async () => {
     window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
@@ -180,6 +214,74 @@ describe('organization OIDC link API', () => {
     const request = fetchMock.mock.calls[1][1]
     expect(request.headers.get('X-XSRF-TOKEN')).toBe('fake-xsrf')
     expect(JSON.parse(request.body)).toEqual({ publicHandle: 'corp-oidc', password: 'fake-test-password' })
+  })
+})
+
+describe('organization LDAP sign-in API', () => {
+  it('posts only to the selected same-origin connection with CSRF and the submitted form', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=ldap-test-token' })
+    const response = { returnTo: '/dashboard/organizations' }
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ code: 0, msg: 'ok', data: response }))
+    vi.stubGlobal('fetch', fetchMock)
+    const form = { username: 'employee', password: 'directory-test-password', returnTo: '/dashboard' }
+
+    await expect(authApi.loginEnterpriseLdap('staff', form, new AbortController().signal)).resolves.toEqual(response)
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/skillhub/api/v1/auth/enterprise/ldap/staff/login', expect.objectContaining({
+      method: 'POST', cache: 'no-store', mode: 'same-origin', redirect: 'error', body: JSON.stringify(form),
+    }))
+    expect(fetchMock.mock.calls[0][1].headers.get('X-XSRF-TOKEN')).toBe('ldap-test-token')
+  })
+})
+
+describe('organization OIDC preauthorizations', () => {
+  it('keeps IDs in their organization path and the exact subject in the CSRF-protected registration body', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=test-token' })
+    const request = { membershipId: 'member-a', loginConnectionId: 'connection-b', expectedActiveRevisionId: 'revision-a', subject: ' MiX/Case+01 ' }
+    const employee = { membershipId: 'member-a', userName: 'alice', displayName: 'Alice' }
+    const page = { items: [employee], total: 21, size: 20, page: 1 }
+    const registered = { ...employee, loginConnectionId: 'connection-b', claimId: 'claim/c' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: page }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: registered }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Ftest/oidc-preauthorizations'
+
+    await expect(organizationOidcPreauthorizationApi.candidates('org/test', 1, 20)).resolves.toEqual(page)
+    await expect(organizationOidcPreauthorizationApi.register('org/test', request)).resolves.toEqual(registered)
+    await organizationOidcPreauthorizationApi.withdraw('org/test', registered.claimId)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}/candidates?page=1&size=20`, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, base, expect.objectContaining({ method: 'POST', body: JSON.stringify(request) }))
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/claim%2Fc`, expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+    expect(fetchMock.mock.calls[2][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+  })
+})
+
+describe('directory employee reads', () => {
+  it('encodes organization, employee, and search inputs and uses private requests', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    const employee = { membershipId: 'member/a', displayName: 'Alice', source: 'SCIM_2_0', membershipStatus: 'ACTIVE', oidcLinked: true, registrationAllowed: false }
+    const page = { items: [employee], total: 1 }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: page }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: employee }))
+      .mockResolvedValueOnce(Response.json({ code: 403, msg: 'Access denied' }, { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Fa/directory-employees'
+
+    await expect(organizationDirectoryEmployeeApi.list('org/a', 2, 20, 'A & B')).resolves.toEqual(page)
+    await expect(organizationDirectoryEmployeeApi.get('org/a', 'member/a')).resolves.toEqual(employee)
+    await expect(organizationDirectoryEmployeeApi.access('org/a', 'member/a')).rejects.toMatchObject({ status: 403 })
+
+    const options = expect.objectContaining({ cache: 'no-store' })
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}?page=2&size=20&q=A+%26+B`, options)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${base}/member%2Fa`, options)
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/member%2Fa/access`, options)
   })
 })
 

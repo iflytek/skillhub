@@ -87,6 +87,10 @@ public class OrganizationAuthorizationPolicy {
                             Set.of(OrganizationRole.LOGIN_SECRET_ADMIN)
                     ),
                     Map.entry(
+                            OrganizationAdministrativeAction.MANAGE_NAMESPACE_ENTITLEMENTS,
+                            Set.of(OrganizationRole.ORG_OWNER, OrganizationRole.IDENTITY_ADMIN)
+                    ),
+                    Map.entry(
                             OrganizationAdministrativeAction.RESOLVE_IDENTITY_CONFLICTS,
                             Set.of(OrganizationRole.IDENTITY_ADMIN)
                     ),

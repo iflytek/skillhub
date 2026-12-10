@@ -33,10 +33,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -60,7 +60,9 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @Testcontainers
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
-@Import({SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
         SkillReviewSubmitService.class, SkillGovernanceService.class, SkillVisibilityService.class,
         SkillDownloadService.class, SkillSlugResolutionService.class, ReviewService.class, PromotionService.class,
         ReviewPermissionChecker.class, BusinessLogsProducerPostgresTest.Configuration.class})
@@ -107,15 +109,15 @@ class BusinessLogsProducerPostgresTest {
         }
     }
 
-    @MockBean SecurityScanService scanner;
-    @MockBean GovernanceNotificationService notifications;
-    @MockBean ReviewAvatarParticipant avatars;
-    @MockBean ObjectStorageService storage;
-    @MockBean SkillStorageDeletionCompensationService compensation;
-    @MockBean AuditLogService audit;
-    @MockBean SkillPackageValidator validator;
-    @MockBean SkillMetadataParser parser;
-    @MockBean PrePublishValidator prePublish;
+    @MockitoBean SecurityScanService scanner;
+    @MockitoBean GovernanceNotificationService notifications;
+    @MockitoBean ReviewAvatarParticipant avatars;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SkillStorageDeletionCompensationService compensation;
+    @MockitoBean AuditLogService audit;
+    @MockitoBean SkillPackageValidator validator;
+    @MockitoBean SkillMetadataParser parser;
+    @MockitoBean PrePublishValidator prePublish;
     @Autowired SkillPublishService publishing;
     @Autowired SkillReviewSubmitService confirmations;
     @Autowired ReviewService reviewing;

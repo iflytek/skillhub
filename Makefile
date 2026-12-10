@@ -73,7 +73,7 @@ dev-all: ## 一键启动本地开发环境（依赖 + scanner + 后端 + 前端�
 	@echo "Waiting for backend on $(DEV_API_URL) ..."
 	@backend_ready=0; \
 	for attempt in 1 2; do \
-		for i in $$(seq 1 30); do \
+		for i in $$(seq 1 60); do \
 			if curl -sf $(DEV_API_URL)/actuator/health >/dev/null; then \
 				echo "Backend ready."; \
 				backend_ready=1; \
@@ -331,12 +331,21 @@ publish-cli-major: ## 发布 CLI（major 版本）- 本地 build+test → 推 re
 	./scripts/publish-cli.sh major
 
 db-reset: ## 重置数据库
+	cd server && ./mvnw -pl skillhub-app -am -Dmaven.test.skip=true install
 	$(DEV_COMPOSE) down -v --remove-orphans
 	$(DEV_COMPOSE) up -d --wait --remove-orphans postgres
-	cd server && ./mvnw flyway:migrate -pl skillhub-app
+	flyway_password="$$( $(DEV_COMPOSE) exec -T postgres printenv POSTGRES_PASSWORD )" && \
+		cd server && \
+		FLYWAY_URL=jdbc:postgresql://localhost:5432/skillhub FLYWAY_USER=skillhub FLYWAY_PASSWORD="$$flyway_password" \
+		./mvnw -pl skillhub-app org.flywaydb:flyway-maven-plugin:10.20.1:migrate \
+			-Dflyway.locations=classpath:db/migration
 
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release
+
+release-bundle-check: ## 校验发布三件套版本标记与 Compose 变量覆盖
+	./scripts/verify-release-bundle.sh compose.release.yml .env.release.example
+	python3 ./scripts/check-release-env-parity.py
 
 staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
 	@echo "=== [1/5] Building backend JAR and Docker image ==="

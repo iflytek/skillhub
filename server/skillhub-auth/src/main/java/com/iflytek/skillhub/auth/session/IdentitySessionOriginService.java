@@ -14,6 +14,15 @@ import org.springframework.stereotype.Service;
 /** Persists the verified organization context behind a browser session without storing the session id. */
 @Service
 public class IdentitySessionOriginService {
+    public static final String LDAP_PROVIDER_PREFIX = "enterprise-ldap:";
+    public static final String LDAP_ASSURANCE = "ldap.user_bind";
+    public static final String CAS_PROVIDER_PREFIX = "enterprise-cas:";
+    public static final String CAS_ASSURANCE = "cas.service_ticket";
+
+    public static final String SAML_PROVIDER_PREFIX = "enterprise-saml:";
+    public static final String SAML_ORIGIN_KEY_ATTRIBUTE = "enterprise.samlOriginKey";
+    public static final String SAML_ASSURANCE = "saml.signed_assertion";
+
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
 
@@ -23,13 +32,39 @@ public class IdentitySessionOriginService {
     }
 
     public void record(String sessionId, String userId, Organization organization,
-                       OrganizationMembership membership, String connectionId,
+                       OrganizationMembership membership, String connectionId, String revisionId,
                        EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association, "oidc.id_token", null);
+    }
+
+    public void recordLdap(String sessionId, String userId, Organization organization,
+                           OrganizationMembership membership, String connectionId, String revisionId,
+                           EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association, LDAP_ASSURANCE, null);
+    }
+
+    public void recordCas(String sessionId, String userId, Organization organization,
+                          OrganizationMembership membership, String connectionId, String revisionId,
+                          EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association,
+                CAS_ASSURANCE, connectionRevokedAt);
+    }
+
+    public void recordSaml(String sessionId, String userId, Organization organization,
+                          OrganizationMembership membership, String connectionId, String revisionId,
+                          EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association,
+                SAML_ASSURANCE, connectionRevokedAt);
+    }
+
+    private void record(String sessionId, String userId, Organization organization,
+                        OrganizationMembership membership, String connectionId, String revisionId,
+                        EnterpriseIdentityAssociation association, String assurance, Instant connectionRevokedAt) {
         Instant now = clock.instant();
         origins.save(IdentitySessionOrigin.create(
                 UUID.randomUUID().toString(), hash(sessionId), userId, organization.getId(), membership.getId(),
-                connectionId, association.externalIdentityId(), now, "oidc.id_token",
-                organization.getAuthorityVersion(), membership.getAuthorityVersion()));
+                connectionId, revisionId, association.externalIdentityId(), now, assurance,
+                organization.getAuthorityVersion(), membership.getAuthorityVersion(), connectionRevokedAt));
     }
 
     static String hash(String sessionId) {

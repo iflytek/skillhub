@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -18,6 +19,9 @@ import java.util.UUID;
 public class LoginConnection {
 
     public static final String OIDC_ADAPTER_KEY = "oidc-standard";
+    public static final String LDAP_ADAPTER_KEY = "ldap";
+    public static final String CAS_ADAPTER_KEY = "cas";
+    public static final String SAML_ADAPTER_KEY = "saml";
 
     @Id
     @Column(length = 64)
@@ -52,6 +56,12 @@ public class LoginConnection {
     @Column(name = "last_tested_revision_id", length = 64)
     private String lastTestedRevisionId;
 
+    @Column(name = "cas_revoked_at")
+    private Instant casRevokedAt;
+
+    @Column(name = "saml_revoked_at")
+    private Instant samlRevokedAt;
+
     @Column(name = "created_by", length = 128)
     private String createdBy;
 
@@ -70,6 +80,26 @@ public class LoginConnection {
 
     public static LoginConnection createOrganization(String organizationId, String displayName,
                                                        String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, OIDC_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationLdap(String organizationId, String displayName,
+                                                          String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, LDAP_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationCas(String organizationId, String displayName,
+                                                         String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, CAS_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationSaml(String organizationId, String displayName,
+                                                          String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, SAML_ADAPTER_KEY);
+    }
+
+    private static LoginConnection createOrganization(String organizationId, String displayName,
+                                                      String actorId, Instant now, String adapterKey) {
         LoginConnection connection = new LoginConnection();
         connection.id = UUID.randomUUID().toString();
         connection.publicHandle = UUID.randomUUID().toString();
@@ -77,7 +107,7 @@ public class LoginConnection {
         connection.organizationId = Objects.requireNonNull(organizationId);
         connection.displayName = Objects.requireNonNull(displayName);
         connection.status = LoginConnectionStatus.DRAFT;
-        connection.adapterKey = OIDC_ADAPTER_KEY;
+        connection.adapterKey = adapterKey;
         connection.createdBy = Objects.requireNonNull(actorId);
         connection.createdAt = Objects.requireNonNull(now);
         connection.updatedAt = now;
@@ -120,6 +150,7 @@ public class LoginConnection {
         }
         status = LoginConnectionStatus.SUSPENDED;
         updatedAt = Objects.requireNonNull(now);
+        recordRevocation(now);
     }
 
     public boolean resume(String revisionId, Instant now) {
@@ -141,7 +172,27 @@ public class LoginConnection {
         if (status != LoginConnectionStatus.DISABLED) {
             status = LoginConnectionStatus.DISABLED;
             updatedAt = Objects.requireNonNull(now);
+            recordRevocation(now);
         }
+    }
+
+    private void recordRevocation(Instant now) {
+        if (isCas()) {
+            casRevokedAt = nextWatermark(casRevokedAt, now);
+        } else if (isSaml()) {
+            revokeSamlTransactions(now);
+        }
+    }
+
+    public void revokeSamlTransactions(Instant now) {
+        samlRevokedAt = nextWatermark(samlRevokedAt, now);
+        lastTestedRevisionId = null;
+        updatedAt = now;
+    }
+
+    private static Instant nextWatermark(Instant previous, Instant now) {
+        Instant timestamp = now.truncatedTo(ChronoUnit.MICROS);
+        return previous == null || timestamp.isAfter(previous) ? timestamp : previous.plus(1, ChronoUnit.MICROS);
     }
 
     private void requireMutable() {
@@ -172,6 +223,26 @@ public class LoginConnection {
 
     public String getAdapterKey() {
         return adapterKey;
+    }
+
+    public boolean isLdap() {
+        return LDAP_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public boolean isCas() {
+        return CAS_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public Instant getCasRevokedAt() {
+        return casRevokedAt;
+    }
+
+    public boolean isSaml() {
+        return SAML_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public Instant getSamlRevokedAt() {
+        return samlRevokedAt;
     }
 
     public String getActiveRevisionId() {

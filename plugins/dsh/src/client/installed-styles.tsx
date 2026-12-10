@@ -57,7 +57,7 @@ export function WorkbenchStyles() {
     .skillhub-controls.astron-sh-catalog .astron-sh-directory-tabs>.astron-sh-tabs-trigger{height:28px;min-height:28px;padding:0 10px;flex:none}
     .skillhub-controls.astron-sh-catalog .astron-sh-toolbar-actions{justify-self:end;display:flex;align-items:center;gap:4px}
     .skillhub-controls.astron-sh-catalog .astron-sh-toolbar-actions>button{color:var(--astron-sh-link)}
-    .skillhub-controls.astron-sh-catalog .astron-sh-toolbar-actions>button[aria-label="返回会话"]{color:var(--astron-sh-muted)}
+    .skillhub-controls.astron-sh-catalog .astron-sh-toolbar-actions>button.astron-sh-icon-button:last-of-type{color:var(--astron-sh-muted)}
     .skillhub-controls.astron-sh-catalog .astron-sh-workbench-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px}
     .skillhub-controls.astron-sh-catalog .astron-sh-workbench-heading>div{min-width:0}
     .skillhub-controls.astron-sh-catalog .astron-sh-upload-slot{margin-left:auto;flex:none}

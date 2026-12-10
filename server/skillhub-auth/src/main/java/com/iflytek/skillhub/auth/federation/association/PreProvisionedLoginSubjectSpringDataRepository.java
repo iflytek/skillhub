@@ -17,6 +17,8 @@ interface PreProvisionedLoginSubjectSpringDataRepository
                     String subjectValue
             );
 
+    Optional<PreProvisionedLoginSubject> findByOrganizationIdAndId(String organizationId, String id);
+
     List<PreProvisionedLoginSubject> findByOrganizationIdAndMembershipIdAndStatus(
             String organizationId,
             String membershipId,

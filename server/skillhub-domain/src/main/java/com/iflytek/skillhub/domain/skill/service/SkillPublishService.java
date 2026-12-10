@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.event.ReviewSubmittedEvent;
 import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -77,6 +78,9 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class SkillPublishService {
     private final SkillOwnerAccessPolicy ownerAccess;
+    // Optional so partially wired contexts (focused slice tests) still boot; production always
+    // provides it and then every publish target check follows current responsibility.
+    private final org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction;
 
     private static final DateTimeFormatter AUTO_VERSION_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneId.systemDefault());
@@ -131,7 +135,7 @@ public class SkillPublishService {
     ) {}
 
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillFileRepository skillFileRepository;
@@ -149,8 +153,9 @@ public class SkillPublishService {
 
     public SkillPublishService(
             SkillOwnerAccessPolicy ownerAccess,
+            org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction,
             NamespaceRepository namespaceRepository,
-            NamespaceMemberRepository namespaceMemberRepository,
+            NamespaceAccessService namespaceAccessService,
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             SkillFileRepository skillFileRepository,
@@ -165,8 +170,9 @@ public class SkillPublishService {
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.ownerAccess = ownerAccess;
+        this.conversionRestriction = conversionRestriction;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
@@ -228,8 +234,7 @@ public class SkillPublishService {
         // 2. Check membership
         boolean isSuperAdmin = platformRoles.contains("SUPER_ADMIN");
         if (!isSuperAdmin) {
-            var member = namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId);
-            if (member.isEmpty()) {
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
                 errors.add("Publisher is not a member of namespace: " + namespaceSlug);
             }
         }
@@ -646,8 +651,10 @@ public class SkillPublishService {
 
         // 2. Check publisher is member unless SUPER_ADMIN short-circuits permission checks
         if (!isSuperAdmin && !bypassMembershipCheck) {
-            namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId)
-                    .orElseThrow(() -> new DomainBadRequestException("error.skill.publish.publisher.notMember", namespaceSlug));
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
+                throw new DomainBadRequestException(
+                        "error.skill.publish.publisher.notMember", namespaceSlug);
+            }
         }
 
         // 3. Validate package
@@ -1272,8 +1279,13 @@ public class SkillPublishService {
 
     /** The owner, or the maintainer of a namespace-owned record, may update it. */
     private boolean isResponsiblePublisher(Skill skill, String publisherId) {
-        return publisherId != null && (publisherId.equals(skill.getOwnerId())
-                || (skill.isNamespaceOwned() && publisherId.equals(skill.getMaintainerId())));
+        // Responsibility, not the historical owner id: membership decides, and a pending removal
+        // conversion keeps the recorded user out even after they rejoin (REQ-OWN-02, REQ-DEP-09).
+        if (!ownerAccess.isResponsible(skill, publisherId)) {
+            return false;
+        }
+        var conversion = conversionRestriction.getIfAvailable();
+        return conversion == null || !conversion.isRestricted(skill, publisherId);
     }
 
     private String formatValidationMessages(List<String> warnings) {

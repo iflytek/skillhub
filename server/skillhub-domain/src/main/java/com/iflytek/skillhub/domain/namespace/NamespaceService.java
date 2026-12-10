@@ -20,6 +20,7 @@ public class NamespaceService {
 
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final SkillRepository skillRepository;
     private final SkillDraftRepository skillDraftRepository;
@@ -29,6 +30,7 @@ public class NamespaceService {
 
     public NamespaceService(NamespaceRepository namespaceRepository,
                            NamespaceMemberRepository namespaceMemberRepository,
+                           NamespaceAccessService namespaceAccessService,
                            NamespaceAccessPolicy namespaceAccessPolicy,
                            SkillRepository skillRepository,
                            SkillDraftRepository skillDraftRepository,
@@ -37,6 +39,7 @@ public class NamespaceService {
                            UserAccountRepository userAccountRepository) {
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.skillRepository = skillRepository;
         this.skillDraftRepository = skillDraftRepository;
@@ -164,7 +167,7 @@ public class NamespaceService {
      * Ensures the caller is at least a member of the namespace.
      */
     public void assertMember(Long namespaceId, String userId) {
-        namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId)
+        namespaceAccessService.findRole(namespaceId, userId)
                 .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
     }
 
@@ -180,8 +183,7 @@ public class NamespaceService {
     }
 
     private NamespaceRole requireRole(Long namespaceId, String userId) {
-        return namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId)
-                .map(NamespaceMember::getRole)
+        return namespaceAccessService.findRole(namespaceId, userId)
                 .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
     }
 
@@ -195,7 +197,8 @@ public class NamespaceService {
         return skillRepository.existsByNamespaceId(namespaceId)
                 || reviewTaskRepository.existsByNamespaceId(namespaceId)
                 || promotionRequestRepository.existsByTargetNamespaceId(namespaceId)
-                || skillDraftRepository.existsByNamespaceId(namespaceId);
+                || skillDraftRepository.existsByNamespaceId(namespaceId)
+                || namespaceAccessService.hasConfiguredMapping(namespaceId);
     }
 
     private void assertWritable(Namespace namespace) {

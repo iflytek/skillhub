@@ -17,8 +17,16 @@ NGINX_IMAGE="${NGINX_SMOKE_IMAGE:-nginx:1.30.7-trixie}"
 name="skillhub-base-path-smoke-$$"
 
 tmp=$(mktemp -d)
+# Every host-side HTTP probe targets the locally published container port.
+export no_proxy="127.0.0.1,${no_proxy:-${NO_PROXY:-}}"
+# The bind-mounted fixtures must be readable by the unprivileged Nginx worker.
+umask 022
 cleanup() {
   docker rm -f "$name" "$name-fixed" "$name-default" "$name-trusted" >/dev/null 2>&1 || true
+  if [ -n "${acs_pid:-}" ]; then
+    kill "$acs_pid" 2>/dev/null || true
+    wait "$acs_pid" 2>/dev/null || true
+  fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -31,7 +39,7 @@ html="$tmp/html"
 mkdir -p "$html/assets" "$html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$html/index.html"
 printf '%s\n' 'APP_JS_MARKER' >"$html/assets/app.js"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$html/runtime-config.js.template"
 
 # The image build chmods the entrypoint scripts; here we mount a copy and make it
@@ -100,6 +108,49 @@ if [ "$cache_control" != 'no-cache, must-revalidate' ]; then
   exit 1
 fi
 
+# A failed callback proxy request and the shared confirmation page must both
+# keep authentication data out of the image's access and error logs.
+cas_callback="$base/skillhub/api/v1/auth/enterprise/cas/opaque-handle/callback?ticket=ST-cas-log-fixture&state=cas-state-log-fixture"
+cas_confirmation="$base/skillhub/api/v1/auth/enterprise/confirmation/cas-attempt-log-fixture"
+confirmation_page="$base/skillhub/login/organization-confirmation?attempt=cas-attempt-log-fixture"
+for target in "$cas_callback" "$cas_confirmation"; do
+  status=$(curl -sS -o /dev/null -w '%{http_code}' -e "$confirmation_page" "$target")
+  if [ "$status" != 502 ]; then
+    echo "CAS API route must reach the configured upstream, got HTTP $status" >&2
+    exit 1
+  fi
+done
+if ! curl -fsS -D "$tmp/cas-confirmation-headers" "$confirmation_page" | grep -Fq INDEX_HTML_MARKER; then
+  echo 'confirmation page did not serve the SPA' >&2
+  exit 1
+fi
+if ! grep -iq '^Referrer-Policy: no-referrer' "$tmp/cas-confirmation-headers"; then
+  echo 'confirmation page must suppress referrers' >&2
+  exit 1
+fi
+saml_api="$base/skillhub/api/v1/auth/enterprise/saml"
+saml_page="$base/skillhub/login/organization-confirmation?attempt=saml-log-fixture"
+for target in "$saml_api/opaque-handle/acs" "$saml_api/confirmations/saml-log-fixture/accept"; do
+  status=$(curl -sS -o /dev/null -w '%{http_code}' -e "$saml_page" \
+    --data 'RelayState=saml-state-fixture&SAMLResponse=saml-response-fixture' "$target")
+  [ "$status" = 502 ] || { echo "SAML POST did not reach upstream: $status" >&2; exit 1; }
+done
+if docker logs "$name" 2>&1 | grep -Eq 'saml-(log|state|response)-fixture'; then
+  echo 'Nginx logged SAML authentication material' >&2
+  exit 1
+fi
+if docker logs "$name" 2>&1 | grep -Eq 'ST-cas-log-fixture|cas-state-log-fixture|cas-attempt-log-fixture'; then
+  echo 'Nginx logged CAS authentication material' >&2
+  exit 1
+fi
+# Ordinary API paths retain normalized access records and upstream failure diagnostics.
+status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/skillhub/api/ordinary-diagnostic")
+[ "$status" = 502 ]
+docker logs "$name" >"$tmp/failed-proxy.log" 2>&1
+grep -F '"POST /api/v1/auth/enterprise/saml/[redacted] HTTP/1.1" 502 ' "$tmp/failed-proxy.log" | grep -Eq ' 502$'
+grep -F '"GET /api/ordinary-diagnostic HTTP/1.1" 502 ' "$tmp/failed-proxy.log" | grep -Eq ' 502$'
+grep -E 'connect\(\) failed.*ordinary-diagnostic' "$tmp/failed-proxy.log" >/dev/null
+
 # Bare prefix redirects to the trailing-slash form.
 code=$(curl -s -o /dev/null -w '%{http_code}' "$base/skillhub")
 if [ "$code" != '301' ]; then
@@ -131,8 +182,8 @@ fi
 
 # The guide URL is the sole source of registry identity. Reject malformed Host
 # values even when SKILLHUB_PUBLIC_BASE_URL configures the surrounding UI.
-explicit_hostile_status=$(curl -sS -o "$tmp/explicit-hostile-response" -w '%{http_code}' \
-  -H 'Host: evil.example;echo_injected' "$base/skillhub/registry/skill.md")
+explicit_hostile_status=$(docker exec "$name" curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' \
+  -H 'Host: evil.example;echo_injected' http://127.0.0.1/skillhub/registry/skill.md)
 if [ "$explicit_hostile_status" != 400 ]; then
   echo "Agent guide must reject a hostile Host, got: $explicit_hostile_status" >&2
   exit 1
@@ -153,7 +204,7 @@ docker rm -f "$name" >/dev/null 2>&1 || true
 default_html="$tmp/default-html"
 mkdir -p "$default_html/assets" "$default_html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$default_html/index.html"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$default_html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$default_html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$default_html/runtime-config.js.template"
 name_default="$name-default"
 docker run -d --name "$name_default" \
@@ -189,12 +240,13 @@ if printf '%s' "$default_guide" | grep -F '__SKILLHUB_PUBLIC_BASE_URL__' >/dev/n
   exit 1
 fi
 for hostile_host in 'evil.example;echo_injected' 'evil.example$(id)' 'evil.example&whoami'; do
-  hostile_status=$(curl -sS -o "$tmp/hostile-response" -w '%{http_code}' -H "Host: $hostile_host" "$default_base/skillhub/registry/skill.md")
+  hostile_status=$(docker exec "$name_default" curl --noproxy '*' -sS -o /tmp/hostile-response -w '%{http_code}' \
+    -H "Host: $hostile_host" http://127.0.0.1/skillhub/registry/skill.md)
   if [ "$hostile_status" != 400 ]; then
     echo "dynamic Agent guide must reject hostile Host, got $hostile_status for $hostile_host" >&2
     exit 1
   fi
-  if grep -F "$hostile_host" "$tmp/hostile-response" >/dev/null 2>&1; then
+  if docker exec "$name_default" grep -F "$hostile_host" /tmp/hostile-response >/dev/null 2>&1; then
     echo 'dynamic Agent guide must not echo a hostile Host' >&2
     exit 1
   fi
@@ -206,13 +258,49 @@ docker rm -f "$name_default" >/dev/null 2>&1 || true
 trusted_html="$tmp/trusted-html"
 mkdir -p "$trusted_html/assets" "$trusted_html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$trusted_html/index.html"
-cp "$ROOT_DIR/web/src/docs/skill.md.template" "$trusted_html/registry/skill.md.template"
+install -m 0644 "$ROOT_DIR/web/src/docs/skill.md.template" "$trusted_html/registry/skill.md.template"
 cp "$ROOT_DIR/web/runtime-config.js.template" "$trusted_html/runtime-config.js.template"
 name_trusted="$name-trusted"
+# A private Unix socket lets the real proxy send the form to a body-reading
+# application without publishing a backend port or pulling a second image.
+mkdir "$tmp/upstream"
+python3 - "$tmp/upstream/acs.sock" <<'PY' &
+import os
+import socketserver
+import sys
+from http.server import BaseHTTPRequestHandler
+from urllib.parse import parse_qs
+
+class ACS(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
+        expected = {'RelayState': ['saml-success-relay'], 'SAMLResponse': ['saml-success-response+/=']}
+        if (self.path != '/api/v1/auth/enterprise/saml/opaque-handle/acs'
+                or self.headers.get_content_type() != 'application/x-www-form-urlencoded'
+                or self.headers.get('Origin') != 'https://idp.example.org'
+                or self.headers.get('X-Forwarded-Proto') != 'https'
+                or self.headers.get('X-Forwarded-Prefix') != '/skillhub'
+                or parse_qs(body.decode('ascii'), strict_parsing=True) != expected):
+            self.send_error(400)
+            return
+        self.send_response(303)
+        self.send_header('Location', '/skillhub/login/organization-confirmation?attempt=saml-success-attempt')
+        self.end_headers()
+
+with socketserver.UnixStreamServer(sys.argv[1], ACS) as upstream:
+    os.chmod(sys.argv[1], 0o666)
+    upstream.serve_forever()
+PY
+acs_pid=$!
 docker run -d --name "$name_trusted" \
   -p 127.0.0.1::80 \
   -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  -e SKILLHUB_API_UPSTREAM=http://127.0.0.1:9 \
+  -e SKILLHUB_API_UPSTREAM=http://unix:/saml-upstream/acs.sock \
+  -e SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED=true \
+  -v "$tmp/upstream:/saml-upstream:ro" \
   -e SKILLHUB_TRUST_FORWARDED_PROTO=true \
   -e SKILLHUB_WEB_BASE_PATH=/skillhub/ \
   -v "$trusted_html:/usr/share/nginx/html" \
@@ -232,6 +320,23 @@ until curl -fsS -o /dev/null "$trusted_base/nginx-health" 2>/dev/null; do
   fi
   sleep 1
 done
+acs=/api/v1/auth/enterprise/saml/opaque-handle/acs
+status=$(curl -sS -o /dev/null -D "$tmp/saml-headers" -w '%{http_code}' \
+  -H 'Origin: https://idp.example.org' -H 'X-Forwarded-Proto: https' \
+  -e 'https://idp.example.org/sso?state=saml-success-referrer' \
+  --data-urlencode 'RelayState=saml-success-relay' --data-urlencode 'SAMLResponse=saml-success-response+/=' \
+  "$trusted_base/skillhub$acs")
+[ "$status" = 303 ] || { echo "ACS upstream did not accept the form: $status" >&2; exit 1; }
+location=$(awk 'tolower($1) == "location:" {print $2}' "$tmp/saml-headers" | tr -d '\r')
+[ "$location" = '/skillhub/login/organization-confirmation?attempt=saml-success-attempt' ]
+curl -fsS "$trusted_base$location" | grep -Fq INDEX_HTML_MARKER
+docker logs "$name_trusted" >"$tmp/success-proxy.log" 2>&1
+grep -F '"POST /api/v1/auth/enterprise/saml/[redacted] HTTP/1.1" 303 ' "$tmp/success-proxy.log" | grep -Eq ' 303$'
+if grep -Fq 'saml-success-' "$tmp/success-proxy.log"; then
+  echo 'Nginx logged sensitive fields from a successful SAML POST' >&2
+  exit 1
+fi
+curl -fsS "$trusted_base/skillhub/runtime-config.js" | grep -Fq 'authEnterpriseSamlEnabled: "true"'
 trusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$trusted_base/skillhub/registry/skill.md")
 printf '%s' "$trusted_https" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
 trusted_malformed=$(curl -fsS -H 'X-Forwarded-Proto: https,http' "$trusted_base/skillhub/registry/skill.md")

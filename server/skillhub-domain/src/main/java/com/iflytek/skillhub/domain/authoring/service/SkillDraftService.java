@@ -8,6 +8,7 @@ import com.iflytek.skillhub.domain.authoring.SkillDraftRepository;
 import com.iflytek.skillhub.domain.authoring.DraftFileRepository;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
@@ -59,7 +60,7 @@ public class SkillDraftService {
     private final SkillDraftRepository draftRepository;
     private final DraftFileRepository fileRepository;
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final ObjectStorageService objectStorageService;
     private final SkillScaffoldGenerator scaffoldGenerator;
     private final ObjectMapper objectMapper;
@@ -67,14 +68,14 @@ public class SkillDraftService {
     public SkillDraftService(SkillDraftRepository draftRepository,
                              DraftFileRepository fileRepository,
                              NamespaceRepository namespaceRepository,
-                             NamespaceMemberRepository namespaceMemberRepository,
+                             NamespaceAccessService namespaceAccessService,
                              ObjectStorageService objectStorageService,
                              SkillScaffoldGenerator scaffoldGenerator,
                              ObjectMapper objectMapper) {
         this.draftRepository = draftRepository;
         this.fileRepository = fileRepository;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.objectStorageService = objectStorageService;
         this.scaffoldGenerator = scaffoldGenerator;
         this.objectMapper = objectMapper;
@@ -467,8 +468,7 @@ public class SkillDraftService {
         if (platformRoles != null && platformRoles.contains(SUPER_ADMIN)) {
             return;
         }
-        if (namespaceMemberRepository
-                .findByNamespaceIdAndUserId(namespace.getId(), userId).isEmpty()) {
+        if (!namespaceAccessService.isMember(namespace.getId(), userId)) {
             throw new DomainForbiddenException("error.authoring.draft.notMember", namespace.getSlug());
         }
     }

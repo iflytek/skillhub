@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -16,6 +16,11 @@ import org.springframework.util.AntPathMatcher;
  */
 @Component
 public class RouteSecurityPolicyRegistry {
+    private static final String ENTERPRISE_CONFIRMATION_PREFIX = "/api/v1/auth/enterprise/confirmation/";
+    private static final String SAML_PREFIX = "/api/v1/auth/enterprise/saml/";
+    private static final String SAML_CONFIRMATION_PREFIX = SAML_PREFIX + "confirmations/";
+    private static final java.util.regex.Pattern SAML_ACS = java.util.regex.Pattern.compile(
+            SAML_PREFIX + "(?!confirmations/)[A-Za-z0-9][A-Za-z0-9_-]{7,127}/acs");
 
     private static final List<RouteAuthorizationPolicy> AUTHORIZATION_POLICIES = List.of(
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/health"),
@@ -37,6 +42,11 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/enterprise/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/cas-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/cas-self-link/*/prepare"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/saml-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-self-link/*/prepare"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-connections/*/trial"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
@@ -351,6 +361,11 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/auth/enterprise/**",
             "ANY /api/v1/organizations/*/directory-connections/*/scim/v2/**",
+            "GET /api/v1/organizations/*/cas-self-link/options",
+            "POST /api/v1/organizations/*/cas-self-link/*/prepare",
+            "GET /api/v1/organizations/*/saml-self-link/options",
+            "POST /api/v1/organizations/*/saml-self-link/*/prepare",
+            "POST /api/v1/organizations/*/saml-connections/*/trial",
             "ANY /api/v1/admin/**",
             "GET /api/web/github-repositories",
             "GET /api/web/github-repositories/*",
@@ -428,6 +443,15 @@ public class RouteSecurityPolicyRegistry {
         return uri;
     }
 
+    public static boolean isEnterpriseConfirmationPath(String path) {
+        return path != null && (path.startsWith(ENTERPRISE_CONFIRMATION_PREFIX) || path.startsWith(SAML_CONFIRMATION_PREFIX));
+    }
+
+    public static String diagnosticRequestTarget(HttpServletRequest request) {
+        return isEnterpriseConfirmationPath(requestPath(request))
+                ? ENTERPRISE_CONFIRMATION_PREFIX + "[redacted]" : request.getRequestURI();
+    }
+
     public static boolean isDirectoryScimPath(String path) {
         return path != null
                 && path.startsWith("/api/v1/organizations/")
@@ -458,8 +482,15 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public boolean shouldIgnoreCsrf(String method, String path, String authorizationHeader, boolean hasSessionCookie) {
-        // A pending account confirmation uses a browser cookie even before a session exists.
-        if (path != null && path.startsWith("/api/v1/auth/enterprise/confirmation/")) {
+        if (path != null && path.startsWith(SAML_PREFIX)) {
+            return "POST".equals(method) && SAML_ACS.matcher(path).matches();
+        }
+        // Enterprise credential and confirmation actions use browser CSRF protection.
+        if (path != null && (isEnterpriseConfirmationPath(path)
+                || path.startsWith("/api/v1/auth/enterprise/ldap/")
+                || (path.startsWith("/api/v1/organizations/")
+                        && (path.contains("/ldap-link/") || path.contains("/cas-self-link/")
+                            || path.contains("/saml-self-link/") || path.contains("/saml-connections/"))))) {
             return false;
         }
         if (!hasSessionCookie && authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
@@ -520,8 +551,8 @@ public class RouteSecurityPolicyRegistry {
 
         public RequestMatcher toRequestMatcher() {
             return method == null
-                    ? new AntPathRequestMatcher(pattern)
-                    : new AntPathRequestMatcher(pattern, method.name());
+                    ? PathPatternRequestMatcher.pathPattern(pattern)
+                    : PathPatternRequestMatcher.pathPattern(method, pattern);
         }
 
         boolean matches(String requestMethod, String requestPath, AntPathMatcher matcher) {

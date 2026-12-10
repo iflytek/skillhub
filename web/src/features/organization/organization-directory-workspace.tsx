@@ -1,0 +1,288 @@
+import { KeyRound, Plus, UsersRound } from 'lucide-react'
+import { onboardingOverviewKey } from './organization-onboarding-overview-key'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { organizationDirectoryConnectionApi as scimApi, organizationDirectoryReconciliationApi as feishuApi } from '@/api/client'
+import { Button } from '@/shared/ui/button'
+import { Card } from '@/shared/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { Input } from '@/shared/ui/input'
+import { Label } from '@/shared/ui/label'
+import {
+  OrganizationDirectoryConnections,
+  ScimCredentialFields,
+  scimConnectionsKey,
+  updateScimConnection,
+  type ScimCredentials,
+} from './organization-directory-connections'
+import {
+  DirectoryReadFailure,
+  OrganizationDirectoryReconciliation,
+  OrganizationDirectoryRunHistory,
+  feishuDirectoryKey,
+  safeDirectoryMessage,
+} from './organization-directory-reconciliation'
+import { OrganizationNamespaceEntitlements } from './organization-namespace-entitlements'
+import { OrganizationOidcPreauthorizations } from './organization-oidc-preauthorizations'
+
+type Props = {
+  viewerId: string
+  organizationId: string
+  canManage: boolean
+  canPreauthorize: boolean
+  canRotateSecret: boolean
+  view: 'sources' | 'runs'
+  targetSourceId?: string
+  historyLink: ReactNode
+  backToSourcesLink: ReactNode
+}
+
+type AddStep = 'choose' | 'feishu' | 'scim'
+
+const labels = 'organizationDirectoryWorkspace'
+const feishuLabels = 'organizationDirectoryReconciliation'
+const scimLabels = 'organizationDirectoryConnections'
+
+export function OrganizationDirectoryWorkspace(props: Props) {
+  return <DirectoryWorkspace key={JSON.stringify([
+    props.viewerId, props.organizationId, props.canManage, props.canRotateSecret, props.view,
+  ])} {...props} />
+}
+
+function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthorize, canRotateSecret, view, targetSourceId, historyLink, backToSourcesLink }: Props) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const setupHeading = useRef<HTMLHeadingElement>(null)
+  const groupIdInput = useId()
+  const [step, setStep] = useState<AddStep>()
+  const [groupId, setGroupId] = useState('')
+  const [credentials, setCredentials] = useState<ScimCredentials>()
+  const [scimCreated, setScimCreated] = useState(false)
+  const feishuKey = feishuDirectoryKey(viewerId, organizationId)
+  const feishu = useQuery({
+    queryKey: feishuKey,
+    queryFn: () => feishuApi.list(organizationId),
+    refetchOnWindowFocus: true,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const scim = useQuery({
+    queryKey: scimConnectionsKey(viewerId, organizationId),
+    queryFn: async () => (await scimApi.list(organizationId)).map((item) => {
+      const connection = { ...item }
+      delete connection.bootstrapToken
+      return connection
+    }),
+    enabled: view === 'sources',
+    refetchOnWindowFocus: true,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const enabled = !feishu.error && feishu.data?.enabled === true
+  const feishuSource = enabled ? feishu.data?.sources?.[0] : undefined
+  const scimConnections = scim.error ? [] : scim.data ?? []
+  const canAddFeishu = canManage && enabled && !feishuSource
+  const canAddScim = canManage && !scim.isPending && !scim.error
+  const targetReady = !!targetSourceId && (feishuSource?.id === targetSourceId || scimConnections.some((source) => source.id === targetSourceId))
+  const waitingForSource = feishu.isPending || (view === 'sources' && scim.isPending)
+
+  useEffect(() => {
+    if (!targetSourceId || waitingForSource) return
+    const target = targetReady ? document.getElementById(`organization-directory-source-${targetSourceId}`) : heading.current
+    target?.scrollIntoView?.({ block: 'start' })
+    target?.focus({ preventScroll: true })
+  }, [targetSourceId, targetReady, waitingForSource])
+
+  const createFeishu = useMutation({
+    meta: { skipGlobalErrorHandler: true },
+    mutationFn: (id: string) => feishuApi.create(organizationId, id),
+    onSuccess: async (source) => {
+      queryClient.setQueryData(feishuKey, { enabled: true, sources: [source] })
+      setStep(undefined)
+      setGroupId('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: feishuKey }),
+        queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
+      ])
+    },
+  })
+  const createScim = useMutation({
+    meta: { skipGlobalErrorHandler: true },
+    mutationFn: async () => {
+      const { bootstrapToken, ...connection } = await scimApi.create(organizationId)
+      if (bootstrapToken) setCredentials({ endpoint: connection.scimBaseUrl, token: bootstrapToken })
+      return connection
+    },
+    onSuccess: async (connection) => {
+      setScimCreated(true)
+      await updateScimConnection(queryClient, viewerId, organizationId, connection)
+    },
+  })
+
+  // The provider choice and one-time credential view replace the focused control.
+  useEffect(() => {
+    if (step) setupHeading.current?.focus()
+  }, [step, scimCreated])
+
+  useEffect(() => {
+    if (view === 'runs') heading.current?.focus({ preventScroll: true })
+  }, [view])
+
+  function closeSetup() {
+    setStep(undefined)
+    setGroupId('')
+    setCredentials(undefined)
+    setScimCreated(false)
+    createFeishu.reset()
+    createScim.reset()
+  }
+
+  function setupSource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = groupId.trim()
+    if (step === 'feishu' && canAddFeishu && value && !createFeishu.isPending) createFeishu.mutate(value)
+    if (step === 'scim' && canAddScim && !scimCreated && !createScim.isPending) createScim.mutate()
+  }
+
+  const feishuFailure = feishu.error ? <DirectoryReadFailure label={t(`${feishuLabels}.sourceLoadFailed`)}
+    retry={() => void feishu.refetch()} /> : null
+  if (view === 'runs') {
+    return (
+      <section className="space-y-4">
+        <div className="space-y-1">
+          {backToSourcesLink}
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t(`${labels}.feishu`)}</h2>
+        </div>
+        <h3 className="text-sm font-semibold">{t('organizations.directoryRuns')}</h3>
+        {feishu.isPending ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+        {feishuFailure}
+        {!feishu.isPending && !feishu.error ? (
+          feishuSource?.id
+            ? <OrganizationDirectoryRunHistory viewerId={viewerId} organizationId={organizationId}
+              source={{ ...feishuSource, id: feishuSource.id }} />
+            : <p className="text-sm text-muted-foreground">
+              {t(enabled ? `${feishuLabels}.empty` : `${labels}.feishuUnavailable`)}
+            </p>
+        ) : null}
+      </section>
+    )
+  }
+
+  const hasRows = !!feishuSource?.id || scimConnections.length > 0
+  const busy = createFeishu.isPending || createScim.isPending
+  const createError = step === 'feishu' ? createFeishu.error : createScim.error
+  const scimRows = scimConnections.length ? <OrganizationDirectoryConnections
+    viewerId={viewerId} organizationId={organizationId} canManage={canManage} canRotateSecret={canRotateSecret}
+    items={scimConnections} /> : null
+  const isFeishuStep = step === 'feishu'
+  const setupOpen = canManage && (step === 'choose'
+    || (isFeishuStep && (canAddFeishu || createFeishu.isPending))
+    || step === 'scim')
+  const title = step === 'choose' ? t(`${labels}.addSource`)
+    : isFeishuStep ? t(`${feishuLabels}.create`)
+      : t(scimCreated && credentials ? `${scimLabels}.tokenTitle` : `${scimLabels}.create`)
+  const description = step === 'choose' ? t(`${labels}.chooseSource`)
+    : isFeishuStep ? t(`${feishuLabels}.createHint`)
+      : t(`${labels}.scimMode`)
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t(`${labels}.sourcesTitle`)}</h2>
+          <p className="text-sm text-muted-foreground">{t(`${labels}.purpose`)}</p>
+          {!canManage && !canRotateSecret ? <p className="text-sm text-muted-foreground">{t(`${labels}.readOnly`)}</p> : null}
+        </div>
+        {canAddScim || canAddFeishu ? (
+          <Button ref={trigger} aria-haspopup="dialog" onClick={() => setStep('choose')}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t(`${labels}.addSource`)}
+          </Button>
+        ) : null}
+      </div>
+      {feishu.isPending || scim.isPending ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+      {feishuFailure}
+      {scim.error ? <DirectoryReadFailure label={safeDirectoryMessage(scim.error, t('organizations.failed'))}
+        retry={() => void scim.refetch()} /> : null}
+      {targetSourceId && !targetReady && !waitingForSource && !feishu.error && !scim.error ? (
+        <p role="status" className="text-sm text-muted-foreground">{t('organizationDirectoryEmployees.sourceUnavailable')}</p>
+      ) : null}
+      {feishuSource?.id ? (
+        <OrganizationDirectoryReconciliation key={feishuSource.id} viewerId={viewerId} organizationId={organizationId}
+          canManage={canManage} source={{ ...feishuSource, id: feishuSource.id }} historyLink={historyLink}>
+          {scimRows}
+        </OrganizationDirectoryReconciliation>
+      ) : scimRows ? <Card className="divide-y divide-border">{scimRows}</Card> : null}
+      {!feishu.isPending && !scim.isPending && !feishu.error && !scim.error && !hasRows ? (
+        <Card className="space-y-2 p-5 text-sm text-muted-foreground">
+          <p>{t(`${labels}.empty`)}</p>
+          {!enabled ? <p>{t(`${labels}.feishuUnavailable`)}</p> : null}
+        </Card>
+      ) : null}
+      {canPreauthorize ? <OrganizationOidcPreauthorizations viewerId={viewerId} organizationId={organizationId} /> : null}
+      <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} />
+
+      <Dialog open={setupOpen} onOpenChange={(open) => { if (!open && !busy) closeSetup() }}>
+        <DialogContent hideClose={busy} onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (trigger.current?.isConnected && !trigger.current.disabled) trigger.current.focus()
+          else heading.current?.focus()
+        }}>
+          <DialogHeader>
+            <DialogTitle ref={setupHeading} tabIndex={-1}>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          {step === 'choose' ? (
+            <div className="grid gap-2">
+              {canAddFeishu ? <Button variant="outline" className="h-auto min-h-12 justify-start whitespace-normal py-2 text-left"
+                onClick={() => setStep('feishu')}>
+                <UsersRound className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0"><span className="block">{t(`${labels}.feishu`)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(`${labels}.feishuMode`)}</span></span>
+              </Button> : null}
+              {canAddScim ? <Button variant="outline" className="h-auto min-h-12 justify-start whitespace-normal py-2 text-left"
+                onClick={() => setStep('scim')}>
+                <KeyRound className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0"><span className="block">{t(`${scimLabels}.scim`)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(`${labels}.scimMode`)}</span></span>
+              </Button> : null}
+              {!feishu.isPending && !feishu.error && !enabled
+                ? <p className="text-xs text-muted-foreground">{t(`${labels}.feishuUnavailable`)}</p> : null}
+            </div>
+          ) : scimCreated ? (
+            <>
+              {credentials ? <ScimCredentialFields endpoint={credentials.endpoint} token={credentials.token} /> : null}
+              <DialogFooter className="sm:justify-end"><Button onClick={closeSetup}>{t('dialog.close')}</Button></DialogFooter>
+            </>
+          ) : (
+            <form className="space-y-4" onSubmit={setupSource}>
+              {isFeishuStep ? (
+                <div className="space-y-2">
+                  <Label htmlFor={groupIdInput}>{t(`${feishuLabels}.groupId`)}</Label>
+                  <Input id={groupIdInput} autoComplete="off" spellCheck={false} maxLength={128}
+                    aria-invalid={!!createError} aria-describedby={createError ? `${groupIdInput}-error` : undefined}
+                    required value={groupId} disabled={busy} onChange={(event) => {
+                      setGroupId(event.target.value)
+                      if (createFeishu.error) createFeishu.reset()
+                    }} />
+                </div>
+              ) : null}
+              {createError ? <p id={`${groupIdInput}-error`} role="alert" className="break-words text-sm text-destructive">
+                {safeDirectoryMessage(createError, t(isFeishuStep ? `${feishuLabels}.createFailed` : 'organizations.failed'))}
+              </p> : null}
+              <DialogFooter className="sm:justify-end">
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setStep('choose')}>
+                  {t(`${labels}.backToSources`)}
+                </Button>
+                <Button type="submit" disabled={busy || (isFeishuStep ? !groupId.trim() || !canAddFeishu : !canAddScim)}>
+                  {t(busy ? 'dialog.processing' : isFeishuStep ? `${feishuLabels}.save` : `${scimLabels}.create`)}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </section>
+  )
+}

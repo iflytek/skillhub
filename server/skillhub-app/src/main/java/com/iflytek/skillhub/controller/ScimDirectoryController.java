@@ -2,10 +2,14 @@ package com.iflytek.skillhub.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
+import com.iflytek.skillhub.dto.ScimGroupResource;
 import com.iflytek.skillhub.dto.ScimListResponse;
 import com.iflytek.skillhub.dto.ScimUserRequest;
 import com.iflytek.skillhub.dto.ScimUserResource;
+import com.iflytek.skillhub.service.DirectoryGroupScimAppService;
 import com.iflytek.skillhub.service.DirectoryScimAppService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,13 +38,16 @@ public class ScimDirectoryController {
 
     private final DirectoryScimAppService scim;
     private final DirectoryProvisioningProperties properties;
+    private final DirectoryGroupScimAppService groups;
 
     public ScimDirectoryController(
             DirectoryScimAppService scim,
-            DirectoryProvisioningProperties properties
+            DirectoryProvisioningProperties properties,
+            DirectoryGroupScimAppService groups
     ) {
         this.scim = scim;
         this.properties = properties;
+        this.groups = groups;
     }
 
     @GetMapping("/ServiceProviderConfig")
@@ -62,19 +69,28 @@ public class ScimDirectoryController {
     }
 
     @GetMapping("/ResourceTypes")
-    public ResponseEntity<List<Map<String, Object>>> resourceTypes() {
-        return ResponseEntity.ok().contentType(SCIM_JSON).body(List.of(Map.of(
+    public ResponseEntity<List<Map<String, Object>>> resourceTypes(
+            @PathVariable String organizationId, @PathVariable String connectionId
+    ) {
+        List<Map<String, Object>> types = new ArrayList<>();
+        types.add(resourceType("User", "urn:ietf:params:scim:schemas:core:2.0:User"));
+        if (groups.available(new Scope(organizationId, connectionId))) {
+            types.add(resourceType("Group", ScimGroupResource.SCHEMA));
+        }
+        return ResponseEntity.ok().contentType(SCIM_JSON).body(types);
+    }
+
+    private Map<String, Object> resourceType(String name, String schema) {
+        return Map.of(
                 "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:ResourceType"),
-                "id", "User",
-                "name", "User",
-                "endpoint", "/Users",
-                "schema", "urn:ietf:params:scim:schemas:core:2.0:User"
-        )));
+                "id", name, "name", name, "endpoint", "/" + name + "s", "schema", schema);
     }
 
     @GetMapping("/Schemas")
-    public ResponseEntity<List<Map<String, Object>>> schemas() {
-        return ResponseEntity.ok().contentType(SCIM_JSON).body(List.of(
+    public ResponseEntity<List<Map<String, Object>>> schemas(
+            @PathVariable String organizationId, @PathVariable String connectionId
+    ) {
+        List<Map<String, Object>> schemas = new ArrayList<>(List.of(
                 Map.of(
                         "id", "urn:ietf:params:scim:schemas:core:2.0:User",
                         "name", "User",
@@ -86,6 +102,23 @@ public class ScimDirectoryController {
                         "description", "SkillHub directory profile extension"
                 )
         ));
+        if (groups.available(new Scope(organizationId, connectionId))) {
+            schemas.add(Map.of(
+                    "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:Schema"),
+                    "id", ScimGroupResource.SCHEMA,
+                    "name", "Group",
+                    "description", "SkillHub directory group with direct User members",
+                    "attributes", List.of(
+                            Map.of("name", "displayName", "type", "string", "multiValued", false, "required", true),
+                            Map.of("name", "members", "type", "complex", "multiValued", true, "subAttributes", List.of(
+                                    Map.of("name", "value", "type", "string", "required", true, "mutability", "immutable"),
+                                    Map.of("name", "type", "type", "string", "canonicalValues", List.of("User"),
+                                            "mutability", "immutable")
+                            ))
+                    )
+            ));
+        }
+        return ResponseEntity.ok().contentType(SCIM_JSON).body(schemas);
     }
 
     @GetMapping("/Users")

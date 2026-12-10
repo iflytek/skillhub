@@ -26,7 +26,11 @@ public interface OrganizationQueryRepository {
             Collection<String> organizationIds
     );
 
-    Set<String> findOrganizationsWithActiveOidcConnection(Collection<String> organizationIds);
+    List<OidcConnectionAvailability> findOidcConnectionAvailability(String userId, Collection<String> organizationIds);
+
+    record OidcConnectionAvailability(
+            String organizationId, String publicHandle, String displayName, boolean linked, boolean available
+    ) {}
 
     Page<LoginConnectionSummaryProjection> findLoginConnections(
             String organizationId,
@@ -77,7 +81,8 @@ public interface OrganizationQueryRepository {
             String displayName,
             String status,
             long authorityVersion,
-            Instant createdAt
+            Instant createdAt,
+            boolean directoryManaged
     ) {
     }
 

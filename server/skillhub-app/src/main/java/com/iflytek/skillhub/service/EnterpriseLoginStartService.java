@@ -11,7 +11,6 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
-import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
@@ -33,6 +32,7 @@ public class EnterpriseLoginStartService {
     private static final long TRANSACTION_TTL_SECONDS = 300;
     private static final String TRANSACTION_KEY_PREFIX = "skillhub:enterprise:oidc:tx:";
     private static final String SELF_LINK_TRANSACTION_KEY_PREFIX = "skillhub:enterprise:oidc:self-link:tx:";
+    private static final String ORIGINAL_PROOF_KEY_PREFIX = "skillhub:enterprise:oidc:saml-link:tx:";
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>(
             "local v=redis.call('get',KEYS[1]); "
                     + "if not v then return nil end; "
@@ -69,20 +69,27 @@ public class EnterpriseLoginStartService {
     }
 
     public StartResult start(String publicHandle, String returnTo, boolean reauthenticate) {
-        return start(publicHandle, returnTo, reauthenticate, null, null, null);
+        return start(publicHandle, returnTo, reauthenticate, null, null, null, null);
     }
 
     StartResult startSelfLink(String publicHandle, String organizationId, String revisionId, ActorProof proof) {
         return start(publicHandle, OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION,
-                true, organizationId, revisionId, proof);
+                true, organizationId, revisionId, proof, null);
+    }
+
+    StartResult startOriginalProof(String publicHandle, SamlOriginalAccountProofService.OidcChallenge challenge) {
+        return start(publicHandle, OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION, true,
+                challenge.binding().organizationId(), challenge.source().revisionId(), null, challenge);
     }
 
     private StartResult start(String publicHandle, String returnTo, boolean reauthenticate,
-                              String expectedOrganization, String expectedRevision, ActorProof selfLink) {
+                              String expectedOrganization, String expectedRevision, ActorProof selfLink,
+                              SamlOriginalAccountProofService.OidcChallenge challenge) {
         if (!rollout.isOidcLoginEnabled()) {
             throw unavailable();
         }
         LoginConnection connection = connections.findByPublicHandle(publicHandle)
+                .filter(item -> LoginConnection.OIDC_ADAPTER_KEY.equals(item.getAdapterKey()))
                 .filter(item -> item.getStatus() == LoginConnectionStatus.ACTIVE)
                 .filter(item -> item.getActiveRevisionId() != null)
                 .orElseThrow(this::unavailable);
@@ -92,9 +99,8 @@ public class EnterpriseLoginStartService {
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE).isEmpty()) {
             throw unavailable();
         }
-        if (selfLink != null && (!expectedOrganization.equals(connection.getOrganizationId())
-                || !expectedRevision.equals(connection.getActiveRevisionId())
-                || !LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey()))) {
+        if (expectedOrganization != null && (!expectedOrganization.equals(connection.getOrganizationId())
+                || !expectedRevision.equals(connection.getActiveRevisionId()))) {
             throw OrganizationOidcSelfLinkService.unavailable();
         }
         LoginConnectionRevision revision = revisions.findById(connection.getActiveRevisionId())
@@ -105,21 +111,24 @@ public class EnterpriseLoginStartService {
         }
         OidcLoginProtocolClient.ProviderMetadata metadata = oidc.metadata(config);
         URI callback = rollout.callbackUri(publicHandle);
-        // Older readers must never resolve a self-link as an ordinary sign-in.
-        String state = (selfLink == null ? "" : "s") + token(32);
+        // Isolate all three purposes, including from readers deployed before a purpose was introduced.
+        String prefix = challenge != null ? "r" : selfLink != null ? "s" : "";
+        String state = prefix + token(32);
         String nonce = token(32);
         String verifier = token(48);
         String binding = token(32);
-        String safeReturnTo = OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo);
+        String safeReturnTo = EnterpriseLoginReturnTarget.resolve(returnTo, rollout.callbackBasePath());
         EnterpriseLoginTransaction transaction = new EnterpriseLoginTransaction(
                 state, publicHandle, connection.getId(), connection.getOrganizationId(), revision.getId(),
-                nonce, verifier, binding, callback.toString(), safeReturnTo == null ? "/" : safeReturnTo, selfLink);
+                nonce, verifier, challenge == null ? binding : null, callback.toString(), safeReturnTo, selfLink, challenge);
         String key = transactionKey(state);
+        String owner = challenge == null ? binding : proofOwner(binding, publicHandle,
+                challenge.binding().actor().sessionHash(), challenge.binding().actor().userId());
         try {
-            redis.opsForValue().set(key, binding + "\n" + mapper.writeValueAsString(transaction),
+            redis.opsForValue().set(key, owner + "\n" + mapper.writeValueAsString(transaction),
                     TRANSACTION_TTL_SECONDS, TimeUnit.SECONDS);
             URI authorization = authorizationUri(metadata.authorizationEndpoint(), config.clientId(), callback,
-                    state, nonce, verifier, reauthenticate, selfLink != null);
+                    state, nonce, verifier, reauthenticate, selfLink != null || challenge != null);
             return new StartResult(authorization, binding, transaction);
         } catch (JsonProcessingException invalid) {
             throw unavailable();
@@ -127,16 +136,33 @@ public class EnterpriseLoginStartService {
     }
 
     public EnterpriseLoginTransaction consume(String state, String binding) {
-        if (!isOpaqueToken(state) || !isOpaqueToken(binding)) {
+        if (!isOpaqueToken(state) || !isOpaqueToken(binding) || isOriginalProofState(state)) {
             throw unavailable();
         }
-        String value = redis.execute(CONSUME_SCRIPT, List.of(transactionKey(state)), binding);
+        return consumeOwned(state, binding);
+    }
+
+    EnterpriseLoginTransaction consumeOriginalProof(String state, String binding, String publicHandle,
+                                                     OrganizationOidcSelfLinkService.BrowserActor actor) {
+        if (!isOriginalProofState(state) || !isOpaqueToken(binding)) {
+            throw unavailable();
+        }
+        return consumeOwned(state, proofOwner(binding, publicHandle, actor.sessionHash(), actor.userId()));
+    }
+
+    private static String proofOwner(String binding, String publicHandle, String sessionHash, String userId) {
+        return codeChallenge(binding + ":" + sessionHash + ":" + parameter(publicHandle, userId));
+    }
+
+    private EnterpriseLoginTransaction consumeOwned(String state, String owner) {
+        String value = redis.execute(CONSUME_SCRIPT, List.of(transactionKey(state)), owner);
         if (value == null || "__BINDING_MISMATCH__".equals(value)) {
             throw unavailable();
         }
         try {
             var transaction = mapper.readValue(value, EnterpriseLoginTransaction.class);
-            if (isSelfLinkState(state) != (transaction.selfLink() != null)) {
+            if (!state.equals(transaction.state()) || isSelfLinkState(state) != (transaction.selfLink() != null)
+                    || isOriginalProofState(state) != (transaction.originalProof() != null)) {
                 throw unavailable();
             }
             return transaction;
@@ -146,6 +172,9 @@ public class EnterpriseLoginStartService {
     }
 
     private static String transactionKey(String state) {
+        if (isOriginalProofState(state)) {
+            return ORIGINAL_PROOF_KEY_PREFIX + state;
+        }
         return (isSelfLinkState(state) ? SELF_LINK_TRANSACTION_KEY_PREFIX : TRANSACTION_KEY_PREFIX) + state;
     }
 
@@ -153,9 +182,13 @@ public class EnterpriseLoginStartService {
         return state.length() == 44 && state.startsWith("s");
     }
 
+    public static boolean isOriginalProofState(String state) {
+        return state != null && state.length() == 44 && state.startsWith("r") && isOpaqueToken(state);
+    }
+
     private static URI authorizationUri(URI endpoint, String clientId, URI callback,
                                         String state, String nonce, String verifier,
-                                        boolean reauthenticate, boolean selfLink) {
+                                        boolean reauthenticate, boolean requireAuthTime) {
         String query = String.join("&",
                 parameter("response_type", "code"),
                 parameter("client_id", clientId),
@@ -168,7 +201,7 @@ public class EnterpriseLoginStartService {
         if (reauthenticate) {
             query += "&" + parameter("prompt", "login");
         }
-        if (selfLink) {
+        if (requireAuthTime) {
             query += "&" + parameter("max_age", "0");
         }
         return URI.create(endpoint + (endpoint.getQuery() == null ? "?" : "&") + query);
@@ -212,5 +245,7 @@ public class EnterpriseLoginStartService {
                                              String organizationId, String revisionId, String nonce,
                                              String codeVerifier, String browserBinding, String redirectUri,
                                              String returnTo,
-                                             @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink) {}
+                                             @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink,
+                                             @JsonInclude(JsonInclude.Include.NON_NULL)
+                                             SamlOriginalAccountProofService.OidcChallenge originalProof) {}
 }

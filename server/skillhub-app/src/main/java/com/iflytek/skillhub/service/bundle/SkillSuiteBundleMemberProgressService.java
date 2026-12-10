@@ -177,7 +177,9 @@ public class SkillSuiteBundleMemberProgressService {
             Set<String> platformRoles
     ) {
         NamespaceRole role = namespaceRoles.get(skill.getNamespaceId());
-        return actorId != null && actorId.equals(skill.getOwnerId())
+        // Responsibility, not the historical owner id: a handed-over or converted Skill records
+        // its current responsible user in maintainer_id and leaves owner_id null.
+        return actorId != null && actorId.equals(skill.isNamespaceOwned() ? skill.getMaintainerId() : skill.getOwnerId())
                 || role == NamespaceRole.OWNER
                 || role == NamespaceRole.ADMIN
                 || platformRoles.contains("SUPER_ADMIN");

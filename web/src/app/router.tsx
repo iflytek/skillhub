@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createRouter, createRoute, createRootRoute, redirect } from '@tanstack/react-router'
+import { createRouter, createRoute, createRootRoute, defaultParseSearch, defaultStringifySearch, redirect } from '@tanstack/react-router'
 import { Layout } from './layout'
 import { getCurrentUser, type GithubSyncRepositoryQuery, type GithubSyncRunQuery } from '@/api/client'
 import { RoleGuard } from '@/shared/components/role-guard'
@@ -10,6 +10,7 @@ import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
+import { parseOrganizationSlug, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
 
 /**
  * Central route registry for the SkillHub web app.
@@ -249,6 +250,11 @@ const SystemConfigPage = createRoleProtectedRouteComponent(
   'SystemConfigPage',
   ['SUPER_ADMIN'],
 )
+const AdminNamespaceEnrollmentPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/namespace-enrollment'),
+  'AdminNamespaceEnrollmentPage',
+  ['SUPER_ADMIN'],
+)
 const AdminNamespacesPage = createRoleProtectedRouteComponent(
   () => import('@/pages/admin/namespaces'),
   'AdminNamespacesPage',
@@ -288,11 +294,16 @@ const skillsRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
-  beforeLoad: redirectAuthenticated,
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string; enterpriseError?: 'unavailable' } => ({
+  beforeLoad: (context) => {
+    const { organization, enterpriseError, enterpriseResume, reason } = context.search
+    if (!organization && !enterpriseError && !enterpriseResume && reason !== 'enterpriseDiscovery') return redirectAuthenticated(context)
+  },
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     returnTo: isSafeAuthReturnTo(search.returnTo) ? search.returnTo : undefined,
     reason: typeof search.reason === 'string' ? search.reason : undefined,
+    organization: parseOrganizationSlug(search.organization),
     enterpriseError: search.enterpriseError === 'unavailable' ? 'unavailable' : undefined,
+    enterpriseResume: search.enterpriseResume === 'cancelled' ? 'cancelled' : undefined,
   }),
   component: LoginPage,
 })
@@ -301,7 +312,7 @@ const organizationLoginConfirmationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login/organization-confirmation',
   validateSearch: (search: Record<string, unknown>) => ({
-    attempt: typeof search.attempt === 'string' && search.attempt.length === 44 && /^[ab][A-Za-z0-9_-]{43}$/.test(search.attempt)
+    attempt: typeof search.attempt === 'string' && /^(?:[abcl]|saml_)[A-Za-z0-9_-]{43}$/.test(search.attempt)
       ? search.attempt
       : undefined,
   }),
@@ -576,21 +587,93 @@ const dashboardNamespaceSettingsRoute = createRoute({
   component: NamespaceSettingsPage,
 })
 
+type OrganizationLinkStatus = 'linked' | 'restart' | 'unavailable'
+
+function parseOrganizationLinkStatus(value: unknown): OrganizationLinkStatus | undefined {
+  return value === 'linked' || value === 'restart' || value === 'unavailable' ? value : undefined
+}
+
+type OrganizationListSearch = {
+  oidcLink?: OrganizationLinkStatus
+  casLink?: OrganizationLinkStatus
+  samlLink?: OrganizationLinkStatus
+}
+
 const dashboardOrganizationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { oidcLink?: 'linked' | 'restart' | 'unavailable' } => ({
-    oidcLink: search.oidcLink === 'linked' || search.oidcLink === 'restart' || search.oidcLink === 'unavailable'
-      ? search.oidcLink : undefined,
+  validateSearch: (search: Record<string, unknown>): OrganizationListSearch => ({
+    oidcLink: parseOrganizationLinkStatus(search.oidcLink),
+    casLink: parseOrganizationLinkStatus(search.casLink),
+    samlLink: parseOrganizationLinkStatus(search.samlLink),
   }),
   component: OrganizationsPage,
 })
+
+export type OrganizationDetailSearch = {
+  section?: 'members' | 'identity' | 'employees' | 'namespace-enrollment'
+  view?: 'login' | 'domains' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
+  membershipId?: string
+  mappingId?: string
+  runId?: string
+  sourceId?: string
+  q?: string
+  page?: number
+  memberPage?: number
+  fromMembers?: true
+  fromList?: true
+  samlConnection?: string
+  samlPage?: number
+  samlTrial?: 'passed' | 'cancelled' | 'failed'
+}
+
+function organizationListPage(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2_147_483_647 ? value : undefined
+}
+
+function organizationResourceId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : undefined
+}
 
 const dashboardOrganizationMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations/$organizationId',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): OrganizationDetailSearch => {
+    const { section } = search
+    if (section === 'members') {
+      const page = organizationListPage(search.page)
+      return page ? { section, page } : { section }
+    }
+    if (section === 'namespace-enrollment') return { section }
+    const mappingId = section === 'identity' && search.view === 'entitlements' ? organizationResourceId(search.mappingId) : undefined
+    if (section === 'employees' || (section === 'identity' && mappingId)) {
+      const membershipId = organizationResourceId(search.membershipId)
+      const runId = mappingId ? organizationResourceId(search.runId) : undefined
+      const q = typeof search.q === 'string' ? search.q.trim().slice(0, 100) : undefined
+      const page = organizationListPage(search.page)
+      const fromMembers = search.fromMembers === true
+      const memberPage = fromMembers ? organizationListPage(search.memberPage) : undefined
+      const fromList = !!membershipId && search.fromList === true
+      return { section, ...(mappingId && { view: 'entitlements', mappingId }), ...(membershipId && { membershipId }), ...(runId && { runId }),
+        ...(q && { q }), ...(page && { page }), ...(fromMembers && { fromMembers }), ...(memberPage && { memberPage }), ...(fromList && { fromList }) }
+    }
+    if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
+    if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
+    if (section === 'identity') {
+      const view = allowedSearchValue(search.view, ['login', 'domains', 'directory', 'feishu-history', 'first-login', 'entitlements'])
+      if (view === 'login') {
+        const samlConnection = organizationResourceId(search.samlConnection)
+        const samlTrial = allowedSearchValue(search.samlTrial, ['passed', 'cancelled', 'failed'])
+        const samlPage = search.samlPage === 0 ? 0 : organizationListPage(search.samlPage)
+        return { section, view, ...(samlConnection && { samlConnection, samlPage, samlTrial }) }
+      }
+      const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
+      return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
+    }
+    return {}
+  },
   component: OrganizationMembersPage,
 })
 
@@ -598,6 +681,9 @@ const dashboardNamespaceMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/namespaces/$slug/members',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { view?: 'ownership-remediation' } => (
+    search.view === 'ownership-remediation' ? { view: search.view } : {}
+  ),
   component: NamespaceMembersPage,
 })
 
@@ -855,6 +941,13 @@ const systemConfigRoute = createRoute({
   component: SystemConfigPage,
 })
 
+const adminNamespaceEnrollmentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/namespace-enrollment',
+  beforeLoad: requireAuth,
+  component: AdminNamespaceEnrollmentPage,
+})
+
 const adminNamespacesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'admin/namespaces',
@@ -927,12 +1020,28 @@ const routeTree = rootRoute.addChildren([
   adminAuditLogRoute,
   adminLabelsRoute,
   systemConfigRoute,
+  adminNamespaceEnrollmentRoute,
   adminNamespacesRoute,
 ])
 
 export const router = createRouter({
   routeTree,
   basepath: import.meta.env.BASE_URL,
+  // A public organization short name can look like a JSON scalar, including large integers.
+  parseSearch: (search) => {
+    const parsed = defaultParseSearch(search)
+    if (!('organization' in parsed)) return parsed
+    const organizations = new URLSearchParams(search).getAll('organization')
+    if (organizations.length === 1) parsed.organization = organizations[0]
+    return parsed
+  },
+  stringifySearch: (search) => {
+    const serialized = defaultStringifySearch(search)
+    if (typeof search.organization !== 'string') return serialized
+    const params = new URLSearchParams(serialized)
+    params.set('organization', search.organization)
+    return `?${params}`
+  },
   defaultNotFoundComponent: DefaultNotFound,
   defaultErrorComponent: RouteError,
 })

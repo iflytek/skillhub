@@ -12,6 +12,7 @@ import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.skill.service.SkillHardDeleteService;
 import com.iflytek.skillhub.search.SearchIndexService;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +48,13 @@ class SkillDeleteAppServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SkillDeleteAppService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), skillRepository, namespaceRepository, members, skillHardDeleteService, searchIndexService);
+        service = new SkillDeleteAppService(
+                org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class),
+                skillRepository,
+                namespaceRepository,
+                NamespaceAccessTestSupport.manual(members),
+                skillHardDeleteService,
+                searchIndexService);
     }
 
     @Test

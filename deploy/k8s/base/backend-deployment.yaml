@@ -170,6 +170,18 @@ spec:
                   name: skillhub-config
                   key: skillhub-storage-provider
 
+            # Handover and post-removal ownership conversion
+            - name: SKILLHUB_HANDOVER_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: handover-enabled
+            - name: SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: ownership-conversion-enabled
+
             # Scanner
             - name: SKILLHUB_SECURITY_SCANNER_ENABLED
               valueFrom:
@@ -203,6 +215,73 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: session-cookie-secure
+            - name: SKILLHUB_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-self-link-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-allowed-organizations
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-cas-approved-endpoints
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-saml-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-saml-allowed-organizations
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-saml-approved-endpoints
+            - name: SKILLHUB_IDENTITY_CORE_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: identity-core-mode
+            - name: SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-organization-allowlist
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: skillhub-secret
+                  key: enterprise-envelope-active-key-id
+                  optional: true
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: skillhub-secret
+                  key: enterprise-envelope-keys
+                  optional: true
 
             # Bootstrap Admin (non-sensitive from ConfigMap)
             - name: BOOTSTRAP_ADMIN_ENABLED

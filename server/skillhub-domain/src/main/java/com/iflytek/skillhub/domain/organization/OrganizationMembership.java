@@ -173,8 +173,11 @@ public class OrganizationMembership {
     public void applyDirectoryActive(boolean active, Instant occurredAt) {
         requireDirectorySource();
         Instant transitionTime = requireCurrentOrLater(occurredAt);
-        if (active && status == OrganizationMembershipStatus.SUSPENDED) {
-            status = OrganizationMembershipStatus.PROVISIONED;
+        OrganizationMembershipStatus enabledStatus = userId == null
+                ? OrganizationMembershipStatus.PROVISIONED : OrganizationMembershipStatus.ACTIVE;
+        if (active && status != enabledStatus
+                && (status == OrganizationMembershipStatus.SUSPENDED || status == OrganizationMembershipStatus.PROVISIONED)) {
+            status = enabledStatus;
             suspendedAt = null;
             authorityVersion++;
         } else if (!active && status != OrganizationMembershipStatus.SUSPENDED

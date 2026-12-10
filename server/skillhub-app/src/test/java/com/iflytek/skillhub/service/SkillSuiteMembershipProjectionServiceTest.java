@@ -9,8 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.iflytek.skillhub.auth.rbac.RbacService;
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.dto.SkillSummaryResponse;
 import com.iflytek.skillhub.repository.SkillSuiteReferenceQueryRepository;
@@ -28,14 +27,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class SkillSuiteMembershipProjectionServiceTest {
     @Mock private SkillSuiteReferenceQueryRepository references;
-    @Mock private NamespaceMemberRepository namespaceMembers;
+    @Mock private NamespaceAccessService namespaceAccess;
     @Mock private RbacService rbacService;
     @InjectMocks private SkillSuiteMembershipProjectionService projection;
 
     @Test
     void batchesDistinctSkillIdsAndKeepsPageOrderUsingTheCurrentViewer() {
-        when(namespaceMembers.findByUserId("viewer"))
-                .thenReturn(List.of(new NamespaceMember(7L, "viewer", NamespaceRole.MEMBER)));
+        when(namespaceAccess.rolesForUser("viewer")).thenReturn(Map.of(7L, NamespaceRole.MEMBER));
         when(rbacService.getUserRoleCodes("viewer")).thenReturn(Set.of("USER"));
         when(references.findSkillIdsWithVisibleMemberships(
                 List.of(2L, 1L), "viewer", Map.of(7L, NamespaceRole.MEMBER), Set.of("USER")))
@@ -47,7 +45,7 @@ class SkillSuiteMembershipProjectionServiceTest {
         assertThat(result).extracting(SkillSummaryResponse::hasVisibleSuites).containsExactly(false, true, false);
         verify(references).findSkillIdsWithVisibleMemberships(
                 List.of(2L, 1L), "viewer", Map.of(7L, NamespaceRole.MEMBER), Set.of("USER"));
-        verify(namespaceMembers).findByUserId("viewer");
+        verify(namespaceAccess).rolesForUser("viewer");
         verify(rbacService).getUserRoleCodes("viewer");
     }
 
@@ -57,13 +55,13 @@ class SkillSuiteMembershipProjectionServiceTest {
                 .thenReturn(Set.of(1L));
         assertThat(projection.enrich(List.of(summary(1L)), null)).singleElement()
                 .extracting(SkillSummaryResponse::hasVisibleSuites).isEqualTo(true);
-        verifyNoInteractions(namespaceMembers, rbacService);
+        verifyNoInteractions(namespaceAccess, rbacService);
     }
 
     @Test
     void emptyPageDoesNotQueryAnyDependency() {
         assertThat(projection.enrich(List.of(), "viewer")).isEmpty();
-        verifyNoInteractions(references, namespaceMembers, rbacService);
+        verifyNoInteractions(references, namespaceAccess, rbacService);
     }
 
     @Test

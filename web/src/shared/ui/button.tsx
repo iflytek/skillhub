@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/utils'
 
 const buttonVariants = cva(
   // Size-specific controls and a single keyboard outline; preserve native button behavior.
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] text-[length:var(--control-font-size)] leading-[var(--control-line-height)] font-medium transition-[background-color,border-color] duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] motion-reduce:transform-none select-none',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] text-[length:var(--control-font-size)] leading-[var(--control-line-height)] font-medium transition-[background-color,border-color,transform] duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] motion-reduce:transform-none select-none',
   {
     variants: {
       variant: {

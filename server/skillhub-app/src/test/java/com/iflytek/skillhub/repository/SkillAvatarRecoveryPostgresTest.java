@@ -35,9 +35,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -63,7 +63,10 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers
-@Import({com.iflytek.skillhub.auth.rbac.RbacService.class, com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class, SkillAvatarRecoveryPostgresTest.ReviewConfiguration.class, com.iflytek.skillhub.domain.review.ReviewService.class, com.iflytek.skillhub.domain.review.ReviewPermissionChecker.class, SkillAvatarAppService.class, SkillAvatarMachineRecoveryTask.class,
+@Import({com.iflytek.skillhub.auth.rbac.RbacService.class,
+        com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class, SkillAvatarRecoveryPostgresTest.ReviewConfiguration.class, com.iflytek.skillhub.domain.review.ReviewService.class, com.iflytek.skillhub.domain.review.ReviewPermissionChecker.class, SkillAvatarAppService.class, SkillAvatarMachineRecoveryTask.class,
         SkillAvatarScopeReviewListener.class, SkillAvatarScopeReviewRecoveryTask.class,
         com.iflytek.skillhub.task.SkillAvatarCleanupTask.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -93,17 +96,17 @@ class SkillAvatarRecoveryPostgresTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.iflytek.skillhub.task.SkillAvatarCleanupTask cleanup;
     @Autowired private com.iflytek.skillhub.infra.jpa.UserAccountJpaRepository users;
-    @MockBean private com.iflytek.skillhub.domain.skill.service.SkillVisibilityService visibilityChanges;
-    @MockBean private ObjectStorageService storage;
-    @MockBean private SkillAvatarImageProcessor imageProcessor;
-    @MockBean private AvatarReviewSettingsService settings;
-    @MockBean private AvatarModerationGateway moderation;
-    @MockBean private VisibilityChecker visibility;
-    @MockBean private SkillQueryService skillQueries;
-    @MockBean private AuditLogService audit;
-    @MockBean private RequestIdAccessor requestIds;
-    @MockBean private com.iflytek.skillhub.domain.skill.service.SkillGovernanceService governance;
-    @MockBean private com.iflytek.skillhub.domain.governance.GovernanceNotificationService notifications;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillVisibilityService visibilityChanges;
+    @MockitoBean private ObjectStorageService storage;
+    @MockitoBean private SkillAvatarImageProcessor imageProcessor;
+    @MockitoBean private AvatarReviewSettingsService settings;
+    @MockitoBean private AvatarModerationGateway moderation;
+    @MockitoBean private VisibilityChecker visibility;
+    @MockitoBean private SkillQueryService skillQueries;
+    @MockitoBean private AuditLogService audit;
+    @MockitoBean private RequestIdAccessor requestIds;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillGovernanceService governance;
+    @MockitoBean private com.iflytek.skillhub.domain.governance.GovernanceNotificationService notifications;
     @Autowired private com.iflytek.skillhub.domain.review.ReviewService reviews;
     @Autowired private com.iflytek.skillhub.infra.jpa.ReviewTaskJpaRepository reviewRows;
 

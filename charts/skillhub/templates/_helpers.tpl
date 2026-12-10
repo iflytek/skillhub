@@ -273,3 +273,7 @@ app.kubernetes.io/component: github-sync
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{- define "skillhub.sessionCookieSecure" -}}
+{{- or .Values.session.cookieSecure (not (empty .Values.ingress.tls)) .Values.ingress.certManager.enabled -}}
+{{- end }}

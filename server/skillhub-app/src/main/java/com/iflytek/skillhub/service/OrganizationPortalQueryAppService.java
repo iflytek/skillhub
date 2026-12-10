@@ -59,9 +59,10 @@ public class OrganizationPortalQueryAppService {
         );
         var organizationIds = memberships.stream().map(OrganizationMembershipProjection::id).toList();
         Map<String, Set<String>> roleNames = organizationQueryRepository.findActiveRoleNames(userId, organizationIds);
-        Set<String> linkable = oidcSelfLink.discoverForActiveMemberships(userId, organizationIds);
+        var oidc = oidcSelfLink.discoverForActiveMemberships(userId, organizationIds);
         return PageResponse.from(memberships.map(membership ->
-                toSummary(membership, roleNames.getOrDefault(membership.id(), Set.of()), linkable.contains(membership.id()))));
+                toSummary(membership, roleNames.getOrDefault(membership.id(), Set.of()),
+                        oidc.linkable().contains(membership.id()), oidc.linked().contains(membership.id()))));
     }
 
     @Transactional(readOnly = true)
@@ -113,7 +114,8 @@ public class OrganizationPortalQueryAppService {
     private OrganizationSummaryResponse toSummary(
             OrganizationMembershipProjection membership,
             Set<String> roleNames,
-            boolean canSelfLinkOidc
+            boolean canSelfLinkOidc,
+            boolean hasLinkedOidc
     ) {
         Set<OrganizationRole> roles = roles(roleNames);
         return new OrganizationSummaryResponse(
@@ -128,7 +130,8 @@ public class OrganizationPortalQueryAppService {
                 membership.memberSince(),
                 membership.updatedAt(),
                 permissions(roles),
-                canSelfLinkOidc
+                canSelfLinkOidc,
+                hasLinkedOidc
         );
     }
 
@@ -158,6 +161,7 @@ public class OrganizationPortalQueryAppService {
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_ORGANIZATION),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_ORGANIZATION_ROLES),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_DOMAINS),
+                authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_DOMAINS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_MEMBERS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_LOGIN_CONNECTIONS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS),
@@ -165,6 +169,7 @@ public class OrganizationPortalQueryAppService {
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_DIRECTORY_CONNECTIONS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_DIRECTORY_CONNECTIONS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.ROTATE_DIRECTORY_SECRETS),
+                authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_NAMESPACE_ENTITLEMENTS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.MANAGE_MEMBERS),
                 authorizationPolicy.isAllowed(roles, OrganizationAdministrativeAction.VIEW_AUDIT)
         );

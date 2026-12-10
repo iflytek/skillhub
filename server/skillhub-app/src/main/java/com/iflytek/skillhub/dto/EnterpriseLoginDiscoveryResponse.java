@@ -21,6 +21,7 @@ public record EnterpriseLoginDiscoveryResponse(
         }
     }
 
-    public record LoginOption(String displayName, String actionUrl) {
+    public record LoginOption(String displayName, String actionUrl, Protocol protocol) {
+        public enum Protocol { OIDC, LDAP, CAS, SAML }
     }
 }

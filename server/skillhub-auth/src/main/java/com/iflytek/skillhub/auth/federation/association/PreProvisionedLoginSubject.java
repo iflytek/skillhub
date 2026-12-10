@@ -47,6 +47,9 @@ public class PreProvisionedLoginSubject {
     @Column(nullable = false, length = 32)
     private PreProvisionedLoginSubjectStatus status;
 
+    @Column(name = "first_login_only", nullable = false, updatable = false)
+    private boolean firstLoginOnly;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -108,6 +111,29 @@ public class PreProvisionedLoginSubject {
         );
     }
 
+    public static PreProvisionedLoginSubject directoryFirstLogin(
+            String organizationId, String membershipId, ExternalIdentityCoordinate coordinate, Instant now) {
+        var subject = claim(organizationId, membershipId, coordinate, now);
+        subject.firstLoginOnly = true;
+        return subject;
+    }
+
+    public boolean isFirstLoginOnly() {
+        return firstLoginOnly;
+    }
+
+    public boolean isConsumed() {
+        return status == PreProvisionedLoginSubjectStatus.CONSUMED;
+    }
+
+    void consume(Instant now) {
+        if (!isActive()) {
+            throw new IllegalStateException("Only an active subject claim can be consumed");
+        }
+        status = PreProvisionedLoginSubjectStatus.CONSUMED;
+        updatedAt = now;
+    }
+
     public ExternalIdentityCoordinate coordinate() {
         return new ExternalIdentityCoordinate(
                 Optional.of(organizationId),
@@ -127,6 +153,9 @@ public class PreProvisionedLoginSubject {
     public void revoke(Instant occurredAt) {
         if (status == PreProvisionedLoginSubjectStatus.REVOKED) {
             return;
+        }
+        if (isConsumed()) {
+            throw new IllegalStateException("A consumed subject claim cannot be revoked");
         }
         Instant transitionTime = Objects.requireNonNull(occurredAt, "occurredAt must not be null");
         if (transitionTime.isBefore(updatedAt)) {

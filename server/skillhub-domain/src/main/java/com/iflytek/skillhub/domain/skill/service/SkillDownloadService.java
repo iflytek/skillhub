@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -101,10 +102,20 @@ public class SkillDownloadService {
             Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadLatest(namespaceSlug, skillSlug, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadLatest(
+            String namespaceSlug,
+            String skillSlug,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         if (skill.getLatestVersionId() == null) {
             throw new DomainBadRequestException("error.skill.version.latest.unavailable", skillSlug);
@@ -136,10 +147,21 @@ public class SkillDownloadService {
             Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadVersion(namespaceSlug, skillSlug, versionStr, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadVersion(
+            String namespaceSlug,
+            String skillSlug,
+            String versionStr,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         SkillVersion version = skillVersionRepository.findBySkillIdAndVersion(skill.getId(), versionStr)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notFound", versionStr));
@@ -166,10 +188,21 @@ public class SkillDownloadService {
             Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadByTag(namespaceSlug, skillSlug, tagName, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadByTag(
+            String namespaceSlug,
+            String skillSlug,
+            String tagName,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         SkillTag tag = skillTagRepository.findBySkillIdAndTagName(skill.getId(), tagName)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.tag.notFound", tagName));
@@ -222,7 +255,9 @@ public class SkillDownloadService {
         if (objectStorageService.exists(storageKey)) {
             ObjectMetadata metadata = objectStorageService.getMetadata(storageKey);
             String filename = buildFilename(skill, version);
-            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, Duration.ofMinutes(10), filename);
+            // Pass no explicit expiry so the storage provider applies its configured lifetime
+            // (SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY); a hard-coded window ignores that setting.
+            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, null, filename);
             result = new DownloadResult(
                     () -> objectStorageService.getObject(storageKey),
                     filename,
@@ -324,10 +359,18 @@ public class SkillDownloadService {
                                    Skill skill,
                                    String currentUserId,
                                    Map<Long, NamespaceRole> userNsRoles) {
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, Set.of());
+    }
+
+    private void assertCanDownload(Namespace namespace,
+                                   Skill skill,
+                                   String currentUserId,
+                                   Map<Long, NamespaceRole> userNsRoles,
+                                   Set<String> platformRoles) {
         if (currentUserId == null && !isAnonymousDownloadAllowed(skill)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED

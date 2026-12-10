@@ -1,8 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render as renderPage, screen, waitFor } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import ko from '@/i18n/locales/ko.json'
+import type { User } from '@/api/types'
+import { getEnterpriseLoginRecovery, rememberEnterpriseLogin } from '@/features/auth/enterprise-login-recovery'
 import { afterEach } from 'vitest'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -10,9 +13,16 @@ const authMethodsFixture = vi.hoisted(() => ({
   localize: false,
   reason: undefined as string | undefined,
   enterpriseError: undefined as string | undefined,
+  enterpriseResume: undefined as string | undefined,
+  organization: undefined as string | undefined,
+  getMe: vi.fn(),
+  logout: vi.fn(),
   methods: [] as Array<{ id: string, methodType: string }>,
   bootstrapEnabled: false,
   enterpriseEnabled: false,
+  ldapEnabled: false,
+  casEnabled: false,
+  samlEnabled: false,
   directEnabled: false,
   isError: false,
   localCapabilitiesMissing: false,
@@ -35,6 +45,8 @@ vi.mock('@tanstack/react-router', () => ({
     returnTo: authMethodsFixture.returnTo,
     reason: authMethodsFixture.reason,
     enterpriseError: authMethodsFixture.enterpriseError,
+    enterpriseResume: authMethodsFixture.enterpriseResume,
+    organization: authMethodsFixture.organization,
   }),
 }))
 
@@ -58,9 +70,13 @@ vi.mock('lucide-react', () => ({
 }))
 
 vi.mock('@/api/client', () => ({
+  authApi: { getMe: authMethodsFixture.getMe, logout: authMethodsFixture.logout },
   getDirectAuthRuntimeConfig: () => ({ enabled: authMethodsFixture.directEnabled, provider: 'local' }),
   getSessionBootstrapRuntimeConfig: () => ({ enabled: authMethodsFixture.bootstrapEnabled, provider: 'proxy' }),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: authMethodsFixture.enterpriseEnabled }),
+  getEnterpriseLdapRuntimeConfig: () => ({ enabled: authMethodsFixture.ldapEnabled }),
+  getEnterpriseCasRuntimeConfig: () => ({ enabled: authMethodsFixture.casEnabled }),
+  getEnterpriseSamlRuntimeConfig: () => ({ enabled: authMethodsFixture.samlEnabled }),
 }))
 
 vi.mock('@/features/auth/auth-shell', () => ({
@@ -77,7 +93,14 @@ vi.mock('@/features/auth/session-bootstrap-entry', () => ({
 }))
 
 vi.mock('@/features/auth/enterprise-login-entry', () => ({
-  EnterpriseLoginEntry: () => <p>organization discovery</p>,
+  EnterpriseLoginEntry: ({ organization, returnTo, requiresSignOut, reauthenticateOidc }: {
+    organization?: string; returnTo?: string; requiresSignOut?: boolean; reauthenticateOidc?: boolean
+  }) => (
+    <div data-organization={organization} data-return-to={returnTo} data-reauthenticate={reauthenticateOidc}>
+      organization discovery
+      <button type="button" disabled={requiresSignOut}>Work account</button>
+    </div>
+  ),
 }))
 
 vi.mock('@/features/auth/use-auth-methods', () => ({
@@ -116,18 +139,37 @@ vi.mock('@/shared/ui/input', () => ({
   Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
 }))
 
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup as renderMarkup } from 'react-dom/server'
 import { LoginPage } from './login'
+
+function render(ui: React.ReactElement, client = new QueryClient()) {
+  return renderPage(ui, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+}
+
+function renderToStaticMarkup(ui: React.ReactElement) {
+  return renderMarkup(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>)
+}
 
 describe('LoginPage', () => {
   afterEach(() => {
     cleanup()
+    window.sessionStorage.clear()
+    vi.unstubAllGlobals()
     authMethodsFixture.localize = false
     authMethodsFixture.reason = undefined
     authMethodsFixture.enterpriseError = undefined
+    authMethodsFixture.enterpriseResume = undefined
+    authMethodsFixture.organization = undefined
+    authMethodsFixture.getMe.mockReset()
+    authMethodsFixture.logout.mockReset()
     authMethodsFixture.methods = []
     authMethodsFixture.bootstrapEnabled = false
     authMethodsFixture.enterpriseEnabled = false
+    authMethodsFixture.ldapEnabled = false
+    authMethodsFixture.casEnabled = false
+    authMethodsFixture.samlEnabled = false
     authMethodsFixture.directEnabled = false
     authMethodsFixture.isError = false
     authMethodsFixture.localCapabilitiesMissing = false
@@ -174,13 +216,23 @@ describe('LoginPage', () => {
     expect(screen.getByText('비활성화된 계정입니다')).toBeTruthy()
   })
 
-  it('prompts the user to retry organization login after an unavailable callback', () => {
+  it('prompts the user to retry organization login after an unavailable callback', async () => {
     authMethodsFixture.enterpriseEnabled = true
     authMethodsFixture.enterpriseError = 'unavailable'
+    authMethodsFixture.getMe.mockResolvedValue(null)
     render(<LoginPage />)
 
     expect(screen.getByRole('alert').textContent).toBe('login.enterpriseSignInUnavailable')
-    expect(screen.getByRole('button', { name: 'login.tabEnterprise' }).getAttribute('aria-pressed')).toBe('true')
+    expect((await screen.findByRole('button', { name: 'login.tabEnterprise' })).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
+  })
+
+  it('offers organization discovery when LDAP is enabled without OIDC', () => {
+    authMethodsFixture.ldapEnabled = true
+    render(<LoginPage />)
+
+    expect(screen.getByRole('button', { name: 'login.submit' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))
     expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
   })
 
@@ -304,6 +356,14 @@ describe('LoginPage', () => {
     expect(screen.getByText('systemConfig.passwordDisabled')).toBeTruthy()
   })
 
+  it.each(['casEnabled', 'samlEnabled'] as const)('offers organization discovery with only %s', (flag) => {
+    authMethodsFixture[flag] = true
+    render(<LoginPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))
+    expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
+  })
+
   it('preserves configured session bootstrap when the method catalog is unavailable', () => {
     authMethodsFixture.methods = []
     authMethodsFixture.bootstrapEnabled = true
@@ -312,5 +372,85 @@ describe('LoginPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'login.tabEnterprise' }))
     expect(screen.getByText('session bootstrap').closest('[hidden]')).toBeNull()
+  })
+
+  it.each(['unavailable', 'cancelled'])('recovers the organization and exact destination after %s', async (status) => {
+    const target = '/space/team/skill?version=1.2.3#install'
+    rememberEnterpriseLogin('acme', target)
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.getMe.mockResolvedValue(null)
+    authMethodsFixture.organization = 'query-org'
+    authMethodsFixture.returnTo = '/query-target'
+    if (status === 'unavailable') authMethodsFixture.enterpriseError = status
+    else authMethodsFixture.enterpriseResume = status
+    render(<LoginPage />)
+
+    const discovery = await screen.findByText('organization discovery')
+    expect(discovery.getAttribute('data-organization')).toBe('acme')
+    expect(discovery.getAttribute('data-return-to')).toBe(target)
+  })
+
+  it('returns to generic login after losing recovery context even when the URL supplies a scope', async () => {
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.getMe.mockResolvedValue(null)
+    authMethodsFixture.enterpriseError = 'unavailable'
+    authMethodsFixture.organization = 'query-org'
+    authMethodsFixture.returnTo = '/query-target'
+    render(<LoginPage />)
+
+    const discovery = await screen.findByText('organization discovery')
+    expect(discovery.hasAttribute('data-organization')).toBe(false)
+    expect(discovery.getAttribute('data-return-to')).toBe('/')
+  })
+
+  it.each(['sharedLink', 'enterpriseDiscovery'])('lets the signed-in user continue to the exact safe destination from %s', async (entry) => {
+    const account = { userId: 'user-1', displayName: 'Alice', platformRoles: [] } satisfies User
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    authMethodsFixture.enterpriseEnabled = true
+    if (entry === 'sharedLink') authMethodsFixture.organization = 'acme'
+    else authMethodsFixture.reason = 'enterpriseDiscovery'
+    authMethodsFixture.returnTo = '/space/team/skill?version=1#install'
+    authMethodsFixture.getMe.mockResolvedValue(account)
+    render(<LoginPage />)
+
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Work account' })).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'login.organizationContinueSession' }))
+    expect(assign).toHaveBeenCalledWith('/space/team/skill?version=1#install')
+    expect(authMethodsFixture.logout).not.toHaveBeenCalled()
+  })
+
+  it('keeps the account until logout succeeds, then offers the same organizational sign-in', async () => {
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.organization = 'acme'
+    authMethodsFixture.returnTo = '/space/team/skill'
+    authMethodsFixture.getMe.mockResolvedValue({ userId: 'user-1', displayName: 'Alice', platformRoles: [] } satisfies User)
+    authMethodsFixture.logout.mockRejectedValueOnce(new Error('logout failed')).mockResolvedValueOnce(undefined)
+    rememberEnterpriseLogin('acme', '/space/team/skill')
+    render(<LoginPage />)
+
+    const switchAccount = await screen.findByRole('button', { name: 'login.organizationSignOutAndSwitch' })
+    const workAccount = screen.getByRole<HTMLButtonElement>('button', { name: 'Work account' })
+    fireEvent.click(switchAccount)
+    expect(await screen.findByText('login.organizationSignOutFailed')).toBeTruthy()
+    expect(workAccount.disabled).toBe(true)
+
+    fireEvent.click(switchAccount)
+    await waitFor(() => expect(workAccount.disabled).toBe(false))
+    expect(screen.queryByRole('button', { name: 'login.organizationContinueSession' })).toBeNull()
+    expect(screen.getByText('organization discovery').getAttribute('data-organization')).toBe('acme')
+    expect(screen.getByText('organization discovery').getAttribute('data-return-to')).toBe('/space/team/skill')
+    expect(screen.getByText('organization discovery').getAttribute('data-reauthenticate')).toBe('true')
+    expect(getEnterpriseLoginRecovery()).toBeUndefined()
+  })
+
+  it('offers personal sign-in when a shared organization link has no enabled protocol', async () => {
+    authMethodsFixture.organization = 'acme'
+    authMethodsFixture.getMe.mockResolvedValue(null)
+    render(<LoginPage />)
+
+    expect(screen.getByText('login.organizationLinkUnavailable')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'login.submit' })).toBeTruthy()
+    expect(screen.queryByText('organization discovery')).toBeNull()
   })
 })

@@ -98,6 +98,88 @@ validate_url() {
   esac
 }
 
+require_organization_list() {
+  var_name=$1
+  eval "remaining=\${$var_name:-}"
+  while :; do
+    case "${remaining%%,*}" in
+      *[![:space:]]*) ;;
+      *) error "$var_name is required and must be a comma-separated list without blank entries"; return ;;
+    esac
+    case "$remaining" in
+      *,*) remaining=${remaining#*,} ;;
+      *) return ;;
+    esac
+  done
+}
+
+validate_cas_approved_endpoints() {
+  entries=${SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES:-}
+  [ -z "$entries" ] && return 0
+  if ! printf '%s\n' "$entries" | LC_ALL=C awk -F, '
+    function valid_ipv4(host, octets, count, j) {
+      count = split(host, octets, /[.]/)
+      if (count != 4) return 0
+      for (j = 1; j <= count; j++) {
+        if (octets[j] !~ /^[0-9]+$/ || length(octets[j]) > 3 || octets[j] + 0 > 255) return 0
+      }
+      return 1
+    }
+
+    function valid_ipv6(host, groups, count, compressed, j) {
+      if (host !~ /:/ || host ~ /:::/ || host ~ /::.*::/ || host ~ /^:[^:]|[^:]:$/) return 0
+      if (host ~ /[.]/) {
+        if (!match(host, /[0-9.]+$/) || substr(host, RSTART - 1, 1) != ":" || !valid_ipv4(substr(host, RSTART))) return 0
+        sub(/[0-9.]+$/, "0:0", host)
+      }
+      compressed = sub(/::/, ":", host)
+      if (compressed) {
+        sub(/^:/, "", host)
+        sub(/:$/, "", host)
+      }
+      count = split(host, groups, /:/)
+      for (j = 1; j <= count; j++) {
+        if (groups[j] !~ /^[0-9A-Fa-f]+$/ || length(groups[j]) > 4) return 0
+      }
+      return compressed ? count < 8 : count == 8
+    }
+
+    function valid_host(host, labels, count, j) {
+      if (length(host) > 253) return 0
+      if (host ~ /^\[/) return valid_ipv6(substr(host, 2, length(host) - 2))
+      count = split(host, labels, /[.]/)
+      if (count > 1 && labels[count] ~ /^[0-9]/) return valid_ipv4(host)
+      for (j = 1; j <= count; j++) {
+        if (labels[j] !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/) return 0
+      }
+      return 1
+    }
+
+    NR != 1 { exit 1 }
+    {
+      for (i = 1; i <= NF; i++) {
+        entry = $i
+        sub(/^[[:blank:]]+/, "", entry)
+        sub(/[[:blank:]]+$/, "", entry)
+        if (entry !~ /^[A-Za-z0-9][A-Za-z0-9._-]*=[Hh][Tt][Tt][Pp][Ss]:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]+)?(\/[A-Za-z0-9._~+=-]+)*\/?$/) exit 1
+        if (index(entry, "=") > 129 || length(entry) - index(entry, "=") > 512) exit 1
+        url = substr(entry, index(entry, "=") + 9)
+        if (url ~ /\/[.][.]?(\/|$)/) exit 1
+        host = url
+        sub(/\/.*/, "", host)
+        if (match(host, /:[0-9]+$/)) {
+          port = substr(host, RSTART + 1)
+          if (port ~ /^0/ || port + 0 > 65535) exit 1
+          host = substr(host, 1, RSTART - 1)
+        }
+        if (!valid_host(host)) exit 1
+      }
+    }
+  '; then
+    error "SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES must contain comma-separated identity-domain=https://CAS-base entries"
+  fi
+}
+
 validate_device_auth_verification_uri() {
   device_uri=${DEVICE_AUTH_VERIFICATION_URI:-}
   # Unlike a base URL, this is a complete destination. Blank means derive it
@@ -346,7 +428,100 @@ reject_patterns SPRING_MAIL_PASSWORD "TODO_*" "todo_*" "replace*"
 validate_boolean SESSION_COOKIE_SECURE
 validate_boolean BOOTSTRAP_ADMIN_ENABLED
 validate_boolean SKILLHUB_TRUST_FORWARDED_PROTO
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED
+if [ "${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:-false}" = "true" ]; then
+  case "${SKILLHUB_IDENTITY_CORE_MODE:-LEGACY}" in
+    [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
+    *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization CAS is enabled" ;;
+  esac
+  require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+  require_organization_list SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+  require_non_empty SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+  validate_cas_approved_endpoints
+  case "${SKILLHUB_PUBLIC_BASE_URL:-}" in
+    https://*) ;;
+    *) error "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled" ;;
+  esac
+fi
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
+if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ]; then
+  if [ "${SESSION_COOKIE_SECURE:-false}" != true ]; then
+    error "SESSION_COOKIE_SECURE must be true when organization SAML is enabled"
+  fi
+  case "${SKILLHUB_IDENTITY_CORE_MODE:-}" in
+    [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
+    *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization SAML is enabled" ;;
+  esac
+  require_organization_list SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
+  require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+  if ! python3 - <<'PY'
+import base64
+import os
+import re
+from urllib.parse import urlsplit
+
+env = os.environ
+prefix = 'SKILLHUB_AUTH_ENTERPRISE_SAML_'
+
+def https_url(value):
+    try:
+        parsed = urlsplit(value)
+        return (len(value) <= 2048 and value.startswith('https://') and parsed.hostname
+                and re.fullmatch(r'(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]+)?', parsed.netloc)
+                and (parsed.port is None or parsed.port > 0)
+                and not re.search(r'[\x00-\x20\x60\x7f,#<>"{}|^\\]|%(?![0-9a-fA-F]{2})', value))
+    except ValueError:
+        return False
+
+public = env.get('SKILLHUB_PUBLIC_BASE_URL', '')
+base = env.get(prefix + 'PUBLIC_BASE_URL') or public
+if (not https_url(base) or '?' in base or base != public
+        or not re.fullmatch(r'(/[A-Za-z0-9_~.-]+)*', urlsplit(base).path)
+        or any(part in {'.', '..'} for part in urlsplit(base).path.split('/'))):
+    raise SystemExit(prefix + 'PUBLIC_BASE_URL must match the public HTTPS base including its subpath')
+public_path = urlsplit(base).path
+web_base = env.get('SKILLHUB_WEB_BASE_PATH', '')
+if web_base and web_base.rstrip('/') != public_path:
+    raise SystemExit('SKILLHUB_WEB_BASE_PATH must match the public HTTPS base path when organization SAML is enabled')
+api_base = env.get('SKILLHUB_WEB_API_BASE_URL', '')
+if api_base not in ('', public_path, base):
+    raise SystemExit('organization SAML requires SKILLHUB_WEB_API_BASE_URL to be empty, the public HTTPS base path, or the exact public HTTPS base')
+if not all(https_url(url.strip()) for url in env.get(prefix + 'APPROVED_ENDPOINTS', '').split(',')):
+    raise SystemExit(prefix + 'APPROVED_ENDPOINTS requires exact HTTPS SSO URLs without credentials or fragments')
+
+key_ids = set()
+try:
+    for item in env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS', '').split(','):
+        key_id, encoded = item.strip().split(':', 1)
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{2,127}', key_id) or key_id in key_ids:
+            raise ValueError
+        if len(base64.b64decode(encoded + '=' * (-len(encoded) % 4), validate=True)) != 32:
+            raise ValueError
+        key_ids.add(key_id)
+    if env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID', '').strip() not in key_ids:
+        raise ValueError
+except ValueError:
+    raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS must contain distinct 32-byte keys including the active key ID')
+PY
+  then
+    error "organization SAML configuration is invalid (SAML preflight requires python3)"
+  fi
+fi
 validate_boolean SKILLHUB_BUILTIN_SKILLS_ENABLED
+validate_boolean SKILLHUB_HANDOVER_ENABLED
+validate_boolean SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
+validate_boolean SKILLHUB_IDENTITY_DIRECTORY_ENABLED
+validate_boolean SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED
+validate_boolean SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED
+if [ "${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:-false}" = "true" ]; then
+  require_non_empty SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID
+  require_non_empty SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID
+  require_non_empty SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET
+fi
+
 validate_boolean SKILLHUB_BUSINESS_LOGS_ENABLED
 case "${SKILLHUB_ACTUATOR_EXPOSURE_INCLUDE:-health,info}" in
   health,info|health,info,metrics,prometheus) ;;

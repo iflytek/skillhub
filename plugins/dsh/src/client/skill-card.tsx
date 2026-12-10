@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { Avatar, AvatarImage, AvatarFallback, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './ui.js';
 import { formatCount, skillInitial, skillTone, validCount, validRating } from './skill-presentation.js';
+import { useT } from './use-t.js';
 
 const iconPaths = {
   grid: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
@@ -52,26 +53,28 @@ export interface SkillPresentation {
   downloadCount?: number; starCount?: number; ratingAvg?: number; ratingCount?: number;
 }
 export function SkillMetrics({ item, labeled = false }: { item: SkillPresentation; labeled?: boolean }) {
+  const t = useT();
   return <div className={labeled ? 'astron-sh-metrics astron-sh-metrics-labeled' : 'astron-sh-metrics'}>
-    {validCount(item.downloadCount) && <span title={`下载量：${item.downloadCount.toLocaleString('zh-CN')}`} aria-label={`下载量 ${item.downloadCount}`}><Icon name="download" />{labeled && '下载 '}{formatCount(item.downloadCount)}</span>}
-    {validCount(item.starCount) && <span title={`市场收藏数：${item.starCount.toLocaleString('zh-CN')}`} aria-label={`市场收藏数 ${item.starCount}`}><Icon name="heart" />{labeled && '市场收藏 '}{formatCount(item.starCount)}</span>}
-    {validRating(item.ratingAvg) && <span title={`评分：${item.ratingAvg} / 5${validCount(item.ratingCount) ? `，${item.ratingCount} 人评分` : ''}`} aria-label={`评分 ${item.ratingAvg} / 5`}><Icon name="star" />{labeled && '评分 '}{item.ratingAvg.toFixed(1)}</span>}
+    {validCount(item.downloadCount) && <span title={t('skillhub.ui.downloadCountTitle', { count: item.downloadCount.toLocaleString() })} aria-label={t('skillhub.ui.downloadCountLabel', { count: item.downloadCount })}><Icon name="download" />{labeled && `${t('skillhub.ui.downloadLabel')} `}{formatCount(item.downloadCount)}</span>}
+    {validCount(item.starCount) && <span title={t('skillhub.ui.starCountTitle', { count: item.starCount.toLocaleString() })} aria-label={t('skillhub.ui.starCountLabel', { count: item.starCount })}><Icon name="heart" />{labeled && `${t('skillhub.ui.starLabel')} `}{formatCount(item.starCount)}</span>}
+    {validRating(item.ratingAvg) && <span title={`${t('skillhub.ui.ratingTitle', { rating: item.ratingAvg })}${validCount(item.ratingCount) ? t('skillhub.ui.ratingCountSuffix', { count: item.ratingCount }) : ''}`} aria-label={t('skillhub.ui.ratingLabel', { rating: item.ratingAvg })}><Icon name="star" />{labeled && `${t('skillhub.ui.ratingLabelPrefix')} `}{item.ratingAvg.toFixed(1)}</span>}
   </div>;
 }
 export const SkillCard = forwardRef<HTMLButtonElement, {
   item: SkillPresentation; version?: string; onOpen: MouseEventHandler<HTMLButtonElement>; status?: ReactNode;
   actions?: ReactNode; favoriteAction?: ReactNode; accessibleLabel?: string; descriptionId?: string;
 }>(({ item, version, onOpen, status, actions, favoriteAction, accessibleLabel, descriptionId }, ref) => {
+  const t = useT();
   const hasMetrics = validCount(item.downloadCount) || validCount(item.starCount) || validRating(item.ratingAvg);
   return <Card className="astron-sh-skill-card" data-has-metrics={hasMetrics}>
     <button ref={ref} type="button" className="astron-sh-card-open" onClick={onOpen}
       title={[item.displayName || item.slug, `@${item.namespace}/${item.slug}`, item.summary].filter(Boolean).join('\n')}
-      aria-label={accessibleLabel || `查看 ${item.displayName || item.slug} @${item.namespace}/${item.slug}${version ? ` ${version}` : ''} 详情`} aria-describedby={descriptionId} />
+      aria-label={accessibleLabel || t('skillhub.ui.viewSkillDetails', { name: item.displayName || item.slug, identity: `@${item.namespace}/${item.slug}`, version: version ? ` ${version}` : '' })} aria-describedby={descriptionId} />
     <CardHeader className="astron-sh-skill-heading"><SkillAvatar name={item.displayName} slug={item.slug} namespace={item.namespace} />
       <div><CardTitle title={item.displayName || item.slug}>{item.displayName || item.slug}</CardTitle><CardDescription title={`@${item.namespace}/${item.slug}`}>@{item.namespace}/{item.slug}</CardDescription></div>
       {favoriteAction}
     </CardHeader>
-    <CardContent className="astron-sh-skill-body"><p id={descriptionId} className="astron-sh-skill-summary" title={item.summary}>{item.summary || '暂无摘要'}</p>
+    <CardContent className="astron-sh-skill-body"><p id={descriptionId} className="astron-sh-skill-summary" title={item.summary}>{item.summary || t('skillhub.ui.noSummary')}</p>
       {hasMetrics && <SkillMetrics item={item} />}
     </CardContent>
     {(version || status || actions) && <CardFooter>

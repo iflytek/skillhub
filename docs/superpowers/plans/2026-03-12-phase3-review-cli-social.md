@@ -1,5 +1,7 @@
 # Phase 3: 审核流程 + CLI API + 评分收藏 + 兼容层 Implementation Plan
 
+> 状态：历史记录，已完成或已被后续实现取代。当前行为以代码与正式文档为准。
+
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 Phase 2 基础上建立完整的治理体系、CLI 生态和社交功能，实现审核流程、提升机制、评分收藏、CLI API、ClawHub 兼容层和管理后台。
