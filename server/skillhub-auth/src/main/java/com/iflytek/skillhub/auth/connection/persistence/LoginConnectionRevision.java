@@ -107,7 +107,7 @@ public class LoginConnectionRevision {
     }
 
     public static LoginConnectionRevision createFeishu(String connectionId, long revision,
-            FeishuConnectionConfiguration configuration, long secretBindingVersion, String actorId, Instant now) {
+            FeishuConnectionConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.feishuConfiguration = Objects.requireNonNull(configuration);
         return result;

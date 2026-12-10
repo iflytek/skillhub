@@ -15,6 +15,9 @@ import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.feishu.FeishuConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.feishu.FeishuProtocolClient;
+import com.iflytek.skillhub.auth.connection.feishu.FeishuProtocolException;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionProbe;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
@@ -44,6 +47,7 @@ import com.iflytek.skillhub.dto.LoginConnectionResponse.LoginConnectionHealthRes
 import com.iflytek.skillhub.dto.LoginConnectionResponse.LoginConnectionRevisionResponse;
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
+import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
 import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
@@ -80,6 +84,7 @@ public class EnterpriseConnectionAppService {
     private final EnterpriseSamlConnectionService saml;
     private final EnterpriseSamlTrust samlTrust;
     private final LoginConnectionSecretReader secretReader;
+    private final FeishuProtocolClient feishuProtocol;
     private final RemoteIdentityIoExecutor remoteIo;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -97,7 +102,8 @@ public class EnterpriseConnectionAppService {
             PlatformTransactionManager transactionManager, LdapDirectoryClient ldap,
             LdapAccessProperties ldapSettings, LoginConnectionSecretReader secretReader,
             CasProtocolClient cas, CasAccessProperties casSettings, SamlAccessProperties samlSettings,
-            EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust
+            EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust,
+            FeishuProtocolClient feishuProtocol
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
@@ -116,6 +122,7 @@ public class EnterpriseConnectionAppService {
         this.saml = saml;
         this.samlTrust = samlTrust;
         this.secretReader = secretReader;
+        this.feishuProtocol = feishuProtocol;
         this.remoteIo = remoteIo;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -181,6 +188,47 @@ public class EnterpriseConnectionAppService {
                 connection.getId(), 1, configuration, actorId, now));
         recordAudit(connection, actorId, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
         return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createFeishu(String organizationId, FeishuLoginConnectionRequest.Create request,
+                                                String actorId) {
+        requireMutationAuthority(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        requireEnabled();
+        var configuration = feishuConfiguration(request.configuration());
+        Instant now = clock.instant();
+        var connection = connections.save(LoginConnection.createOrganizationFeishu(
+                organizationId, request.displayName(), actorId, now));
+        var revision = revisions.save(LoginConnectionRevision.createFeishu(
+                connection.getId(), 1, configuration, null, actorId, now));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
+        return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createFeishuRevision(String organizationId, String connectionId,
+                                                        FeishuLoginConnectionRequest.Revision request,
+                                                        String actorId) {
+        var connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        if (!connection.isFeishu()) {
+            throw notFound();
+        }
+        requireEditable(connection);
+        var previous = requireLatestRevision(connectionId, request.expectedRevisionId());
+        var configuration = feishuConfiguration(request.configuration());
+        if (configuration.equals(previous.getFeishuConfiguration())) {
+            return response(connection, previous);
+        }
+        var revision = revisions.save(LoginConnectionRevision.createFeishu(
+                connectionId, previous.getRevision() + 1, configuration, null, actorId, clock.instant()));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_REVISION_CREATED",
+                revision.getId(), previous.getId(), revision.getId(), true);
+        return response(connection, revision);
+    }
+
+    private static FeishuConnectionConfiguration feishuConfiguration(FeishuLoginConnectionRequest.Settings settings) {
+        return new FeishuConnectionConfiguration(settings.appId(), settings.tenantKeys(),
+                settings.authorizeUri(), settings.tokenUri(), settings.userInfoUri());
     }
 
     @Transactional
@@ -312,6 +360,9 @@ public class EnterpriseConnectionAppService {
         var revision = revisions.save(connection.isLdap()
                 ? LoginConnectionRevision.createLdap(connectionId, previous.getRevision() + 1,
                         previous.getLdapConfiguration(), version, actorId, now)
+                : connection.isFeishu()
+                ? LoginConnectionRevision.createFeishu(connectionId, previous.getRevision() + 1,
+                        previous.getFeishuConfiguration(), version, actorId, now)
                 : LoginConnectionRevision.create(connectionId, previous.getRevision() + 1,
                         previous.getConfiguration(), version, actorId, now));
         recordAudit(connection, actorId, "LOGIN_CONNECTION_SECRET_WRITTEN", revision.getId(),
@@ -345,6 +396,13 @@ public class EnterpriseConnectionAppService {
                         return "INVALID_CONFIGURATION";
                     }
                     ldap.probe(revision.getLdapConfiguration(), credential.get());
+                } else if (revision.getFeishuConfiguration() != null) {
+                    var credential = secretReader.read(organizationId, connectionId,
+                            revision.getSecretBindingVersion());
+                    if (credential.isEmpty()) {
+                        return "INVALID_CONFIGURATION";
+                    }
+                    feishuProtocol.verifyAppCredentials(revision.getFeishuConfiguration(), credential.get());
                 } else {
                     oidcProbe.verify(revision.getConfiguration());
                 }
@@ -355,6 +413,8 @@ public class EnterpriseConnectionAppService {
                 return failed.reason().name();
             } catch (CasProtocolException failed) {
                 return failed.reason().name();
+            } catch (FeishuProtocolException failed) {
+                return failed.getMessage();
             } catch (IllegalStateException unavailable) {
                 if (revision.getLdapConfiguration() == null) {
                     throw unavailable;
@@ -498,6 +558,8 @@ public class EnterpriseConnectionAppService {
             requireCasEnabled(connection.getOrganizationId());
         } else if (connection.isSaml()) {
             requireSamlEnabled(connection.getOrganizationId());
+        } else if (connection.isFeishu()) {
+            requireEnabled();
         } else {
             requireEnabled();
         }

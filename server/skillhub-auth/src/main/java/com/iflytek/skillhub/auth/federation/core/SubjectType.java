@@ -11,6 +11,7 @@ public record SubjectType(String value) {
     public static final SubjectType OIDC = new SubjectType("oidc");
     public static final SubjectType CAS = new SubjectType("cas");
     public static final SubjectType SAML = new SubjectType("saml");
+    public static final SubjectType FEISHU = new SubjectType("feishu");
 
     public SubjectType {
         Objects.requireNonNull(value, "subject type must not be null");

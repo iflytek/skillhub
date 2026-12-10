@@ -11,6 +11,7 @@ import com.iflytek.skillhub.dto.LoginConnectionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionManagementResponse;
 import com.iflytek.skillhub.dto.LoginConnectionResponse;
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
+import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
 import com.iflytek.skillhub.dto.PageResponse;
@@ -116,6 +117,24 @@ public class EnterpriseConnectionController extends BaseApiController {
     ) {
         return ok("response.success.created",
                 connections.createCasRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @PostMapping("/feishu")
+    public ApiResponse<LoginConnectionResponse> createFeishuLoginConnection(
+            @PathVariable String organizationId, @Valid @RequestBody FeishuLoginConnectionRequest.Create request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", connections.createFeishu(organizationId, request, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/feishu-revisions")
+    public ApiResponse<LoginConnectionResponse> createFeishuLoginConnectionRevision(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody FeishuLoginConnectionRequest.Revision request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created",
+                connections.createFeishuRevision(organizationId, connectionId, request, principal.userId()));
     }
 
     @GetMapping("/{connectionId}/cas-revisions")

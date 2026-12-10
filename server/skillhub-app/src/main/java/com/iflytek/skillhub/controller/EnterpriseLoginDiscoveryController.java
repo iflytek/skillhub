@@ -17,6 +17,8 @@ import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
 import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
+import com.iflytek.skillhub.service.FeishuLoginCallbackService;
+import com.iflytek.skillhub.service.FeishuLoginStartService;
 import com.iflytek.skillhub.service.SamlOriginalAccountProofService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,6 +55,8 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private final CasAccessProperties casAccess;
     private final SamlOriginalAccountProofService originalProofs;
     private final EnterpriseSamlFlowService saml;
+    private final FeishuLoginStartService feishuStart;
+    private final FeishuLoginCallbackService feishuCallback;
 
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
@@ -64,7 +68,9 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             EnterpriseCasAuthService cas,
             CasAccessProperties casAccess,
             SamlOriginalAccountProofService originalProofs,
-            EnterpriseSamlFlowService saml
+            EnterpriseSamlFlowService saml,
+            FeishuLoginStartService feishuStart,
+            FeishuLoginCallbackService feishuCallback
     ) {
         super(responseFactory);
         this.discovery = discovery;
@@ -76,6 +82,8 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         this.casAccess = casAccess;
         this.originalProofs = originalProofs;
         this.saml = saml;
+        this.feishuStart = feishuStart;
+        this.feishuCallback = feishuCallback;
     }
 
     @PostMapping("/enterprise/discovery")
@@ -104,6 +112,12 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         String basePath = "";
         try {
             basePath = rollout.callbackBasePath();
+            if (feishuStart.supports(publicHandle)) {
+                var feishu = feishuStart.start(publicHandle, returnTo);
+                return redirect(feishu.authorizationUri().toString())
+                        .header(HttpHeaders.SET_COOKIE,
+                                authorizationBindingCookie(basePath, publicHandle, feishu.browserBinding())).build();
+            }
             var result = start.start(publicHandle, returnTo, reauthenticate);
             return redirect(result.authorizationUri().toString())
                     .header(HttpHeaders.SET_COOKIE, authorizationBindingCookie(basePath, publicHandle, result.browserBinding())).build();
@@ -125,6 +139,16 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             basePath = rollout.callbackBasePath();
             if (EnterpriseLoginStartService.isOriginalProofState(state)) {
                 return completeOriginalProof(publicHandle, state, code, basePath, request);
+            }
+            if (FeishuLoginStartService.isFeishuState(state)) {
+                var ticket = feishuCallback.prepare(publicHandle, state, code, binding);
+                return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
+                        .header(HttpHeaders.SET_COOKIE,
+                                clearAuthorizationBinding(basePath, publicHandle),
+                                bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
+                                        confirmationPath(basePath, ticket.attempt()),
+                                        EnterpriseLoginConfirmationStore.LIFETIME))
+                        .build();
             }
             var ticket = callback.prepare(publicHandle, state, code, binding, request);
             return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())

@@ -205,7 +205,7 @@ public class EnterpriseLoginCallbackService {
         Organization organization = active.organization();
         String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
         PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
-                account.getAvatarUrl(), "enterprise-oidc:" + connection.getId(),
+                account.getAvatarUrl(), enterpriseProvider(connection),
                 PlatformRoleDefaults.withDefaultUserRole(platformRoles));
         try {
             sessions.establishSession(principal, request, true);
@@ -213,8 +213,13 @@ public class EnterpriseLoginCallbackService {
             session.setAttribute("enterprise.organizationId", organization.getId());
             session.setAttribute("enterprise.connectionId", connection.getId());
             session.setAttribute("enterprise.membershipId", association.membershipId());
-            sessionOrigins.record(session.getId(), account.getId(), organization, membership,
-                    connection.getId(), pending.revisionId(), association);
+            if (connection.isFeishu()) {
+                sessionOrigins.recordFeishu(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            } else {
+                sessionOrigins.record(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            }
         } catch (RuntimeException failure) {
             SecurityContextHolder.clearContext();
             var session = request.getSession(false);
@@ -282,6 +287,10 @@ public class EnterpriseLoginCallbackService {
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         return new ActiveConnection(connection, organization);
+    }
+
+    private static String enterpriseProvider(LoginConnection connection) {
+        return (connection.isFeishu() ? "enterprise-feishu:" : "enterprise-oidc:") + connection.getId();
     }
 
     private void lockActiveConnection(PendingLogin pending, String organizationId) {

@@ -111,8 +111,13 @@ public abstract class StableSubjectRegistrationService {
         authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
         requireConnection(connections.findByOrganizationIdAndId(organizationId, connectionId).orElse(null));
         validatePage(page, size);
-        return SubjectType.SAML.equals(subjectType) ? queries.listSaml(organizationId, connectionId, page, size)
-                : queries.listCas(organizationId, connectionId, page, size);
+        if (SubjectType.SAML.equals(subjectType)) {
+            return queries.listSaml(organizationId, connectionId, page, size);
+        }
+        if (SubjectType.CAS.equals(subjectType)) {
+            return queries.listCas(organizationId, connectionId, page, size);
+        }
+        return queries.listBySubjectType(organizationId, connectionId, subjectType.value(), page, size);
     }
 
     @Transactional(readOnly = true)
