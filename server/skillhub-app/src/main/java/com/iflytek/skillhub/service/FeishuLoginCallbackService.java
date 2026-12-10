@@ -87,14 +87,20 @@ public class FeishuLoginCallbackService {
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         String accessToken = protocol.exchangeCode(configuration, secret, code, transaction.callbackUri());
         FeishuProtocolClient.FeishuUser user = protocol.userInfo(configuration, accessToken);
-        if (user.openId() == null || user.openId().isBlank() || !configuration.allowsTenant(user.tenantKey())) {
+        if (user.openId() == null || !configuration.allowsTenant(user.tenantKey())) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+        final String openId;
+        try {
+            openId = EnterpriseFeishuConnectionService.validateSubject(user.openId());
+        } catch (IllegalArgumentException invalid) {
             throw EnterpriseLoginConfirmationStore.unavailable();
         }
         IdentityAssertion assertion = new IdentityAssertion(
                 Optional.of(connection.getOrganizationId()),
                 connection.getId(),
                 URI.create("https://open.feishu.cn/apps/" + configuration.appId()),
-                new SubjectRef(SubjectType.FEISHU, user.openId()),
+                new SubjectRef(SubjectType.FEISHU, openId),
                 Optional.empty(),
                 Optional.empty(),
                 Optional.ofNullable(user.displayName()),

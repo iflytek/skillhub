@@ -316,7 +316,9 @@ public class EnterpriseLoginCallbackService {
     }
 
     private static boolean isActiveRevision(LoginConnection connection, String revisionId) {
-        return LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+        boolean supported = LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+                || LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey());
+        return supported
                 && connection.getStatus() == LoginConnectionStatus.ACTIVE
                 && revisionId.equals(connection.getActiveRevisionId());
     }

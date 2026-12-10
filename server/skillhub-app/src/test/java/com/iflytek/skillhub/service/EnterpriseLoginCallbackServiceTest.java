@@ -186,6 +186,21 @@ class EnterpriseLoginCallbackServiceTest {
     }
 
     @Test
+    void feishuConfirmationPassesAdapterGateAndRecordsFeishuOrigin() {
+        stubConsumedPendingLogin();
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.FEISHU_ADAPTER_KEY);
+        when(connection.isFeishu()).thenReturn(true);
+
+        assertThat(service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isEqualTo("/dashboard");
+
+        verify(origins).recordFeishu(anyString(), ArgumentMatchers.eq("user-1"), ArgumentMatchers.eq(organization),
+                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"),
+                ArgumentMatchers.eq("revision-1"), any(EnterpriseIdentityAssociation.class));
+        verify(origins, never()).record(anyString(), anyString(), any(), any(), anyString(), anyString(), any());
+    }
+
+    @Test
     void failedSessionEstablishmentDoesNotRecordALogin() {
         stubConsumedPendingLogin();
         var request = new MockHttpServletRequest();
