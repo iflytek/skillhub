@@ -221,7 +221,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       </Button> : null}
       {canWriteSecret && protocol !== 'CAS' ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft }, event.currentTarget)}>
-        {t(protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
+        {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret' : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
       </Button> : null}
     </>
   ) : null
