@@ -27,6 +27,14 @@ class FeishuProtocolClientTest {
                 "{\"code\":0,\"data\":{\"tenant_key\":\"tk_a\"}}"));
         server.createContext("/userinfo-tenant", exchange -> respond(exchange,
                 "{\"code\":0,\"data\":{\"open_id\":\"ou_1\",\"tenant_key\":\"tk_other\"}}"));
+        server.createContext("/open-apis/auth/v3/tenant_access_token/internal", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            boolean valid = body.contains("\"app_id\":\"cli_ab832b52a9389c17\"")
+                    && body.contains("\"app_secret\":\"secret-ok\"");
+            respond(exchange, valid
+                    ? "{\"code\":0,\"tenant_access_token\":\"t-tenant\",\"expire\":7200}"
+                    : "{\"code\":10014,\"msg\":\"invalid app_secret\"}");
+        });
         server.createContext("/token-http", exchange -> {
             exchange.sendResponseHeaders(503, -1);
             exchange.close();
@@ -130,6 +138,14 @@ class FeishuProtocolClientTest {
         assertThatThrownBy(() -> client.userInfo(mismatch, "access-ok"))
                 .isInstanceOf(FeishuProtocolException.class)
                 .hasMessage("feishu_tenant_rejected");
+    }
+
+    @Test
+    void probesAppCredentialsWithoutAUserSession() {
+        client().verifyAppCredentials(configuration(List.of()), "secret-ok");
+        assertThatThrownBy(() -> client().verifyAppCredentials(configuration(List.of()), "wrong-secret"))
+                .isInstanceOf(FeishuProtocolException.class)
+                .hasMessage("feishu_app_credentials_rejected");
     }
 
     @Test

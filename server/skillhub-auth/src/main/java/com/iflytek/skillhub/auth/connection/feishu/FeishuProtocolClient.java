@@ -91,6 +91,30 @@ public class FeishuProtocolClient {
         return accessToken;
     }
 
+    /**
+     * Validates the connection's app credentials without a user session. Feishu returns a tenant
+     * access token for a valid app id/secret pair; the token itself is discarded.
+     */
+    public void verifyAppCredentials(FeishuConnectionConfiguration configuration, String appSecret) {
+        requireText(appSecret, "appSecret");
+        String endpoint = tenantTokenUri(configuration);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("app_id", configuration.appId());
+        body.put("app_secret", appSecret);
+        log.info("Feishu connection credential probe started: endpointHost={}", host(endpoint));
+        JsonNode response = postJson(endpoint, body, "app_credentials");
+        if (response.path("code").asInt(-1) != 0 || text(response, "tenant_access_token") == null) {
+            throw new FeishuProtocolException("feishu_app_credentials_rejected");
+        }
+        log.info("Feishu connection credential probe succeeded: endpointHost={}", host(endpoint));
+    }
+
+    private static String tenantTokenUri(FeishuConnectionConfiguration configuration) {
+        URI userInfo = URI.create(configuration.resolvedUserInfoUri());
+        String authority = userInfo.getScheme() + "://" + userInfo.getRawAuthority();
+        return authority + "/open-apis/auth/v3/tenant_access_token/internal";
+    }
+
     /** Loads and validates the identity facts consumed by the unified identity core. */
     public FeishuUser userInfo(FeishuConnectionConfiguration configuration, String accessToken) {
         requireText(accessToken, "accessToken");
