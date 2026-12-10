@@ -41,10 +41,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -91,9 +91,9 @@ class OrganizationDomainCompatibilityIntegrationTest {
     @Autowired private ObjectMapper mapper;
     @Autowired private EnterpriseIdentityAssociationService associations;
     @Autowired private OrganizationDomainLookupService ownership;
-    @MockBean private OrganizationDomainProofResolver dns;
-    @MockBean private ObjectStorageService storage;
-    @MockBean private SearchRebuildService search;
+    @MockitoBean private OrganizationDomainProofResolver dns;
+    @MockitoBean private ObjectStorageService storage;
+    @MockitoBean private SearchRebuildService search;
 
     @Test
     void historicalVerifiedEmailCorrelatesOnlyWithinItsOwningTenant() {

@@ -61,11 +61,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -130,11 +130,11 @@ class OrganizationOnboardingOverviewIntegrationTest {
     @Autowired LoginConnectionProbeRepository probes;
     @Autowired EnterpriseLoginDiscoveryService discovery;
     @Autowired Clock clock;
-    @SpyBean JdbcTemplate jdbc;
-    @SpyBean NamedParameterJdbcTemplate namedJdbc;
-    @SpyBean OrganizationOnboardingOverviewQueryRepository overviewQueries;
-    @MockBean ObjectStorageService storage;
-    @MockBean SearchRebuildService searchRebuild;
+    @MockitoSpyBean JdbcTemplate jdbc;
+    @MockitoSpyBean NamedParameterJdbcTemplate namedJdbc;
+    @MockitoSpyBean OrganizationOnboardingOverviewQueryRepository overviewQueries;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SearchRebuildService searchRebuild;
 
     @AfterEach
     void restoreRollouts() {

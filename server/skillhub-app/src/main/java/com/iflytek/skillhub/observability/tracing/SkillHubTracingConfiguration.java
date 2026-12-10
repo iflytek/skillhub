@@ -4,7 +4,7 @@ import com.iflytek.skillhub.auth.policy.RouteSecurityPolicyRegistry;
 import io.micrometer.common.KeyValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties;
+import org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,10 +42,10 @@ public class SkillHubTracingConfiguration {
             Environment environment
     ) {
         TracingMode mode = properties.getTracingMode();
-        String otlpEndpoint = environment.getProperty("management.otlp.tracing.endpoint");
+        String otlpEndpoint = environment.getProperty("management.opentelemetry.tracing.export.otlp.endpoint");
         if (mode != TracingMode.OTEL_SDK && StringUtils.hasText(otlpEndpoint)) {
             throw new IllegalStateException(
-                    "management.otlp.tracing.endpoint requires "
+                    "management.opentelemetry.tracing.export.otlp.endpoint requires "
                             + "skillhub.observability.tracing-mode=otel-sdk"
             );
         }

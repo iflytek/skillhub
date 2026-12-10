@@ -1,7 +1,7 @@
 package com.iflytek.skillhub.config;
 
 import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 

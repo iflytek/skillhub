@@ -35,6 +35,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -252,7 +253,7 @@ class GlobalExceptionHandlerTest {
 
         List<Exception> exceptions = List.of(
                 new MissingServletRequestParameterException("namespace", "String"),
-                new HttpMessageNotReadableException("Malformed request body"),
+                new HttpMessageNotReadableException("Malformed request body", new MockHttpInputMessage(new byte[0])),
                 new MethodArgumentTypeMismatchException(
                         "bad-value", Long.class, "id", null, new NumberFormatException("bad-value"))
         );

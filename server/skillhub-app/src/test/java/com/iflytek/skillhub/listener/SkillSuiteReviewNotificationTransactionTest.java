@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -44,12 +44,12 @@ class SkillSuiteReviewNotificationTransactionTest {
 
     @Autowired private ApplicationEventPublisher events;
     @Autowired private PlatformTransactionManager transactions;
-    @MockBean private SkillSuiteRepository suites;
-    @MockBean private SkillSuiteVersionRepository versions;
-    @MockBean private NamespaceRepository namespaces;
-    @MockBean private RecipientResolver recipients;
-    @MockBean private NotificationService notifications;
-    @MockBean private ReviewTaskRepository reviewTasks;
+    @MockitoBean private SkillSuiteRepository suites;
+    @MockitoBean private SkillSuiteVersionRepository versions;
+    @MockitoBean private NamespaceRepository namespaces;
+    @MockitoBean private RecipientResolver recipients;
+    @MockitoBean private NotificationService notifications;
+    @MockitoBean private ReviewTaskRepository reviewTasks;
 
     private final SkillSuiteReviewSubmittedEvent event =
             new SkillSuiteReviewSubmittedEvent(912350L, 912351L, 912352L, "author", 912353L);

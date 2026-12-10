@@ -60,11 +60,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -115,11 +115,11 @@ class NamespaceEntitlementIntegrationTest {
     @Autowired NamespaceAccessService namespaceAccess;
     @Autowired DirectoryGroupRepository groups;
     @Autowired DirectoryReconciliationRepository reconciliationSources;
-    @SpyBean OrganizationDirectoryEmployeeAccessQueryRepository employeeAccessQueries;
-    @MockBean DirectoryProvisioningProperties directoryProvisioning;
-    @MockBean FeishuDirectoryProperties feishuDirectory;
-    @MockBean ObjectStorageService storage;
-    @MockBean SearchRebuildService searchRebuild;
+    @MockitoSpyBean OrganizationDirectoryEmployeeAccessQueryRepository employeeAccessQueries;
+    @MockitoBean DirectoryProvisioningProperties directoryProvisioning;
+    @MockitoBean FeishuDirectoryProperties feishuDirectory;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SearchRebuildService searchRebuild;
 
     @org.junit.jupiter.api.BeforeEach
     void enableFeishuGroupProjection() {

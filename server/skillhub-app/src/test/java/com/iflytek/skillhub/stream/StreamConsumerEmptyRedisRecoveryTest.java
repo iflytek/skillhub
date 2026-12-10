@@ -66,9 +66,11 @@ class StreamConsumerEmptyRedisRecoveryTest {
 
         // Redis restarts without persistence: key and group disappear under a running consumer.
         redisson.getKeys().flushall();
-        assertThat(redisson.getKeys().countExists(STREAM_KEY)).isZero();
+        // The consumer polls concurrently and may recreate the key before any assertion runs, so
+        // the key's absence is not observable. The guarantees under test are recreation and that
+        // work produced during the gap is still consumed.
 
-        // A producer adds work while the group is still missing; it must not be skipped.
+        // A producer adds work while the group may be missing; it must not be skipped.
         stream().add(StreamAddArgs.entry("payload", "queued-while-group-missing"));
 
         awaitProcessed("queued-while-group-missing");

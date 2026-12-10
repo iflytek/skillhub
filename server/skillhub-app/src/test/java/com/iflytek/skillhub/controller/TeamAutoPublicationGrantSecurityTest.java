@@ -25,7 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
@@ -53,9 +53,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -109,12 +109,12 @@ class TeamAutoPublicationGrantSecurityTest {
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
     }
 
-    @MockBean private SearchEmbeddingService searchEmbeddingService;
-    @MockBean private ObjectStorageService storage;
-    @MockBean private ScanTaskProducer scanTaskProducer;
+    @MockitoBean private SearchEmbeddingService searchEmbeddingService;
+    @MockitoBean private ObjectStorageService storage;
+    @MockitoBean private ScanTaskProducer scanTaskProducer;
     // Keep the real scan/domain callback while isolating Redis transport and background consumption.
-    @MockBean private org.redisson.api.RedissonClient redissonClient;
-    @MockBean private com.iflytek.skillhub.stream.ScanTaskConsumer scanTaskConsumer;
+    @MockitoBean private org.redisson.api.RedissonClient redissonClient;
+    @MockitoBean private com.iflytek.skillhub.stream.ScanTaskConsumer scanTaskConsumer;
     @Autowired private SkillRepository skills;
     @Autowired private SkillVersionRepository versions;
     @Autowired private ReviewTaskRepository reviews;

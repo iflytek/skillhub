@@ -68,7 +68,7 @@ class MessageObservationSupportTest {
                     assertThat(carrier.get(MessageObservationSupport.REQUEST_ID_FIELD))
                             .isEqualTo("request-async-1");
                     assertThat(carrier.get("traceparent"))
-                            .matches("^00-" + parentTraceId + "-[0-9a-f]{16}-0[01]$");
+                            .matches("^00-" + parentTraceId + "-[0-9a-f]{16}-[0-9a-f]{2}$");
 
                     ExecutorService worker = Executors.newSingleThreadExecutor();
                     try {

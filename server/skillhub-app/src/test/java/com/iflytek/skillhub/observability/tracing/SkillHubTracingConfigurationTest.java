@@ -4,10 +4,13 @@ import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.otel.bridge.OtelTracer;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
-import org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties;
+import org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -91,7 +94,7 @@ class SkillHubTracingConfigurationTest {
         contextRunner
                 .withPropertyValues(
                         "skillhub.observability.tracing-mode=otel-sdk",
-                        "management.otlp.tracing.endpoint=",
+                        "management.opentelemetry.tracing.export.otlp.endpoint=",
                         "management.tracing.sampling.probability=1.0",
                         "management.tracing.baggage.enabled=false",
                         "management.tracing.propagation.type=W3C"
@@ -109,7 +112,7 @@ class SkillHubTracingConfigurationTest {
         contextRunner
                 .withPropertyValues(
                         "skillhub.observability.tracing-mode=otel-sdk",
-                        "management.otlp.tracing.endpoint=http://127.0.0.1:4318/v1/traces"
+                        "management.opentelemetry.tracing.export.otlp.endpoint=http://127.0.0.1:4318/v1/traces"
                 )
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -122,7 +125,7 @@ class SkillHubTracingConfigurationTest {
         contextRunner
                 .withPropertyValues(
                         "skillhub.observability.tracing-mode=none",
-                        "management.otlp.tracing.endpoint=http://127.0.0.1:4318/v1/traces"
+                        "management.opentelemetry.tracing.export.otlp.endpoint=http://127.0.0.1:4318/v1/traces"
                 )
                 .run(context -> assertThat(context).hasFailed());
     }
@@ -138,23 +141,23 @@ class SkillHubTracingConfigurationTest {
     }
 
     @Test
+    @Tag("process-global-otel-context")
     void otelSdkScopeShouldPublishTraceCorrelationToMdc() {
-        contextRunner
-                .withPropertyValues(
-                        "skillhub.observability.tracing-mode=otel-sdk",
-                        "management.tracing.sampling.probability=1.0"
-                )
-                .run(context -> {
-                    Tracer tracer = context.getBean(Tracer.class);
-                    io.micrometer.tracing.Span span = tracer.nextSpan().name("test-span").start();
-                    try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
-                        assertThat(MDC.get("traceId")).hasSize(32);
-                        assertThat(MDC.get("spanId")).hasSize(16);
-                    } finally {
-                        span.end();
-                        MDC.clear();
-                    }
-                });
+        // Boot installs its process-wide OTel event publisher during SpringApplication startup.
+        try (var context = new SpringApplicationBuilder(TestApplication.class).web(WebApplicationType.NONE)
+                .run("--spring.config.name=tracing-mdc-test", "--spring.flyway.enabled=false",
+                        "--spring.jpa.hibernate.ddl-auto=none", "--skillhub.observability.tracing-mode=otel-sdk",
+                        "--management.tracing.sampling.probability=1.0")) {
+            Tracer tracer = context.getBean(Tracer.class);
+            var span = tracer.nextSpan().name("test-span").start();
+            try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
+                assertThat(MDC.get("traceId")).hasSize(32).isEqualTo(span.context().traceId());
+                assertThat(MDC.get("spanId")).hasSize(16).isEqualTo(span.context().spanId());
+            } finally {
+                span.end();
+                MDC.clear();
+            }
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -34,7 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -84,9 +84,9 @@ class NamespaceEnrollmentEventsPostgresTest {
     @Autowired private NamespaceEnrollmentAutomaticProcessor automatic;
     @Autowired private EnterpriseIdentityAssociationService associations;
     @Autowired private EnterpriseIdentityRolloutProperties rollout;
-    @MockBean private LocalAuthSettingsService localSettings;
-    @MockBean private ObjectStorageService storage;
-    @MockBean private SearchRebuildService searchRebuild;
+    @MockitoBean private LocalAuthSettingsService localSettings;
+    @MockitoBean private ObjectStorageService storage;
+    @MockitoBean private SearchRebuildService searchRebuild;
 
     private final List<Long> policies = new ArrayList<>();
     private final Set<Long> blockedNamespaces = new HashSet<>();

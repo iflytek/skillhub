@@ -28,9 +28,9 @@ import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -52,22 +52,22 @@ class EnterpriseLoginConfirmationControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private EnterpriseLoginStartService start;
 
-    @MockBean
+    @MockitoBean
     private EnterpriseLoginCallbackService callback;
 
-    @MockBean
+    @MockitoBean
     private OrganizationOidcSelfLinkService selfLinks;
 
-    @MockBean
+    @MockitoBean
     private EnterpriseCasAuthService cas;
 
-    @MockBean
+    @MockitoBean
     private SamlOriginalAccountProofService originalProofs;
 
-    @MockBean
+    @MockitoBean
     private EnterpriseSamlFlowService saml;
 
     @Test

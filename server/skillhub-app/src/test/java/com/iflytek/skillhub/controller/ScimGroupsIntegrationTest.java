@@ -45,11 +45,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
@@ -98,9 +98,9 @@ class ScimGroupsIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
     @Autowired DirectoryProvisioningProperties properties;
-    @MockBean ObjectStorageService storage;
-    @MockBean SearchRebuildService searchRebuild;
-    @SpyBean AuditLogService audit;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SearchRebuildService searchRebuild;
+    @MockitoSpyBean AuditLogService audit;
 
     @Test
     void discoversAndPagesGroupsWithoutUsingDisplayNamesAsIdentity() throws Exception {

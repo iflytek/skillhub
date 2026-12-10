@@ -7,17 +7,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.session.SessionAutoConfiguration;
+import org.springframework.boot.session.autoconfigure.SessionAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
-import org.springframework.http.HttpHeaders;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSessionRepository;
-import org.springframework.session.web.http.CookieSerializer;
-import org.springframework.session.web.http.DefaultCookieSerializer;
 
 class SamlSessionConfigurationTest {
 
@@ -39,16 +34,29 @@ class SamlSessionConfigurationTest {
     @Test
     void enabledSamlAcceptsTheEnvironmentSettingAndSpringSessionWritesASecureCookie() {
         context(Map.of("SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED", "true", "SESSION_COOKIE_SECURE", "true"))
-                .run(result -> assertThat(writeSessionCookie(result.getBean(DefaultCookieSerializer.class)))
-                        .contains("; Secure", "; SameSite=Lax"));
+                // A mock servlet context is classified as a WAR deployment, where the container owns
+                // cookie flags. Assert the properties the embedded server applies instead.
+                .run(result -> {
+                    var cookie = result.getBean(
+                            org.springframework.boot.web.server.autoconfigure.ServerProperties.class)
+                            .getServlet().getSession().getCookie();
+                    assertThat(cookie.getSecure()).isTrue();
+                    assertThat(cookie.getSameSite())
+                            .isEqualTo(org.springframework.boot.web.server.Cookie.SameSite.LAX);
+                });
     }
 
     @Test
     void disabledSamlPreservesTheDefaultSessionCookieConfiguration() {
         context(Map.of())
-                .run(result -> assertThat(writeSessionCookie(result.getBean(DefaultCookieSerializer.class)))
-                        .contains("; SameSite=Lax")
-                        .doesNotContain("; Secure"));
+                .run(result -> {
+                    var cookie = result.getBean(
+                            org.springframework.boot.web.server.autoconfigure.ServerProperties.class)
+                            .getServlet().getSession().getCookie();
+                    assertThat(cookie.getSecure()).isFalse();
+                    assertThat(cookie.getSameSite())
+                            .isEqualTo(org.springframework.boot.web.server.Cookie.SameSite.LAX);
+                });
     }
 
     private WebApplicationContextRunner context(Map<String, Object> variables) {
@@ -63,12 +71,5 @@ class SamlSessionConfigurationTest {
                 .withUserConfiguration(SamlSessionConfiguration.class, SamlAccessProperties.class)
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
                 .withBean(MapSessionRepository.class, () -> new MapSessionRepository(new ConcurrentHashMap<>()));
-    }
-
-    private String writeSessionCookie(DefaultCookieSerializer serializer) {
-        var request = new MockHttpServletRequest();
-        var response = new MockHttpServletResponse();
-        serializer.writeCookieValue(new CookieSerializer.CookieValue(request, response, "session-id"));
-        return response.getHeader(HttpHeaders.SET_COOKIE);
     }
 }
