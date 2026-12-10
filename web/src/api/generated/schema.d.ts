@@ -3526,6 +3526,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/skills/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["discover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publish": {
         parameters: {
             query?: never;
@@ -4810,7 +4826,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["discover"];
+        post: operations["discover_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12592,6 +12608,57 @@ export interface components {
         };
         ClawHubDeleteResponse: {
             ok?: boolean;
+        };
+        SkillDiscoveryRequest: {
+            task: string;
+            /**
+             * Format: int32
+             * @default 8
+             */
+            limit: number;
+            locale?: string;
+            namespace?: string;
+            /**
+             * @default all
+             * @enum {string}
+             */
+            source: "all" | "platform" | "github";
+            /**
+             * Format: int32
+             * @default 100
+             */
+            topK: number;
+            /** @description Continuation from the previous page for the same task and filters */
+            cursor?: string;
+        };
+        ApiResponseSkillDiscoveryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SkillDiscoveryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SkillDiscoveryItem: {
+            namespace: string;
+            slug: string;
+            latestVersion: string;
+            displayName: string;
+            summary: string;
+            source: string;
+            /** Format: int32 */
+            rank: number;
+            /** @enum {string} */
+            matchType: "exact" | "lexical" | "semantic" | "hybrid";
+            fitReason: string;
+        };
+        SkillDiscoveryResponse: {
+            items: components["schemas"]["SkillDiscoveryItem"][];
+            /** @description Present while candidates remain, even when the current page is empty */
+            nextCursor?: string;
         };
         SamlPrepareRequest: {
             /** @enum {string} */
@@ -25234,6 +25301,30 @@ export interface operations {
             };
         };
     };
+    discover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSkillDiscoveryResponse"];
+                };
+            };
+        };
+    };
     publish_2: {
         parameters: {
             query: {
@@ -27612,7 +27703,7 @@ export interface operations {
             };
         };
     };
-    discover: {
+    discover_1: {
         parameters: {
             query?: never;
             header?: never;
