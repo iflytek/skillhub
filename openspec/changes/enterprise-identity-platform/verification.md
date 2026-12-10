@@ -260,3 +260,26 @@ Windows Ego 结果：
 - 镜像由提交制品本地构建，不等同于发布流水线产物。
 
 结论：8.7 的 exact-SHA 复核与用户验收均已完成。用户于 2026-12-10 在 `http://127.0.0.1:18090` 的人工验收中确认登录/注册入口、站内回跳、站外拦截与受保护页跳转符合预期，任务已勾选。
+
+## 2026-12-10 公共飞书 Provider 参考服务验收（9.5 部分）
+
+用本仓库新增的参考服务代替真实厂商凭证，验证公共飞书适配器的完整授权码路径：
+
+| 项 | 值 |
+|---|---|
+| 参考服务 | `scripts/tests/feishu-reference-service.py`（authorize / token / userinfo） |
+| 验收脚本 | `scripts/tests/feishu-reference-login.sh`（两轮独立 cookie jar，断言同一 provider 用户） |
+| SkillHub | `05f3e2ae9` 构建，web `127.0.0.1:18095`，server `18096`；参考服务 `127.0.0.1:19000` |
+| 配置 | `OAUTH2_FEISHU_CLIENT_ID/SECRET`、三个端点与 `OAUTH2_FEISHU_REDIRECT_URI` 指向参考服务 |
+
+结果：
+
+- 脚本输出 `feishu reference login ok: provider=feishu repeated_user=usr_671adea7-1954-4273-acf5-5c7d1ed72b17`。
+- Windows Ego 两轮浏览器登录均回到 `http://127.0.0.1:18095/`，`sameUser=true`，`oauthProvider=feishu`。
+- 代理曾丢端口导致成功回调跳到 `http://127.0.0.1/`；补 `X-Forwarded-Host` 后恢复正常。自建反向代理须转发 Host/Proto/Port，否则登录成功回跳会丢失端口。
+
+真实凭证现状（不改变上述结论）：
+
+- 本机既有应用 `cli_ab832b52a9389c17` 可用 `tenant_access_token` 换取（`code=0`）。
+- `tenant/v2/tenant/query` 因缺少 `tenant:tenant:readonly` 权限被拒绝；飞书控制台在 Ego 中未登录，无法读取或登记重定向 URL，因此**未执行**真实飞书用户登录。
+- DingTalk 与 GitHub/GitLab 的参考服务或真实凭证路径仍未覆盖，9.5 保持未完成。
