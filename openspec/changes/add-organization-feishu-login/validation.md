@@ -44,3 +44,7 @@ Observed through the browser (ego):
 8. The app secret was absent from page HTML, local/session storage, cookies, and the connection detail API response.
 
 Known limits of this run: personal tenant, local HTTPS endpoint with a certificate bypass, no multi-node backend, and no full error matrix for wrong tenant/missing `open_id` in the real vendor UI (those remain covered by unit tests).
+
+## 2026-12-10 multi-node revocation
+
+Two backend instances (ports 8080 and 8081) shared PostgreSQL and Redis, with the same session namespace. A Feishu employee session established through node 8080 was accepted by node 8081 (`/api/v1/auth/me` returned 200). After suspending the connection through the admin API on node 8080, `/api/v1/auth/me` returned 401 on both nodes; resuming the connection and logging in again restored access. This is a local two-node check, not a distributed-cluster rehearsal.
