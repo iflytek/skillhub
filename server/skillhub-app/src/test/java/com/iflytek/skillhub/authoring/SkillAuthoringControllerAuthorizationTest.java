@@ -1,5 +1,7 @@
 package com.iflytek.skillhub.authoring;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
@@ -36,6 +38,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -165,8 +168,22 @@ class SkillAuthoringControllerAuthorizationTest {
     void openApiDescribesBinarySafeDraftContent() throws Exception {
         String schema = mockMvc.perform(get("/v3/api-docs").with(asUser(ADMIN, "SUPER_ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.components.schemas.DraftFileContentResponse.properties.encoding").exists())
                 .andReturn().getResponse().getContentAsString();
+        JsonNode root = new ObjectMapper().readTree(schema);
+        JsonNode schemas = root.path("components").path("schemas");
+        assertThat(schemas.path("DraftFileContentResponse").path("properties").has("encoding")).isTrue();
+        assertThat(schemas.has("RuntimeBindingRequest")).isTrue();
+        assertThat(schemas.has("RuntimeBindingResponse")).isTrue();
+        JsonNode paths = root.path("paths");
+        for (String prefix : new String[] {"/api/v1/authoring", "/api/web/authoring"}) {
+            JsonNode runtimePath = paths.path(prefix + "/drafts/{draftId}/runtime");
+            assertThat(runtimePath.path("get").path("operationId").asText())
+                    .as("%s GET operationId", prefix)
+                    .startsWith("getDraftRuntimeBinding");
+            assertThat(runtimePath.path("put").path("operationId").asText())
+                    .as("%s PUT operationId", prefix)
+                    .startsWith("saveDraftRuntimeBinding");
+        }
         Files.writeString(Path.of("target", "authoring-openapi.json"), schema);
     }
 }
