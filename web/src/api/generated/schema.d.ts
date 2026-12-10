@@ -4396,6 +4396,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/feishu-link/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startFeishuOidcProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/domains": {
         parameters: {
             query?: never;
@@ -13376,6 +13392,9 @@ export interface components {
         CasLoginConnectionCreate: {
             displayName: string;
             configuration: components["schemas"]["CasLoginConnectionSettings"];
+        };
+        OrganizationFeishuOidcLinkStartRequest: {
+            publicHandle: string;
         };
         OrganizationDomainCreateRequest: {
             domain: string;
@@ -27019,6 +27038,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OrganizationOidcLinkStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
+    startFeishuOidcProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationFeishuOidcLinkStartRequest"];
             };
         };
         responses: {

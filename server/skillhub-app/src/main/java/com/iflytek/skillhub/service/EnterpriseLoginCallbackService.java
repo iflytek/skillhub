@@ -42,6 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -63,6 +64,7 @@ public class EnterpriseLoginCallbackService {
     private final PlatformSessionService sessions;
     private final IdentitySessionOriginService sessionOrigins;
     private final OrganizationOidcSelfLinkService selfLinks;
+    private final FeishuSelfLinkService feishuSelfLinks;
 
     public EnterpriseLoginCallbackService(
             EnterpriseLoginStartService transactions,
@@ -79,7 +81,8 @@ public class EnterpriseLoginCallbackService {
             UserRoleBindingRepository roles,
             PlatformSessionService sessions,
             IdentitySessionOriginService sessionOrigins,
-            OrganizationOidcSelfLinkService selfLinks
+            OrganizationOidcSelfLinkService selfLinks,
+            @Lazy FeishuSelfLinkService feishuSelfLinks
     ) {
         this.transactions = transactions;
         this.confirmations = confirmations;
@@ -96,6 +99,7 @@ public class EnterpriseLoginCallbackService {
         this.sessions = sessions;
         this.sessionOrigins = sessionOrigins;
         this.selfLinks = selfLinks;
+        this.feishuSelfLinks = feishuSelfLinks;
     }
 
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
@@ -157,7 +161,7 @@ public class EnterpriseLoginCallbackService {
     public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {
         PendingLogin pending = confirmations.read(attempt, binding);
         ActiveConnection active = requireActiveConnection(pending);
-        selfLinks.requireProof(active.organization().getId(), pending.selfLink(), request);
+        requireSelfLinkProof(pending, request);
         String protocol = SubjectType.FEISHU.equals(pending.assertion().subject().type()) ? "FEISHU" : "OIDC";
         return new Confirmation(active.organization().getDisplayName(), pending.accountName(),
                 pending.selfLink() != null, protocol);
@@ -177,7 +181,7 @@ public class EnterpriseLoginCallbackService {
                         pending.assertion(), proof.userId(), proof.membershipId(),
                         proof.membershipAuthorityVersion(), proof.expiresAt(), () -> {
                             lockActiveConnection(pending, organizationId);
-                            selfLinks.requireProof(organizationId, proof, request);
+                            requireSelfLinkProof(pending, request);
                         });
             } catch (EnterpriseIdentityAssociationException rejected) {
                 throw OrganizationOidcSelfLinkService.unavailable();
@@ -265,10 +269,22 @@ public class EnterpriseLoginCallbackService {
         // The Redis consume operation still arbitrates concurrent actions on the same immutable attempt.
         PendingLogin pending = confirmations.read(attempt, binding);
         if (pending.selfLink() != null) {
+            requireSelfLinkProof(pending, request);
+        }
+        return confirmations.consume(attempt, binding);
+    }
+
+    private void requireSelfLinkProof(PendingLogin pending, HttpServletRequest request) {
+        if (pending.selfLink() == null) {
+            return;
+        }
+        if (SubjectType.FEISHU.equals(pending.assertion().subject().type())) {
+            feishuSelfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        } else {
             selfLinks.requireProof(pending.assertion().organizationId()
                     .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
         }
-        return confirmations.consume(attempt, binding);
     }
 
     private ActiveConnection requireActiveConnection(PendingLogin pending) {

@@ -1468,6 +1468,17 @@ export const organizationFeishuLinkApi = {
       { cache: 'no-store', signal },
     )
   },
+  async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/oidc/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationFeishuOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
   async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/start`, {

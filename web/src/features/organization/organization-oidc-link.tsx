@@ -64,7 +64,9 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
   const inFlight = useRef<AbortController | null>(null)
   const [selectedHandle, setSelectedHandle] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [oidcSubmitting, setOidcSubmitting] = useState(false)
   const [error, setError] = useState(false)
+  const [oidcError, setOidcError] = useState(false)
   const options = useQuery({
     queryKey: ['organizations', viewerId, `${protocol}LinkOptions`, organizationId],
     queryFn: ({ signal }) => api.options(organizationId, signal),
@@ -84,6 +86,24 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
   const selected = connections.length === 1
     ? connections[0]
     : connections.find(connection => connection.publicHandle === selectedHandle)
+
+  async function startOidc() {
+    if (protocol !== 'feishu' || !selected || inFlight.current) return
+    const controller = new AbortController()
+    inFlight.current = controller
+    setOidcError(false)
+    setOidcSubmitting(true)
+    try {
+      const result = await organizationFeishuLinkApi.oidcStart(organizationId, selected.publicHandle, controller.signal)
+      if (!controller.signal.aborted) window.location.assign(readAuthorizationUrl(result?.authorizationUrl).href)
+    } catch {
+      if (!controller.signal.aborted) {
+        inFlight.current = null
+        setOidcSubmitting(false)
+        setOidcError(true)
+      }
+    }
+  }
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -126,7 +146,7 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
   }
 
   return (
-    <form className="space-y-4" onSubmit={start} aria-busy={submitting}>
+    <form className="space-y-4" onSubmit={start} aria-busy={submitting || oidcSubmitting}>
       <div className="space-y-2">
         {connections.length === 1 ? (
           <>
@@ -136,7 +156,7 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
         ) : (
           <>
             <Label htmlFor={connectionId}>{t(`${labels}.connection`)}</Label>
-            <Select value={selectedHandle} onValueChange={setSelectedHandle} disabled={submitting}>
+            <Select value={selectedHandle} onValueChange={setSelectedHandle} disabled={submitting || oidcSubmitting}>
               <SelectTrigger id={connectionId}>
                 <SelectValue placeholder={t(`${labels}.selectConnection`)} />
               </SelectTrigger>
@@ -152,13 +172,26 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
       <div className="space-y-2">
         <Label htmlFor={passwordId}>{t(`${labels}.password`)}</Label>
         <Input id={passwordId} name="password" type="password" autoComplete="current-password" maxLength={1024} required
-          disabled={!selected || submitting} aria-invalid={error || undefined} aria-describedby={error ? errorId : undefined}
+          disabled={!selected || submitting || oidcSubmitting} aria-invalid={error || undefined}
+          aria-describedby={error ? errorId : protocol === 'feishu' ? `${passwordId}-hint` : undefined}
         />
+        {protocol === 'feishu' ? <p id={`${passwordId}-hint`} className="text-xs text-muted-foreground">{t(`${labels}.passwordHint`)}</p> : null}
         {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{t(`${labels}.startError`)}</p> : null}
       </div>
+      {protocol === 'feishu' ? (
+        <div className="space-y-2 border-t border-border pt-4">
+          <p className="text-sm font-medium">{t(`${labels}.oidcDivider`)}</p>
+          <p className="text-xs text-muted-foreground">{t(`${labels}.oidcDescription`)}</p>
+          <Button type="button" variant="outline" className="w-full" disabled={!selected || submitting || oidcSubmitting}
+            onClick={() => void startOidc()}>
+            {t(oidcSubmitting ? `${labels}.oidcStarting` : `${labels}.oidcStart`)}
+          </Button>
+          {oidcError ? <p role="alert" className="text-sm text-destructive">{t(`${labels}.oidcStartError`)}</p> : null}
+        </div>
+      ) : null}
       <DialogFooter>
         <DialogClose asChild><Button type="button" variant="outline">{t('dialog.cancel')}</Button></DialogClose>
-        <Button type="submit" disabled={!selected || submitting}>
+        <Button type="submit" disabled={!selected || submitting || oidcSubmitting}>
           {t(submitting ? `${labels}.starting` : `${labels}.start`)}
         </Button>
       </DialogFooter>

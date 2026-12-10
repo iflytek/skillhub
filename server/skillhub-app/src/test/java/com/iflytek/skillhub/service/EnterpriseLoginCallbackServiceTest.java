@@ -137,7 +137,8 @@ class EnterpriseLoginCallbackServiceTest {
         when(accounts.findById("user-1")).thenReturn(Optional.of(account));
         when(confirmations.save(any())).thenReturn(TICKET);
         service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
-                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks);
+                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks,
+                mock(FeishuSelfLinkService.class));
     }
 
     @Test

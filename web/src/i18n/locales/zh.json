@@ -6056,6 +6056,12 @@
     "confirmDescription": "请核对要与当前 SkillHub 账号绑定的组织和飞书账号。",
     "confirmAction": "确认绑定",
     "confirmUnavailable": "未能绑定此飞书账号。请返回「我的组织」重试。",
-    "backToOrganizations": "返回我的组织"
+    "backToOrganizations": "返回我的组织",
+    "passwordHint": "如当前账号没有本地密码，请使用下方的 OIDC 验证。",
+    "oidcDivider": "或使用原有企业 OIDC 身份验证",
+    "oidcDescription": "通过当前账号已绑定的企业 OIDC 重新登录，证明身份后再绑定飞书。",
+    "oidcStart": "使用原 OIDC 验证",
+    "oidcStarting": "正在前往 OIDC...",
+    "oidcStartError": "无法发起原 OIDC 验证。请确认当前账号已通过企业 OIDC 登录，或稍后重试。"
   }
 }

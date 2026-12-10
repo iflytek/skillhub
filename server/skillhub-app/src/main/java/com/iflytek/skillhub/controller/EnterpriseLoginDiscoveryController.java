@@ -19,6 +19,7 @@ import com.iflytek.skillhub.service.EnterpriseLoginStartService;
 import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
 import com.iflytek.skillhub.service.FeishuLoginCallbackService;
 import com.iflytek.skillhub.service.FeishuLoginStartService;
+import com.iflytek.skillhub.service.FeishuSelfLinkService;
 import com.iflytek.skillhub.service.SamlOriginalAccountProofService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,6 +59,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private final EnterpriseSamlFlowService saml;
     private final FeishuLoginStartService feishuStart;
     private final FeishuLoginCallbackService feishuCallback;
+    private final FeishuSelfLinkService feishuSelfLinks;
 
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
@@ -71,7 +73,8 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             SamlOriginalAccountProofService originalProofs,
             EnterpriseSamlFlowService saml,
             FeishuLoginStartService feishuStart,
-            FeishuLoginCallbackService feishuCallback
+            FeishuLoginCallbackService feishuCallback,
+            FeishuSelfLinkService feishuSelfLinks
     ) {
         super(responseFactory);
         this.discovery = discovery;
@@ -85,6 +88,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         this.saml = saml;
         this.feishuStart = feishuStart;
         this.feishuCallback = feishuCallback;
+        this.feishuSelfLinks = feishuSelfLinks;
     }
 
     @PostMapping("/enterprise/discovery")
@@ -199,6 +203,13 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         try {
             var proof = originalProofs.finishOidc(handle, state, code,
                     EnterpriseCasAuthController.singleCookie(request, name), request);
+            if (feishuSelfLinks.isFeishuTarget(proof)) {
+                var feishuHandle = feishuSelfLinks.publicHandle(proof);
+                var started = feishuSelfLinks.startAfterOidcProof(proof, request);
+                return redirect(started.authorizationUri().toString()).header(HttpHeaders.SET_COOKIE,
+                        clear,
+                        authorizationBindingCookie(basePath, feishuHandle, started.browserBinding())).build();
+            }
             var started = saml.startProvenLink(proof.organizationId(), proof.targetConnectionId(),
                     proof.targetRevisionId(), proof, request);
             var redirect = EnterpriseSamlAuthController.redirectToIdp(started);

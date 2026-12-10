@@ -52,3 +52,11 @@ Two backend instances (ports 8080 and 8081) shared PostgreSQL and Redis, with th
 ## 2026-12-10 existing-account binding
 
 A local account `bindtest` was added to the pilot organization and linked to the real Feishu account after re-entering the local SkillHub password. The organization card showed `飞书账号已绑定`; logging out and signing in through enterprise Feishu resolved to the same `usr_0484afde-…` account instead of creating a new one. The confirmation page used the Feishu binding copy and the link result displayed `飞书账号已绑定`. The browser run used the real Feishu app and tenant. This covers the local-password path only; an account without a local password still needs the original-OIDC freshness proof, which is not implemented. Cancellation, expiry, cross-session proof mismatch and suspended-connection rejection are covered by the self-link proof checks and the existing confirmation tests; no separate browser matrix was run for those negative cases.
+
+## 2026-12-10 existing-account binding through original OIDC
+
+An OIDC-only account (`usr_oidcproof01`, no local password) signed in through the test Keycloak organization connection. The Feishu link dialog was opened from the organization card and `使用原 OIDC 验证` started a fresh OIDC authorization (`prompt=login`, `max_age=0`). After the organization account confirmation, Feishu authorization returned to the Feishu binding confirmation, which showed `绑定企业飞书`; `确认绑定` completed and the organization card returned `hasLinkedFeishu=true`. The real Feishu open_id was then stored against the OIDC-only user in `external_identity`, not against the prior local account.
+
+The OIDC proof path reuses the existing original-account proof service and validates the browser session, membership authority version, proof expiry, target Feishu connection and active revision. The browser run used the real Feishu app and tenant; the test Keycloak was a local isolated realm. The account used no local password, confirming the path is not a password fallback.
+
+Evidence: `oidc-only-feishu-bound.png`.

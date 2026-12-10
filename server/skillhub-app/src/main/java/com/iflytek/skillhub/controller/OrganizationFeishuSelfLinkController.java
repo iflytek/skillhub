@@ -5,6 +5,7 @@ import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.dto.OrganizationOidcLinkOptionsResponse;
 import com.iflytek.skillhub.dto.OrganizationOidcLinkStartRequest;
+import com.iflytek.skillhub.dto.OrganizationFeishuOidcLinkStartRequest;
 import com.iflytek.skillhub.dto.OrganizationOidcLinkStartResponse;
 import com.iflytek.skillhub.service.FeishuSelfLinkService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +42,20 @@ public class OrganizationFeishuSelfLinkController extends BaseApiController {
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ok("response.success.read", selfLinks.options(organizationId, request)));
+    }
+
+    @PostMapping("/oidc/start")
+    public ResponseEntity<ApiResponse<OrganizationOidcLinkStartResponse>> startFeishuOidcProof(
+            @PathVariable String organizationId,
+            @Valid @RequestBody OrganizationFeishuOidcLinkStartRequest input,
+            HttpServletRequest request
+    ) {
+        var result = selfLinks.startOidc(organizationId, input.publicHandle(), request);
+        String cookie = EnterpriseLoginDiscoveryController.originalProofCookie(rollout.callbackBasePath(), result);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie)
+                .body(ok("response.success", new OrganizationOidcLinkStartResponse(
+                        result.authorizationUri().toString())));
     }
 
     @PostMapping("/start")

@@ -36,7 +36,7 @@ public class FeishuSelfLinkService {
     private final LoginConnectionRepository connections;
     private final FeishuLoginStartService transactions;
     private final OrganizationQueryRepository queries;
-    private final OrganizationOidcSelfLinkService oidcSelfLinks;
+    private final SamlOriginalAccountProofService originalProofs;
     private final Clock clock;
 
     public FeishuSelfLinkService(
@@ -48,7 +48,7 @@ public class FeishuSelfLinkService {
             LoginConnectionRepository connections,
             FeishuLoginStartService transactions,
             OrganizationQueryRepository queries,
-            OrganizationOidcSelfLinkService oidcSelfLinks,
+            SamlOriginalAccountProofService originalProofs,
             Clock clock
     ) {
         this.rollout = rollout;
@@ -59,7 +59,7 @@ public class FeishuSelfLinkService {
         this.connections = connections;
         this.transactions = transactions;
         this.queries = queries;
-        this.oidcSelfLinks = oidcSelfLinks;
+        this.originalProofs = originalProofs;
         this.clock = clock;
     }
 
@@ -75,7 +75,7 @@ public class FeishuSelfLinkService {
         var eligible = states.stream().filter(OrganizationQueryRepository.OidcConnectionAvailability::available)
                 .map(OrganizationQueryRepository.OidcConnectionAvailability::organizationId).distinct()
                 .filter(this::isRolloutEnabled).collect(Collectors.toUnmodifiableSet());
-        var linkable = !eligible.isEmpty() && localAuth.canReauthenticate(userId) ? eligible : Set.<String>of();
+        var linkable = eligible;
         return new LinkAvailability(linked, linkable);
     }
 
@@ -119,9 +119,63 @@ public class FeishuSelfLinkService {
         return transactions.startSelfLink(publicHandle, organizationId, connection.getActiveRevisionId(), proof);
     }
 
+    public EnterpriseLoginStartService.StartResult startOidc(String organizationId, String publicHandle,
+                                                             HttpServletRequest request) {
+        var actor = OrganizationOidcSelfLinkService.requireBrowserActor(request);
+        eligibleMembership(organizationId, actor.userId())
+                .orElseThrow(OrganizationOidcSelfLinkService::unavailable);
+        var connection = connections.findByPublicHandle(publicHandle)
+                .filter(item -> organizationId.equals(item.getOrganizationId()))
+                .filter(FeishuSelfLinkService::isActiveFeishu)
+                .orElseThrow(OrganizationOidcSelfLinkService::unavailable);
+        if (!originalProofs.canUseOidc(organizationId, request)) {
+            throw OrganizationOidcSelfLinkService.unavailable();
+        }
+        return originalProofs.startOidc(organizationId, connection.getId(), connection.getActiveRevisionId(),
+                null, request);
+    }
+
+    public boolean isFeishuTarget(SamlOriginalAccountProofService.Proof proof) {
+        return proof != null && connections.findByOrganizationIdAndId(
+                        proof.organizationId(), proof.targetConnectionId())
+                .filter(FeishuSelfLinkService::isActiveFeishu)
+                .filter(item -> proof.targetRevisionId().equals(item.getActiveRevisionId()))
+                .isPresent();
+    }
+
+    public String publicHandle(SamlOriginalAccountProofService.Proof proof) {
+        return connections.findByOrganizationIdAndId(proof.organizationId(), proof.targetConnectionId())
+                .filter(FeishuSelfLinkService::isActiveFeishu)
+                .map(LoginConnection::getPublicHandle)
+                .orElseThrow(OrganizationOidcSelfLinkService::unavailable);
+    }
+
+    public FeishuLoginStartService.StartResult startAfterOidcProof(SamlOriginalAccountProofService.Proof proof,
+                                                                       HttpServletRequest request) {
+        var connection = connections.findByOrganizationIdAndId(proof.organizationId(), proof.targetConnectionId())
+                .filter(FeishuSelfLinkService::isActiveFeishu)
+                .filter(item -> proof.targetRevisionId().equals(item.getActiveRevisionId()))
+                .orElseThrow(OrganizationOidcSelfLinkService::unavailable);
+        originalProofs.requireCurrent(proof, proof.organizationId(), proof.targetConnectionId(),
+                proof.targetRevisionId(), request);
+        return transactions.startSelfLink(connection.getPublicHandle(), proof.organizationId(),
+                proof.targetRevisionId(), proof.actor());
+    }
+
     void requireProof(String organizationId, OrganizationOidcSelfLinkService.ActorProof proof,
                       HttpServletRequest request) {
-        oidcSelfLinks.requireProof(organizationId, proof, request);
+        if (proof == null) {
+            return;
+        }
+        var actor = OrganizationOidcSelfLinkService.requireBrowserActor(request);
+        if (!proof.userId().equals(actor.userId()) || !proof.sessionHash().equals(actor.sessionHash())
+                || !clock.instant().isBefore(proof.expiresAt())) {
+            throw OrganizationOidcSelfLinkService.unavailable();
+        }
+        eligibleMembership(organizationId, actor.userId())
+                .filter(member -> proof.membershipId().equals(member.getId()))
+                .filter(member -> proof.membershipAuthorityVersion() == member.getAuthorityVersion())
+                .orElseThrow(OrganizationOidcSelfLinkService::unavailable);
     }
 
     private Optional<OrganizationMembership> eligibleMembership(String organizationId, String userId) {
@@ -131,8 +185,7 @@ public class FeishuSelfLinkService {
         return organizations.findById(organizationId)
                 .filter(organization -> organization.getStatus() == OrganizationStatus.ACTIVE)
                 .flatMap(organization -> memberships.findCurrentByOrganizationIdAndUserId(organizationId, userId))
-                .filter(member -> member.getStatus() == OrganizationMembershipStatus.ACTIVE)
-                .filter(member -> localAuth.canReauthenticate(userId));
+                .filter(member -> member.getStatus() == OrganizationMembershipStatus.ACTIVE);
     }
 
     private boolean isRolloutEnabled(String organizationId) {

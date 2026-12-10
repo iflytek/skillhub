@@ -6063,6 +6063,12 @@
     "confirmDescription": "Review the organization and Feishu account to link to this SkillHub account.",
     "confirmAction": "Confirm link",
     "confirmUnavailable": "Could not link this Feishu account. Return to My organizations and retry.",
-    "backToOrganizations": "Back to organizations"
+    "backToOrganizations": "Back to organizations",
+    "passwordHint": "If this account has no local password, use the OIDC verification below.",
+    "oidcDivider": "Or verify with the existing enterprise OIDC identity",
+    "oidcDescription": "Sign in again through the enterprise OIDC identity already linked to this account before adding Feishu.",
+    "oidcStart": "Verify with existing OIDC",
+    "oidcStarting": "Redirecting to OIDC...",
+    "oidcStartError": "Could not start OIDC verification. Make sure this account signs in with enterprise OIDC, then retry."
   }
 }
