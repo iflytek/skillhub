@@ -12,6 +12,8 @@
 
 接口文档（部署启用了 springdoc 时）位于 `/swagger-ui/index.html`；CLI 使用 `/api/cli/v1/*`，与浏览器会话共享同一套权限和审计。
 
+使用 DeepSeek Harness Web 时，可按 [SkillHub 插件快速上手](https://github.com/iflytek/skillhub/blob/main/plugins/dsh/QUICKSTART.md#中文) 在 DSH 内浏览和安装技能，另有模型路由插件的集成示例。
+
 ## 前置准备
 
 在终端执行命令，并先切换至目标 Agent 将打开的项目根目录。准备一个可访问的注册中心以及 Codex、Claude Code 等支持技能目录的 Agent。

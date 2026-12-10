@@ -1,5 +1,7 @@
 # Contributing to SkillHub
 
+[中文贡献指南](./CONTRIBUTING.zh-CN.md)
+
 ## Scope
 
 SkillHub is a self-hosted registry for agent skills. Contributions should
