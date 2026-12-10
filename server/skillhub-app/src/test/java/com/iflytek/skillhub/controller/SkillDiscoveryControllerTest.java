@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
@@ -35,9 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class SkillDiscoveryControllerTest {
     @Autowired MockMvc mvc;
-    @MockBean SkillDiscoveryAppService search;
-    @MockBean NamespaceMemberRepository members;
-    @MockBean RateLimiter limiter;
+    @MockitoBean SkillDiscoveryAppService search;
+    @MockitoBean NamespaceMemberRepository members;
+    @MockitoBean RateLimiter limiter;
 
     @BeforeEach
     void allowQuota() {
