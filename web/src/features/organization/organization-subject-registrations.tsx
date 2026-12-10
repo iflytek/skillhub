@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationCasRegistrationApi } from '@/api/client'
+import { organizationCasRegistrationApi, organizationFeishuRegistrationApi } from '@/api/client'
 import { samlRegistrationApi } from '@/api/organization-saml'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
@@ -20,9 +20,9 @@ const INVALID_SUBJECT = /^[\p{Z}\p{Cf}]|[\p{Z}\p{Cf}]$|[\p{Cc}\p{Cs}]/u
 
 type Scope = { organizationId: string; connectionId: string; viewerId: string }
 
-export function OrganizationSubjectRegistrations({ organizationId, connectionId, viewerId, activeRevisionId, protocol }: Scope & { activeRevisionId?: string; protocol: 'cas' | 'saml' }) {
-  const api = protocol === 'saml' ? samlRegistrationApi : organizationCasRegistrationApi
-  const labels = protocol === 'saml' ? 'organizationSamlAdmin.registration' : 'organizationCasRegistration'
+export function OrganizationSubjectRegistrations({ organizationId, connectionId, viewerId, activeRevisionId, protocol }: Scope & { activeRevisionId?: string; protocol: 'cas' | 'saml' | 'feishu' }) {
+  const api = protocol === 'saml' ? samlRegistrationApi : protocol === 'feishu' ? organizationFeishuRegistrationApi : organizationCasRegistrationApi
+  const labels = protocol === 'saml' ? 'organizationSamlAdmin.registration' : protocol === 'feishu' ? 'organizationFeishuRegistration' : 'organizationCasRegistration'
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const headingId = useId()

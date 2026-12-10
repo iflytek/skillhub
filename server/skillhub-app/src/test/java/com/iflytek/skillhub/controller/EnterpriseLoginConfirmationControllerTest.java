@@ -189,7 +189,7 @@ class EnterpriseLoginConfirmationControllerTest {
     @Test
     void browserCanReadConfirmationWithNoSessionAndOnlyContinueWithCsrf() throws Exception {
         when(callback.confirmation(eq(ATTEMPT), eq(BINDING), any()))
-                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice", false));
+                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice", false, "OIDC"));
         when(callback.confirm(eq(ATTEMPT), eq(BINDING), any())).thenReturn("/dashboard");
 
         mockMvc.perform(get(CONFIRM).cookie(new Cookie(COOKIE_NAME, BINDING)))

@@ -10,8 +10,10 @@ import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -27,6 +29,7 @@ import org.springframework.stereotype.Service;
 public class FeishuLoginStartService {
     private static final Duration LIFETIME = Duration.ofMinutes(5);
     private static final String KEY_PREFIX = "skillhub:enterprise:feishu:transaction:";
+    private static final String TRIAL_KEY_PREFIX = "skillhub:enterprise:feishu:trial:";
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>("""
             local value = redis.call('GET', KEYS[1])
             if not value then return nil end
@@ -41,6 +44,7 @@ public class FeishuLoginStartService {
     private final LoginConnectionRepository connections;
     private final LoginConnectionRevisionRepository revisions;
     private final OrganizationRepository organizations;
+    private final OrganizationAuthorizationService authorization;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final FeishuProtocolClient protocol;
     private final StringRedisTemplate redis;
@@ -51,6 +55,7 @@ public class FeishuLoginStartService {
             LoginConnectionRepository connections,
             LoginConnectionRevisionRepository revisions,
             OrganizationRepository organizations,
+            OrganizationAuthorizationService authorization,
             EnterpriseIdentityRolloutProperties rollout,
             FeishuProtocolClient protocol,
             StringRedisTemplate redis,
@@ -59,6 +64,7 @@ public class FeishuLoginStartService {
         this.connections = connections;
         this.revisions = revisions;
         this.organizations = organizations;
+        this.authorization = authorization;
         this.rollout = rollout;
         this.protocol = protocol;
         this.redis = redis;
@@ -105,6 +111,70 @@ public class FeishuLoginStartService {
             throw unavailable();
         }
         return new StartResult(protocol.authorizationUri(configuration, callback.toString(), state), binding);
+    }
+
+    public TrialStartResult startTrial(String organizationId, String connectionId, String revisionId,
+                                       String actorId, String returnTo) {
+        if (!rollout.isOidcLoginEnabled()) {
+            throw unavailable();
+        }
+        LoginConnection connection = connections.findByOrganizationIdAndId(organizationId, connectionId)
+                .filter(item -> LoginConnection.FEISHU_ADAPTER_KEY.equals(item.getAdapterKey()))
+                .filter(item -> item.getStatus() != LoginConnectionStatus.DISABLED)
+                .filter(item -> item.getOrganizationId() != null
+                        && rollout.getOrganizationAllowlist().contains(item.getOrganizationId()))
+                .filter(item -> organizations.findById(item.getOrganizationId())
+                        .filter(org -> org.getStatus() == OrganizationStatus.ACTIVE).isPresent())
+                .orElseThrow(FeishuLoginStartService::unavailable);
+        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        LoginConnectionRevision revision = revisions.findByConnectionIdAndId(connection.getId(), revisionId)
+                .filter(item -> item.getFeishuConfiguration() != null)
+                .filter(item -> item.getSecretBindingVersion() != null && item.getSecretBindingVersion() > 0)
+                .orElseThrow(FeishuLoginStartService::unavailable);
+        revisions.findFirstByConnectionIdOrderByRevisionDesc(connection.getId())
+                .filter(item -> item.getId().equals(revision.getId()))
+                .orElseThrow(FeishuLoginStartService::unavailable);
+        URI callback = rollout.callbackUri(connection.getPublicHandle());
+        String state = "t" + token(32);
+        String binding = token(32);
+        String safeReturnTo = EnterpriseLoginReturnTarget.resolve(returnTo, rollout.callbackBasePath());
+        TrialTransaction transaction = new TrialTransaction(state, connection.getPublicHandle(), connection.getId(),
+                connection.getOrganizationId(), revision.getId(), callback.toString(), safeReturnTo, actorId);
+        try {
+            redis.opsForValue().set(trialKey(state), binding + "\n" + mapper.writeValueAsString(transaction),
+                    LIFETIME.toSeconds(), TimeUnit.SECONDS);
+        } catch (JsonProcessingException invalid) {
+            throw unavailable();
+        }
+        return new TrialStartResult(protocol.authorizationUri(revision.getFeishuConfiguration(),
+                callback.toString(), state), binding, connection.getPublicHandle());
+    }
+
+    public TrialTransaction consumeTrial(String state, String binding) {
+        if (!isTrialState(state) || !isOpaqueToken(binding)) {
+            throw unavailable();
+        }
+        String value = redis.execute(CONSUME_SCRIPT, List.of(trialKey(state)), binding);
+        if (value == null || "__BINDING_MISMATCH__".equals(value)) {
+            throw unavailable();
+        }
+        try {
+            TrialTransaction transaction = mapper.readValue(value, TrialTransaction.class);
+            if (!state.equals(transaction.state())) {
+                throw unavailable();
+            }
+            return transaction;
+        } catch (JsonProcessingException invalid) {
+            throw unavailable();
+        }
+    }
+
+    public static boolean isTrialState(String state) {
+        return state != null && state.length() == 44 && state.startsWith("t") && isOpaqueToken(state);
+    }
+
+    private static String trialKey(String state) {
+        return TRIAL_KEY_PREFIX + state;
     }
 
     public Transaction consume(String state, String binding) {
@@ -159,6 +229,21 @@ public class FeishuLoginStartService {
         @Override
         public String toString() {
             return "StartResult[redacted]";
+        }
+    }
+
+    public record TrialStartResult(URI authorizationUri, String browserBinding, String publicHandle) {
+        @Override
+        public String toString() {
+            return "TrialStartResult[redacted]";
+        }
+    }
+
+    public record TrialTransaction(String state, String publicHandle, String connectionId, String organizationId,
+                                   String revisionId, String callbackUri, String returnTo, String actorId) {
+        @Override
+        public String toString() {
+            return "TrialTransaction[redacted]";
         }
     }
 

@@ -28,6 +28,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -132,6 +133,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String code,
             @CookieValue(name = AUTHORIZATION_BINDING, required = false) String binding,
+            @AuthenticationPrincipal com.iflytek.skillhub.auth.rbac.PlatformPrincipal principal,
             HttpServletRequest request
     ) {
         String basePath = "";
@@ -139,6 +141,21 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             basePath = rollout.callbackBasePath();
             if (EnterpriseLoginStartService.isOriginalProofState(state)) {
                 return completeOriginalProof(publicHandle, state, code, basePath, request);
+            }
+            if (FeishuLoginStartService.isTrialState(state)) {
+                if (principal == null) {
+                    return redirect(basePath + "/dashboard/organizations?feishuTrial=unavailable")
+                            .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
+                }
+                try {
+                    var trial = feishuCallback.completeTrial(publicHandle, state, code, binding, principal.userId());
+                    String target = trial.returnTo() + (trial.returnTo().contains("?") ? "&" : "?") + "feishuTrial=passed";
+                    return redirect(target).header(HttpHeaders.SET_COOKIE,
+                            clearAuthorizationBinding(basePath, publicHandle)).build();
+                } catch (RuntimeException rejected) {
+                    return redirect(basePath + "/dashboard/organizations?feishuTrial=unavailable")
+                            .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
+                }
             }
             if (FeishuLoginStartService.isFeishuState(state)) {
                 var ticket = feishuCallback.prepare(publicHandle, state, code, binding);
@@ -198,7 +215,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         } else {
             var confirmation = callback.confirmation(attempt, binding, request);
             response = new EnterpriseLoginConfirmationResponse(confirmation.organizationName(),
-                    confirmation.accountName(), confirmation.linking(), Protocol.OIDC, null);
+                    confirmation.accountName(), confirmation.linking(), Protocol.valueOf(confirmation.protocol()), null);
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer")
                 .body(ok("response.success.read", response));
@@ -281,7 +298,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
                 .header(HttpHeaders.LOCATION, target).header("Referrer-Policy", "no-referrer");
     }
 
-    static String authorizationBindingCookie(String basePath, String publicHandle, String value) {
+    public static String authorizationBindingCookie(String basePath, String publicHandle, String value) {
         return bindingCookie(AUTHORIZATION_BINDING, value, basePath + AUTH_PATH + publicHandle, Duration.ofMinutes(5));
     }
 

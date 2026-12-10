@@ -35,12 +35,14 @@ class FeishuLoginStartServiceTest {
     private final LoginConnectionRepository connections = mock(LoginConnectionRepository.class);
     private final LoginConnectionRevisionRepository revisions = mock(LoginConnectionRevisionRepository.class);
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
+    private final com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService authorization =
+            mock(com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService.class);
     private final EnterpriseIdentityRolloutProperties rollout = new EnterpriseIdentityRolloutProperties();
     private final FeishuProtocolClient protocol = mock(FeishuProtocolClient.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final FeishuLoginStartService service = new FeishuLoginStartService(
-            connections, revisions, organizations, rollout, protocol, redis, new ObjectMapper());
+            connections, revisions, organizations, authorization, rollout, protocol, redis, new ObjectMapper());
 
     FeishuLoginStartServiceTest() {
         rollout.setOidcLoginEnabled(true);
@@ -69,6 +71,28 @@ class FeishuLoginStartServiceTest {
         assertThat(result.browserBinding()).hasSize(43);
         assertThat(result.authorizationUri().toString()).contains("accounts.feishu.cn");
         verify(values).set(anyString(), anyString(), eq(300L), eq(TimeUnit.SECONDS));
+    }
+
+    @Test
+    void startsTrialForLatestRevisionOwnedByConnection() {
+        var now = Instant.parse("2026-12-10T00:00:00Z");
+        var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of(), null, null, null);
+        var revision = LoginConnectionRevision.createFeishu(connection.getId(), 1, configuration, 1L, "admin", now);
+        when(connections.findByOrganizationIdAndId("org-1", connection.getId())).thenReturn(Optional.of(connection));
+        when(revisions.findByConnectionIdAndId(connection.getId(), revision.getId())).thenReturn(Optional.of(revision));
+        when(revisions.findFirstByConnectionIdOrderByRevisionDesc(connection.getId())).thenReturn(Optional.of(revision));
+        Organization organization = activeOrganization();
+        when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
+        when(protocol.authorizationUri(eq(configuration), anyString(), anyString()))
+                .thenReturn(URI.create("https://accounts.feishu.cn/open-apis/authen/v1/authorize?state=trial"));
+
+        var result = service.startTrial("org-1", connection.getId(), revision.getId(), "admin", "/dashboard");
+
+        assertThat(result.publicHandle()).isEqualTo(connection.getPublicHandle());
+        assertThat(result.authorizationUri().toString()).contains("accounts.feishu.cn");
+        verify(authorization).requireAllowed(eq("org-1"), eq("admin"),
+                eq(com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS));
     }
 
     @Test

@@ -27,7 +27,8 @@ public record LoginConnectionResponse(
             Instant createdAt,
             LdapLoginConnectionRequest.Settings ldapConfiguration,
             CasLoginConnectionRequest.Settings casConfiguration,
-            SamlLoginConnection.Settings samlConfiguration
+            SamlLoginConnection.Settings samlConfiguration,
+            FeishuLoginConnectionRequest.Settings feishuConfiguration
     ) {
     }
 

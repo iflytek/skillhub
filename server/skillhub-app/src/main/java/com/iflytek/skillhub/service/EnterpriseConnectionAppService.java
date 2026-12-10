@@ -547,7 +547,7 @@ public class EnterpriseConnectionAppService {
     }
 
     private static boolean supported(LoginConnection connection) {
-        return connection.isLdap() || connection.isCas() || connection.isSaml()
+        return connection.isLdap() || connection.isCas() || connection.isSaml() || connection.isFeishu()
                 || LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
     }
 
@@ -752,7 +752,8 @@ public class EnterpriseConnectionAppService {
         return new LoginConnectionResponse(connection.getId(), connection.getDisplayName(),
                 connection.getStatus().name(), activeId, connection.getLastTestedRevisionId(),
                 active, latest, health, connection.getCreatedAt(), connection.getUpdatedAt(),
-                connection.isSaml() ? "SAML" : connection.isCas() ? "CAS" : connection.isLdap() ? "LDAP" : "OIDC",
+                connection.isSaml() ? "SAML" : connection.isCas() ? "CAS" : connection.isFeishu() ? "FEISHU"
+                        : connection.isLdap() ? "LDAP" : "OIDC",
                 connection.isCas() ? casCallbackUrl(connection) : null, entityId, acs);
     }
 
@@ -766,10 +767,15 @@ public class EnterpriseConnectionAppService {
         var casSettings = casConfiguration == null ? null : new CasLoginConnectionRequest.Settings(
                 casConfiguration.authority(), casConfiguration.serverUrl(), casConfiguration.version(),
                 casConfiguration.subjectAttribute());
+        var feishuConfiguration = revision.getFeishuConfiguration();
+        var feishuSettings = feishuConfiguration == null ? null : new FeishuLoginConnectionRequest.Settings(
+                feishuConfiguration.appId(), feishuConfiguration.tenantKeys(), feishuConfiguration.authorizeUri(),
+                feishuConfiguration.tokenUri(), feishuConfiguration.userInfoUri());
         return new LoginConnectionRevisionResponse(revision.getId(), revision.getRevision(),
                 configuration == null ? null : configuration.issuer(),
                 configuration == null ? null : configuration.clientId(), revision.getSecretBindingVersion() != null,
-                revision.getCreatedAt(), ldapSettings, casSettings, samlTrust.describe(revision.getSamlConfiguration(), revoked));
+                revision.getCreatedAt(), ldapSettings, casSettings, samlTrust.describe(revision.getSamlConfiguration(), revoked),
+                feishuSettings);
     }
 
     void recordAudit(

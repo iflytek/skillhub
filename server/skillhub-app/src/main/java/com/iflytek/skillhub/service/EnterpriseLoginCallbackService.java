@@ -158,8 +158,9 @@ public class EnterpriseLoginCallbackService {
         PendingLogin pending = confirmations.read(attempt, binding);
         ActiveConnection active = requireActiveConnection(pending);
         selfLinks.requireProof(active.organization().getId(), pending.selfLink(), request);
+        String protocol = SubjectType.FEISHU.equals(pending.assertion().subject().type()) ? "FEISHU" : "OIDC";
         return new Confirmation(active.organization().getDisplayName(), pending.accountName(),
-                pending.selfLink() != null);
+                pending.selfLink() != null, protocol);
     }
 
     public String confirm(String attempt, String binding, HttpServletRequest request) {
@@ -398,7 +399,7 @@ public class EnterpriseLoginCallbackService {
 
     private record ActiveConnection(LoginConnection connection, Organization organization) {}
 
-    public record Confirmation(String organizationName, String accountName, boolean linking) {}
+    public record Confirmation(String organizationName, String accountName, boolean linking, String protocol) {}
 
     public static final class SelfLinkCallbackRejected extends RuntimeException {
         private SelfLinkCallbackRejected() {

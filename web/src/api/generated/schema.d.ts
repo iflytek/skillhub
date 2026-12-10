@@ -4220,6 +4220,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createFeishuLoginConnectionRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuRegistrations"];
+        put?: never;
+        post: operations["createFeishuRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/disable": {
         parameters: {
             query?: never;
@@ -4310,6 +4342,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createLdapLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/feishu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createFeishuLoginConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9155,6 +9203,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startFeishuTrial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFeishuRegistrationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates": {
         parameters: {
             query?: never;
@@ -10571,6 +10651,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeSamlRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeFeishuRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13014,6 +13110,13 @@ export interface components {
             version: "CAS_2_0" | "CAS_3_0";
             subjectAttribute?: string;
         };
+        FeishuLoginConnectionSettings: {
+            appId: string;
+            tenantKeys?: string[];
+            authorizeUri?: string;
+            tokenUri?: string;
+            userInfoUri?: string;
+        };
         LoginConnectionHealthResponse: {
             status?: string;
             failureReason?: string;
@@ -13052,6 +13155,7 @@ export interface components {
             ldapConfiguration?: components["schemas"]["Settings"];
             casConfiguration?: components["schemas"]["CasLoginConnectionSettings"];
             samlConfiguration?: components["schemas"]["SamlLoginConnectionSettings"];
+            feishuConfiguration?: components["schemas"]["FeishuLoginConnectionSettings"];
         };
         SamlCertificateSummary: {
             fingerprint?: string;
@@ -13218,6 +13322,10 @@ export interface components {
         LinkAttemptRequest: {
             attempt: string;
         };
+        FeishuLoginConnectionRevision: {
+            expectedRevisionId: string;
+            configuration: components["schemas"]["FeishuLoginConnectionSettings"];
+        };
         CasLoginConnectionRevision: {
             expectedRevisionId: string;
             configuration: components["schemas"]["CasLoginConnectionSettings"];
@@ -13228,6 +13336,10 @@ export interface components {
         Create: {
             displayName: string;
             configuration: components["schemas"]["Settings"];
+        };
+        FeishuLoginConnectionCreate: {
+            displayName: string;
+            configuration: components["schemas"]["FeishuLoginConnectionSettings"];
         };
         CasLoginConnectionCreate: {
             displayName: string;
@@ -13466,7 +13578,7 @@ export interface components {
             displayName?: string;
             actionUrl?: string;
             /** @enum {string} */
-            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML";
+            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML" | "FEISHU";
         };
         OrganizationLoginOptions: {
             slug?: string;
@@ -17059,7 +17171,7 @@ export interface components {
             accountName?: string | null;
             linking: boolean;
             /** @enum {string} */
-            protocol: "OIDC" | "CAS";
+            protocol: "OIDC" | "CAS" | "FEISHU";
             platformAccountName?: string;
         };
         AdminUserSummaryResponse: {
@@ -26516,6 +26628,86 @@ export interface operations {
             };
         };
     };
+    createFeishuLoginConnectionRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeishuLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listFeishuRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createFeishuRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
     disableLoginConnection: {
         parameters: {
             query?: never;
@@ -26715,6 +26907,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createFeishuLoginConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeishuLoginConnectionCreate"];
             };
         };
         responses: {
@@ -34346,6 +34564,56 @@ export interface operations {
             };
         };
     };
+    startFeishuTrial: {
+        parameters: {
+            query: {
+                revisionId: string;
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFeishuRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
     listCasRegistrationCandidates: {
         parameters: {
             query?: {
@@ -36373,6 +36641,30 @@ export interface operations {
         };
     };
     revokeSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeFeishuRegistration: {
         parameters: {
             query?: never;
             header?: never;

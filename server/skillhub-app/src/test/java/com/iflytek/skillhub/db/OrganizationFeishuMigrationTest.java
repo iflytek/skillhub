@@ -55,6 +55,13 @@ class OrganizationFeishuMigrationTest {
         assertThatThrownBy(() -> jdbc.update(insert, "{}", "{}", 1))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(jdbc.update(insert, "{\"appId\":\"cli_ab832b52a9389c17\"}", null, 1)).isEqualTo(1);
+
+        migrations.target("154").load().migrate();
+        assertThat(jdbc.update("""
+                INSERT INTO login_connection_revision(id, connection_id, revision, adapter_contract_version,
+                    config_schema_version, capabilities, feishu_config, secret_binding_version)
+                VALUES ('feishu-draft', 'feishu', 2, '1.0', 1, '[]', ?::jsonb, null)
+                """, "{\"appId\":\"cli_ab832b52a9389c17\"}")).isEqualTo(1);
     }
 
     private void connection(JdbcTemplate jdbc, String key) {
