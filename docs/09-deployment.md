@@ -83,7 +83,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 
 已有环境先在后台关闭业务邮件，再配置 SMTP 并重跑原 up；核对后端健康和 SMTP 配置后，在协调窗口重新启用平台邮件，再用未验邮测试账号获取验证码，或用已验邮测试账号触发新业务事件，验证即时收件、窗口摘要和邮件链接。平台关闭时不能测试通知验证码或业务邮件；重新启用期间，既有合格订阅用户的新事件也可能发信，不能把受控启用当作测试账号隔离。测试失败则再次在后台关闭，按状态排查，不盲目重试 UNKNOWN；通过后恢复测试偏好并按部署安排正常开放。SMTP 更新也影响共用连接的密码重置邮件，两类发件地址分别配置。旧空 SSL_TRUST 由修复脚本清除，明确主机例外保留；不使用空值或通配信任代替 JVM 证书验证。
 
-升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。新版安装器的默认 `--aliyun` 模式下，三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`SKILLHUB_REF` 下载，默认 `main`。生产环境应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
+升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。默认 `--aliyun` 模式的三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`SKILLHUB_REF` 下载，默认 `main`。发布前用 `scripts/render-release-bundle.sh <tag> <目录>` 渲染同一 tag 的三件套，核对 SHA-256 后一起上传并回读摘要；`compose.release.yml` 与 `.env.release.example` 头部由渲染脚本写入 `# skillhub-bundle-version: <tag>`，`runtime.sh` 下载后比较两个标记：不一致直接拒绝启动，与固定 `--version` 不一致也拒绝；标记缺失或仍是占位符时只告警，说明对象存储仍是旧版文件，应先发布带标记的三件套。仓库侧 `scripts/check-release-env-parity.py` 在 CI 和发布工作流中校验 Compose 引用的每个变量都在模板中有对应项，避免模板再次落后。生产环境仍应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
 
 完整命令、SMTP 参数、升级保留、密码轮换和故障矩阵见[一键部署邮件接入流程](notification-email.md)；仅密码重置邮件见[SMTP 配置指南](19-smtp-password-reset-email-setup.md)。
 
@@ -262,13 +262,33 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
   - PostgreSQL、Redis 默认只绑定到 `127.0.0.1`
   - Web 和后端都支持运行时环境变量注入，不需要为每个环境重建镜像；S3/OSS 的
     `SKILLHUB_STORAGE_S3_*` 变量会透传到 server
+  - 头部 `# skillhub-bundle-version: <tag>` 标记由发布脚本渲染；修改后必须重新发布
+    整套三件套，不能只替换其中一个文件
 - `.env.release.example`
   - 运行时变量模板（`API_PORT` 默认 8080、`WEB_PORT` 默认 80，均可按主机端口规划覆盖）
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
   - 交接与移除转换开关默认开启（`SKILLHUB_HANDOVER_ENABLED`、`SKILLHUB_OWNERSHIP_CONVERSION_ENABLED`），详见 8.4
+  - 标记必须与 `compose.release.yml` 相同；Compose 引用的每个变量都要在模板中有对应项
+    （注释形式也算），由 `scripts/check-release-env-parity.py` 在 CI 和发布工作流中检查
 - `scripts/validate-release-config.sh`
   - 在启动前校验 `.env.release`
   - 可提前拦截占位值、URL 格式错误、缺失的 OSS 凭据、危险的明文默认值
+- `scripts/render-release-bundle.sh`
+  - 以发布 tag 渲染 `compose.release.yml`、`.env.release.example`、`runtime.sh`，
+    校验两份标记一致并输出 `release-bundle.json` 摘要
+- `scripts/verify-release-bundle.sh`
+  - 校验两份带标记文件的版本一致，可用于上传前检查和故障排查
+
+发布三件套时执行：
+
+```bash
+./scripts/render-release-bundle.sh v0.2.31 dist/release-bundle
+# 上传 dist/release-bundle 下的三个文件后，回读对象存储内容并比对 release-bundle.json 的 SHA-256
+```
+
+`runtime.sh` 下载后比较 `compose.release.yml` 与 `.env.release.example` 的标记：两者不同时
+直接拒绝启动；标记与固定 `--version` 不一致时同样拒绝。标记缺失或仍是
+`@SKILLHUB_RELEASE_TAG@` 时只告警，表示对象存储仍是无标记的旧版文件，应先发布新三件套。
 
 阿里云 OSS 等不支持 AWS chunked encoding 的对象存储，需要在 `.env.release` 中设置：
 

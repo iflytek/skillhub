@@ -1,4 +1,6 @@
 #!/bin/sh
+# skillhub-bundle-version: @SKILLHUB_RELEASE_TAG@
+# Release publishing replaces the marker above; the deployed copy keeps the published tag.
 
 set -eu
 
@@ -218,6 +220,61 @@ download_file() {
   curl -fsSL "$src" -o "$tmp"
   mv "$tmp" "$dest"
 }
+
+# BEGIN release bundle version check
+# Published bundles carry "# skillhub-bundle-version: <tag>" in both compose.release.yml
+# and .env.release.example. Two different tags mean the object-store files came from
+# different releases, so the manifest would silently drop settings the newer template
+# documents. A missing marker means the bundle predates markers; warn instead of failing
+# so existing deployments can upgrade, but fail closed on any proven mismatch.
+bundle_marker_version() {
+  awk '
+    /^# skillhub-bundle-version: / {
+      sub(/^# skillhub-bundle-version: /, "")
+      sub(/[[:space:]]+$/, "")
+      if ($0 != "@SKILLHUB_RELEASE_TAG@") print
+      exit
+    }
+  ' "$1"
+}
+
+verify_release_bundle() {
+  bundle_compose="$1"
+  bundle_env="$2"
+  bundle_expected="${3:-}"
+  bundle_strict="${4:-false}"
+  if [ ! -r "$bundle_compose" ] || [ ! -r "$bundle_env" ]; then
+    echo "ERROR: cannot read release bundle files: compose.release.yml='$bundle_compose' .env.release.example='$bundle_env'" >&2
+    return 1
+  fi
+  bundle_compose_version="$(bundle_marker_version "$bundle_compose")"
+  bundle_env_version="$(bundle_marker_version "$bundle_env")"
+
+  if [ -z "$bundle_compose_version" ] && [ -z "$bundle_env_version" ]; then
+    bundle_message="release bundle has no rendered version marker (missing or still @SKILLHUB_RELEASE_TAG@) in compose.release.yml and .env.release.example; the object store may still serve files published before version markers"
+  elif [ -z "$bundle_compose_version" ] || [ -z "$bundle_env_version" ]; then
+    bundle_message="release bundle has a version marker in only one file (compose.release.yml='$bundle_compose_version' .env.release.example='$bundle_env_version')"
+  elif [ "$bundle_compose_version" != "$bundle_env_version" ]; then
+    echo "ERROR: release bundle mixes versions: compose.release.yml='$bundle_compose_version' .env.release.example='$bundle_env_version'" >&2
+    echo "ERROR: re-download both files from the same release instead of combining them." >&2
+    return 1
+  elif [ -n "$bundle_expected" ] && [ "$bundle_compose_version" != "$bundle_expected" ]; then
+    echo "ERROR: release bundle is '$bundle_compose_version' but '$bundle_expected' was requested" >&2
+    echo "ERROR: the object-store bundle is older or newer than the requested images; publish or download matching files first." >&2
+    return 1
+  else
+    echo "Release bundle version: $bundle_compose_version"
+    return 0
+  fi
+
+  if [ "$bundle_strict" = "true" ]; then
+    echo "ERROR: $bundle_message" >&2
+    return 1
+  fi
+  echo "WARN: $bundle_message; continuing with the downloaded files." >&2
+  return 0
+}
+# END release bundle version check
 
 download_extension_file() (
   # Explicit custom sources and GitHub --ref retain their existing semantics.
@@ -481,6 +538,17 @@ prepare_runtime_files() {
     umask "$old_umask"
   fi
   secure_env_file
+  bundle_expected="$SKILLHUB_VERSION_VALUE"
+  if [ -z "$bundle_expected" ]; then
+    bundle_expected="$(get_env_value "SKILLHUB_VERSION" "")"
+  fi
+  case "$bundle_expected" in
+    ""|latest|edge) bundle_expected="" ;;
+  esac
+  if ! verify_release_bundle "$COMPOSE_FILE" "$ENV_EXAMPLE_FILE" "$bundle_expected" false; then
+    echo "Refusing to start with an inconsistent release bundle; re-download the core files or align --version with the published bundle." >&2
+    exit 1
+  fi
   if [ "$COMMAND" = "business-logs-enable" ] || [ "$COMMAND" = "business-logs-up" ] ||
      [ "$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK_ENABLED false)" = "true" ]; then
     download_extension_file compose.release.business-logs.yml "$BUSINESS_LOGS_OVERLAY_FILE"
