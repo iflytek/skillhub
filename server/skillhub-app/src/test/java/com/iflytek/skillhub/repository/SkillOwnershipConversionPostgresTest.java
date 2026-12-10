@@ -26,8 +26,8 @@ import com.iflytek.skillhub.support.PostgresTestImage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -104,7 +104,7 @@ class SkillOwnershipConversionPostgresTest {
     @Autowired private SkillOwnershipConversionItemJpaRepository items;
     @Autowired private AuditLogJpaRepository audits;
     @Autowired private PlatformTransactionManager transactions;
-    @org.springframework.boot.test.mock.mockito.SpyBean private AuditLogService auditSpy;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean private AuditLogService auditSpy;
 
     @Test
     void removalRegistersOwnedAndMaintainedSkillsAndConvertsBoth() {

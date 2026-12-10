@@ -113,8 +113,9 @@ class OAuth2AuthorizationRequestResolverTest {
         assertThat(authorizationRequest.getAttributes()).doesNotContainKey("nonce");
         assertThat(authorizationRequest.getAuthorizationRequestUri()).doesNotContain("nonce=");
 
-        // client-secret-post rather than none, so Spring does not apply PKCE. The DingTalk token
-        // request sends no code_verifier, so a challenge on the authorize URI could not be answered.
+        assertThat(authorizationRequest.getAdditionalParameters()).doesNotContainKeys("code_challenge", "code_challenge_method");
+        assertThat(authorizationRequest.getAttributes()).doesNotContainKey("code_verifier");
+        assertThat(authorizationRequest.getState()).isNotBlank();
         assertThat(authorizationRequest.getAuthorizationRequestUri()).doesNotContain("code_challenge");
     }
 
@@ -131,6 +132,8 @@ class OAuth2AuthorizationRequestResolverTest {
 
         assertThat(authorizationRequest).isNotNull();
         assertThat(authorizationRequest.getScopes()).containsExactly("read:user");
+        assertThat(authorizationRequest.getAuthorizationRequestUri()).contains("code_challenge_method=S256");
+        assertThat(authorizationRequest.getAttributes()).containsKey("code_verifier");
     }
 
     private static SkillHubOAuth2AuthorizationRequestResolver resolverFor(

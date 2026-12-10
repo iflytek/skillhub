@@ -77,7 +77,7 @@ public class TestRedisConfig {
             return removed;
         });
 
-        when(template.expire(anyString(), any())).thenAnswer(invocation -> {
+        when(template.expire(anyString(), any(java.time.Duration.class))).thenAnswer(invocation -> {
             String key = invocation.getArgument(0, String.class);
             java.time.Duration ttl = invocation.getArgument(1, java.time.Duration.class);
             if (!values.containsKey(key)) {

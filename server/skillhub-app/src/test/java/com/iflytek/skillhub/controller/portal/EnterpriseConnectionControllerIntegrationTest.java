@@ -72,10 +72,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -142,10 +142,10 @@ class EnterpriseConnectionControllerIntegrationTest {
     @Autowired DirectoryScimAppService scim;
     @Autowired EnterpriseIdentityAssociationService associations;
     @Autowired OidcPreauthorizationService preauthorizations;
-    @MockBean ObjectStorageService storage;
-    @MockBean SearchRebuildService searchRebuild;
-    @MockBean OidcConnectionProbe probe;
-    @SpyBean AuditLogService audit;
+    @MockitoBean ObjectStorageService storage;
+    @MockitoBean SearchRebuildService searchRebuild;
+    @MockitoBean OidcConnectionProbe probe;
+    @MockitoSpyBean AuditLogService audit;
 
     @Test
     void registersAndRevokesOnlyEligibleScimMembersWithoutExposingTheSubject() throws Exception {

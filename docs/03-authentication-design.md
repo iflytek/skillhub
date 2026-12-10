@@ -290,7 +290,7 @@ spring:
             # scope=openid 与 prompt=consent 由 DingTalkAuthorizationRequestCustomizer
             # 在请求阶段补上。
             # 钉钉是 confidential client，只是由自定义 token client 把 secret 放进 JSON body。
-            # 不使用 none，避免 Spring 自动添加本实现无法应答的 PKCE challenge。
+            # 钉钉换取令牌时不接收 code_verifier，授权请求定制器会移除该连接的 PKCE 参数。
             client-authentication-method: client_secret_post
             authorization-grant-type: authorization_code
         provider:

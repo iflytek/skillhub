@@ -11,9 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
@@ -34,8 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class GithubRepositoryInstallControllerTest {
     @Autowired MockMvc mvc;
-    @MockBean GithubRepositoryCatalogQueryRepository catalog;
-    @MockBean RbacService rbac;
+    @MockitoBean GithubRepositoryCatalogQueryRepository catalog;
+    @MockitoBean RbacService rbac;
 
     @Test
     void publicAndReadTokenRequestsUseTheSameReadOnlyPlan() throws Exception {

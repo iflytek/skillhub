@@ -11,9 +11,9 @@ import java.util.Set;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -32,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class BatchReviewControllerTest {
     @Autowired MockMvc mvc;
-    @MockBean BatchReviewAppService batch;
-    @MockBean RbacService rbac;
+    @MockitoBean BatchReviewAppService batch;
+    @MockitoBean RbacService rbac;
     RequestPostProcessor auth(String provider) {
         return authentication(new UsernamePasswordAuthenticationToken(
                 new PlatformPrincipal("admin","Admin",null,null,provider,Set.of()),null,

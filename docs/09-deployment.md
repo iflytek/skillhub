@@ -324,6 +324,12 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 
 ## 7 配置管理
 
+### 从 v0.2.30 升级后端框架
+
+此维护版本使用 Java 21 和 Spring Boot 4.1.3，Flyway 迁移仍止于 V139。升级前记录服务端镜像摘要、配置、Redis 会话命名空间和 Flyway 版本，并备份数据库。回退时恢复原镜像及配置，保留数据库、Redis 和对象存储，验证已有会话、登录、下载和写入。
+
+本地账号仍可使用旧版生成的 BCrypt 哈希登录。设置新密码时，新版 BCrypt 最多接受 72 个 UTF-8 字节；包含多字节字符的密码可能在达到字符数上限前触及此限制。
+
 ### 7.1 请求限流配置
 
 限流默认开启。未配置分类覆盖时，各接口使用代码中 `@RateLimit` 声明的默认值，现有部署无需调整。

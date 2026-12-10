@@ -179,7 +179,7 @@ public class ScimGroupController {
 
     private ScimProtocolException bodyTooLarge() {
         return new ScimProtocolException(
-                HttpStatus.REQUEST_ENTITY_TOO_LARGE, "invalidValue", "SCIM request body is too large");
+                HttpStatus.CONTENT_TOO_LARGE, "invalidValue", "SCIM request body is too large");
     }
 
     private int parsePageValue(String value, int defaultValue) {

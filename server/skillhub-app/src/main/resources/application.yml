@@ -10,7 +10,16 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
         same-site: lax
 
+springdoc:
+  api-docs:
+    version: OPENAPI_3_0
+
 spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+    codecs:
+      preferred-json-mapper: jackson2
   messages:
     basename: messages
     fallback-to-system-locale: false
@@ -45,9 +54,9 @@ spring:
       password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
       database: ${SPRING_DATA_REDIS_DATABASE:0}
   session:
-    store-type: redis
-    redis:
-      namespace: ${SESSION_REDIS_NAMESPACE:skillhub:session}
+    data:
+      redis:
+        namespace: ${spring.session.redis.namespace:${SESSION_REDIS_NAMESPACE:skillhub:session}}
   security:
     oauth2:
       client:
@@ -88,10 +97,8 @@ spring:
             # nonce, which DingTalk rejects. DingTalkAuthorizationRequestCustomizer adds the
             # scope back to the outgoing URI without turning this into an OIDC flow.
             authorization-grant-type: authorization_code
-            # DingTalk is a confidential client that happens to carry its secret in a JSON body,
-            # which DingTalkTokenResponseClient builds. client-secret-post is the honest
-            # description; "none" would additionally make Spring apply PKCE, and the DingTalk token
-            # request sends no code_verifier to match the challenge.
+            # DingTalkTokenResponseClient authenticates using a secret in the JSON body.
+            # Its token exchange has no verifier, so the DingTalk customizer removes PKCE.
             client-authentication-method: client_secret_post
             redirect-uri: "${OAUTH2_DINGTALK_REDIRECT_URI:{baseUrl}/login/oauth2/code/{registrationId}}"
             client-name: ${OAUTH2_DINGTALK_DISPLAY_NAME:钉钉}
@@ -402,10 +409,13 @@ management:
       enabled: false
     propagation:
       type: W3C
-  otlp:
+  opentelemetry:
     tracing:
-      timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
-      compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
+      export:
+        otlp:
+          endpoint: ${management.otlp.tracing.endpoint:}
+          timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
+          compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
   health:
     mail:
       enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}

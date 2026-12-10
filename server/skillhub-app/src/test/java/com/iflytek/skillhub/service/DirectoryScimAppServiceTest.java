@@ -117,7 +117,7 @@ class DirectoryScimAppServiceTest {
                 com.iflytek.skillhub.exception.ScimProtocolException.class,
                 () -> service.validateRequestSize(65_537));
 
-        assertThat(failure.getStatus()).isEqualTo(org.springframework.http.HttpStatus.REQUEST_ENTITY_TOO_LARGE);
+        assertThat(failure.getStatus()).isEqualTo(org.springframework.http.HttpStatus.CONTENT_TOO_LARGE);
     }
 
     @Test
