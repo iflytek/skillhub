@@ -62,7 +62,11 @@ public class AuthContextFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         String requestPath = RouteSecurityPolicyRegistry.requestPath(request);
-        if (!routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath)) {
+        boolean projectContext = routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath);
+        boolean protectedManagement = requestPath != null && requestPath.startsWith("/actuator/")
+                && routeSecurityPolicyRegistry.accessLevel(request.getMethod(), requestPath)
+                        != RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL;
+        if (!projectContext && !protectedManagement) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -88,6 +92,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
                         response.getOutputStream(),
                         apiResponseFactory.error(HttpServletResponse.SC_UNAUTHORIZED, "error.auth.local.accountDisabled")
                 );
+                return;
+            }
+            if (!projectContext) {
+                filterChain.doFilter(request, response);
                 return;
             }
             request.setAttribute("userId", principal.userId());

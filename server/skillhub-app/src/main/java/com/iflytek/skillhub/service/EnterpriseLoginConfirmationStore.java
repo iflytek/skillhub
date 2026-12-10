@@ -11,18 +11,22 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
-/** Holds verified identity facts until the browser makes a one-time login decision. */
+/** Holds browser-bound CAS transactions and verified identities pending explicit confirmation. */
 @Component
 public class EnterpriseLoginConfirmationStore {
     public static final Duration LIFETIME = Duration.ofMinutes(5);
     private static final String KEY_PREFIX = "skillhub:enterprise:oidc:confirmation:";
     private static final String SELF_LINK_KEY_PREFIX = "skillhub:enterprise:oidc:self-link:confirmation:";
+    private static final String CAS_TRANSACTION_PREFIX = "skillhub:enterprise:cas:tx:";
+    private static final String CAS_CONFIRMATION_PREFIX = "skillhub:enterprise:cas:confirmation:";
     private static final int TOKEN_LENGTH = 43;
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>("""
             local value = redis.call('get', KEYS[1])
@@ -56,18 +60,130 @@ public class EnterpriseLoginConfirmationStore {
     public PendingLogin read(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
         String proof = proofPrefix(binding);
-        String value = redis.opsForValue().get(attemptKey(attempt));
-        if (value == null || value.length() <= proof.length() || !MessageDigest.isEqual(
-                proof.getBytes(StandardCharsets.US_ASCII),
-                value.substring(0, proof.length()).getBytes(StandardCharsets.US_ASCII))) {
-            throw unavailable();
-        }
-        return decode(attempt, value.substring(proof.length()));
+        return decode(attempt, readBoundValue(attemptKey(attempt), proof));
     }
 
     public PendingLogin consume(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
         return decode(attempt, redis.execute(CONSUME_SCRIPT, List.of(attemptKey(attempt)), proofPrefix(binding)));
+    }
+
+    Ticket newCasTicket(boolean linking) {
+        return new Ticket((linking ? "l" : "c") + token(), token());
+    }
+
+    void saveCasTransaction(Ticket ticket, CasTransaction transaction) {
+        saveCas(CAS_TRANSACTION_PREFIX, ticket, transaction);
+    }
+
+    CasTransaction readCasTransaction(String state, String binding) {
+        var transaction = readCas(CAS_TRANSACTION_PREFIX, state, binding, CasTransaction.class);
+        requireCasPurpose(state, transaction.selfLink());
+        return transaction;
+    }
+
+    void consumeCasTransaction(String state, String binding) {
+        casValue(CAS_TRANSACTION_PREFIX, state, binding, true);
+    }
+
+    Ticket saveCasConfirmation(PendingCas pending) {
+        var ticket = newCasTicket(pending.selfLink() != null);
+        saveCas(CAS_CONFIRMATION_PREFIX, ticket, pending);
+        return ticket;
+    }
+
+    PendingCas readCasConfirmation(String attempt, String binding) {
+        var pending = readCas(CAS_CONFIRMATION_PREFIX, attempt, binding, PendingCas.class);
+        requireCasPurpose(attempt, pending.selfLink());
+        return pending;
+    }
+
+    void consumeCasConfirmation(String attempt, String binding) {
+        casValue(CAS_CONFIRMATION_PREFIX, attempt, binding, true);
+    }
+
+    PendingCas consumeCasLoginConfirmation(String attempt, String binding) {
+        if (isCasSelfLink(attempt)) {
+            throw unavailable();
+        }
+        // Keep storage errors retryable for a browser discarding an uncertain login attempt.
+        String value = boundCasValue(CAS_CONFIRMATION_PREFIX, attempt, binding, true);
+        try {
+            var pending = mapper.readValue(value, PendingCas.class);
+            requireCasPurpose(attempt, pending.selfLink());
+            return pending;
+        } catch (JsonProcessingException failure) {
+            throw unavailable();
+        }
+    }
+
+    public static boolean isCasToken(String value) {
+        return value != null && value.length() == TOKEN_LENGTH + 1
+                && (value.startsWith("c") || isCasSelfLink(value)) && opaqueToken(value.substring(1));
+    }
+
+    public static boolean isCasSelfLink(String value) {
+        return value != null && value.startsWith("l");
+    }
+
+    private static void requireCasPurpose(String token, CasLinkProof proof) {
+        if (isCasSelfLink(token) != (proof != null)) {
+            throw unavailable();
+        }
+    }
+
+    private void saveCas(String prefix, Ticket ticket, Object pending) {
+        try {
+            if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(casKey(prefix, ticket.attempt()),
+                    proofPrefix(ticket.binding()) + mapper.writeValueAsString(pending), LIFETIME))) {
+                throw unavailable();
+            }
+        } catch (JsonProcessingException | DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    private <T> T readCas(String prefix, String token, String binding, Class<T> type) {
+        try {
+            return mapper.readValue(casValue(prefix, token, binding, false), type);
+        } catch (JsonProcessingException failure) {
+            throw unavailable();
+        }
+    }
+
+    private String casValue(String prefix, String token, String binding, boolean consume) {
+        try {
+            return boundCasValue(prefix, token, binding, consume);
+        } catch (DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    private String boundCasValue(String prefix, String token, String binding, boolean consume) {
+        if (!isCasToken(token) || !opaqueToken(binding)) {
+            throw unavailable();
+        }
+        String key = casKey(prefix, token);
+        String proof = proofPrefix(binding);
+        String value = consume ? redis.execute(CONSUME_SCRIPT, List.of(key), proof) : readBoundValue(key, proof);
+        if (value == null) {
+            throw unavailable();
+        }
+        return value;
+    }
+
+    private String readBoundValue(String key, String proof) {
+        String value = redis.opsForValue().get(key);
+        if (value == null || value.length() <= proof.length() || !MessageDigest.isEqual(
+                proof.getBytes(StandardCharsets.US_ASCII),
+                value.substring(0, proof.length()).getBytes(StandardCharsets.US_ASCII))) {
+            throw unavailable();
+        }
+        return value.substring(proof.length());
+    }
+
+    private static String casKey(String prefix, String token) {
+        return prefix + digestToken(token);
     }
 
     private PendingLogin decode(String attempt, String value) {
@@ -112,9 +228,13 @@ public class EnterpriseLoginConfirmationStore {
     }
 
     private static String proofPrefix(String binding) {
+        return digestToken(binding) + "\n";
+    }
+
+    private static String digestToken(String value) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(binding.getBytes(StandardCharsets.US_ASCII));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest) + "\n";
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (NoSuchAlgorithmException unavailable) {
             throw new IllegalStateException("SHA-256 unavailable", unavailable);
         }
@@ -124,9 +244,34 @@ public class EnterpriseLoginConfirmationStore {
         return new DomainBadRequestException("error.auth.enterprise.confirmationUnavailable");
     }
 
-    public record Ticket(String attempt, String binding) {}
+    public record Ticket(String attempt, String binding) {
+        @Override
+        public String toString() {
+            return "Ticket[redacted]";
+        }
+    }
 
     public record PendingLogin(String publicHandle, String revisionId, String returnTo,
                                IdentityAssertion assertion, String accountName,
                                @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink) {}
+
+    record CasScope(String organizationId, String connectionId, String revisionId, String publicHandle,
+                    String callbackUri, Instant revokedAt) {}
+
+    record CasLinkProof(ActorProof actor, long organizationAuthorityVersion) {}
+
+    record CasTransaction(CasScope scope, String service, String returnTo, CasLinkProof selfLink) {
+        @Override
+        public String toString() {
+            return "CasTransaction[redacted]";
+        }
+    }
+
+    record PendingCas(CasScope scope, String returnTo, IdentityAssertion assertion, String accountName,
+                      String assertedEmail, CasLinkProof selfLink) {
+        @Override
+        public String toString() {
+            return "PendingCas[redacted]";
+        }
+    }
 }

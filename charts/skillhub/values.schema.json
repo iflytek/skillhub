@@ -487,6 +487,28 @@
               "if": { "properties": { "enabled": { "const": true } } },
               "then": { "properties": { "endpoint": { "minLength": 1 } } }
             },
+            "enterpriseCas": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "selfLinkEnabled", "allowedOrganizations", "approvedEndpoints"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "selfLinkEnabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            },
+            "enterpriseSaml": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "allowedOrganizations", "approvedEndpoints", "envelopeSecretName"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "pattern": "^[^,\\s]+$" } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "pattern": "^https://[^,\\s#]+$" } },
+                "envelopeSecretName": { "$ref": "#/definitions/optionalDnsLabel" }
+              }
+            },
             "image": { "$ref": "#/definitions/image" },
             "dependencyWait": {
               "type": "object",

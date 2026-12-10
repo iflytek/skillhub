@@ -10,6 +10,10 @@ const state = vi.hoisted(() => ({
   canViewMembers: true,
   canViewLoginConnections: false,
   oidcEnabled: false,
+  casEnabled: false,
+  samlEnabled: false,
+  samlLink: undefined as 'linked' | 'restart' | 'unavailable' | undefined,
+  casLink: undefined as 'linked' | 'restart' | 'unavailable' | undefined,
   canSelfLinkOidc: undefined as boolean | undefined,
   hasLinkedOidc: false,
   oidcLink: undefined as string | undefined,
@@ -38,7 +42,7 @@ vi.mock('react-i18next', async () => ({
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ organizationId: state.organizationId }),
   useRouteContext: () => ({ user: { userId: state.routeViewerId } }),
-  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, page: state.page, membershipId: state.membershipId }),
+  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, casLink: state.casLink, samlLink: state.samlLink, page: state.page, membershipId: state.membershipId }),
   useNavigate: () => vi.fn(),
   Link: ({ children, to, search, 'aria-label': label, 'aria-current': current }: {
     children: React.ReactNode
@@ -59,6 +63,8 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
+  getEnterpriseCasRuntimeConfig: () => ({ enabled: state.casEnabled }),
+  getEnterpriseSamlRuntimeConfig: () => ({ enabled: state.samlEnabled }),
 }))
 vi.mock('@/features/namespace-enrollment/namespace-enrollment', () => ({
   NamespaceEnrollment: ({ organizationId }: { organizationId: string }) => <section aria-label="Enrollment">{organizationId}</section>,
@@ -104,6 +110,12 @@ vi.mock('@tanstack/react-query', () => ({
   useMutation: () => ({ isPending: false, mutate: state.mutate, mutateAsync: vi.fn(), reset: vi.fn() }),
   useQuery: ({ queryKey }: { queryKey: Array<string | number> }) => {
     state.query(queryKey)
+    if (queryKey[2] === 'samlLinkOptions') {
+      return { isSuccess: true, isFetchedAfterMount: true, data: [{ connectionId: 'saml-a', displayName: 'Staff SAML', oidcAvailable: true }] }
+    }
+    if (queryKey[2] === 'casLinkOptions') {
+      return { isSuccess: true, isFetchedAfterMount: true, data: [{ connectionId: 'connection-a', displayName: 'Staff CAS' }] }
+    }
     if (queryKey[2] === 'list') {
       return { data: { items: [{ id: 'org-a', slug: 'team-a', displayName: 'Team A', status: 'ACTIVE',
         canSelfLinkOidc: state.canSelfLinkOidc,
@@ -150,6 +162,10 @@ describe('OrganizationMembersPage permissions', () => {
     state.canViewMembers = true
     state.canViewLoginConnections = false
     state.oidcEnabled = false
+    state.casEnabled = false
+    state.samlEnabled = false
+    state.samlLink = undefined
+    state.casLink = undefined
     state.canSelfLinkOidc = undefined
     state.hasLinkedOidc = false
     state.oidcLink = undefined
@@ -231,6 +247,27 @@ describe('OrganizationMembersPage permissions', () => {
         .toBe('/dashboard/organizations/$organizationId')
     },
   )
+
+  it('offers SAML binding on an active member organization and explains failed account proof', () => {
+    state.samlLink = 'unavailable'
+    state.samlEnabled = true
+    render(<OrganizationsPage />)
+    expect(screen.getByText('employeeSaml.result.unavailable').getAttribute('role')).toBe('alert')
+    expect(screen.getByRole('button', { name: 'employeeSaml.openFor' })).toBeTruthy()
+    expect(state.query).toHaveBeenCalledWith(['organizations', 'viewer-a', 'samlLinkOptions', 'org-a'])
+  })
+
+  it.each(['linked', 'restart', 'unavailable'] as const)('surfaces CAS self-link result %s in My organizations', (status) => {
+    state.casLink = status
+    const { rerender } = render(<OrganizationsPage />)
+    expect(screen.getByText(`organizationCas.linkResult.${status}`).getAttribute('role')).toBe(status === 'unavailable' ? 'alert' : 'status')
+    expect(screen.queryByRole('button', { name: 'organizationCas.openFor' })).toBeNull()
+
+    state.casEnabled = true
+    rerender(<OrganizationsPage />)
+    expect(screen.getByRole('button', { name: 'organizationCas.openFor' })).toBeTruthy()
+    expect(state.query).toHaveBeenCalledWith(['organizations', 'viewer-a', 'casLinkOptions', 'org-a'])
+  })
 
   it('defaults the existing detail URL to an overview with permission-filtered links', () => {
     state.section = undefined

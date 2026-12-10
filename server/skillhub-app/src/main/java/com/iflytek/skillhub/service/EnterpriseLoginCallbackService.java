@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -115,6 +116,23 @@ public class EnterpriseLoginCallbackService {
             String state, String code, HttpServletRequest request
     ) {
         selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
+        var exchange = verifyCallback(transaction, publicHandle, state, code);
+        var idToken = exchange.idToken();
+        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
+        JsonNode userInfo = oidc.userInfo(exchange.metadata(), exchange.accessToken());
+        verifyUserInfoSubject(userInfo, idToken.getSubject());
+        IdentityAssertion assertion = assertion(transaction, exchange.configuration(), idToken, userInfo);
+        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
+                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+    }
+
+    record VerifiedCallback(OidcConnectionConfiguration configuration, OidcLoginProtocolClient.ProviderMetadata metadata,
+                            String accessToken, JWTClaimsSet idToken) {
+        @Override public String toString() { return "VerifiedCallback[REDACTED]"; }
+    }
+
+    VerifiedCallback verifyCallback(EnterpriseLoginStartService.EnterpriseLoginTransaction transaction,
+                                    String publicHandle, String state, String code) {
         if (!publicHandle.equals(transaction.publicHandle()) || !state.equals(transaction.state())
                 || code == null || code.isBlank()
                 || !transaction.redirectUri().equals(rollout.callbackUri(publicHandle).toString())) {
@@ -133,12 +151,7 @@ public class EnterpriseLoginCallbackService {
                 metadata, config.clientId(), secret, code, transaction.redirectUri(), transaction.codeVerifier());
         JWTClaimsSet idToken = oidc.verifyIdToken(token.idToken(), metadata, config.issuer(),
                 config.clientId(), transaction.nonce());
-        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
-        JsonNode userInfo = oidc.userInfo(metadata, token.accessToken());
-        verifyUserInfoSubject(userInfo, idToken.getSubject());
-        IdentityAssertion assertion = assertion(transaction, config, idToken, userInfo);
-        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
-                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+        return new VerifiedCallback(config, metadata, token.accessToken(), idToken);
     }
 
     public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {
@@ -190,21 +203,27 @@ public class EnterpriseLoginCallbackService {
         ActiveConnection active = requireActiveConnection(pending);
         LoginConnection connection = active.connection();
         Organization organization = active.organization();
+        String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
         PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
                 account.getAvatarUrl(), "enterprise-oidc:" + connection.getId(),
                 PlatformRoleDefaults.withDefaultUserRole(platformRoles));
-        sessions.establishSession(principal, request, true);
         try {
-            sessionOrigins.record(request.getSession().getId(), account.getId(), organization, membership,
-                    connection.getId(), association);
-        } catch (RuntimeException persistenceFailure) {
-            request.getSession().invalidate();
-            throw persistenceFailure;
+            sessions.establishSession(principal, request, true);
+            var session = request.getSession();
+            session.setAttribute("enterprise.organizationId", organization.getId());
+            session.setAttribute("enterprise.connectionId", connection.getId());
+            session.setAttribute("enterprise.membershipId", association.membershipId());
+            sessionOrigins.record(session.getId(), account.getId(), organization, membership,
+                    connection.getId(), pending.revisionId(), association);
+        } catch (RuntimeException failure) {
+            SecurityContextHolder.clearContext();
+            var session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            throw failure;
         }
-        request.getSession().setAttribute("enterprise.organizationId", organization.getId());
-        request.getSession().setAttribute("enterprise.connectionId", connection.getId());
-        request.getSession().setAttribute("enterprise.membershipId", association.membershipId());
-        return pending.returnTo();
+        return destination;
     }
 
     public String switchAccount(String attempt, String binding, HttpServletRequest request) {
@@ -217,7 +236,7 @@ public class EnterpriseLoginCallbackService {
                 .queryParam("reauthenticate", "true")
                 .queryParam("returnTo", "{returnTo}")
                 .encode()
-                .buildAndExpand(pending.publicHandle(), pending.returnTo())
+                .buildAndExpand(pending.publicHandle(), EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath()))
                 .toUriString();
     }
 
@@ -229,7 +248,7 @@ public class EnterpriseLoginCallbackService {
         return UriComponentsBuilder.fromPath("/login")
                 .queryParam("returnTo", "{returnTo}")
                 .encode()
-                .buildAndExpand(pending.returnTo())
+                .buildAndExpand(EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath()))
                 .toUriString();
     }
 

@@ -157,6 +157,17 @@ describe('UserMenu navigation', () => {
     expect(disabledHtml).not.toContain('user.menu.security')
   })
 
+  it('explains upstream CAS sessions next to the local logout action', () => {
+    const cas = renderToStaticMarkup(<UserMenu user={{ displayName: 'CAS User', oauthProvider: 'enterprise-cas:connection-a' }} />)
+    const saml = renderToStaticMarkup(<UserMenu user={{ displayName: 'SAML User', oauthProvider: 'enterprise-saml:connection-a' }} />)
+    const local = renderToStaticMarkup(<UserMenu user={{ displayName: 'Local User', oauthProvider: 'local' }} />)
+    expect(cas).toContain('user.menu.logout')
+    expect(cas).toContain('organizationCas.logoutHint')
+    expect(saml).toContain('employeeSaml.logoutHint')
+    expect(local).not.toContain('employeeSaml.logoutHint')
+    expect(local).not.toContain('organizationCas.logoutHint')
+  })
+
   it('always keeps logout available', () => {
     const html = renderToStaticMarkup(
       <UserMenu

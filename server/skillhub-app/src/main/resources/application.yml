@@ -267,6 +267,18 @@ skillhub:
         enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED:false}
         self-link-enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_SELF_LINK_ENABLED:false}
         allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS:}
+      cas:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:false}
+        self-link-enabled: ${SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS:}
+        approved-endpoint-entries: ${SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES:}
+        public-base-url: ${SKILLHUB_PUBLIC_BASE_URL:}
+        allow-insecure-loopback: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOW_INSECURE_LOOPBACK:false}
+      saml:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS:}
+        public-base-url: ${SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL:}
+        approved-endpoints: ${SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS:}
     initial-settings:
       password-login-enabled: ${SKILLHUB_AUTH_INITIAL_PASSWORD_LOGIN_ENABLED:true}
       self-registration-enabled: ${SKILLHUB_AUTH_INITIAL_SELF_REGISTRATION_ENABLED:true}

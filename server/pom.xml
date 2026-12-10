@@ -46,6 +46,13 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bc-jdk18on-bom</artifactId>
+                <version>1.87</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
                 <groupId>com.iflytek.skillhub</groupId>
                 <artifactId>skillhub-domain</artifactId>
                 <version>${project.version}</version>

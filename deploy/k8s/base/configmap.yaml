@@ -59,6 +59,22 @@ data:
   # Session 配置
   # HTTP 环境设为 false，HTTPS 环境设为 true
   session-cookie-secure: "false"
+
+  # Organization CAS uses the externally reachable HTTPS URL, including the Web subpath.
+  public-base-url: ""
+  enterprise-cas-enabled: "false"
+  enterprise-cas-self-link-enabled: "false"
+  enterprise-cas-allowed-organizations: ""
+  enterprise-cas-approved-endpoints: ""
+  enterprise-saml-enabled: "false"
+  enterprise-saml-allowed-organizations: ""
+  enterprise-saml-approved-endpoints: ""
+  identity-core-mode: "LEGACY"
+  enterprise-organization-allowlist: ""
+  web-base-path: ""
+  web-api-base-url: ""
+  web-cluster-domain: cluster.local
+  trust-forwarded-proto: "false"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

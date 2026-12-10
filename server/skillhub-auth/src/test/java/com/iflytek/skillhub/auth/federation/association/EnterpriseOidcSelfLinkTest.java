@@ -16,6 +16,7 @@ import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
+import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
@@ -209,8 +210,8 @@ class EnterpriseOidcSelfLinkTest {
     }
 
     @Test
-    void requiresActiveIdentityCoreAndOidcSubjectType() {
-        assertRejected(() -> service.linkVerifiedActor(assertion(new SubjectType("saml")), ACTOR,
+    void requiresActiveIdentityCoreAndSupportedSubjectType() {
+        assertRejected(() -> service.linkVerifiedActor(assertion(new SubjectType("unknown")), ACTOR,
                         membership.getId(), membership.getAuthorityVersion(), PROOF_EXPIRY, authority),
                 EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         when(activation.modeFor(Optional.of(ORGANIZATION))).thenReturn(IdentityCoreMode.SHADOW);
@@ -281,6 +282,116 @@ class EnterpriseOidcSelfLinkTest {
         when(memberships.findCurrentByOrganizationIdAndUserId(ORGANIZATION, ACTOR)).thenReturn(Optional.of(membership));
         assertThat(service.associateLdapWithAuthorityCheck(ldap, email, authority).userId()).isEqualTo(ACTOR);
         verify(accounts, times(1)).findByEmailIgnoreCase(email);
+    }
+
+    @Test
+    void casEmailConflictLeavesTheExactPreauthorizationUnconsumed() {
+        var cas = assertion(SubjectType.CAS);
+        var coordinate = ExternalIdentityCoordinate.from(cas);
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                "pending", "Employee", null, NOW);
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), coordinate, NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        String email = "employee@example.com";
+        when(accounts.findByEmailIgnoreCase(email)).thenReturn(Optional.of(account));
+
+        assertRejected(() -> service.associateCasWithAuthorityCheck(cas, email, authority),
+                EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
+        assertThat(claim.isActive()).isTrue();
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void casSelfLinkAuditsItsBindingWithoutTriggeringDefaultEnrollment() {
+        var cas = assertion(SubjectType.CAS);
+        var coordinate = ExternalIdentityCoordinate.from(cas);
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        service.linkVerifiedActor(cas, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority);
+
+        var saved = ArgumentCaptor.forClass(ExternalIdentity.class);
+        verify(bindings).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().coordinate()).isEqualTo(coordinate);
+        assertThat(saved.getValue().getUserId()).isEqualTo(ACTOR);
+        verify(events).publishEvent(new OrganizationCasIdentityLinkedEvent(
+                ACTOR, ORGANIZATION, CONNECTION, saved.getValue().getId(), false));
+        verify(events, never()).publishEvent(any(NamespaceEnrollmentIdentityEvent.EnterpriseBinding.class));
+    }
+
+    @Test
+    void samlCannotUseOidcEnrollmentPolicy() {
+        assertRejected(() -> service.associate(assertion(SubjectType.SAML),
+                IdentityCorrelationPolicySettings.verifiedEmailWithJit()), EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        verifyNoInteractions(claims, memberships, namespace, transactions);
+    }
+
+    @Test
+    void samlEmailConflictLeavesTheExactPreauthorizationUnconsumed() {
+        var saml = assertion(SubjectType.SAML);
+        var coordinate = ExternalIdentityCoordinate.from(saml);
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                "pending", "Employee", null, NOW);
+        var claim = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), coordinate, NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        String email = "employee@example.com";
+        when(accounts.findByEmailIgnoreCase(email)).thenReturn(Optional.of(account));
+
+        assertRejected(() -> service.associateSamlWithAuthorityCheck(saml, email, authority),
+                EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
+        assertThat(claim.isActive()).isTrue();
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void samlSelfLinkAuditsItsBindingWithoutTriggeringDefaultEnrollment() {
+        var saml = assertion(SubjectType.SAML);
+        var coordinate = ExternalIdentityCoordinate.from(saml);
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        service.linkVerifiedActor(saml, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority);
+
+        var saved = ArgumentCaptor.forClass(ExternalIdentity.class);
+        verify(bindings).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().coordinate()).isEqualTo(coordinate);
+        assertThat(saved.getValue().getUserId()).isEqualTo(ACTOR);
+        verify(events).publishEvent(new OrganizationSamlIdentityLinkedEvent(
+                ACTOR, ORGANIZATION, CONNECTION, saved.getValue().getId(), false));
+        verify(events, never()).publishEvent(any(NamespaceEnrollmentIdentityEvent.EnterpriseBinding.class));
+    }
+
+    @Test
+    void samlFirstLoginConsumesItsRegistrationAndChangedEmailReturnsToSameMember() {
+        var saml = assertion(SubjectType.SAML);
+        var coordinate = ExternalIdentityCoordinate.from(saml);
+        var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
+                null, "Employee", null, NOW);
+        var registration = PreProvisionedLoginSubject.directoryFirstLogin(ORGANIZATION, pending.getId(), coordinate, NOW);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(registration));
+        when(memberships.findByOrganizationIdAndId(ORGANIZATION, pending.getId())).thenReturn(Optional.of(pending));
+        when(accounts.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(bindings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        var first = service.associateSamlWithAuthorityCheck(saml, "first@example.com", authority);
+        assertThat(first.accountCreated()).isTrue();
+        assertThat(registration.isConsumed()).isTrue();
+        assertThat(pending.getUserId()).isEqualTo(first.userId());
+        var saved = ArgumentCaptor.forClass(ExternalIdentity.class);
+        verify(bindings).saveAndFlush(saved.capture());
+        when(bindings.findByCoordinate(coordinate)).thenReturn(Optional.of(saved.getValue()));
+        when(memberships.lockActiveAuthorityForRead(ORGANIZATION, pending.getId(), first.userId(),
+                pending.getAuthorityVersion())).thenReturn(true);
+        when(accounts.findLockedFreshById(first.userId())).thenReturn(Optional.of(new UserAccount(first.userId(), "Renamed", null, null)));
+        when(memberships.findCurrentByOrganizationIdAndUserId(ORGANIZATION, first.userId())).thenReturn(Optional.of(pending));
+        var repeat = service.associateSamlWithAuthorityCheck(saml, "changed@example.com", authority);
+        assertThat(repeat.userId()).isEqualTo(first.userId());
+        assertThat(repeat.membershipId()).isEqualTo(first.membershipId());
+        assertThat(repeat.externalIdentityId()).isEqualTo(first.externalIdentityId());
+        verify(accounts, times(1)).save(any());
+        verify(events, never()).publishEvent(any(NamespaceEnrollmentIdentityEvent.EnterpriseBinding.class));
     }
 
     private void link() {

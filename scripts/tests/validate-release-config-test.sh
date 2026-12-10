@@ -183,8 +183,9 @@ SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
 grep -Fq 'https://skillhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
   || fail "compose must derive the default Feishu redirect URI from SKILLHUB_PUBLIC_BASE_URL"
 
-# The Debian nginx runtime provides curl but not wget. Keep the release Compose
-# probe aligned with the tool available in the release web image.
+# Compose overrides the image HEALTHCHECK. Debian nginx provides curl but not
+# wget, and the Debian python scanner image provides python but neither tool.
+# Keep each release probe aligned with the executable available in its image.
 compose_healthchecks="$tmp/compose-healthchecks.json"
 SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
   docker compose -f "$REPO_ROOT/compose.release.yml" config --format json \
@@ -194,10 +195,20 @@ import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as source:
-    healthcheck = json.load(source)["services"]["web"]["healthcheck"]["test"]
+    healthchecks = json.load(source)["services"]
 
-expected = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
-assert healthcheck == expected, healthcheck
+expected_web = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
+web_healthcheck = healthchecks["web"]["healthcheck"]["test"]
+assert web_healthcheck == expected_web, web_healthcheck
+
+expected_scanner = [
+    "CMD",
+    "python",
+    "-c",
+    "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()",
+]
+scanner_healthcheck = healthchecks["skill-scanner"]["healthcheck"]["test"]
+assert scanner_healthcheck == expected_scanner, scanner_healthcheck
 PY
 
 # Preserve empty device overrides so the backend derives /device from the public
@@ -487,6 +498,129 @@ OAUTH2_FEISHU_CLIENT_ID=cli_release_example
 OAUTH2_FEISHU_CLIENT_SECRET=release-feishu-secret
 EOF
 "$SCRIPT" "$valid_oauth_env" >/dev/null
+
+saml_env="$tmp/saml.env"
+write_env "$saml_env" "release-download-secret-32-bytes-minimum"
+cat >>"$saml_env" <<'EOF'
+SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
+SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://idp.example.com/saml?app=acme
+SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID=fixture
+EOF
+printf 'SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=fixture:%s\n' "$(head -c 32 /dev/zero | base64)" >>"$saml_env"
+"$SCRIPT" "$saml_env" >/dev/null
+grep -v '^SESSION_COOKIE_SECURE=' "$saml_env" >"$tmp/saml-missing-cookie.env"
+expect_fail "$tmp/saml-missing-cookie.env" 'SESSION_COOKIE_SECURE must be true'
+cp "$saml_env" "$tmp/saml-root-api.env"
+printf '%s\n' 'SKILLHUB_WEB_API_BASE_URL=/skillhub' >>"$tmp/saml-root-api.env"
+expect_fail "$tmp/saml-root-api.env" 'organization SAML requires SKILLHUB_WEB_API_BASE_URL'
+cp "$saml_env" "$tmp/saml-fixed-base.env"
+printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub' 'SKILLHUB_WEB_BASE_PATH=' >>"$tmp/saml-fixed-base.env"
+"$SCRIPT" "$tmp/saml-fixed-base.env" >/dev/null
+for api_base in /skillhub https://skillhub.example.com/skillhub; do
+  cp "$tmp/saml-fixed-base.env" "$tmp/saml-api-base.env"
+  printf '%s\n' 'SKILLHUB_WEB_BASE_PATH=/skillhub/' "SKILLHUB_WEB_API_BASE_URL=$api_base" >>"$tmp/saml-api-base.env"
+  "$SCRIPT" "$tmp/saml-api-base.env" >/dev/null
+done
+for api_base in /other https://skillhub.example.com/other https://api.example.com/skillhub https://skillhub.example.com:8443/skillhub; do
+  cp "$tmp/saml-fixed-base.env" "$tmp/saml-api-mismatch.env"
+  printf 'SKILLHUB_WEB_API_BASE_URL=%s\n' "$api_base" >>"$tmp/saml-api-mismatch.env"
+  expect_fail "$tmp/saml-api-mismatch.env" 'organization SAML requires SKILLHUB_WEB_API_BASE_URL'
+done
+cp "$tmp/saml-fixed-base.env" "$tmp/saml-disabled-api.env"
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=false' 'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
+  'SKILLHUB_WEB_API_BASE_URL=https://api.example.com/skillhub' >>"$tmp/saml-disabled-api.env"
+"$SCRIPT" "$tmp/saml-disabled-api.env" >/dev/null
+printf '%s\n' 'SKILLHUB_WEB_BASE_PATH=/' >>"$tmp/saml-fixed-base.env"
+expect_fail "$tmp/saml-fixed-base.env" 'SKILLHUB_WEB_BASE_PATH must match'
+for setting in \
+  SESSION_COOKIE_SECURE=false \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=http://idp.example.com/saml \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://user@idp.example.com/saml \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS= \
+  SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL=https://skillhub.example.com/wrong-prefix \
+  SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=fixture:too-short; do
+  cp "$saml_env" "$tmp/bad-saml.env"
+  printf '%s\n' "$setting" >>"$tmp/bad-saml.env"
+  expect_fail "$tmp/bad-saml.env" "${setting%%=*}"
+done
+
+missing_cas_approval_env="$tmp/missing-cas-approval.env"
+write_env "$missing_cas_approval_env" "release-download-secret-32-bytes-minimum"
+cat >>"$missing_cas_approval_env" <<'EOF'
+SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme
+EOF
+expect_fail "$missing_cas_approval_env" "SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES is required"
+
+ready_cas_env="$tmp/ready-cas.env"
+cp "$missing_cas_approval_env" "$ready_cas_env"
+cat >>"$ready_cas_env" <<'EOF'
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id, north-id
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme, north
+SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas, secondary=https://[2001:db8::1]:8443/cas/app=skillhub, ipv4=https://192.0.2.1/cas, dual=https://[::ffff:192.0.2.1]/cas
+EOF
+"$SCRIPT" "$ready_cas_env" >/dev/null
+
+for mode in '' LEGACY SHADOW; do
+  inactive_cas_env="$tmp/inactive-cas.env"
+  cp "$ready_cas_env" "$inactive_cas_env"
+  printf 'SKILLHUB_IDENTITY_CORE_MODE=%s\n' "$mode" >>"$inactive_cas_env"
+  expect_fail "$inactive_cas_env" 'SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE'
+done
+
+unlisted_cas_env="$tmp/unlisted-cas.env"
+for allowlist in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS; do
+  for value in '' '   ' ', ,' ',acme' 'acme, ,north' 'acme,'; do
+    cp "$ready_cas_env" "$unlisted_cas_env"
+    printf '%s=%s\n' "$allowlist" "$value" >>"$unlisted_cas_env"
+    expect_fail "$unlisted_cas_env" "$allowlist is required"
+  done
+done
+
+for entry in \
+  'https://sso.example.com/cas' \
+  'bad authority=https://sso.example.com' \
+  'company-cas=http://sso.example.com' \
+  'company-cas=https:///cas' \
+  'company-cas=https://cas..example.org/cas' \
+  'company-cas=https://cas.-example.org/cas' \
+  'company-cas=https://cas.example-.org/cas' \
+  'company-cas=https://cas.example.123/cas' \
+  'company-cas=https://999.1.1.1/cas' \
+  'company-cas=https://[:]/cas' \
+  'company-cas=https://[2001:db8::1::2]/cas' \
+  'company-cas=https://[:2001:db8::1]/cas' \
+  'company-cas=https://[1:2:3:4:5:6:7:xyz]/cas' \
+  'company-cas=https://[::ffff:999.0.2.1]/cas' \
+  'company-cas=https://sso.example.com:65536/cas' \
+  'company-cas=https://sso.example.com/cas/../other' \
+  'company-cas=https://sso.example.com/cas?query' \
+  'company-cas=https://sso.example.com/cas#fragment' \
+  'company-cas=https://sso.example.com/cas,'; do
+  malformed_cas_env="$tmp/malformed-cas.env"
+  cp "$ready_cas_env" "$malformed_cas_env"
+  printf 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=%s\n' "$entry" >>"$malformed_cas_env"
+  expect_fail "$malformed_cas_env" 'must contain comma-separated identity-domain=https://CAS-base entries'
+done
+
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://user:fixture-secret@sso.example.com' >>"$malformed_cas_env"
+if diagnostic=$("$SCRIPT" "$malformed_cas_env" 2>&1); then
+  fail 'CAS endpoint validation must reject credentials in an approved URL'
+fi
+[[ $diagnostic == *'must contain comma-separated identity-domain=https://CAS-base entries'* ]] \
+  || fail 'expected an approved CAS endpoint validation error'
+if [[ $diagnostic == *fixture-secret* ]]; then
+  fail 'CAS endpoint validation must not print credentials from an invalid URL'
+fi
+
+insecure_cas_env="$tmp/insecure-cas.env"
+cp "$ready_cas_env" "$insecure_cas_env"
+printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=http://skillhub.example.com' >>"$insecure_cas_env"
+expect_fail "$insecure_cas_env" "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled"
 
 draft_env="$tmp/draft.env"
 while IFS= read -r line || [[ -n "$line" ]]; do

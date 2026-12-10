@@ -17,6 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
+import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
+import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
@@ -40,6 +45,7 @@ import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.repository.LoginConnectionProbeRepository;
 import com.iflytek.skillhub.repository.LoginConnectionProbeRepository.ProbeOutcome;
 import com.iflytek.skillhub.repository.OrganizationOnboardingOverviewQueryRepository;
+import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
@@ -118,8 +124,11 @@ class OrganizationOnboardingOverviewIntegrationTest {
     @Autowired FeishuDirectoryProperties feishu;
     @Autowired EnterpriseIdentityRolloutProperties rollout;
     @Autowired EnterpriseOidcProperties oidc;
+    @Autowired LdapAccessProperties ldap;
+    @Autowired CasAccessProperties cas;
     @Autowired IdentityCoreProperties core;
     @Autowired LoginConnectionProbeRepository probes;
+    @Autowired EnterpriseLoginDiscoveryService discovery;
     @Autowired Clock clock;
     @MockitoSpyBean JdbcTemplate jdbc;
     @MockitoSpyBean NamedParameterJdbcTemplate namedJdbc;
@@ -139,6 +148,13 @@ class OrganizationOnboardingOverviewIntegrationTest {
         rollout.setOidcLoginEnabled(true);
         rollout.setOrganizationAllowlist(Set.of());
         oidc.setEnabled(true);
+        ldap.setEnabled(false);
+        ldap.setAllowedOrganizations(Set.of());
+        ldap.setApprovedEndpoints(Map.of());
+        cas.setEnabled(false);
+        cas.setAllowedOrganizations(Set.of());
+        cas.setApprovedEndpoints(Map.of());
+        cas.setPublicBaseUrl("");
         core.setMode(IdentityCoreMode.ACTIVE);
     }
 
@@ -188,27 +204,38 @@ class OrganizationOnboardingOverviewIntegrationTest {
         Tenant other = tenant();
         enableRollouts(tenant);
         String connection = loginConnection(tenant);
-        jdbc.update("""
-                INSERT INTO login_connection_secret_version (connection_id, binding_version, organization_id, purpose,
-                    status, key_id, nonce, ciphertext, created_by)
-                VALUES (?, 1, ?, 'oidc-client-secret', 'AVAILABLE', ?, ?, ?, ?)
-                """, connection, tenant.id(), KEY_ID, new byte[12], new byte[32], tenant.admin());
+        insertLoginSecret(tenant, connection);
         String revision = activateRevision(tenant, connection, 1);
         String second = loginConnection(tenant);
         String foreign = loginConnection(other);
-        recordSession(other, foreign, HISTORY.plusSeconds(500), "d".repeat(64));
+        recordSession(other, foreign, null, HISTORY.plusSeconds(500), "d".repeat(64));
 
-        JsonNode configured = row(data(request(tenant, tenant.admin())).path("login").path("connections"), connection);
+        JsonNode login = data(request(tenant, tenant.admin())).path("login");
+        JsonNode configured = row(login.path("connections"), connection);
+        assertThat(login.path("shareableOrganizationSlug").asText()).isEqualTo(slug(tenant));
+        assertThat(data(request(tenant, tenant.auditor())).path("login").has("shareableOrganizationSlug")).isFalse();
+        assertThat(data(request(tenant, tenant.secrets())).path("login").has("shareableOrganizationSlug")).isFalse();
+        assertThat(configured.path("publiclyAvailable").asBoolean()).isTrue();
+        assertThat(configured.path("protocol").asText()).isEqualTo("OIDC");
+        assertThat(configured.path("activeRevisionNumber").asLong()).isEqualTo(1);
+        assertThat(configured.path("activeProbeStatus").asText()).isEqualTo("SUCCEEDED");
+        assertThat(configured.has("activeRevisionLastSuccessfulLoginAt")).isFalse();
         assertThat(configured.path("status").asText()).isEqualTo("ACTIVE");
         assertThat(configured.path("activeRevisionTested").asBoolean()).isTrue();
         assertThat(configured.has("lastSuccessfulLoginAt")).isFalse();
 
-        String sessionId = recordSession(tenant, connection, HISTORY, SESSION_HASH);
-        recordSession(tenant, connection, HISTORY.minusSeconds(60), "c".repeat(64));
+        String sessionId = recordSession(tenant, connection, null, HISTORY, SESSION_HASH);
+        Instant attributed = HISTORY.minusSeconds(60);
+        recordSession(tenant, connection, revision, attributed, "c".repeat(64));
+        JsonNode authenticated = row(data(request(tenant, tenant.admin())).path("login").path("connections"), connection);
+        assertThat(authenticated.path("activeRevisionLastSuccessfulLoginAt").asText()).isEqualTo(attributed.toString());
         String replacement = activateRevision(tenant, connection, 2);
         JsonNode revised = data(request(tenant, tenant.admin())).path("login").path("connections");
         assertThat(row(revised, connection).path("lastSuccessfulLoginAt").asText()).isEqualTo(HISTORY.toString());
         assertThat(row(revised, connection).path("activeRevisionTested").asBoolean()).isTrue();
+        assertThat(row(revised, connection).has("activeRevisionLastSuccessfulLoginAt")).isFalse();
+        assertThat(row(revised, connection).path("activeRevisionNumber").asLong()).isEqualTo(2);
+        assertThat(row(revised, second).path("activeProbeStatus").asText()).isEqualTo("UNTESTED");
         assertThat(row(revised, second).has("lastSuccessfulLoginAt")).isFalse();
         assertThat(row(revised, second).path("activeRevisionTested").asBoolean()).isFalse();
         assertThat(revised.toString()).doesNotContain(foreign, revision, replacement, SUBJECT, SESSION_HASH, sessionId,
@@ -218,22 +245,157 @@ class OrganizationOnboardingOverviewIntegrationTest {
                 new ProbeOutcome("FAILED", "fixture-probe-failure", HISTORY.plusSeconds(3)));
         JsonNode failedProbe = row(data(request(tenant, tenant.admin())).path("login").path("connections"), connection);
         assertThat(failedProbe.path("activeRevisionTested").asBoolean()).isFalse();
+        assertThat(failedProbe.path("activeProbeStatus").asText()).isEqualTo("FAILED");
         assertThat(failedProbe.path("lastSuccessfulLoginAt").asText()).isEqualTo(HISTORY.toString());
         assertThat(failedProbe.toString()).doesNotContain("fixture-probe-failure");
 
-        jdbc.update("UPDATE login_connection SET status = 'SUSPENDED' WHERE id = ?", connection);
+        jdbc.update("UPDATE login_connection SET status = 'SUSPENDED', active_revision_id = ? WHERE id = ?",
+                revision, connection);
         jdbc.update("UPDATE identity_session_origin SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?", sessionId);
         rollout.setOrganizationAllowlist(Set.of(other.id()));
         JsonNode paused = data(request(tenant, tenant.auditor())).path("login");
         assertThat(paused.path("available").asBoolean()).isFalse();
         assertThat(row(paused.path("connections"), connection).path("status").asText()).isEqualTo("SUSPENDED");
+        assertThat(row(paused.path("connections"), connection).path("publiclyAvailable").asBoolean()).isFalse();
+        assertThat(row(paused.path("connections"), connection).path("activeRevisionLastSuccessfulLoginAt").asText())
+                .isEqualTo(attributed.toString());
         assertThat(row(paused.path("connections"), connection).path("lastSuccessfulLoginAt").asText())
                 .isEqualTo(HISTORY.toString());
         rollout.setOrganizationAllowlist(Set.of(tenant.id()));
+        jdbc.update("UPDATE login_connection SET status = 'ACTIVE' WHERE id = ?", connection);
         core.setMode(IdentityCoreMode.LEGACY);
         assertThat(data(request(tenant, tenant.admin())).path("login").path("available").asBoolean()).isFalse();
+        assertThat(discovery.discover(slug(tenant), null, null).organizations()).isEmpty();
         oidc.setEnabled(false);
         assertThat(data(request(tenant, tenant.secrets())).path("login").path("canRotateSecrets").asBoolean()).isFalse();
+    }
+
+    @Test
+    void reportsLdapOnlyCasOnlyAndMixedOrganizationsWithTheirOwnAdmissionRules() throws Exception {
+        Tenant ldapOnly = tenant();
+        Tenant casOnly = tenant();
+        Tenant mixed = tenant();
+        Tenant blocked = tenant();
+        String ldapEndpoint = "ldaps://directory.example.test:636";
+        String casEndpoint = "https://cas.example.test/app";
+        ldap.setEnabled(true);
+        ldap.setAllowedOrganizations(Set.of(slug(ldapOnly), slug(mixed)));
+        ldap.setApprovedEndpoints(Map.of("directory", Set.of(ldapEndpoint)));
+        cas.setEnabled(true);
+        cas.setAllowedOrganizations(Set.of(slug(casOnly), slug(mixed)));
+        cas.setApprovedEndpoints(Map.of("directory", Set.of(casEndpoint)));
+        cas.setPublicBaseUrl("https://skillhub.example.test");
+        rollout.setOrganizationAllowlist(Set.of(ldapOnly.id(), casOnly.id(), mixed.id(), blocked.id()));
+        oidc.setEnabled(false);
+
+        var ldapConfig = new LdapConnectionConfiguration("directory", ldapEndpoint, LdapDirectoryType.OPENLDAP,
+                "dc=example,dc=test", "uid", "cn=reader,dc=example,dc=test");
+        var casConfig = new CasConnectionConfiguration("directory", casEndpoint,
+                CasConnectionConfiguration.Version.CAS_3_0, "employeeId");
+        String ldapId = activeLdap(ldapOnly, ldapConfig);
+        String casId = activeCas(casOnly, casConfig);
+        String mixedLdap = activeLdap(mixed, ldapConfig);
+        String mixedCas = activeCas(mixed, casConfig);
+        String mixedOidc = loginConnection(mixed);
+        insertLoginSecret(mixed, mixedOidc);
+        activateRevision(mixed, mixedOidc, 1);
+        String blockedCas = activeCas(blocked, casConfig);
+
+        JsonNode ldapLogin = data(request(ldapOnly, ldapOnly.admin())).path("login");
+        assertThat(ldapLogin.path("connections")).hasSize(1);
+        assertThat(ldapLogin.path("available").asBoolean()).isTrue();
+        assertThat(ldapLogin.path("canManage").asBoolean()).isTrue();
+        assertThat(ldapLogin.path("shareableOrganizationSlug").asText()).isEqualTo(slug(ldapOnly));
+        assertPublicConnection(ldapLogin, ldapId, "LDAP");
+
+        JsonNode casLogin = data(request(casOnly, casOnly.admin())).path("login");
+        assertThat(casLogin.path("connections")).hasSize(1);
+        assertThat(casLogin.path("available").asBoolean()).isTrue();
+        assertThat(casLogin.path("canManage").asBoolean()).isTrue();
+        assertThat(casLogin.path("shareableOrganizationSlug").asText()).isEqualTo(slug(casOnly));
+        assertPublicConnection(casLogin, casId, "CAS");
+        assertDiscoveredProtocols(casOnly, "CAS");
+        assertDiscoveredProtocols(ldapOnly, "LDAP");
+
+        JsonNode all = data(request(mixed, mixed.admin())).path("login");
+        assertThat(all.path("connections")).hasSize(3);
+        assertPublicConnection(all, mixedLdap, "LDAP");
+        assertPublicConnection(all, mixedCas, "CAS");
+        assertPublicConnection(all, mixedOidc, "OIDC");
+        assertDiscoveredProtocols(mixed, "OIDC", "LDAP", "CAS");
+        request(mixed, blocked.admin()).andExpect(status().isForbidden());
+
+        rollout.setOidcLoginEnabled(false);
+        JsonNode denied = data(request(blocked, blocked.admin())).path("login");
+        assertThat(denied.path("available").asBoolean()).isFalse();
+        assertThat(denied.has("shareableOrganizationSlug")).isFalse();
+        assertThat(row(denied.path("connections"), blockedCas).path("publiclyAvailable").asBoolean()).isFalse();
+        cas.setApprovedEndpoints(Map.of());
+        JsonNode noApproval = data(request(casOnly, casOnly.admin())).path("login");
+        assertThat(noApproval.path("available").asBoolean()).isTrue();
+        assertThat(noApproval.has("shareableOrganizationSlug")).isFalse();
+        assertThat(row(noApproval.path("connections"), casId).path("publiclyAvailable").asBoolean()).isFalse();
+        assertThat(discovery.discover(slug(casOnly), null, null).organizations()).isEmpty();
+
+        rollout.setOrganizationAllowlist(Set.of(mixed.id()));
+        JsonNode noCore = data(request(ldapOnly, ldapOnly.admin())).path("login");
+        assertThat(noCore.path("available").asBoolean()).isFalse();
+        assertThat(row(noCore.path("connections"), ldapId).path("publiclyAvailable").asBoolean()).isFalse();
+        assertThat(noCore.has("shareableOrganizationSlug")).isFalse();
+        assertThat(discovery.discover(slug(ldapOnly), null, null).organizations()).isEmpty();
+    }
+
+    private void assertDiscoveredProtocols(Tenant tenant, String... protocols) {
+        assertThat(discovery.discover(slug(tenant), null, null).organizations()).singleElement().satisfies(org ->
+                assertThat(org.loginOptions()).extracting(option -> option.protocol().name())
+                        .containsExactlyInAnyOrder(protocols));
+    }
+
+    private static void assertPublicConnection(JsonNode login, String id, String protocol) {
+        JsonNode connection = row(login.path("connections"), id);
+        assertThat(connection.path("protocol").asText()).isEqualTo(protocol);
+        assertThat(connection.path("activeRevisionNumber").asInt()).isEqualTo(1);
+        assertThat(connection.path("activeProbeStatus").asText()).isEqualTo("SUCCEEDED");
+        assertThat(connection.path("publiclyAvailable").asBoolean()).isTrue();
+    }
+
+    private String activeLdap(Tenant tenant, LdapConnectionConfiguration config) {
+        return transaction.execute(ignored -> {
+            var connection = LoginConnection.createOrganizationLdap(tenant.id(), "Company LDAP", tenant.admin(), HISTORY);
+            var revision = LoginConnectionRevision.createLdap(connection.getId(), 1, config, 1L, tenant.admin(), HISTORY);
+            return persistActiveConnection(tenant, connection, revision);
+        });
+    }
+
+    private String activeCas(Tenant tenant, CasConnectionConfiguration config) {
+        return transaction.execute(ignored -> {
+            var connection = LoginConnection.createOrganizationCas(tenant.id(), "Company CAS", tenant.admin(), HISTORY);
+            var revision = LoginConnectionRevision.createCas(connection.getId(), 1, config, tenant.admin(), HISTORY);
+            return persistActiveConnection(tenant, connection, revision);
+        });
+    }
+
+    private String persistActiveConnection(Tenant tenant, LoginConnection connection, LoginConnectionRevision revision) {
+        entities.persist(connection);
+        entities.flush();
+        if (connection.isLdap()) {
+            insertLoginSecret(tenant, connection.getId());
+        }
+        entities.persist(revision);
+        entities.flush();
+        probes.record(tenant.id(), connection.getId(), revision.getId(), "fixture-request", HISTORY,
+                new ProbeOutcome("SUCCEEDED", null, HISTORY.plusSeconds(1)));
+        connection.recordSuccessfulTest(revision.getId(), HISTORY);
+        connection.activate(revision.getId(), HISTORY);
+        return connection.getId();
+    }
+
+    private void insertLoginSecret(Tenant tenant, String connection) {
+        jdbc.update("""
+                INSERT INTO login_connection_secret_version (connection_id, binding_version, organization_id, purpose,
+                    status, key_id, nonce, ciphertext, created_by)
+                VALUES (?, 1, ?, 'fixture', 'AVAILABLE', ?, ?, ?, ?)
+                """, connection, tenant.id(), KEY_ID, new byte[12], new byte[32], tenant.admin());
     }
 
     @Test
@@ -434,6 +596,21 @@ class OrganizationOnboardingOverviewIntegrationTest {
     }
 
     @Test
+    void unavailableLoginProjectionLeavesOtherSectionsReadable() throws Exception {
+        Tenant tenant = tenant();
+        enableRollouts(tenant);
+        doAnswer(invocation -> jdbc.queryForObject("SELECT CAST('fixture probe read failure' AS bigint)", Long.class))
+                .doCallRealMethod().when(overviewQueries).loginConnections(tenant.id());
+
+        JsonNode failed = data(request(tenant, tenant.admin()));
+        assertThat(failed.path("login").toString()).isEqualTo("{\"unavailable\":true}");
+        assertThat(failed.path("directory").path("sources").isArray()).isTrue();
+        assertThat(failed.path("firstLogin").path("pendingCount").asInt()).isZero();
+        assertThat(failed.path("entitlements").path("mappings").isArray()).isTrue();
+        assertThat(data(request(tenant, tenant.admin())).path("login").path("unavailable").asBoolean()).isFalse();
+    }
+
+    @Test
     void readsSameNumberOfSummaryStatementsAsDirectoryMembersAndMappingsGrow() throws Exception {
         Tenant tenant = tenant();
         enableRollouts(tenant);
@@ -457,7 +634,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
         JsonNode populated = data(request(tenant, tenant.admin()));
         assertThat(populated.path("firstLogin").path("eligibleCount").asInt()).isEqualTo(12);
         assertThat(populated.path("entitlements").path("mappings")).hasSize(12);
-        assertThat(before).isEqualTo(5);
+        assertThat(before).isEqualTo(6);
         assertThat(summaryStatements()).isEqualTo(before);
     }
 
@@ -470,6 +647,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
                         && invocation.getArgument(1) instanceof SqlParameterSource
                         && invocation.getArgument(0) instanceof String sql
                         && (sql.contains("last_applied_at") || sql.contains("identity_session_origin")
+                        || sql.contains("FROM organization_domain")
                         || sql.contains("has_received_members") || sql.contains("SELECT EXISTS (SELECT 1 FROM namespace")))
                 .count();
         long counts = mockingDetails(jdbc).getInvocations().stream()
@@ -550,7 +728,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
         });
     }
 
-    private String recordSession(Tenant tenant, String connection, Instant authenticatedAt, String hash) {
+    private String recordSession(Tenant tenant, String connection, String revision, Instant authenticatedAt, String hash) {
         String identity = id();
         String session = id();
         jdbc.update("""
@@ -560,11 +738,15 @@ class OrganizationOnboardingOverviewIntegrationTest {
         jdbc.update("""
                 INSERT INTO identity_session_origin (id, session_key_hash, user_id, organization_id, membership_id,
                     login_connection_id, external_identity_id, authenticated_at, assurance, organization_authority_version,
-                    membership_authority_version)
-                SELECT ?, ?, user_id, organization_id, id, ?, ?, ?, 'fixture', 0, 0
+                    membership_authority_version, login_connection_revision_id)
+                SELECT ?, ?, user_id, organization_id, id, ?, ?, ?, 'fixture', 0, 0, ?
                 FROM organization_membership WHERE organization_id = ? AND user_id = ?
-                """, session, hash, connection, identity, Timestamp.from(authenticatedAt), tenant.id(), tenant.admin());
+                """, session, hash, connection, identity, Timestamp.from(authenticatedAt), revision, tenant.id(), tenant.admin());
         return session;
+    }
+
+    private String slug(Tenant tenant) {
+        return jdbc.queryForObject("SELECT slug FROM organization WHERE id = ?", String.class, tenant.id());
     }
 
     private String source(Tenant tenant, boolean isFeishu) {

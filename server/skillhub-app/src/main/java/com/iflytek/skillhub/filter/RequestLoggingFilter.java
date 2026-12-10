@@ -52,7 +52,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     }
 
     private void logRequest(HttpServletRequest request, ContentCachingResponseWrapper response, long duration) {
-        String requestUri = request.getRequestURI();
+        String requestUri = RouteSecurityPolicyRegistry.diagnosticRequestTarget(request);
         StringBuilder sb = new StringBuilder();
         sb.append(request.getMethod()).append(" ").append(requestUri);
         sb.append(" | ").append(response.getStatus());

@@ -114,6 +114,67 @@ if grep -Fq 'name: OAUTH2_DINGTALK_REDIRECT_URI' "$TMP_DIR/default.yaml"; then
   fail "default Helm rendering must omit an empty DingTalk redirect URI so Spring can derive baseUrl"
 fi
 
+for base in '' 'http://skills.example.com'; do
+  assert_rejected cas-public-url --set server.enterpriseCas.enabled=true --set-string "publicBaseUrl=$base"
+  grep -Fq 'publicBaseUrl must use HTTPS when server.enterpriseCas.enabled=true' "$TMP_DIR/cas-public-url.err"
+done
+render cas-enabled "$CHART_DIR" --set server.enterpriseCas.enabled=true \
+  --set-string publicBaseUrl=https://skills.example.com >"$TMP_DIR/cas-enabled.yaml"
+for flag in SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED; do
+  grep -A1 -F "name: $flag" "$TMP_DIR/cas-enabled.yaml" | grep -Fq 'value: "true"'
+  grep -A1 -F "name: $flag" "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
+done
+
+assert_rejected saml-missing-pilot --set server.enterpriseSaml.enabled=true --set-string publicBaseUrl=https://skills.example.com
+grep -Fq 'requires server.enterpriseSaml.allowedOrganizations' "$TMP_DIR/saml-missing-pilot.err"
+saml_pilot=(
+  --set server.enterpriseSaml.enabled=true --set-string publicBaseUrl=https://skills.example.com/skillhub
+  --set-string 'server.enterpriseSaml.allowedOrganizations[0]=acme'
+  --set-string 'server.enterpriseSaml.approvedEndpoints[0]=https://idp.example.com/saml'
+  --set-string 'server.extraEnv[0].name=SKILLHUB_IDENTITY_CORE_MODE' --set-string 'server.extraEnv[0].value=ACTIVE'
+  --set-string 'server.extraEnv[1].name=SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST' --set-string 'server.extraEnv[1].value=acme-id'
+  --set-string server.enterpriseSaml.envelopeSecretName=saml-envelope
+)
+assert_rejected saml-cookie-omitted "${saml_pilot[@]}"
+grep -Fq 'requires secure session cookies' "$TMP_DIR/saml-cookie-omitted.err"
+saml_pilot+=(--set session.cookieSecure=true)
+assert_rejected saml-root "${saml_pilot[@]}" --set-string web.basePath=/
+grep -Fq 'must match explicit web.basePath' "$TMP_DIR/saml-root.err"
+render saml-baked-base "$CHART_DIR" "${saml_pilot[@]}" --show-only templates/configmap.yaml >"$TMP_DIR/saml-baked-base.yaml"
+grep -Fq 'web-base-path: ""' "$TMP_DIR/saml-baked-base.yaml"
+grep -Fq 'web-api-base-url: ""' "$TMP_DIR/saml-baked-base.yaml"
+for api_base in /skillhub https://skills.example.com/skillhub; do
+  render saml-api-base "$CHART_DIR" "${saml_pilot[@]}" --set-string web.basePath=/skillhub/ \
+    --set-string "web.apiBaseUrl=$api_base" --show-only templates/configmap.yaml >"$TMP_DIR/saml-api-base.yaml"
+  grep -Fq "web-api-base-url: \"$api_base\"" "$TMP_DIR/saml-api-base.yaml"
+done
+for api_base in /other https://skills.example.com/other https://api.example.com/skillhub https://skills.example.com:8443/skillhub; do
+  assert_rejected saml-api-mismatch "${saml_pilot[@]}" --set-string "web.apiBaseUrl=$api_base"
+  grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-api-mismatch.err"
+done
+assert_rejected saml-root-api "${saml_pilot[@]}" --set-string publicBaseUrl=https://skills.example.com --set-string web.apiBaseUrl=/skillhub
+grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-root-api.err"
+assert_rejected saml-api-duplicate "${saml_pilot[@]}" --set-string 'web.extraEnv[0].name=SKILLHUB_WEB_API_BASE_URL' \
+  --set-string 'web.extraEnv[0].value=https://api.example.com/skillhub'
+grep -Fq 'remove duplicate SKILLHUB_WEB_API_BASE_URL' "$TMP_DIR/saml-api-duplicate.err"
+render saml-disabled-api "$CHART_DIR" "${saml_pilot[@]}" --set server.enterpriseSaml.enabled=false \
+  --set-string web.basePath=/skillhub/ --set-string web.apiBaseUrl=https://api.example.com/skillhub \
+  --show-only templates/configmap.yaml >"$TMP_DIR/saml-disabled-api.yaml"
+grep -Fq 'web-api-base-url: "https://api.example.com/skillhub"' "$TMP_DIR/saml-disabled-api.yaml"
+assert_rejected saml-duplicate-keyring "${saml_pilot[@]}" --set-string 'server.extraEnv[2].name=SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS' --set-string 'server.extraEnv[2].value=fixture'
+grep -Fq 'remove duplicate SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS' "$TMP_DIR/saml-duplicate-keyring.err"
+render saml-enabled "$CHART_DIR" "${saml_pilot[@]}" --set-string web.basePath=/skillhub/ --set ingress.enabled=true >"$TMP_DIR/saml-enabled.yaml"
+grep -Fq 'nginx.ingress.kubernetes.io/enable-access-log: "false"' "$TMP_DIR/saml-enabled.yaml"
+for flags in '--set server.enterpriseSaml.enabled=false' '--set-string ingress.className=traefik'; do
+  render saml-ingress "$CHART_DIR" "${saml_pilot[@]}" --set ingress.enabled=true $flags --show-only templates/ingress.yaml >"$TMP_DIR/saml-ingress.yaml"
+  if grep -Fq 'nginx.ingress.kubernetes.io/enable-access-log' "$TMP_DIR/saml-ingress.yaml"; then fail 'unexpected ingress-nginx logging override'; fi
+done
+for flag in SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED; do
+  grep -A1 -F "name: $flag" "$TMP_DIR/saml-enabled.yaml" | grep -Fq 'value: "true"'
+  grep -A1 -F "name: $flag" "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
+done
+grep -A4 -F 'name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS' "$TMP_DIR/saml-enabled.yaml" | grep -Fq 'name: "saml-envelope"'
+
 render feishu-redirect "$CHART_DIR" \
   --set-string oauth2.feishu.redirectUri=https://skills.example.com/login/oauth2/code/feishu \
   --show-only templates/server-deployment.yaml >"$TMP_DIR/feishu-redirect.yaml"

@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -131,6 +132,9 @@ public class EnterpriseIdentityAssociationService {
             Runnable checkAuthority
     ) {
         Objects.requireNonNull(policySettings, "policySettings must not be null");
+        if (SubjectType.SAML.equals(assertion.subject().type())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
         return Objects.requireNonNull(withAssociationRetry(assertion, checkAuthority,
                 () -> associateInTransaction(assertion, policySettings, null)), "association result must not be null");
     }
@@ -144,6 +148,34 @@ public class EnterpriseIdentityAssociationService {
         }
         return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
                 assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail));
+    }
+
+    /** The CAS email assertion can block duplicate account creation only. */
+    public EnterpriseIdentityAssociation associateCasWithAuthorityCheck(
+            IdentityAssertion assertion, String assertedEmail, Runnable checkAuthority
+    ) {
+        if (!SubjectType.CAS.equals(assertion.subject().type())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
+                assertion, IdentityCorrelationPolicySettings.disabled(), assertedEmail));
+    }
+
+    public EnterpriseIdentityAssociation associateSamlWithAuthorityCheck(
+            IdentityAssertion assertion, String assertedEmail, Runnable checkAuthority) {
+        return associateSamlWithAuthorityCheck(assertion, assertedEmail, checkAuthority, ignored -> {});
+    }
+
+    public EnterpriseIdentityAssociation associateSamlWithAuthorityCheck(IdentityAssertion assertion,
+            String assertedEmail, Runnable checkAuthority, Consumer<EnterpriseIdentityAssociation> onAssociated) {
+        if (!SubjectType.SAML.equals(assertion.subject().type()) || assertion.email().isPresent()) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> {
+            var result = associateInTransaction(assertion, IdentityCorrelationPolicySettings.disabled(), assertedEmail);
+            onAssociated.accept(result);
+            return result;
+        });
     }
 
     /** Binds a verified external subject to the employee who already proved ownership of their account. */
@@ -203,9 +235,10 @@ public class EnterpriseIdentityAssociationService {
             IdentityAssertion assertion, String actorUserId, String membershipId,
             long expectedMembershipAuthorityVersion, Instant proofExpiresAt
     ) {
-        boolean ldap = isLdapSubject(assertion.subject().type().value());
+        SubjectType type = assertion.subject().type();
+        boolean firstLoginOnly = usesFirstLoginRegistration(type.value());
         if (activation.modeFor(assertion.organizationId()) != IdentityCoreMode.ACTIVE
-                || !(ldap || SubjectType.OIDC.equals(assertion.subject().type()))) {
+                || !(firstLoginOnly || SubjectType.OIDC.equals(type))) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         String organizationId = assertion.organizationId().orElseThrow();
@@ -225,8 +258,8 @@ public class EnterpriseIdentityAssociationService {
 
         Optional<ExternalIdentity> existing = externalIdentities.findByCoordinate(coordinate);
         preProvisionedSubjects.findByCoordinate(coordinate).ifPresent(claim -> {
-            if (ldap && claim.isFirstLoginOnly() && !claim.isActive() && !claim.isConsumed()) {
-                return; // An administrator withdrew the unused LDAP reservation.
+            if (firstLoginOnly && claim.isFirstLoginOnly() && !claim.isActive() && !claim.isConsumed()) {
+                return; // An administrator withdrew the unused registration.
             }
             boolean alreadyLinked = claim.isConsumed() && existing.isPresent();
             if ((!claim.isActive() && !alreadyLinked) || !membershipId.equals(claim.getMembershipId())
@@ -250,7 +283,13 @@ public class EnterpriseIdentityAssociationService {
         }
         ExternalIdentity linked = externalIdentities.saveAndFlush(
                 ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
-        if (!ldap) {
+        if (SubjectType.CAS.equals(type)) {
+            events.publishEvent(new OrganizationCasIdentityLinkedEvent(
+                    actorUserId, organizationId, coordinate.connectionId(), linked.getId(), false));
+        } else if (SubjectType.SAML.equals(type)) {
+            events.publishEvent(new OrganizationSamlIdentityLinkedEvent(
+                    actorUserId, organizationId, coordinate.connectionId(), linked.getId(), false));
+        } else if (!firstLoginOnly) {
             publishEnrollmentIdentity(linked, membershipId, false);
             events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
                     actorUserId, organizationId, coordinate.connectionId(), linked.getId()));
@@ -344,7 +383,9 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.BINDING_UNAVAILABLE
                 ));
         identity.requireActive();
-        UserAccount account = requireUsableAccount(identity.getUserId());
+        boolean saml = SubjectType.SAML.equals(coordinate.subject().type());
+        UserAccount account = saml ? requireUsableAccount(accounts.findLockedFreshById(identity.getUserId()))
+                : requireUsableAccount(identity.getUserId());
         OrganizationMembership membership = memberships
                 .findCurrentByOrganizationIdAndUserId(organizationId, account.getId())
                 .filter(candidate -> candidate.getStatus() == OrganizationMembershipStatus.ACTIVE)
@@ -352,6 +393,10 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE
                 ));
 
+        if (saml && !memberships.lockActiveAuthorityForRead(organizationId, membership.getId(),
+                account.getId(), membership.getAuthorityVersion())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+        }
         preProvisionedSubjects.findByCoordinate(coordinate)
                 .filter(claim -> claim.isActive() || claim.isConsumed())
                 .ifPresent(claim -> {
@@ -401,8 +446,8 @@ public class EnterpriseIdentityAssociationService {
                         .filter(identity -> membership.getUserId().equals(identity.getUserId())).isPresent()) {
             return useExactBinding(coordinate);
         }
-        boolean ldap = isLdapSubject(coordinate.subject().type().value());
-        if (!claim.isActive() || (ldap && !claim.isFirstLoginOnly())) {
+        boolean firstLoginOnly = usesFirstLoginRegistration(coordinate.subject().type().value());
+        if (!claim.isActive() || (firstLoginOnly && !claim.isFirstLoginOnly())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
         }
 
@@ -410,7 +455,7 @@ public class EnterpriseIdentityAssociationService {
         boolean accountCreated;
         UserAccount account;
         if (membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null) {
-            if (ldap && directoryEmail != null && !directoryEmail.isBlank()
+            if (firstLoginOnly && directoryEmail != null && !directoryEmail.isBlank()
                     && accounts.findByEmailIgnoreCase(directoryEmail.strip()).isPresent()) {
                 throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED);
             }
@@ -448,6 +493,14 @@ public class EnterpriseIdentityAssociationService {
                     assertion.loginName().orElse(account.getDisplayName()),
                     account.getEmail()
             ));
+        }
+        if (SubjectType.CAS.equals(coordinate.subject().type())) {
+            events.publishEvent(new OrganizationCasIdentityLinkedEvent(
+                    account.getId(), organizationId, coordinate.connectionId(), identity.getId(), true));
+        }
+        if (SubjectType.SAML.equals(coordinate.subject().type())) {
+            events.publishEvent(new OrganizationSamlIdentityLinkedEvent(
+                    account.getId(), organizationId, coordinate.connectionId(), identity.getId(), true));
         }
         publishEnrollmentIdentity(identity, membership.getId(), accountCreated);
         return new EnterpriseIdentityAssociation(
@@ -561,7 +614,7 @@ public class EnterpriseIdentityAssociationService {
     }
 
     private void publishEnrollmentIdentity(ExternalIdentity identity, String membershipId, boolean accountCreated) {
-        if (isLdapSubject(identity.getSubjectType())) {
+        if (usesFirstLoginRegistration(identity.getSubjectType())) {
             return;
         }
         events.publishEvent(new NamespaceEnrollmentIdentityEvent.EnterpriseBinding(identity.getUserId(),
@@ -570,6 +623,10 @@ public class EnterpriseIdentityAssociationService {
 
     private static boolean isLdapSubject(String type) {
         return "ldap_entry_uuid".equals(type) || "ad_object_guid".equals(type);
+    }
+
+    private static boolean usesFirstLoginRegistration(String type) {
+        return isLdapSubject(type) || SubjectType.CAS.value().equals(type) || SubjectType.SAML.value().equals(type);
     }
 
     private UserAccount createAccount(
@@ -662,7 +719,7 @@ public class EnterpriseIdentityAssociationService {
             return Optional.empty();
         }
         try {
-            return Optional.of(OrganizationDomain.normalize(email.substring(separator + 1)));
+            return Optional.of(OrganizationDomain.normalizeOwnershipKey(email.substring(separator + 1)));
         } catch (DomainBadRequestException invalidDomain) {
             return Optional.empty();
         }

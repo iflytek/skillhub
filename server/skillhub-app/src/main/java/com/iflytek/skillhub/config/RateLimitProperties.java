@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.config;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,17 @@ public class RateLimitProperties {
 
     /** Per-category overrides keyed by {@code RateLimit#category} (e.g. "search", "download", "publish"). */
     private Map<String, CategoryLimit> categories = new HashMap<>();
+
+    /** Ingress CIDRs trusted to overwrite X-Real-IP for email discovery. Empty uses the socket peer. */
+    private List<String> trustedProxies = List.of();
+
+    public List<String> getTrustedProxies() {
+        return trustedProxies;
+    }
+
+    public void setTrustedProxies(List<String> trustedProxies) {
+        this.trustedProxies = List.copyOf(trustedProxies);
+    }
 
     public boolean isEnabled() {
         return enabled;

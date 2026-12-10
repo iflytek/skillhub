@@ -1,18 +1,23 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
-import { getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
+import { authApi, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
 import { SessionBootstrapEntry } from '@/features/auth/session-bootstrap-entry'
 import { EnterpriseLoginEntry } from '@/features/auth/enterprise-login-entry'
+import { clearEnterpriseLoginRecovery, getEnterpriseLoginRecovery, validateEnterpriseReturnTo, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
+import { useAuth } from '@/features/auth/use-auth'
 import { useAuthMethods } from '@/features/auth/use-auth-methods'
 import { useLocalAuthCapabilities } from '@/features/auth/use-local-auth-capabilities'
 import { usePasswordLogin } from '@/features/auth/use-password-login'
+import { clearSessionScopedQueries } from '@/features/notification/notification-session'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
+import { withBasePath } from '@/shared/lib/base-path'
 
 /**
  * Authentication entry page.
@@ -21,23 +26,63 @@ import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
  * preserving the route the user originally intended to visit.
  */
 export function LoginPage() {
+  const search = useSearch({ from: '/login' })
+  const scope = JSON.stringify([search.organization, search.returnTo, search.reason, search.enterpriseError, search.enterpriseResume])
+  return <LoginEntry key={scope} search={search} />
+}
+
+function LoginEntry({ search }: { search: LoginSearch }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const search = useSearch({ from: '/login' })
+  const queryClient = useQueryClient()
   const loginMutation = usePasswordLogin()
   const bootstrapConfig = getSessionBootstrapRuntimeConfig()
   const enterpriseOidcConfig = getEnterpriseOidcRuntimeConfig()
   const enterpriseLdapEnabled = getEnterpriseLdapRuntimeConfig().enabled
-  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled
+  const enterpriseCasEnabled = getEnterpriseCasRuntimeConfig().enabled
+  const enterpriseSamlEnabled = getEnterpriseSamlRuntimeConfig().enabled
+  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled || enterpriseCasEnabled || enterpriseSamlEnabled
   const enterpriseUnavailable = search.enterpriseError === 'unavailable'
+  const enterpriseCancelled = search.enterpriseResume === 'cancelled'
+  const recovering = enterpriseUnavailable || enterpriseCancelled
+  const [recovery] = useState(() => recovering ? getEnterpriseLoginRecovery() : undefined)
+  const organization = recovering ? recovery?.organization : search.organization
+  const organizationEntry = Boolean(organization) || recovering || search.reason === 'enterpriseDiscovery'
+  const organizationFirst = organizationEntry || search.reason === 'skillAccess'
+  const returnTo = recovering ? recovery?.returnTo ?? '/'
+    : organizationFirst ? validateEnterpriseReturnTo(search.returnTo) ?? '/' : resolveAuthReturnTo(search.returnTo)
+  const enterpriseReturnTo = validateEnterpriseReturnTo(returnTo) ?? '/'
+  const { user, isLoading: sessionLoading, error: sessionError } = useAuth(organizationEntry)
+  const [reauthenticateOidc, setReauthenticateOidc] = useState(false)
+  const signOut = useMutation({
+    mutationFn: authApi.logout,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: async () => {
+      clearEnterpriseLoginRecovery()
+      await queryClient.cancelQueries({ queryKey: ['auth', 'me'] })
+      clearSessionScopedQueries(queryClient)
+      queryClient.setQueryData(['auth', 'me'], null)
+      setReauthenticateOidc(true)
+    },
+  })
+  const requiresSignOut = organizationEntry && Boolean(user)
+  const showSignInMethods = !organizationEntry || (!sessionLoading && !sessionError && !requiresSignOut)
+
+  useEffect(() => {
+    if (recovering) return
+    const previous = getEnterpriseLoginRecovery()
+    if (previous && (previous.organization !== organization || previous.returnTo !== enterpriseReturnTo)) {
+      clearEnterpriseLoginRecovery()
+    }
+  }, [organization, enterpriseReturnTo, recovering])
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loginMode, setLoginMode] = useState<'personal' | 'organization'>(
-    enterpriseUnavailable && enterpriseEnabled ? 'organization' : 'personal',
+    organizationFirst && (bootstrapConfig.enabled || enterpriseEnabled) ? 'organization' : 'personal',
   )
   const [fieldErrors, setFieldErrors] = useState<{ username?: string, password?: string }>({})
-  const returnTo = resolveAuthReturnTo(search.returnTo)
   const {
     data: authMethods, isLoading: authMethodsLoading, isError: authMethodsError,
     isFetching: authMethodsFetching, refetch: refetchAuthMethods,
@@ -56,6 +101,11 @@ export function LoginPage() {
   const noLoginMethod = !passwordEnabled && !hasOrganizationMethod && !hasExternalMethods
   const configUnavailable = noLoginMethod && (localCapabilitiesError || authMethodsError)
     && !localCapabilitiesLoading && !authMethodsLoading
+
+  function chooseLoginMode(mode: 'personal' | 'organization') {
+    if (mode === 'personal') clearEnterpriseLoginRecovery()
+    setLoginMode(mode)
+  }
 
   function retryLoginConfig() {
     if (localCapabilitiesError) void refetchLocalCapabilities()
@@ -81,6 +131,7 @@ export function LoginPage() {
     setFieldErrors({})
     try {
       await loginMutation.mutateAsync({ username: trimmedUsername, password })
+      clearEnterpriseLoginRecovery()
       await navigate({ to: returnTo })
     } catch {
       // mutation state drives the error UI
@@ -91,11 +142,9 @@ export function LoginPage() {
     <AuthShell>
       <div className="flex flex-col gap-5 animate-fade-up xl:min-h-[calc(100svh-12rem)]">
         <div className="space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">{t('login.eyebrow')}</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{t('login.title')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t('login.subtitle')}
-          </p>
+          {!organizationEntry ? <p className="text-sm font-medium text-muted-foreground">{t('login.eyebrow')}</p> : null}
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{t(organizationEntry ? 'login.tabEnterprise' : 'login.title')}</h1>
+          {!organizationEntry ? <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p> : null}
         </div>
 
         {disabledMessage ? (
@@ -108,19 +157,58 @@ export function LoginPage() {
             {t('login.enterpriseSignInUnavailable')}
           </p>
         ) : null}
+        {enterpriseCancelled ? (
+          <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+            {t('login.enterpriseSignInCancelled')}
+          </p>
+        ) : null}
+        {organizationEntry && !enterpriseEnabled && !enterpriseUnavailable ? (
+          <p role="status" className="text-sm text-muted-foreground">{t('login.organizationLinkUnavailable')}</p>
+        ) : null}
+        {organizationEntry && sessionLoading ? <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p> : null}
+        {organizationEntry && sessionError ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-destructive">{t('login.organizationSessionUnavailable')}</p>
+            <Button type="button" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })}>
+              {t('login.retryConfig')}
+            </Button>
+          </div>
+        ) : null}
+        {requiresSignOut && user ? (
+          <section className="space-y-3 rounded-lg border border-border p-4">
+            <h2 className="text-base font-semibold [overflow-wrap:anywhere]" dir="auto">
+              {t('login.organizationCurrentSession', { account: user.displayName || user.userId })}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t('login.organizationSessionChoice')}</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-busy={signOut.isPending}>
+              <Button type="button" size="lg" className="h-auto min-h-11 whitespace-normal text-center" disabled={signOut.isPending}
+                onClick={() => {
+                  clearEnterpriseLoginRecovery()
+                  window.location.assign(withBasePath(returnTo))
+                }}>
+                {t('login.organizationContinueSession')}
+              </Button>
+              <Button type="button" size="lg" variant="outline" className="h-auto min-h-11 whitespace-normal text-center" disabled={signOut.isPending}
+                onClick={() => signOut.mutate()}>
+                {t(signOut.isPending ? 'login.organizationSigningOut' : 'login.organizationSignOutAndSwitch')}
+              </Button>
+            </div>
+            {signOut.isError ? <p role="alert" className="text-sm text-destructive">{t('login.organizationSignOutFailed')}</p> : null}
+          </section>
+        ) : null}
 
-        {hasOrganizationMethod && passwordEnabled ? (
+        {showSignInMethods && hasOrganizationMethod && passwordEnabled ? (
           <div role="group" aria-label={t('login.loginMode')} className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
-            <button data-analytics-id="auth.personal.select" type="button" aria-pressed={loginMode === 'personal'} onClick={() => setLoginMode('personal')} className={`h-11 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 xl:h-10 ${loginMode === 'personal' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-muted-foreground hover:text-foreground'}`}>
+            <button data-analytics-id="auth.personal.select" type="button" aria-pressed={loginMode === 'personal'} onClick={() => chooseLoginMode('personal')} className={`h-11 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 xl:h-10 ${loginMode === 'personal' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-muted-foreground hover:text-foreground'}`}>
               {t('login.tabPersonal')}
             </button>
-            <button data-analytics-id="auth.enterprise.select" type="button" aria-pressed={loginMode === 'organization'} onClick={() => setLoginMode('organization')} className={`h-11 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 xl:h-10 ${loginMode === 'organization' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-muted-foreground hover:text-foreground'}`}>
+            <button data-analytics-id="auth.enterprise.select" type="button" aria-pressed={loginMode === 'organization'} onClick={() => chooseLoginMode('organization')} className={`h-11 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 xl:h-10 ${loginMode === 'organization' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-muted-foreground hover:text-foreground'}`}>
               {t('login.tabEnterprise')}
             </button>
           </div>
         ) : null}
 
-        {passwordEnabled ? <div hidden={effectiveLoginMode !== 'personal'}>
+        {showSignInMethods && passwordEnabled ? <div hidden={effectiveLoginMode !== 'personal'}>
         <form data-analytics-id="auth.login.submit" className="space-y-4" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="username">{t('login.username')}</label>
@@ -193,7 +281,7 @@ export function LoginPage() {
         </form>
         </div> : null}
 
-        {configUnavailable ? (
+        {showSignInMethods && configUnavailable ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
             <p role="alert" className="text-sm text-foreground">{t('login.configUnavailable')}</p>
             <Button type="button" variant="outline" size="sm" disabled={authMethodsFetching || localCapabilitiesFetching}
@@ -202,29 +290,33 @@ export function LoginPage() {
             </Button>
           </div>
         ) : null}
-        {localCapabilities && noLoginMethod && !configUnavailable && !authMethodsLoading ? (
+        {showSignInMethods && localCapabilities && noLoginMethod && !configUnavailable && !authMethodsLoading ? (
           <p className="text-sm text-muted-foreground">{t('systemConfig.passwordDisabled')}</p>
         ) : null}
 
-        {bootstrapConfig.enabled ? (
+        {showSignInMethods && bootstrapConfig.enabled ? (
           <div hidden={effectiveLoginMode !== 'organization'} className="space-y-2">
             <SessionBootstrapEntry
               methodDisplayName={bootstrapMethod?.displayName}
-              onAuthenticated={() => navigate({ to: returnTo })}
+              onAuthenticated={() => {
+                clearEnterpriseLoginRecovery()
+                return navigate({ to: returnTo })
+              }}
               compact
             />
             <p className="text-sm text-muted-foreground">{t('login.orgLoginHint')}</p>
           </div>
         ) : null}
 
-        {enterpriseEnabled ? (
-          <div hidden={effectiveLoginMode !== 'organization'}>
-            <EnterpriseLoginEntry returnTo={returnTo} oidcEnabled={enterpriseOidcConfig.enabled} ldapEnabled={enterpriseLdapEnabled}
-              active={effectiveLoginMode === 'organization'} />
+        {enterpriseEnabled && (!organizationEntry || (!sessionLoading && !sessionError)) ? (
+          <div hidden={effectiveLoginMode !== 'organization' && !requiresSignOut}>
+            <EnterpriseLoginEntry returnTo={enterpriseReturnTo} oidcEnabled={enterpriseOidcConfig.enabled} ldapEnabled={enterpriseLdapEnabled}
+              casEnabled={enterpriseCasEnabled} samlEnabled={enterpriseSamlEnabled} organization={organization} requiresSignOut={requiresSignOut || signOut.isPending}
+              reauthenticateOidc={reauthenticateOidc} active={effectiveLoginMode === 'organization' || requiresSignOut} />
           </div>
         ) : null}
 
-        {authMethodsLoading || hasExternalMethods ? (
+        {showSignInMethods && (authMethodsLoading || hasExternalMethods) ? (
           <section className="space-y-3" aria-label={t('login.otherMethods')}>
             <div className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
               {t('login.otherMethods')}
@@ -233,7 +325,7 @@ export function LoginPage() {
           </section>
         ) : null}
 
-        {localCapabilities?.registrationAvailable ? <p className="text-center text-sm text-muted-foreground">
+        {showSignInMethods && localCapabilities?.registrationAvailable ? <p className="text-center text-sm text-muted-foreground">
           {t('login.noAccount')}
           {' '}
           <Link data-analytics-id="auth.register.open" to="/register" search={{ returnTo }} className="font-medium text-sky-700 hover:underline dark:text-sky-300">

@@ -118,7 +118,7 @@ public class ExternalIdentity {
                 authenticatedAt,
                 "authenticatedAt must not be null"
         );
-        if (observedAt.isAfter(lastAuthenticatedAt)) {
+        if (lastAuthenticatedAt == null || observedAt.isAfter(lastAuthenticatedAt)) {
             lastAuthenticatedAt = observedAt;
             updatedAt = observedAt;
         }

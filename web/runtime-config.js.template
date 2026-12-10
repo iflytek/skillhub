@@ -7,5 +7,7 @@ window.__SKILLHUB_RUNTIME_CONFIG__ = {
   authSessionBootstrapProvider: "${SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER}",
   authSessionBootstrapAuto: "${SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO}",
   authEnterpriseOidcEnabled: "${SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED}",
-  authEnterpriseLdapEnabled: "${SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED}"
+  authEnterpriseLdapEnabled: "${SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED}",
+  authEnterpriseSamlEnabled: "${SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED}",
+  authEnterpriseCasEnabled: "${SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED}"
 };

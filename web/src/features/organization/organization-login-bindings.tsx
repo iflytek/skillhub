@@ -1,17 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationLdapBindingApi } from '@/api/client'
+import { organizationCasBindingApi, organizationLdapBindingApi } from '@/api/client'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
 import { Button } from '@/shared/ui/button'
 
 const PAGE_SIZE = 20
 
-type Props = { organizationId: string; connectionId: string; viewerId: string; canManage: boolean }
+type Props = { organizationId: string; connectionId: string; viewerId: string; canManage: boolean; protocol: 'LDAP' | 'CAS' }
 
-export function OrganizationLdapBindings({ organizationId, connectionId, viewerId, canManage }: Props) {
+export function OrganizationLoginBindings({ organizationId, connectionId, viewerId, canManage, protocol }: Props) {
   const { t } = useTranslation()
+  const isCas = protocol === 'CAS'
+  const api = isCas ? organizationCasBindingApi : organizationLdapBindingApi
+  const labels = isCas ? 'organizationCasBinding' : 'organizationLdapBinding'
   const id = useId()
   const queryClient = useQueryClient()
   const listTrigger = useRef<HTMLButtonElement>(null)
@@ -20,10 +23,10 @@ export function OrganizationLdapBindings({ organizationId, connectionId, viewerI
   const [page, setPage] = useState(0)
   const [target, setTarget] = useState<{ id: string; name: string }>()
   const [notice, setNotice] = useState<'revoked' | 'revokeError'>()
-  const queryKey = ['organizations', viewerId, 'detail', organizationId, 'login-connections', 'ldap-bindings', connectionId] as const
+  const queryKey = ['organizations', viewerId, 'detail', organizationId, 'login-connections', isCas ? 'cas-bindings' : 'ldap-bindings', connectionId] as const
   const list = useQuery({
     queryKey: [...queryKey, page],
-    queryFn: ({ signal }) => organizationLdapBindingApi.list(organizationId, connectionId, page, PAGE_SIZE, signal),
+    queryFn: ({ signal }) => api.list(organizationId, connectionId, page, PAGE_SIZE, signal),
     enabled: expanded,
     meta: { skipGlobalErrorHandler: true },
   })
@@ -32,11 +35,11 @@ export function OrganizationLdapBindings({ organizationId, connectionId, viewerI
   return (
     <div className="flex flex-col gap-3">
       <Button ref={listTrigger} variant="outline" size="sm" className="self-start" aria-expanded={expanded}
-        aria-controls={id} onClick={() => setExpanded(!expanded)}>{t('organizationLdapBinding.title')}</Button>
+        aria-controls={id} onClick={() => setExpanded(!expanded)}>{t(`${labels}.title`)}</Button>
       <div id={id} hidden={!expanded}>
         {expanded ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
-            {notice ? <p role={notice === 'revoked' ? 'status' : 'alert'} className="text-sm text-muted-foreground">{t(`organizationLdapBinding.${notice}`)}</p> : null}
+            {notice ? <p role={notice === 'revoked' ? 'status' : 'alert'} className="text-sm text-muted-foreground">{t(`${labels}.${notice}`)}</p> : null}
             {list.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
             {list.error ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -44,7 +47,7 @@ export function OrganizationLdapBindings({ organizationId, connectionId, viewerI
                 <Button size="sm" variant="outline" onClick={() => void list.refetch()}>{t('organizations.retry')}</Button>
               </div>
             ) : null}
-            {list.isSuccess && !list.data.items?.length ? <p className="text-sm text-muted-foreground">{t('organizationLdapBinding.empty')}</p> : null}
+            {list.isSuccess && !list.data.items?.length ? <p className="text-sm text-muted-foreground">{t(`${labels}.empty`)}</p> : null}
             {list.isSuccess && !!list.data.items?.length ? (
               <ul className="divide-y divide-border">
                 {list.data.items.map(({ id: bindingId, displayName, userId, status }) => {
@@ -75,22 +78,22 @@ export function OrganizationLdapBindings({ organizationId, connectionId, viewerI
         ) : null}
       </div>
       {canManage && target ? (
-        <ConfirmDialog open variant="destructive" title={t('organizationLdapBinding.revokeTitle')}
-          description={t('organizationLdapBinding.revokeDescription', { name: target.name })} confirmText={t('organizationLdapBinding.revoke')}
+        <ConfirmDialog open variant="destructive" title={t(`${labels}.revokeTitle`)}
+          description={t(`${labels}.revokeDescription`, { name: target.name })} confirmText={t('organizationLdapBinding.revoke')}
           onOpenChange={(open) => { if (!open) setTarget(undefined) }} onCloseAutoFocus={(event) => {
             event.preventDefault()
             if (revokeTrigger.current?.isConnected) revokeTrigger.current.focus()
             else listTrigger.current?.focus()
           }} onConfirm={async () => {
             try {
-              await organizationLdapBindingApi.revoke(organizationId, connectionId, target.id)
+              await api.revoke(organizationId, connectionId, target.id)
               setNotice('revoked')
             } catch {
               setNotice('revokeError')
             }
             await Promise.all([
               queryClient.invalidateQueries({ queryKey }),
-              queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'ldapLinkOptions', organizationId] }),
+              queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, isCas ? 'casLinkOptions' : 'ldapLinkOptions', organizationId] }),
             ])
           }} />
       ) : null}

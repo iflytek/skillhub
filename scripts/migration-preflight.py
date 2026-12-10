@@ -10,8 +10,11 @@ import urllib.error
 import urllib.request
 
 
-MIGRATION = re.compile(
+SQL_MIGRATION = re.compile(
     r"server/skillhub-app/src/main/resources/db/migration/V([0-9]+)__[^/]+\.sql\Z"
+)
+JAVA_MIGRATION = re.compile(
+    r"server/skillhub-app/src/main/java/db/migration/V([0-9]+)__[^/]+\.java\Z"
 )
 
 
@@ -20,7 +23,7 @@ class ScanError(Exception):
 
 
 def version(path):
-    match = MIGRATION.fullmatch(path)
+    match = SQL_MIGRATION.fullmatch(path) or JAVA_MIGRATION.fullmatch(path)
     return int(match[1]) if match else None
 
 
@@ -101,7 +104,7 @@ def safe(value):
 
 def summary(collisions, errors, count):
     lines = ["## Flyway migration preflight", "",
-             "Advisory only: no SQL files are fetched or executed; no PR is changed.", "",
+             "Advisory only: uses PR file metadata without fetching migration sources, executing them, or changing PRs.", "",
              f"Open PRs discovered: {count}.", ""]
     if errors:
         lines += ["**Warning: scan incomplete. Absence of a reported collision is not clearance.**", "", "<pre>",
@@ -115,7 +118,7 @@ def summary(collisions, errors, count):
         lines += ["</pre>", "", "Authors should coordinate numbering and rerun migration tests before merge."]
     elif not errors:
         lines.append("No cross-PR version collisions found in this snapshot.")
-    lines += ["", "Scope: added migrations and renames introducing a different version in the application migration directory. "
+    lines += ["", "Scope: added SQL and Java migrations and renames introducing a different version in the application migration directories. "
               "Same-version renames, modified/deleted files and conflicts with already merged migrations are not checked. "
               "Concurrent PR changes can make this advisory snapshot stale.", ""]
     return "\n".join(lines)

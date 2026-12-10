@@ -18,7 +18,6 @@ import com.iflytek.skillhub.auth.federation.association.ExternalIdentityReposito
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
-import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.rbac.PlatformRoleDefaults;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
@@ -81,6 +80,7 @@ public class EnterpriseLdapAuthService {
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final SkillWebUrls webUrls;
 
     public EnterpriseLdapAuthService(EnterpriseLdapConnectionService connections, LoginConnectionRepository connectionRows,
                                      LdapAccessProperties ldapAccess, LdapDirectoryClient directory,
@@ -90,7 +90,8 @@ public class EnterpriseLdapAuthService {
                                      UserRoleBindingRepository roles, PlatformSessionService sessions,
                                      IdentitySessionOriginService sessionOrigins, LocalAuthService localAuth,
                                      AuthFailureThrottleService throttle, StringRedisTemplate redis,
-                                     ObjectMapper mapper, PlatformTransactionManager transactionManager, Clock clock) {
+                                     ObjectMapper mapper, PlatformTransactionManager transactionManager, Clock clock,
+                                     SkillWebUrls webUrls) {
         this.connections = connections;
         this.connectionRows = connectionRows;
         this.ldapAccess = ldapAccess;
@@ -109,6 +110,7 @@ public class EnterpriseLdapAuthService {
         this.mapper = mapper;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.webUrls = webUrls;
     }
 
     public String login(String handle, String username, String password, String returnTo, String clientIp,
@@ -138,7 +140,7 @@ public class EnterpriseLdapAuthService {
             throttle.recordFailure(THROTTLE_CATEGORY, identifier, clientIp);
             throw loginUnavailable();
         }
-        return Optional.ofNullable(OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo)).orElse("/");
+        return EnterpriseLoginReturnTarget.resolve(returnTo, webUrls.basePathOr(request.getContextPath()));
     }
 
     private void issueSession(ActiveConnection active, EnterpriseIdentityAssociation association,
@@ -169,11 +171,11 @@ public class EnterpriseLdapAuthService {
                 sessionStarted[0] = true;
                 sessions.establishSession(principal, request);
                 var session = request.getSession();
-                sessionOrigins.recordLdap(session.getId(), account.getId(), organization, member,
-                        active.connectionId(), association);
                 session.setAttribute("enterprise.organizationId", active.organizationId());
                 session.setAttribute("enterprise.membershipId", member.getId());
                 session.setAttribute("enterprise.connectionId", active.connectionId());
+                sessionOrigins.recordLdap(session.getId(), account.getId(), organization, member,
+                        active.connectionId(), active.revisionId(), association);
             });
         } catch (RuntimeException failure) {
             if (sessionStarted[0]) {

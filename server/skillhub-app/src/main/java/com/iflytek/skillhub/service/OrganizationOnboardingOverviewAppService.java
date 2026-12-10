@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DIRECTORY_CONNECTIONS;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DOMAINS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_NAMESPACE_ENTITLEMENTS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.ROTATE_DIRECTORY_SECRETS;
@@ -9,6 +10,10 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_LOGIN_CONNECTIONS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_ORGANIZATION;
 
+import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
+import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
+import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
@@ -16,9 +21,14 @@ import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationPolicy;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
+import com.iflytek.skillhub.domain.organization.OrganizationRepository;
+import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.ActiveProbeStatus;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Connection;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Directory;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Entitlements;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.FirstLogin;
@@ -51,6 +61,11 @@ public class OrganizationOnboardingOverviewAppService {
     private final OidcPreauthorizationQueryRepository candidates;
     private final OidcPreauthorizationService preauthorization;
     private final EnterpriseOidcProperties oidc;
+    private final LdapAccessProperties ldap;
+    private final CasAccessProperties cas;
+    private final SamlAccessProperties saml;
+    private final OrganizationRepository organizations;
+    private final EnterpriseLoginDiscoveryService discovery;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final IdentityCoreActivation core;
     private final DirectoryProvisioningProperties directory;
@@ -62,6 +77,8 @@ public class OrganizationOnboardingOverviewAppService {
             OrganizationAuthorizationService authorization, OrganizationAuthorizationPolicy policy,
             OrganizationOnboardingOverviewQueryRepository overview, OidcPreauthorizationQueryRepository candidates,
             OidcPreauthorizationService preauthorization, EnterpriseOidcProperties oidc,
+            LdapAccessProperties ldap, CasAccessProperties cas, SamlAccessProperties saml,
+            OrganizationRepository organizations, EnterpriseLoginDiscoveryService discovery,
             EnterpriseIdentityRolloutProperties rollout, IdentityCoreActivation core,
             DirectoryProvisioningProperties directory, FeishuDirectoryProperties feishu, Clock clock,
             PlatformTransactionManager transactionManager
@@ -72,6 +89,11 @@ public class OrganizationOnboardingOverviewAppService {
         this.candidates = candidates;
         this.preauthorization = preauthorization;
         this.oidc = oidc;
+        this.ldap = ldap;
+        this.cas = cas;
+        this.saml = saml;
+        this.organizations = organizations;
+        this.discovery = discovery;
         this.rollout = rollout;
         this.core = core;
         this.directory = directory;
@@ -93,12 +115,9 @@ public class OrganizationOnboardingOverviewAppService {
         boolean feishuEnabled = feishu.allows(organizationId);
         String feishuAppId = feishu.getAppId();
 
-        Login login = policy.isAllowed(roles, VIEW_LOGIN_CONNECTIONS) ? readSection("login", () -> new Login(
-                false, rollout.allowsOidcLogin(organizationId)
-                        && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE,
-                loginManager && oidc.isEnabled(),
-                oidc.isEnabled() && policy.isAllowed(roles, ROTATE_LOGIN_SECRETS),
-                overview.loginConnections(organizationId)), () -> new Login(true, null, null, null, null)) : null;
+        Login login = policy.isAllowed(roles, VIEW_LOGIN_CONNECTIONS) ? readSection("login",
+                () -> loginOverview(organizationId, loginManager, policy.isAllowed(roles, ROTATE_LOGIN_SECRETS)),
+                () -> new Login(true, null, null, null, null, null)) : null;
 
         Directory sources = directoryVisible ? readSection("directory", () -> new Directory(
                 false, scimEnabled, feishuEnabled,
@@ -107,6 +126,10 @@ public class OrganizationOnboardingOverviewAppService {
                 overview.directorySources(organizationId, feishuEnabled, feishuAppId,
                         clock.instant().minus(FeishuDirectoryReconciliationService.PREVIEW_LIFETIME))),
                 () -> new Directory(true, null, null, null, null, null)) : null;
+
+        var domains = policy.isAllowed(roles, MANAGE_DOMAINS) ? readSection("domains",
+                () -> new OrganizationOnboardingOverviewResponse.Domains(false, overview.enabledDomainCount(organizationId)),
+                () -> new OrganizationOnboardingOverviewResponse.Domains(true, null)) : null;
 
         FirstLogin firstLogin = loginManager ? readSection("firstLogin", () -> {
             boolean registrationEnabled = preauthorization.registrationEnabled(organizationId);
@@ -125,7 +148,30 @@ public class OrganizationOnboardingOverviewAppService {
                     overview.entitlementMappings(organizationId, namespaceRoles, orgCanManage, superAdmin,
                             scimEnabled && directory.isGroupsEnabled(), feishuEnabled, feishuAppId));
         }, () -> new Entitlements(true, null, null)) : null;
-        return new OrganizationOnboardingOverviewResponse(login, sources, firstLogin, entitlements);
+        return new OrganizationOnboardingOverviewResponse(login, domains, sources, firstLogin, entitlements);
+    }
+
+    private Login loginOverview(String organizationId, boolean canManage, boolean canRotateSecrets) {
+        Optional<Organization> activeOrganization = organizations.findById(organizationId)
+                .filter(org -> org.getStatus() == OrganizationStatus.ACTIVE);
+        boolean ldapAllowed = activeOrganization.filter(org -> ldap.allowsOrganization(org.getSlug())).isPresent();
+        boolean casAllowed = activeOrganization.filter(org -> cas.allowsOrganization(org.getSlug())).isPresent();
+        boolean samlAllowed = activeOrganization.filter(org -> saml.allowsOrganization(org.getSlug())).isPresent();
+        boolean available = activeOrganization.isPresent()
+                && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE
+                && (rollout.allowsOidcLogin(organizationId) || ldapAllowed || casAllowed || samlAllowed);
+        boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed || samlAllowed;
+        var discoverable = activeOrganization.map(discovery::publiclyDiscoverableRevisions).orElseGet(Map::of);
+        var connections = overview.loginConnections(organizationId).stream().map(row -> new Connection(
+                row.id(), row.displayName(), row.status(), row.activeProbeStatus() == ActiveProbeStatus.SUCCEEDED,
+                row.protocol(), row.status() == LoginConnectionStatus.ACTIVE && row.activeRevisionId() != null
+                        && row.activeRevisionId().equals(discoverable.get(row.id())),
+                row.activeRevisionNumber(), row.activeProbeStatus(), row.activeRevisionLastSuccessfulLoginAt(),
+                row.lastSuccessfulLoginAt())).toList();
+        String shareableSlug = canManage && connections.stream().anyMatch(Connection::publiclyAvailable)
+                ? activeOrganization.orElseThrow().getSlug() : null;
+        return new Login(false, available, canManage && managementEnabled,
+                canRotateSecrets && (oidc.isEnabled() || ldapAllowed), shareableSlug, connections);
     }
 
     private <T> T readSection(String name, Supplier<T> projection, Supplier<T> unavailable) {

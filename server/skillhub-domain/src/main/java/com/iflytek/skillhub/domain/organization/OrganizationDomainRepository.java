@@ -1,9 +1,14 @@
 package com.iflytek.skillhub.domain.organization;
 
+import java.util.List;
 import java.util.Optional;
 
 /** Tenant-scoped persistence port with one explicit verified-ownership lookup. */
 public interface OrganizationDomainRepository {
+
+    List<OrganizationDomain> findAllByOrganizationIdOrderByDomainAsc(String organizationId);
+
+    Optional<Organization> findDiscoverableOrganization(String normalizedDomain);
 
     Optional<OrganizationDomain> findByOrganizationIdAndId(
             String organizationId,

@@ -141,6 +141,22 @@ class AuthContextFilterTest {
     }
 
     @Test
+    void disabledEnterpriseSession_shouldBlockProtectedManagementEndpoint() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal("disabled-saml-user", "Disabled", null, null,
+                "enterprise-saml:connection-a", Set.of("SUPER_ADMIN"));
+        MockHttpServletRequest request = authenticatedRequest("GET", "/actuator/prometheus", principal);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain filterChain = mock(FilterChain.class);
+        when(userAccountRepository.findById("disabled-saml-user")).thenReturn(
+                java.util.Optional.of(disabledUser("disabled-saml-user")));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertEquals(401, response.getStatus());
+        verify(filterChain, never()).doFilter(request, response);
+    }
+
+    @Test
     void missingSessionUser_shouldBeClearedOnceAndNotResurrectedOnNextPublicRequest() throws Exception {
         PlatformPrincipal principal = principal("deleted-user");
         MockHttpServletRequest firstRequest = authenticatedRequest("GET", "/api/v1/search", principal);

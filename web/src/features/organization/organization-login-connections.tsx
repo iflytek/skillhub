@@ -1,11 +1,13 @@
+import type { OrganizationDetailSearch } from '@/app/router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationConnectionApi, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
+import { organizationConnectionApi, type CasConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
+import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -13,14 +15,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { OrganizationLdapBindings } from './organization-ldap-bindings'
+import { OrganizationSubjectRegistrations } from './organization-subject-registrations'
+import { SamlConnectionCreate, SamlConnectionDetails } from './organization-saml-management'
+import { OrganizationLoginBindings } from './organization-login-bindings'
 import { OrganizationLdapRegistrations } from './organization-ldap-registrations'
 
 const PAGE_SIZE = 20
 const touchAction = 'min-h-11 sm:min-h-0'
 
 type Draft = NonNullable<OrganizationLoginConnection['latestRevision']>
-type Protocol = 'OIDC' | 'LDAP'
+type Protocol = 'OIDC' | 'LDAP' | 'CAS'
+const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS' }
 type ConnectionEditor = { protocol: Protocol } & (
   { kind: 'create' } | { kind: 'revise' | 'secret'; connectionId: string; draft: Draft }
 )
@@ -28,18 +33,18 @@ type LifecycleAction = {
   connectionId: string
   name: string
 } & ({ kind: 'activate' | 'resume'; revisionId: string; revision?: number } | { kind: 'suspend' | 'disable' })
-type Scope = {
+type Scope = Pick<OrganizationDetailSearch, 'samlPage' | 'samlConnection' | 'samlTrial'> & {
   viewerId: string
   organizationId: string
   canManage: boolean
   canWriteSecret: boolean
 }
 
-export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret }: Scope) {
+export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, samlPage, samlConnection, samlTrial }: Scope) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  const [page, setPage] = useState(samlPage ?? 0)
+  const [selected, setSelected] = useState(samlConnection)
   const [showHistory, setShowHistory] = useState(false)
   const [historyPage, setHistoryPage] = useState(0)
   const [historyRevisionId, setHistoryRevisionId] = useState<string>()
@@ -64,10 +69,14 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   })
   const oidcEnabled = !management.error && management.data?.enabled === true
   const ldapEnabled = !management.error && management.data?.ldapEnabled === true
+  const casEnabled = !management.error && management.data?.casEnabled === true
+  const samlEnabled = !management.error && management.data?.samlEnabled === true && (canManage || canWriteSecret)
+  const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled }
+  const canViewDetails = (protocol: Protocol) => protocolEnabled[protocol] && (canManage || (protocol !== 'CAS' && canWriteSecret))
   const items = list.error ? [] : list.data?.items ?? []
   const selectedItem = items.find((item) => item.id === selected)
-  const selectedProtocol = selectedItem?.adapterKey === 'ldap' ? 'LDAP' : 'OIDC'
-  const canOpen = !!selectedItem && (selectedProtocol === 'LDAP' ? ldapEnabled : oidcEnabled) && (canManage || canWriteSecret)
+  const selectedProtocol = adapterProtocols[selectedItem?.adapterKey ?? ''] ?? 'OIDC'
+  const canOpen = !!selectedItem && (selectedItem.adapterKey === 'saml' ? samlEnabled : canViewDetails(selectedProtocol))
   const detail = useQuery({
     queryKey: [...queryKey, 'connection', selected],
     queryFn: () => selected ? organizationConnectionApi.get(organizationId, selected) : Promise.resolve(undefined),
@@ -76,11 +85,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     refetchOnWindowFocus: true,
   })
   const connection = detail.error ? undefined : detail.data
-  const protocol = connection?.protocol === 'LDAP' ? 'LDAP' : selectedProtocol
+  const protocol = connection?.protocol === 'LDAP' || connection?.protocol === 'CAS' ? connection.protocol : selectedProtocol
   const history = useQuery({
-    queryKey: [...queryKey, 'connection', selected, 'ldap-revisions', historyPage],
-    queryFn: ({ signal }) => selected ? organizationConnectionApi.ldapRevisions(organizationId, selected, historyPage, PAGE_SIZE, signal) : Promise.resolve(undefined),
-    enabled: !!selected && canOpen && protocol === 'LDAP' && showHistory,
+    queryKey: [...queryKey, 'connection', selected, 'revision-history', protocol, historyPage],
+    queryFn: ({ signal }) => selected ? (protocol === 'CAS' ? organizationConnectionApi.casRevisions
+      : organizationConnectionApi.ldapRevisions)(organizationId, selected, historyPage, PAGE_SIZE, signal) : Promise.resolve(undefined),
+    enabled: !!selected && canOpen && protocol !== 'OIDC' && showHistory,
     meta: { skipGlobalErrorHandler: true },
   })
   const draft = connection?.latestRevision
@@ -88,7 +98,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const activeIsLatest = !!active?.id && active.id === draft?.id
   const failedProbe = connection?.health?.status === 'FAILED'
   const passedProbe = !!draft?.id && connection?.lastTestedRevisionId === draft.id && !failedProbe
-  const visibleEditor = !editor || !(editor.protocol === 'LDAP' ? ldapEnabled : oidcEnabled) ? null
+  const visibleEditor = !editor || !protocolEnabled[editor.protocol] ? null
     : editor.kind === 'secret' ? (canWriteSecret ? editor : null)
       : (canManage ? editor : null)
   const staleEditor = visibleEditor && visibleEditor.kind !== 'create'
@@ -99,6 +109,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       queryClient.invalidateQueries({ queryKey }),
       queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'ldapLinkOptions', organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'casLinkOptions', organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'samlLinkOptions', organizationId] }),
     ])
   }
 
@@ -165,7 +177,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     if (!canManage || !selected || !revisionId || connection?.status === 'DISABLED') return null
     return (
       <>
-        <Button size="sm" variant="outline" className={touchAction} disabled={!revision.secretConfigured || actionPending}
+        <Button size="sm" variant="outline" className={touchAction} disabled={(protocol !== 'CAS' && !revision.secretConfigured) || actionPending}
           onClick={() => {
             setFeedbackAction('probe')
             probe.mutate({ connectionId: selected, revisionId })
@@ -175,7 +187,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         {passed && activeId !== revisionId ? (
           <Button size="sm" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
             onClick={(event) => openConfirmation({ kind: 'activate', connectionId: selected, name: connectionName,
-              revisionId, revision: protocol === 'LDAP' ? revision.revision : undefined }, event.currentTarget)}>
+              revisionId, revision: protocol !== 'OIDC' ? revision.revision : undefined }, event.currentTarget)}>
             {t('organizationConnections.action.activate')}
           </Button>
         ) : null}
@@ -190,7 +202,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         onClick={(event) => openEditor({ kind: 'revise', protocol, connectionId: selected, draft }, event.currentTarget)}>
         {t('organizationConnections.edit')}
       </Button> : null}
-      {canWriteSecret ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
+      {canWriteSecret && protocol !== 'CAS' ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft }, event.currentTarget)}>
         {t(protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
       </Button> : null}
@@ -219,7 +231,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
         </div>
-        {canManage && (oidcEnabled || ldapEnabled) ? (
+        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled) ? (
           <div className="flex flex-wrap gap-2">
             {oidcEnabled ? (
               <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
@@ -234,6 +246,18 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                 {t('organizationLdapConnection.create')}
               </Button>
             ) : null}
+            {casEnabled ? (
+              <Button variant={oidcEnabled || ldapEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'CAS' }, event.currentTarget)}>
+                <Plus className="size-4" aria-hidden="true" />
+                {t('organizationCas.create')}
+              </Button>
+            ) : null}
+            {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
+              setPage(0)
+              setSelected(id)
+              await refresh()
+            }} /> : null}
           </div>
         ) : null}
       </div>
@@ -262,9 +286,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                   <div className="min-w-0 space-y-1">
                     <h3 className="break-words text-sm font-medium">{item.displayName || t('organizationConnections.unnamed')}</h3>
                     {item.adapterKey === 'ldap' ? <p className="text-xs text-muted-foreground">{t('login.ldapProtocol')}</p> : null}
+                    {item.adapterKey === 'cas' ? <p className="text-xs text-muted-foreground">{t('organizationCas.protocol')}</p> : null}
+                    {item.adapterKey === 'saml' ? <p className="text-xs text-muted-foreground">SAML 2.0</p> : null}
                     {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
                   </div>
-                  {(item.adapterKey === 'ldap' ? ldapEnabled : oidcEnabled) && (canManage || canWriteSecret) && item.id ? (
+                  {(item.adapterKey === 'saml' ? samlEnabled : canViewDetails(adapterProtocols[item.adapterKey ?? ''] ?? 'OIDC')) && item.id ? (
                     <Button size="sm" variant="outline" className={touchAction} aria-expanded={item.id === selected} disabled={actionPending}
                       onClick={() => {
                         setShowHistory(false)
@@ -289,6 +315,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                         <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
                     ) : null}
+                    {item.adapterKey === 'saml' && connection && samlEnabled ? (
+                      <SamlConnectionDetails key={selected} organizationId={organizationId} viewerId={viewerId} connectionId={selected}
+                        samlTrial={selected === samlConnection ? samlTrial : undefined}
+                        connection={connection} page={page} canManage={canManage} canRotate={canWriteSecret} refresh={refresh} />
+                    ) : null}
                     {detail.isSuccess && !draft && !active ? (
                       <div className="flex flex-wrap items-center gap-3">
                         <p role="status" className="text-sm text-muted-foreground">{t('organizationConnections.revisionUnavailable')}</p>
@@ -296,8 +327,9 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                           onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
                       </div>
                     ) : null}
-                    {connection && (draft || active) ? (
+                    {item.adapterKey !== 'saml' && connection && (draft || active) ? (
                       <>
+                        {protocol === 'CAS' && connection.casCallbackUrl ? <CasCallbackUrl url={connection.casCallbackUrl} /> : null}
                         <div className="divide-y divide-border/60 [&>section+section]:mt-4 [&>section+section]:pt-4">
                           {active ? (
                             <ConnectionRevisionDetails
@@ -333,11 +365,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                           <OrganizationLdapRegistrations key={selected} organizationId={organizationId} connectionId={selected}
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
                         ) : null}
+                        {protocol === 'CAS' && canManage ? (
+                          <OrganizationSubjectRegistrations protocol="cas" key={selected} organizationId={organizationId} connectionId={selected}
+                            viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
+                        ) : null}
                         <ConfigurationDisclosure>
                           {active ? <RevisionConfiguration revision={active} heading={draft && !activeIsLatest ? activeHeading : undefined} /> : null}
                           {draft && !activeIsLatest ? <RevisionConfiguration revision={draft} heading={active ? draftHeading : undefined} /> : null}
                         </ConfigurationDisclosure>
-                        {protocol === 'LDAP' && (draft?.revision ?? 0) > 1 ? (
+                        {protocol !== 'OIDC' && (draft?.revision ?? 0) > 1 ? (
                           <section className="flex flex-col gap-3 border-t border-border pt-3">
                             <Button size="sm" variant="outline" className="self-start" aria-expanded={showHistory}
                               onClick={() => setShowHistory(!showHistory)}>{t('organizationLdapConnection.history')}</Button>
@@ -385,8 +421,9 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     ) : null}
                   </div>
                 ) : null}
-                {item.adapterKey === 'ldap' && item.id ? (
-                  <OrganizationLdapBindings viewerId={viewerId} organizationId={organizationId} connectionId={item.id} canManage={canManage} />
+                {(item.adapterKey === 'ldap' || item.adapterKey === 'cas') && item.id ? (
+                  <OrganizationLoginBindings protocol={item.adapterKey === 'cas' ? 'CAS' : 'LDAP'} viewerId={viewerId}
+                    organizationId={organizationId} connectionId={item.id} canManage={canManage} />
                 ) : null}
               </li>
             ))}
@@ -448,6 +485,28 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   )
 }
 
+function CasCallbackUrl({ url }: { url: string }) {
+  const { t } = useTranslation()
+  const [copied, copy] = useCopyToClipboard()
+  const [copyError, setCopyError] = useState(false)
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold">{t('organizationCas.callback')}</h4>
+      <p className="text-sm text-muted-foreground">{t('organizationCas.callbackHint')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 break-all rounded-md bg-muted px-2 py-1.5 text-xs">{url}</code>
+        <Button type="button" size="sm" variant="outline" onClick={async () => {
+          setCopyError(false)
+          try { await copy(url) } catch { setCopyError(true) }
+        }}>{t(copied ? 'organizationCas.callbackCopied' : 'organizationCas.copyCallback')}</Button>
+      </div>
+      {copyError ? <p role="alert" className="text-sm text-destructive">{t('organizationCas.copyError')}</p> : null}
+      <p className="text-sm text-muted-foreground">{t('organizationCas.liveTestHint')}</p>
+    </div>
+  )
+}
+
 function probeFailureHint(reason: string | null | undefined) {
   switch (reason) {
     case 'BLOCKED': return 'organizationConnections.probeFailure.blocked'
@@ -465,6 +524,28 @@ const ldapTextFields = [
   { name: 'loginAttribute', maxLength: 64, required: false },
   { name: 'bindDn', maxLength: 512, required: true },
 ] as const
+
+const casTextFields = [
+  { name: 'authority', maxLength: 128, required: true },
+  { name: 'serverUrl', maxLength: 512, required: true },
+  { name: 'subjectAttribute', maxLength: 128, required: false },
+] as const
+
+function CasConfigurationDetails({ configuration }: { configuration: CasConnectionConfiguration }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <dt className="text-muted-foreground">{t('organizationCas.version')}</dt>
+      <dd>{t(`organizationCas.versions.${configuration.version}`)}</dd>
+      {casTextFields.map(({ name }) => (
+        <Fragment key={name}>
+          <dt className="text-muted-foreground">{t(`organizationCas.fields.${name}`)}</dt>
+          <dd className="break-all">{configuration[name] || (name === 'subjectAttribute' ? t('organizationCas.principal') : '')}</dd>
+        </Fragment>
+      ))}
+    </>
+  )
+}
 
 function DirectoryConfigurationDetails({ configuration }: { configuration: LdapConnectionConfiguration }) {
   const { t } = useTranslation()
@@ -500,7 +581,8 @@ function RevisionConfiguration({ revision, heading }: { revision: Draft; heading
     <div className="min-w-0 space-y-2">
       {heading ? <h5 className="text-sm font-medium">{heading}</h5> : null}
       <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
-        {revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
+        {revision.casConfiguration ? <CasConfigurationDetails configuration={revision.casConfiguration} />
+          : revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
           <>
             <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
             <dd className="break-all">{revision.issuer}</dd>
@@ -521,13 +603,18 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
 }) {
   const { t } = useTranslation()
   const headingId = useId()
-  const failureHint = probe?.failed ? (revision.ldapConfiguration ? 'organizationLdapConnection.probeError' : probeFailureHint(probe.failureReason)) : undefined
+  const failureHint = probe?.failed ? (revision.casConfiguration ? 'organizationCas.probeError'
+    : revision.ldapConfiguration ? 'organizationLdapConnection.probeError' : probeFailureHint(probe.failureReason)) : undefined
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">
       <h4 id={headingId} className="text-sm font-semibold">{heading}</h4>
-      <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
-        <dt className="text-muted-foreground">{t(revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
-        <dd>{t(revision.secretConfigured ? 'organizationConnections.secretReady' : 'organizationConnections.secretMissing')}</dd>
+      {!revision.casConfiguration || probe ? <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
+        {!revision.casConfiguration ? (
+          <>
+            <dt className="text-muted-foreground">{t(revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
+            <dd>{t(revision.secretConfigured ? 'organizationConnections.secretReady' : 'organizationConnections.secretMissing')}</dd>
+          </>
+        ) : null}
         {probe ? (
           <>
             <dt className="text-muted-foreground">{t('organizationConnections.test')}</dt>
@@ -538,7 +625,7 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
             </dd>
           </>
         ) : null}
-      </dl>
+      </dl> : null}
       {controls ? <div className="flex flex-wrap items-center gap-2">{controls}</div> : null}
     </section>
   )
@@ -556,6 +643,10 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const { t } = useTranslation()
   const id = useId()
   const isLdap = editor.protocol === 'LDAP'
+  const isCas = editor.protocol === 'CAS'
+  const casDraft = editor.kind === 'revise' ? editor.draft.casConfiguration : undefined
+  const [cas, setCas] = useState<CasConnectionConfiguration>(() => casDraft
+    ?? { authority: '', serverUrl: '', version: 'CAS_3_0' })
   const [ldap, setLdap] = useState<LdapConnectionConfiguration>(() => editor.kind !== 'create' && editor.draft.ldapConfiguration
     ? editor.draft.ldapConfiguration : { authority: '', url: '', directoryType: 'OPENLDAP', baseDn: '', loginAttribute: '', bindDn: '' })
   const [displayName, setDisplayName] = useState('')
@@ -566,9 +657,10 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const pendingRef = useRef(false)
   const secretInput = useRef<HTMLInputElement>(null)
   const secretAction = isLdap ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret'
-  const title = t(editor.kind === 'create' ? (isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
+  const title = t(editor.kind === 'create' ? (isCas ? 'organizationCas.create' : isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
     : editor.kind === 'revise' ? 'organizationConnections.edit' : secretAction)
-  const configurationReady = isLdap
+  const configurationReady = isCas ? !!cas.authority?.trim() && !!cas.serverUrl?.trim() && !!cas.version
+    : isLdap
     ? ldapTextFields.every(({ name, required }) => !required || ldap[name]?.trim()) && !!ldap.directoryType
     : !!issuer.trim() && !!clientId.trim()
   const blocked = stale || pending
@@ -585,13 +677,19 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
         authority: ldap.authority?.trim() ?? '', url: ldap.url?.trim() ?? '', directoryType: ldap.directoryType,
         baseDn: ldap.baseDn?.trim() ?? '', loginAttribute: ldap.loginAttribute?.trim() || undefined, bindDn: ldap.bindDn?.trim() ?? '',
       } : undefined
+      const casConfiguration: CasConnectionConfiguration | undefined = isCas ? {
+        authority: cas.authority?.trim() ?? '', serverUrl: cas.serverUrl?.trim() ?? '', version: cas.version,
+        subjectAttribute: cas.version === 'CAS_3_0' ? cas.subjectAttribute?.trim() || undefined : undefined,
+      } : undefined
       if (editor.kind === 'create') {
-        if (configuration) await organizationConnectionApi.createLdap(organizationId, { displayName: displayName.trim(), configuration })
+        if (casConfiguration) await organizationConnectionApi.createCas(organizationId, { displayName: displayName.trim(), configuration: casConfiguration })
+        else if (configuration) await organizationConnectionApi.createLdap(organizationId, { displayName: displayName.trim(), configuration })
         else await organizationConnectionApi.create(organizationId, { displayName: displayName.trim(), issuer: issuer.trim(), clientId: clientId.trim() })
       } else if (editor.draft.id) {
         if (editor.kind === 'revise') {
           const expectedRevisionId = editor.draft.id
-          if (configuration) await organizationConnectionApi.reviseLdap(organizationId, editor.connectionId, { expectedRevisionId, configuration })
+          if (casConfiguration) await organizationConnectionApi.reviseCas(organizationId, editor.connectionId, { expectedRevisionId, configuration: casConfiguration })
+          else if (configuration) await organizationConnectionApi.reviseLdap(organizationId, editor.connectionId, { expectedRevisionId, configuration })
           else await organizationConnectionApi.revise(organizationId, editor.connectionId, { expectedRevisionId, issuer: issuer.trim(), clientId: clientId.trim() })
         } else if (secretInput.current?.value) {
           const clientSecret = secretInput.current.value
@@ -640,7 +738,33 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                 <Input id={`${id}-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)}
                   maxLength={128} disabled={blocked} required />
               </div> : null}
-              {isLdap ? (
+              {isCas ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor={`${id}-cas-version`}>{t('organizationCas.version')}</Label>
+                    <Select value={cas.version} disabled={blocked} onValueChange={(version) => {
+                      if (version === 'CAS_2_0' || version === 'CAS_3_0') setCas((current) => ({ ...current, version }))
+                    }}>
+                      <SelectTrigger id={`${id}-cas-version`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CAS_3_0">{t('organizationCas.versions.CAS_3_0')}</SelectItem>
+                        <SelectItem value="CAS_2_0" disabled={!!casDraft?.subjectAttribute}>{t('organizationCas.versions.CAS_2_0')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {casTextFields.map(({ name, maxLength, required }) => name !== 'subjectAttribute' || cas.version === 'CAS_3_0' ? (
+                    <div className="space-y-2" key={name}>
+                      <Label htmlFor={`${id}-cas-${name}`}>{t(`organizationCas.fields.${name}`)}</Label>
+                      <Input id={`${id}-cas-${name}`} type={name === 'serverUrl' ? 'url' : 'text'} value={cas[name] ?? ''}
+                        required={required} maxLength={maxLength} autoComplete="off" disabled={blocked}
+                        readOnly={editor.kind === 'revise' && name !== 'serverUrl'}
+                        placeholder={name === 'serverUrl' ? 'https://' : name === 'subjectAttribute' ? t('organizationCas.principal') : undefined}
+                        onChange={(event) => setCas({ ...cas, [name]: event.target.value })} />
+                    </div>
+                  ) : null)}
+                  <p className="text-sm text-muted-foreground">{t(editor.kind === 'revise' ? 'organizationCas.revisionHint' : 'organizationCas.subjectHint')}</p>
+                </>
+              ) : isLdap ? (
                 <>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${id}-type`}>{t('organizationLdapConnection.directoryType')}</Label>

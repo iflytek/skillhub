@@ -7,7 +7,8 @@ import com.iflytek.skillhub.domain.organization.DirectoryConnectionProtocol;
 import com.iflytek.skillhub.domain.organization.DirectoryConnectionStatus;
 import com.iflytek.skillhub.domain.organization.NamespaceEntitlementMappingStatus;
 import com.iflytek.skillhub.dto.FeishuDirectoryResponses.RunStatus;
-import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Connection;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.ActiveProbeStatus;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.LoginProtocol;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Mapping;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Source;
 import java.sql.ResultSet;
@@ -30,28 +31,50 @@ public class OrganizationOnboardingOverviewQueryRepository {
         this.jdbc = jdbc;
     }
 
-    public List<Connection> loginConnections(String organizationId) {
+    public long enabledDomainCount(String organizationId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM organization_domain
+                WHERE organization_id = :organizationId AND status = 'VERIFIED' AND discovery_enabled
+                """, Map.of("organizationId", organizationId), Long.class);
+    }
+
+    public List<LoginConnectionEvidence> loginConnections(String organizationId) {
         return jdbc.query("""
-                SELECT c.id, c.display_name, c.status,
+                SELECT c.id, c.display_name, c.status, c.adapter_key, r.id AS active_revision_id, r.revision,
                        (SELECT s.authenticated_at FROM identity_session_origin s
                         WHERE s.organization_id = c.organization_id AND s.login_connection_id = c.id
                         ORDER BY s.authenticated_at DESC LIMIT 1) AS authenticated_at,
-                       EXISTS (
-                           SELECT 1 FROM identity_operation p
-                           WHERE p.id = 'oidc-test-' || c.active_revision_id
-                             AND p.organization_id = c.organization_id AND p.connection_id = c.id
-                             AND p.source_reference = c.active_revision_id
-                             AND p.operation_type = 'LOGIN_CONNECTION_TEST'
-                             AND p.source_type = 'LOGIN_CONNECTION_REVISION' AND p.status = 'SUCCEEDED'
-                       ) AS active_revision_tested
+                       (SELECT s.authenticated_at FROM identity_session_origin s
+                        WHERE s.organization_id = c.organization_id AND s.login_connection_id = c.id
+                          AND s.login_connection_revision_id = r.id
+                        ORDER BY s.authenticated_at DESC LIMIT 1) AS revision_authenticated_at,
+                       COALESCE(p.status, 'UNTESTED') AS active_probe_status
                 FROM login_connection c
-                WHERE c.organization_id = :organizationId AND c.adapter_key = :adapterKey
+                LEFT JOIN login_connection_revision r ON r.connection_id = c.id AND r.id = c.active_revision_id
+                LEFT JOIN identity_operation p ON p.id = 'oidc-test-' || r.id
+                     AND p.organization_id = c.organization_id AND p.connection_id = c.id
+                     AND p.source_reference = r.id AND p.operation_type = 'LOGIN_CONNECTION_TEST'
+                     AND p.source_type = 'LOGIN_CONNECTION_REVISION' AND p.status IN ('SUCCEEDED', 'FAILED')
+                WHERE c.organization_id = :organizationId AND c.adapter_key IN (:oidc, :ldap, :cas, :saml)
                 ORDER BY c.display_name, c.id
-                """, Map.of("organizationId", organizationId, "adapterKey", LoginConnection.OIDC_ADAPTER_KEY),
-                (row, index) -> new Connection(row.getString("id"), row.getString("display_name"),
-                        LoginConnectionStatus.valueOf(row.getString("status")), row.getBoolean("active_revision_tested"),
-                        instant(row, "authenticated_at")));
+                """, Map.of("organizationId", organizationId, "oidc", LoginConnection.OIDC_ADAPTER_KEY,
+                        "ldap", LoginConnection.LDAP_ADAPTER_KEY, "cas", LoginConnection.CAS_ADAPTER_KEY,
+                        "saml", LoginConnection.SAML_ADAPTER_KEY),
+                (row, index) -> new LoginConnectionEvidence(row.getString("id"), row.getString("display_name"),
+                        LoginConnectionStatus.valueOf(row.getString("status")), switch (row.getString("adapter_key")) {
+                            case LoginConnection.LDAP_ADAPTER_KEY -> LoginProtocol.LDAP;
+                            case LoginConnection.CAS_ADAPTER_KEY -> LoginProtocol.CAS;
+                            case LoginConnection.SAML_ADAPTER_KEY -> LoginProtocol.SAML;
+                            default -> LoginProtocol.OIDC;
+                        }, row.getString("active_revision_id"), row.getObject("revision", Long.class),
+                        ActiveProbeStatus.valueOf(row.getString("active_probe_status")),
+                        instant(row, "revision_authenticated_at"), instant(row, "authenticated_at")));
     }
+
+    public record LoginConnectionEvidence(String id, String displayName, LoginConnectionStatus status,
+                                          LoginProtocol protocol, String activeRevisionId, Long activeRevisionNumber,
+                                          ActiveProbeStatus activeProbeStatus, Instant activeRevisionLastSuccessfulLoginAt,
+                                          Instant lastSuccessfulLoginAt) {}
 
     public List<Source> directorySources(String organizationId, boolean feishuEnabled, String feishuAppId,
                                          Instant feishuPreviewCutoff) {

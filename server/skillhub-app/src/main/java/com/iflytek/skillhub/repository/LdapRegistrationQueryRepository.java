@@ -1,10 +1,12 @@
 package com.iflytek.skillhub.repository;
 
+import com.iflytek.skillhub.dto.CasRegistrationListItem;
 import com.iflytek.skillhub.dto.LdapRegistrationCandidateResponse;
 import com.iflytek.skillhub.dto.LdapRegistrationListItem;
 import com.iflytek.skillhub.dto.LdapRegistrationResponse.Status;
 import com.iflytek.skillhub.dto.PageResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -13,7 +15,6 @@ public class LdapRegistrationQueryRepository {
             FROM preprovisioned_login_subject r
             JOIN organization_membership m ON m.organization_id = r.organization_id AND m.id = r.membership_id
             WHERE r.organization_id = ? AND r.login_connection_id = ? AND r.first_login_only
-              AND r.subject_type IN ('ldap_entry_uuid', 'ad_object_guid')
             """;
     private static final String CANDIDATES = """
             FROM organization_membership m
@@ -31,14 +32,35 @@ public class LdapRegistrationQueryRepository {
     }
 
     public PageResponse<LdapRegistrationListItem> list(String organizationId, String connectionId, int page, int size) {
-        var items = jdbc.query("""
-                SELECT r.id, r.membership_id, m.display_name,
-                       CASE WHEN r.status = 'ACTIVE' THEN 'PENDING' ELSE r.status END AS registration_status
-                """ + REGISTRATIONS + " ORDER BY r.created_at DESC, r.id LIMIT ? OFFSET ?",
+        return list(organizationId, connectionId, page, size,
+                REGISTRATIONS + " AND r.subject_type IN ('ldap_entry_uuid', 'ad_object_guid')",
                 (row, index) -> new LdapRegistrationListItem(row.getString("id"), row.getString("membership_id"),
-                        row.getString("display_name"), Status.valueOf(row.getString("registration_status"))),
+                        row.getString("display_name"), Status.valueOf(row.getString("registration_status"))));
+    }
+
+    public PageResponse<CasRegistrationListItem> listCas(String organizationId, String connectionId, int page, int size) {
+        return list(organizationId, connectionId, page, size, REGISTRATIONS + " AND r.subject_type = 'cas'",
+                (row, index) -> new CasRegistrationListItem(row.getString("id"), row.getString("membership_id"),
+                        row.getString("display_name"), row.getString("subject_value"),
+                        Status.valueOf(row.getString("registration_status"))));
+    }
+
+    public PageResponse<CasRegistrationListItem> listSaml(String organizationId, String connectionId, int page, int size) {
+        return list(organizationId, connectionId, page, size, REGISTRATIONS + " AND r.subject_type = 'saml'",
+                (row, index) -> new CasRegistrationListItem(row.getString("id"), row.getString("membership_id"),
+                        row.getString("display_name"), row.getString("subject_value"),
+                        Status.valueOf(row.getString("registration_status"))));
+    }
+
+    private <T> PageResponse<T> list(String organizationId, String connectionId, int page, int size,
+                                     String registrations, RowMapper<T> mapper) {
+        var items = jdbc.query("""
+                SELECT r.id, r.membership_id, m.display_name, r.subject_value,
+                       CASE WHEN r.status = 'ACTIVE' THEN 'PENDING' ELSE r.status END AS registration_status
+                """ + registrations + " ORDER BY r.created_at DESC, r.id LIMIT ? OFFSET ?",
+                mapper,
                 organizationId, connectionId, size, (long) page * size);
-        long total = jdbc.queryForObject("SELECT COUNT(*) " + REGISTRATIONS, Long.class, organizationId, connectionId);
+        long total = jdbc.queryForObject("SELECT COUNT(*) " + registrations, Long.class, organizationId, connectionId);
         return new PageResponse<>(items, total, page, size);
     }
 

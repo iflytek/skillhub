@@ -43,6 +43,8 @@ import {
   getDirectAuthRuntimeConfig,
   getSessionBootstrapRuntimeConfig,
   namespaceApi,
+  organizationCasLinkApi,
+  organizationCasRegistrationApi,
   organizationDirectoryEmployeeApi,
   organizationOidcLinkApi,
   organizationOidcPreauthorizationApi,
@@ -158,6 +160,36 @@ describe('organization login confirmation API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, url, expect.objectContaining({ cache: 'no-store' }))
     expect(fetchMock).toHaveBeenNthCalledWith(2, `${url}/cancel`, expect.objectContaining({ method: 'POST', cache: 'no-store' }))
     expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+  })
+})
+
+describe('organization CAS self-link and registration APIs', () => {
+  it('uses the deployed subpath for CAS options and protects credential and revoke requests with CSRF', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=cas-test-token' })
+    const options = [{ connectionId: 'connection/a', displayName: 'Staff CAS' }]
+    const prepare = { authorizationUrl: 'https://idp.example.com/cas/login' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: options }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: prepare }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const base = '/skillhub/api/v1/organizations/org%2Ftest'
+    const signal = new AbortController().signal
+    const credentials = { currentPassword: 'local-test-password' }
+
+    await expect(organizationCasLinkApi.options('org/test', signal)).resolves.toEqual(options)
+    await expect(organizationCasLinkApi.prepare('org/test', 'connection/a', credentials, signal)).resolves.toEqual(prepare)
+    await organizationCasRegistrationApi.revoke('org/test', 'connection/a', 'registration/b')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${base}/cas-self-link/options`, expect.objectContaining({ cache: 'no-store' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${base}/cas-self-link/connection%2Fa/prepare`, expect.objectContaining({
+      method: 'POST', cache: 'no-store', mode: 'same-origin', redirect: 'error', body: JSON.stringify(credentials),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(3, `${base}/login-connections/connection%2Fa/cas-registrations/registration%2Fb`,
+      expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock.mock.calls[1][1].headers.get('X-XSRF-TOKEN')).toBe('cas-test-token')
+    expect(fetchMock.mock.calls[2][1].headers.get('X-XSRF-TOKEN')).toBe('cas-test-token')
   })
 })
 

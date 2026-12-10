@@ -228,3 +228,58 @@ their security tests together.
 Release 1 is technically ready for review and merge. It must still follow normal repository CI,
 DCO/CLA and human review gates. This verification does not authorize a push, PR, merge, tag,
 deployment or package release.
+
+## 2026-12-10 登录/注册 UI exact-SHA 复核（8.7，待用户验收）
+
+候选提交 `05f3e2ae9ab9d064cab63f07e690c19ffd3150b2`（当时的 `main`）。产物由该提交本地构建：
+
+| 项 | 值 |
+|---|---|
+| Server jar | `skillhub-app-0.1.0.jar`，SHA-256 `fd8bd5118d1637bf51a80a9d395957a528e7c3708297068745e562ee5256bcf7` |
+| Server 镜像 | `skillhub-server:exact87`（`eclipse-temurin:21-jre-noble` + 该 jar；非发布流水线多架构镜像） |
+| Web 制品 | 该提交 `pnpm install --frozen-lockfile --offline` + `vite build` |
+| Web 镜像 | `skillhub-web:exact87`（`nginx:alpine` + dist + `/api/` 反代），附测试用 `runtime-config.js`（`authEnterpriseOidcEnabled=true`） |
+| 依赖/入口 | PostgreSQL 16、Redis 7；web `127.0.0.1:18090`，server actuator `18091` |
+| 证据 | `skillhub-local-reports/identity-8.7-stack/`（`app.jar.sha256`、`compose.yml`、`stack.env`、`verify87.mjs`、`evidence-login-enterprise.png`） |
+
+Windows Ego 结果：
+
+| 检查 | 结果 |
+|---|---|
+| 站内 `returnTo=%2F%3Fq%3Dplayer%23results` | 登录后落在 `/`，保留 `?q=player#results` |
+| 登录后连续 3 次刷新 | `/auth/me` 均 200，会话保持 |
+| 退出后访问 `/dashboard/organizations` | 重定向到 `/login` |
+| 站外 `returnTo=https%3A%2F%2Fexample.com` | 仍停留在本站 origin，路径 `/` |
+| 自助注册新账号 | 页面标题与表单渲染；注册后 `/auth/me` 返回 userId；`/api/v1/organizations` 为空（未自动入会） |
+| 企业登录入口（启用 OIDC runtime flag） | 显示个人/组织模式切换；带 `?organization=` 时渲染 `#enterprise-identifier`；提交未知租户后仍停留本站 |
+
+范围限制：
+
+- 本栈未配置企业 IdP，因此**未重跑**企业 OIDC 回调；此前隔离 Keycloak 的回调证据仍属更早的候选，不构成本 SHA 的实时回调证明。
+- 未执行管理员只读的连接检查（需要已配置的组织连接）。
+- 镜像由提交制品本地构建，不等同于发布流水线产物。
+
+结论：8.7 的 exact-SHA 复核与用户验收均已完成。用户于 2026-12-10 在 `http://127.0.0.1:18090` 的人工验收中确认登录/注册入口、站内回跳、站外拦截与受保护页跳转符合预期，任务已勾选。
+
+## 2026-12-10 公共飞书 Provider 参考服务验收（9.5 部分）
+
+用本仓库新增的参考服务代替真实厂商凭证，验证公共飞书适配器的完整授权码路径：
+
+| 项 | 值 |
+|---|---|
+| 参考服务 | `scripts/tests/feishu-reference-service.py`（authorize / token / userinfo） |
+| 验收脚本 | `scripts/tests/feishu-reference-login.sh`（两轮独立 cookie jar，断言同一 provider 用户） |
+| SkillHub | `05f3e2ae9` 构建，web `127.0.0.1:18095`，server `18096`；参考服务 `127.0.0.1:19000` |
+| 配置 | `OAUTH2_FEISHU_CLIENT_ID/SECRET`、三个端点与 `OAUTH2_FEISHU_REDIRECT_URI` 指向参考服务 |
+
+结果：
+
+- 脚本输出 `feishu reference login ok: provider=feishu repeated_user=usr_671adea7-1954-4273-acf5-5c7d1ed72b17`。
+- Windows Ego 两轮浏览器登录均回到 `http://127.0.0.1:18095/`，`sameUser=true`，`oauthProvider=feishu`。
+- 代理曾丢端口导致成功回调跳到 `http://127.0.0.1/`；补 `X-Forwarded-Host` 后恢复正常。自建反向代理须转发 Host/Proto/Port，否则登录成功回跳会丢失端口。
+
+真实凭证现状（不改变上述结论）：
+
+- 本机既有应用 `cli_ab832b52a9389c17` 可用 `tenant_access_token` 换取（`code=0`）。
+- `tenant/v2/tenant/query` 因缺少 `tenant:tenant:readonly` 权限被拒绝；飞书控制台在 Ego 中未登录，无法读取或登记重定向 URL，因此**未执行**真实飞书用户登录。
+- DingTalk 与 GitHub/GitLab 的参考服务或真实凭证路径仍未覆盖，9.5 保持未完成。

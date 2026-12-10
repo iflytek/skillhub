@@ -27,6 +27,8 @@ public class IdentitySessionOrigin {
     private String membershipId;
     @Column(name = "login_connection_id", nullable = false, length = 64)
     private String loginConnectionId;
+    @Column(name = "login_connection_revision_id", length = 64)
+    private String loginConnectionRevisionId;
     @Column(name = "external_identity_id", nullable = false, length = 64)
     private String externalIdentityId;
     @Column(name = "authenticated_at", nullable = false)
@@ -37,6 +39,10 @@ public class IdentitySessionOrigin {
     private long organizationAuthorityVersion;
     @Column(name = "membership_authority_version", nullable = false)
     private long membershipAuthorityVersion;
+    @Column(name = "cas_connection_revoked_at")
+    private Instant casConnectionRevokedAt;
+    @Column(name = "saml_connection_revoked_at")
+    private Instant samlConnectionRevokedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
     @Column(name = "created_at", nullable = false)
@@ -52,10 +58,11 @@ public class IdentitySessionOrigin {
 
     public static IdentitySessionOrigin create(String id, String sessionKeyHash, String userId,
                                                String organizationId, String membershipId,
-                                               String loginConnectionId, String externalIdentityId,
+                                               String loginConnectionId, String loginConnectionRevisionId,
+                                               String externalIdentityId,
                                                Instant authenticatedAt, String assurance,
                                                long organizationAuthorityVersion,
-                                               long membershipAuthorityVersion) {
+                                               long membershipAuthorityVersion, Instant connectionRevokedAt) {
         IdentitySessionOrigin origin = new IdentitySessionOrigin();
         origin.id = id;
         origin.sessionKeyHash = sessionKeyHash;
@@ -63,11 +70,17 @@ public class IdentitySessionOrigin {
         origin.organizationId = organizationId;
         origin.membershipId = membershipId;
         origin.loginConnectionId = loginConnectionId;
+        origin.loginConnectionRevisionId = loginConnectionRevisionId;
         origin.externalIdentityId = externalIdentityId;
         origin.authenticatedAt = authenticatedAt;
         origin.assurance = assurance;
         origin.organizationAuthorityVersion = organizationAuthorityVersion;
         origin.membershipAuthorityVersion = membershipAuthorityVersion;
+        if (IdentitySessionOriginService.SAML_ASSURANCE.equals(assurance)) {
+            origin.samlConnectionRevokedAt = connectionRevokedAt;
+        } else {
+            origin.casConnectionRevokedAt = connectionRevokedAt;
+        }
         origin.createdAt = authenticatedAt;
         origin.updatedAt = authenticatedAt;
         return origin;
@@ -78,6 +91,9 @@ public class IdentitySessionOrigin {
     public String getMembershipId() { return membershipId; }
     public String getLoginConnectionId() { return loginConnectionId; }
     public String getExternalIdentityId() { return externalIdentityId; }
+    public Instant getCasConnectionRevokedAt() { return casConnectionRevokedAt; }
+    public Instant getSamlConnectionRevokedAt() { return samlConnectionRevokedAt; }
+    public boolean isRevoked() { return revokedAt != null; }
     public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }
     public long getMembershipAuthorityVersion() { return membershipAuthorityVersion; }

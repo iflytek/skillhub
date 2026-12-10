@@ -31,6 +31,10 @@ public class LoginConnectionSecretReader {
         return read(organizationId, connectionId, version, LoginConnectionSecretVersion.LDAP_PURPOSE);
     }
 
+    public Optional<String> readSaml(String organizationId, String connectionId, long version) {
+        return read(organizationId, connectionId, version, LoginConnectionSecretVersion.SAML_PURPOSE);
+    }
+
     private Optional<String> read(String organizationId, String connectionId, long version, String purpose) {
         return repository.findById(new LoginConnectionSecretVersion.Id(connectionId, version))
                 .filter(secret -> organizationId.equals(secret.getOrganizationId()))

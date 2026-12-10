@@ -77,7 +77,7 @@
 - [x] 8.4 Test configuration combinations, catalog loading/error/empty states, validation, retained input and discovery request errors.
 - [x] 8.5 Pass targeted backend tests, frontend checks and OpenSpec/architecture validation.
 - [x] 8.6 Complete final Windows Chrome desktop/mobile interaction and visual review.
-- [ ] 8.7 Obtain user acceptance and repeat exact-SHA release checks after committing the approved UI; no PR/push authorization is implied.
+- [x] 8.7 Obtain user acceptance and repeat exact-SHA release checks after committing the approved UI; no PR/push authorization is implied. exact-SHA 复核已于 `05f3e2ae9` 完成；用户于 2026-12-10 在本栈人工验收通过，见 [verification.md](./verification.md#2026-12-10-登录注册-ui-exact-sha-复核87待用户验收)。
 - [x] 8.8 Rotate the authorized review lab credentials, certificates and disposable test data without touching other projects.
 - [x] 8.9 Replace accordion interaction with segmented entry switching and shared registration shell; retain existing registration validation/API.
 - [x] 8.10 Recheck laptop/short-screen/mobile layouts, fixed brand position, discovery redirect and full frontend regression for the revised interaction.
@@ -92,5 +92,5 @@
   - [ ] 9.2.2 Optional follow-up: evaluate whether platform-scoped public OAuth should switch runtime write authority to V2 after R1-A is stable; do not block unified authentication rollout on this cutover.
 - [ ] 9.3 Rework the Feishu PR as a public Provider Adapter first, with stable subject, verified email semantics, catalog rendering, real login validation, and no enterprise side effects.
 - [x] 9.4 Rework the DingTalk PR as a public Provider Adapter first; define a stable primary subject and explicit alias/migration policy before any merge.
-- [ ] 9.5 Add a repeatable public-provider acceptance path using real vendor test credentials or an explicit reference service for each provider; mocked catalog buttons only prove presentation and navigation.
+- [ ] 9.5 Add a repeatable public-provider acceptance path using real vendor test credentials or an explicit reference service for each provider; mocked catalog buttons only prove presentation and navigation. 飞书参考服务路径已完成（`scripts/tests/feishu-reference-*`，见 [verification.md](./verification.md#2026-12-10-公共飞书-provider-参考服务验收95-部分)）；其余厂商与真实凭证待补。
 - [ ] 9.6 Add enterprise Feishu/DingTalk Login Connection adapters only after public-provider behavior is stable, reusing protocol code but adding Organization/LoginConnection context and enterprise session guards.

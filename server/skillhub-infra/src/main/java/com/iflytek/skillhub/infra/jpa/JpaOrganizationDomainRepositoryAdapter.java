@@ -1,9 +1,11 @@
 package com.iflytek.skillhub.infra.jpa;
 
+import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationDomain;
 import com.iflytek.skillhub.domain.organization.OrganizationDomainRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationDomainStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +26,16 @@ public class JpaOrganizationDomainRepositoryAdapter
             OrganizationDomainSpringDataRepository delegate
     ) {
         this.delegate = delegate;
+    }
+
+    @Override
+    public List<OrganizationDomain> findAllByOrganizationIdOrderByDomainAsc(String organizationId) {
+        return delegate.findAllByOrganizationIdOrderByDomainAsc(organizationId);
+    }
+
+    @Override
+    public Optional<Organization> findDiscoverableOrganization(String normalizedDomain) {
+        return delegate.findDiscoverableOrganization(normalizedDomain);
     }
 
     @Override

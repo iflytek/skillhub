@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isRedirect } from '@tanstack/react-router'
+import { getCurrentUser } from '@/api/client'
 
 // The router module captures window.location.search at module load time.
 // We test the exported ORIGINAL_URL_SEARCH constant and the buildReturnTo
@@ -64,24 +65,49 @@ describe('router', () => {
     expect(validate?.({ enterpriseError: 'private details' }).enterpriseError).toBeUndefined()
   })
 
+  it.each(['acme', 'true', 'null', '0002', '99999999999999999999'])('preserves the public short name %s exactly', (slug) => {
+    const search = router.options.parseSearch(`?organization=${slug}&page=2`)
+    expect(search).toMatchObject({ organization: slug, page: 2 })
+    expect(router.options.stringifySearch(search)).toBe(`?organization=${slug}&page=2`)
+  })
+
+  it('opens the organization login page for a signed-in user without changing the ordinary login guard', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ userId: 'employee', displayName: 'Employee', platformRoles: [] })
+    const beforeLoad = router.routesById['/login'].options.beforeLoad
+    if (!beforeLoad) throw new Error('Expected a login route guard')
+    const context = { search: { organization: 'acme', returnTo: '/skills' } } as Parameters<typeof beforeLoad>[0]
+    expect(await beforeLoad(context)).toBeUndefined()
+    expect(await beforeLoad({ ...context, search: { reason: 'enterpriseDiscovery' } })).toBeUndefined()
+    await expect(beforeLoad({ ...context, search: { returnTo: '/skills' } })).rejects.toSatisfy((error: unknown) => (
+      isRedirect(error) && error.options.to === '/skills'
+    ))
+  })
+
   it('only accepts a valid opaque attempt selector on the organization confirmation route', () => {
     const route = router.routesById['/login/organization-confirmation']
     const validate = route.options.validateSearch
     if (typeof validate !== 'function') throw new Error('Expected a search validator')
     const opaqueSuffix = '0'.repeat(43)
-    const loginAttempt = `a${opaqueSuffix}`
-    const linkAttempt = `b${opaqueSuffix}`
+    const oidcLogin = `a${opaqueSuffix}`
+    const oidcLink = `b${opaqueSuffix}`
+    const casLogin = `c${opaqueSuffix}`
+    const casLink = `l${opaqueSuffix}`
+    const saml = `saml_${opaqueSuffix}`
 
-    expect(validate({ attempt: loginAttempt, accountName: 'forged' })).toEqual({ attempt: loginAttempt })
-    expect(validate({ attempt: linkAttempt, linking: false })).toEqual({ attempt: linkAttempt })
-    expect(validate({ attempt: `c${opaqueSuffix}` })).toEqual({ attempt: undefined })
-    expect(validate({ attempt: linkAttempt + '0' })).toEqual({ attempt: undefined })
-    expect(validate({ attempt: linkAttempt + '\n' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: oidcLogin, accountName: 'forged' })).toEqual({ attempt: oidcLogin })
+    expect(validate({ attempt: oidcLink, linking: false })).toEqual({ attempt: oidcLink })
+    expect(validate({ attempt: casLogin, accountName: 'forged' })).toEqual({ attempt: casLogin })
+    expect(validate({ attempt: casLink, linking: false })).toEqual({ attempt: casLink })
+    expect(validate({ attempt: saml, purpose: 'TRIAL' })).toEqual({ attempt: saml })
+    expect(validate({ attempt: `${saml}x` })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: `d${opaqueSuffix}` })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: casLink + '0' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: casLink + '\n' })).toEqual({ attempt: undefined })
     expect(validate({ attempt: '../other' })).toEqual({ attempt: undefined })
-    expect(validate({ attempt: [loginAttempt, linkAttempt] })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: [oidcLogin, casLink] })).toEqual({ attempt: undefined })
   })
 
-  it('only accepts known OIDC link result notices on My organizations', () => {
+  it('only accepts known OIDC and CAS link result notices on My organizations', () => {
     const validate = router.routesById['/dashboard/organizations'].options.validateSearch
     if (typeof validate !== 'function') throw new Error('Expected a search validator')
 
@@ -89,6 +115,11 @@ describe('router', () => {
     expect(validate({ oidcLink: 'restart' })).toEqual({ oidcLink: 'restart' })
     expect(validate({ oidcLink: 'unavailable' })).toEqual({ oidcLink: 'unavailable' })
     expect(validate({ oidcLink: ['linked'], error: 'internal details' })).toEqual({ oidcLink: undefined })
+    expect(validate({ casLink: 'linked' })).toEqual({ casLink: 'linked' })
+    expect(validate({ casLink: 'restart' })).toEqual({ casLink: 'restart' })
+    expect(validate({ samlLink: 'restart' })).toEqual({ samlLink: 'restart' })
+    expect(validate({ casLink: 'unavailable' })).toEqual({ casLink: 'unavailable' })
+    expect(validate({ oidcLink: 'linked', casLink: 'internal details' })).toEqual({ oidcLink: 'linked' })
   })
 
   it.each([
@@ -101,7 +132,17 @@ describe('router', () => {
     expect(validateSearch({ section })).toEqual({ section: 'identity', view })
   })
 
-  it.each(['first-login', 'entitlements'])('preserves a structured %s focus target on the identity section', (view) => {
+  it('restores only the selected SAML connection on returning to the login management view', () => {
+    const validate = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validate !== 'function') throw new Error('Missing route validator')
+    const search = { section: 'identity', view: 'login', samlConnection: 'org-saml', samlPage: 3, samlTrial: 'passed' }
+    expect(validate(search)).toEqual(search)
+    expect(validate({ ...search, samlPage: 0, samlTrial: 'failed' })).toEqual({ ...search, samlPage: 0, samlTrial: 'failed' })
+    expect(validate({ ...search, samlConnection: '../invalid' })).toEqual({ section: 'identity', view: 'login' })
+    expect(validate({ ...search, view: 'domains' })).toEqual({ section: 'identity', view: 'domains' })
+  })
+
+  it.each(['first-login', 'entitlements', 'domains'])('preserves a structured %s focus target on the identity section', (view) => {
     const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
     if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
     expect(validateSearch({ section: 'identity', view })).toEqual({ section: 'identity', view })

@@ -83,7 +83,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 
 已有环境先在后台关闭业务邮件，再配置 SMTP 并重跑原 up；核对后端健康和 SMTP 配置后，在协调窗口重新启用平台邮件，再用未验邮测试账号获取验证码，或用已验邮测试账号触发新业务事件，验证即时收件、窗口摘要和邮件链接。平台关闭时不能测试通知验证码或业务邮件；重新启用期间，既有合格订阅用户的新事件也可能发信，不能把受控启用当作测试账号隔离。测试失败则再次在后台关闭，按状态排查，不盲目重试 UNKNOWN；通过后恢复测试偏好并按部署安排正常开放。SMTP 更新也影响共用连接的密码重置邮件，两类发件地址分别配置。旧空 SSL_TRUST 由修复脚本清除，明确主机例外保留；不使用空值或通配信任代替 JVM 证书验证。
 
-升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。新版安装器的默认 `--aliyun` 模式下，三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`SKILLHUB_REF` 下载，默认 `main`。生产环境应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
+升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。默认 `--aliyun` 模式的三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`SKILLHUB_REF` 下载，默认 `main`。发布前用 `scripts/render-release-bundle.sh <tag> <目录>` 渲染同一 tag 的三件套，核对 SHA-256 后一起上传并回读摘要；`compose.release.yml` 与 `.env.release.example` 头部由渲染脚本写入 `# skillhub-bundle-version: <tag>`，`runtime.sh` 下载后比较两个标记：不一致直接拒绝启动，与固定 `--version` 不一致也拒绝；标记缺失或仍是占位符时只告警，说明对象存储仍是旧版文件，应先发布带标记的三件套。仓库侧 `scripts/check-release-env-parity.py` 在 CI 和发布工作流中校验 Compose 引用的每个变量都在模板中有对应项，避免模板再次落后。生产环境仍应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
 
 完整命令、SMTP 参数、升级保留、密码轮换和故障矩阵见[一键部署邮件接入流程](notification-email.md)；仅密码重置邮件见[SMTP 配置指南](19-smtp-password-reset-email-setup.md)。
 
@@ -262,13 +262,33 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
   - PostgreSQL、Redis 默认只绑定到 `127.0.0.1`
   - Web 和后端都支持运行时环境变量注入，不需要为每个环境重建镜像；S3/OSS 的
     `SKILLHUB_STORAGE_S3_*` 变量会透传到 server
+  - 头部 `# skillhub-bundle-version: <tag>` 标记由发布脚本渲染；修改后必须重新发布
+    整套三件套，不能只替换其中一个文件
 - `.env.release.example`
   - 运行时变量模板（`API_PORT` 默认 8080、`WEB_PORT` 默认 80，均可按主机端口规划覆盖）
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
   - 交接与移除转换开关默认开启（`SKILLHUB_HANDOVER_ENABLED`、`SKILLHUB_OWNERSHIP_CONVERSION_ENABLED`），详见 8.4
+  - 标记必须与 `compose.release.yml` 相同；Compose 引用的每个变量都要在模板中有对应项
+    （注释形式也算），由 `scripts/check-release-env-parity.py` 在 CI 和发布工作流中检查
 - `scripts/validate-release-config.sh`
   - 在启动前校验 `.env.release`
   - 可提前拦截占位值、URL 格式错误、缺失的 OSS 凭据、危险的明文默认值
+- `scripts/render-release-bundle.sh`
+  - 以发布 tag 渲染 `compose.release.yml`、`.env.release.example`、`runtime.sh`，
+    校验两份标记一致并输出 `release-bundle.json` 摘要
+- `scripts/verify-release-bundle.sh`
+  - 校验两份带标记文件的版本一致，可用于上传前检查和故障排查
+
+发布三件套时执行：
+
+```bash
+./scripts/render-release-bundle.sh v0.2.31 dist/release-bundle
+# 上传 dist/release-bundle 下的三个文件后，回读对象存储内容并比对 release-bundle.json 的 SHA-256
+```
+
+`runtime.sh` 下载后比较 `compose.release.yml` 与 `.env.release.example` 的标记：两者不同时
+直接拒绝启动；标记与固定 `--version` 不一致时同样拒绝。标记缺失或仍是
+`@SKILLHUB_RELEASE_TAG@` 时只告警，表示对象存储仍是无标记的旧版文件，应先发布新三件套。
 
 阿里云 OSS 等不支持 AWS chunked encoding 的对象存储，需要在 `.env.release` 中设置：
 
@@ -806,6 +826,104 @@ skillhub:
 4. 切换配置时测试版本后激活。回退同一目录身份域时，从版本历史重新探测已批准版本再激活；原有身份绑定和审计保留。全局止损关闭 LDAP 开关，组织止损暂停对应连接。需要回退到不识别 LDAP 的旧应用时，先隔离流量并核对旧应用能否读取既有连接版本及会话记录。保留迁移备份及登记审计。
 
 详细行为见 [LDAP / AD 登录规范](../openspec/changes/add-enterprise-ldap-login/specs/enterprise-ldap-login/spec.md)。
+
+### 8.6 组织 CAS 登录
+
+组织 CAS 默认关闭。所有服务端实例都支持 V147、V148 和 CAS 会话来源后，再为指定组织启用。若从 V147 试点版本升级，曾暂停过的连接上的旧会话需重新登录。开启前确认公共 HTTPS 地址和子路径、CAS 服务端信任证书及出站网络策略。
+
+在 Compose 的 `.env.release` 中设置：
+
+```dotenv
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/skillhub
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-organization-id
+SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES=company-cas=https://sso.example.com/cas
+```
+
+身份核心名单使用实际组织 ID，CAS 名单使用组织短名。多个批准项用逗号分隔，每项填写身份域和完整 CAS 基址。自助关联另需 `SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED=true`。Helm 使用 `server.enterpriseCas` 中的 `enabled`、`selfLinkEnabled`、`allowedOrganizations`、`approvedEndpoints`，通过 `server.extraEnv` 设置身份核心模式和名单。Kustomize 在 `skillhub-config` 设置 `enterprise-cas-*` 和 `public-base-url`，在 overlay 注入身份核心环境变量，并同步外部网关及 Web 子路径。私有 CAS 信任链应安装在部署方管理的 JVM TrustStore 中。
+
+启用 CAS 前运行 `make validate-release-config`，核对身份核心为 `ACTIVE`、两种组织名单、批准项 HTTPS 基址格式和公共 HTTPS 地址。Helm 渲染时也会检查启用 CAS 所需的公共 HTTPS 地址。随后核对批准端点的实际 DNS、证书信任和上游注册。
+
+1. 组织身份管理员创建 CAS 草稿，选择 CAS 2.0 或 3.0，并设定稳定身份标识。只有上游保证 principal 不变且不复用时才以 principal 为标识。CAS 3.0 可选择恰好一个不可变属性，例如企业的持久用户 ID。核对 Casdoor 的 `user.Name` 与实际放行属性再选择规则。
+2. 从连接管理页复制公开 Service 回调。在 Apereo CAS 的 Service Registry 或 Casdoor 应用的 Redirect URIs 注册该连接专用路径。允许 SkillHub 追加 `state`。在可配置匹配规则的上游限制协议、主机、端口、回调路径及允许的查询参数。Casdoor 的完整 URL 规则可以匹配子域且忽略查询串，故应使用部署方控制的专用 HTTPS 主机，确保其他上游应用无法为此 Service 签发身份域外的票据。
+3. 探测通过后激活版本。探测验证 TLS、端点和 CAS 拒绝响应结构。另用隔离员工登录验证上游 Service 注册和 subject 实际可用。
+4. 由具备权限的管理员从企业身份记录获取员工的精确 subject，登记到所选组织的待首登成员。已有平台账号的员工从「我的组织」重验本地密码、完成 CAS 校验并确认绑定。CAS 邮箱只用于检测账号冲突。
+5. 验首登、重复登录、撤销成员或绑定、暂停并恢复连接。用同一员工核对平台账号及组织授权。SkillHub 退出结束本地会话。换 CAS 账号时可先结束上游浏览器会话，再回到 SkillHub 发起登录。
+
+入口代理、APM 或负载均衡须从 CAS 回调访问日志和 Referer 记录中移除票据及事务参数。启用前用一次性测试账号检查部署日志链路。短期止损可暂停连接，恢复后旧会话需要重新登录。全局停用前暂停现有 CAS 连接，保证恢复开关时旧会话仍已撤销。
+
+回退到不识别 CAS 的服务端前，先隔离流量、暂停连接并确保旧版本使用新的隔离会话存储或旧 CAS 会话已全部失效。核对旧版本对保留的 CAS 修订、绑定和审计记录的读取行为。不要仅靠更换镜像回退。
+
+详细行为见 [组织 CAS 登录规范](../openspec/changes/add-organization-cas-login/specs/enterprise-cas-login/spec.md)。
+
+#### 8.6.1 组织 SAML 登录
+
+服务端和 Web 默认关闭 SAML。先备份 PostgreSQL 和企业密钥环，完成 V151–V152 迁移和全部节点升级，保留可用的原管理员登录方式。试点期间使用独立组织、IdP 应用和测试员工，所有后端节点连接同一数据库及 Redis，保持时钟同步。
+
+以外部地址 `https://skills.example.com/skillhub` 为例，Compose 的 `.env.release` 配置如下。两个组织名单分别填组织 **ID** 和 **短名**，保留其他协议已有的组织。批准项是 IdP 元数据中完整的 HTTPS Redirect SSO URL，逐项精确匹配（包括端口、路径、查询串及尾斜杠），多个值用逗号隔开。
+
+```dotenv
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/skillhub
+SKILLHUB_WEB_BASE_PATH=/skillhub/
+SKILLHUB_WEB_API_BASE_URL=/skillhub
+SESSION_COOKIE_SECURE=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-organization-id
+SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS=https://idp.example.org/realms/acme/protocol/saml
+```
+
+- Compose 将公开地址传给 `SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL`。运行时 Web 开关 `SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` 默认跟随后端；独立 Vite 开发环境使用 `VITE_AUTH_ENTERPRISE_SAML_ENABLED`。只有后端决定哪些组织和连接可用。按 8.1 向所有后端注入同一套 `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID` 和 `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS`。生成的连接签名私钥由该密钥环加密保存；密钥环备份与数据库备份分别保管，保留解密旧修订所需的密钥。运行 `make validate-release-config`（SAML 检查需要 Python 3）。
+- Helm 设置 `publicBaseUrl`、`web.basePath`、`web.apiBaseUrl`、`session.cookieSecure` 和 `server.enterpriseSaml` 下的 `enabled`、`allowedOrganizations`、`approvedEndpoints`、`envelopeSecretName`。Secret 包含 `active-key-id` 和 `keys` 两项。通过 `server.extraEnv` 注入上述身份核心模式和组织 ID 名单。Kustomize 在 `skillhub-config` 设置 `enterprise-saml-*`、`public-base-url`、`web-base-path`、`web-api-base-url`、`session-cookie-secure`、`identity-core-mode` 和 `enterprise-organization-allowlist`，在 `skillhub-secret` 注入 `enterprise-envelope-active-key-id` 和 `enterprise-envelope-keys`。Web 自动使用 Pod 所在命名空间解析后端 Service。若集群 DNS 域不是 `cluster.local`，设置 Helm 的 `web.clusterDomain` 或 Kustomize 的 `web-cluster-domain`。变更环境变量或 Secret 后滚动更新并核对全部实例。
+- 入口须将整个 `/skillhub/` 前缀原样送到 Web。由 Web 去除一次前缀，向后端传 `X-Forwarded-Prefix: /skillhub`。TLS 网关必须覆盖客户端的转发头；仅在 Web 只接受该网关访问时设置 `SKILLHUB_TRUST_FORWARDED_PROTO=true`（Helm 用 `web.extraEnv`，Kustomize 用 `trust-forwarded-proto`）。允许浏览器从 IdP 向导出元数据中精确的 ACS 发送表单 POST，保留方法和请求体。ACS 成功后浏览器以 GET 打开同一前缀下的 `/login/organization-confirmation`，再用原浏览器确认。保持全站 SameSite=Lax 与同站操作的 CSRF 校验。
+- SAML 确认请求使用当前页面的源。API 基址可留空，让浏览器沿用 Web 生效的子路径，也可填写公开 HTTPS 基址的路径部分（如 `/skillhub`）或原样填写完整公开基址（如 `https://skills.example.com/skillhub`）。根路径部署使用空值或完整公开基址。Compose 和 Helm 拒绝其他显式 API 基址。Web 路径留空时使用镜像内置路径，通用镜像默认使用 `/`。公开地址带子路径时，请显式设置 Web 路径（如 `/skillhub/`），或确认固定基址镜像内置相同路径。
+- Compose 预检和 Helm 渲染检查安全会话 Cookie。启用 SAML 后，后端也会拒绝在会话 Cookie 未配置为 Secure 时启动。Kustomize 试点 overlay 须设置 `session-cookie-secure: "true"`，并在浏览器中确认会话 Cookie 含 Secure。
+
+**验证入口日志**
+
+- Web Nginx 使用脱敏的访问日志。Helm 对启用 SAML 且名为 `nginx` 的 IngressClass 设置 `nginx.ingress.kubernetes.io/enable-access-log: "false"`。Helm 使用自定义 ingress-nginx 类名时，通过 `ingress.annotations` 设置同一注解；Kustomize 或独立 Ingress 在试点 overlay 添加该注解。入口控制器的上游错误日志需要单独配置。
+- 由入口管理员使用专用试点 IngressClass 和控制器，在其 ConfigMap 中配置 `error-log-level: "emerg"`，并验证安装版本在上游失败时的日志行为。其他控制器使用等效的请求信息脱敏或抑制设置。
+- 在隔离试点用合成标记核对正常往返与上游不可用两种情况下的入口控制器日志和日志采集端。确认网关、WAF、IdP、APM 和浏览器采集都省略请求体、URL 参数、Referer、Cookie 及确认路径；检查包括失败请求。全部通过后再接入真实用户。排障时使用脱敏日志中的状态和请求关联号。
+
+**注册 IdP 并完成试登**
+
+1. 组织身份管理员创建 SAML 草稿，导出 SP 元数据。将该连接的 Entity ID、HTTP-POST ACS 和公开签名证书交给 IdP 管理员。每个组织、每条连接分别注册；门户入口使用 SkillHub 的组织登录链接。
+2. **Casdoor v4.33.0 示例**：新建专用应用，在 SAML 设置登记上述 SP 标识、ACS 与受众。SSO 入口选择 Redirect，响应选择未压缩的 HTTP-POST，显式选择 RSA-SHA256 或 RSA-SHA512 签名，可同时签断言。NameID 模板选 `$user.id`，先确认该值不变且不回收。核对导出的 IdP 元数据包含此应用正确的 Redirect SSO URL。
+3. **Keycloak 26.7.3 示例**：新建 SAML client，以 SP Entity ID 作为 Client ID，以精确 ACS 作为 Master SAML Processing URL 和允许的重定向地址，启用 Force POST Binding、Client Signature Required，并导入 SP 签名证书。选择 RSA-SHA256 或更强的受支持 RSA 签名算法，启用 Sign Documents 或 Sign Assertions；使用经核实不变的 persistent NameID 或唯一员工 ID 属性。导出 realm 的 SAML IdP descriptor。若还需原账号 OIDC 重验，按 8.2 注册独立的保密 OIDC 客户端，员工原账号须已有活动绑定。重验 ID token 应包含可信的 `auth_time` 和 `iat`。若 IdP 给出的秒级认证时间与发起时间落在同一秒，员工可从原账号重新发起绑定。
+4. 从受信渠道取得单一 IdP 描述符，预览 issuer、Redirect SSO URL、证书用途、有效期和 SHA-256 指纹，独立核对指纹后批准。选择稳定 NameID 或单值属性并确认不变、不复用的语义。以原管理浏览器对该草稿走完一次真实 IdP 登录和同站确认，核对仍为原管理员且账号、成员数未变，然后显式发布该修订。元数据解析成功时仍需试登。
+5. 用受信员工记录的精确主体预登记新员工，再从组织链接发起首登，确认后核对账号、组织成员及资源权限；改名、改邮箱后重登应仍为同一账号。已有员工从自己的原账号会话发起绑定，完成本地密码或原绑定组织 OIDC 的新鲜重验，再完成目标 SAML 认证和本人确认。无原账号证明时保留原登录方式，由管理员按原方式恢复。验证不同团队资源拒绝与组织范围隔离。
+
+SkillHub 在 Java 21 上使用 Keycloak SAML core/common 26.8.2（Java 11 字节码）。Bouncy Castle 1.87 为每条连接生成 RSA 3072 位、有效期 730 天的 SP 签名证书。IdP 签名使用至少 2048 位 RSA，签名及摘要使用 SHA-256、SHA-384 或 SHA-512；每条连接最多固定两张 IdP 签名证书。协议校验最大年龄 5 分钟、时钟容差 60 秒，核对 IdP、Redis 及全部应用节点的时间。升级这些依赖前审阅 Keycloak 和 Bouncy Castle 的安全公告，在候选版本上重跑协议夹具及 Casdoor、Keycloak 两个真实 IdP 的签名往返和换证场景。
+
+**换证、排障与回退**
+
+- **IdP 签名证书**：先发布含旧、新两张有效签名证书的 IdP 元数据，独立核对并批准两个指纹，重新试登后启用。待 IdP 切换，验证新签名后再发布只信任新证书的修订。修改 issuer 或稳定主体规则需建新连接并重新登记或绑定。
+- **SP 请求签名证书**：由有密钥管理权限的管理员生成新草稿密钥，导出的元数据可包含活动和草稿公钥。先向 IdP 分发新证书，保留旧公钥；对新草稿真实试登、发布，再移除 IdP 对旧证书的信任。上游若只支持一个 SP 公钥，在维护窗口暂停员工登录并同步切换。发生泄露时立即暂停受影响连接、双方按指纹撤销受损证书，核对在途确认和旧会话访问已失效。SkillHub 同时撤销该连接内包含同一公钥的所有证书，恢复前请使用新密钥重新试登。
+- **失败定位**：页面未显示组织时核对 Web 运行配置、两份组织名单、活动修订与连接状态；ACS 返回 404/405 时核对外部主机、显式端口、前缀和 POST 路由；确认失败时核对原浏览器、事务时限、Redis 和时钟。签名失败时核对指纹、有效期、issuer、受众与精确 ACS。在组织、修订、请求 ID 和脱敏错误类别下关联诊断，勿保存 XML 断言、表单、令牌、私钥或浏览器网络导出。管理员可在连接详情的「审计诊断」按需展开该连接的事件（动作、结果、类别、修订、请求关联号和时间），该视图按组织与连接隔离，不返回审计详情原文；缺少修订的历史事件只显示「修订不可用」。
+- **回退**：常规切换失败可继续使用活动修订。要恢复历史配置，复制仍可信的历史修订为草稿，重新试登后发布。全局停止前逐一暂停现有连接，验证不同节点上的新登录、在途确认、旧会话均已失效，再关闭 SAML 开关并滚动更新。保留原组织其他登录方式、登记、审计、修订和密钥；恢复连接后重新登录。回退旧应用镜像前先隔离会话并验证旧版本读取当前迁移后的数据及 SAML 会话的兼容性；数据恢复须使用已演练的数据库及密钥环备份。
+
+以上 IdP 版本用于说明配置步骤。协议夹具、实际 IdP 往返、企业试点和正式发行物升级应分别记录验收结果。
+
+### 8.7 员工登录入口的试登与交付
+
+1. 在「我的组织」打开目标组织的接入总览。确认对应协议对员工可用，再核对生效版本和探测结果。有连接管理权限且至少一种方式可用时，页面提供「打开员工登录页」和「复制组织登录链接」。
+2. 用已经登记或绑定的测试员工，在独立浏览器会话打开复制的链接，选择协议并完成登录。回到总览刷新，检查该版本的成功登录时间。切换版本后，连接级历史可能仍有时间，当前版本需要单独试登。V149 之前的会话只计入连接级历史。
+3. 将组织链接发给员工。链接只包含公开组织短名，打开时重新读取可用方式。已登录其他账号的员工可以继续使用当前账号，也可以显式退出后切换。员工从私有 Skill 页面选择登录并完成确认后返回原页面，访问权限由该资源重新核验。
+4. 员工能登录却打不开 Skill 时，组织管理员可在员工详情核对目录组、Namespace 映射和已应用授权。取消或确认失效时，从同一标签页重新开始可恢复短时保存的组织与站内目标。上下文缺失时由员工重新选择组织。
+
+### 8.8 企业域名验证与员工邮箱查找
+
+1. 具备组织身份管理权限的管理员在企业接入总览打开「企业域名」，添加员工邮箱 `@` 后的完整域名。一个组织可以验证多个域名；父域和子域分别验证。新挑战使用的域名转换为 ASCII 后最多 230 字节，为 `_skillhub-verification.` 前缀留出空间。不同组织共用邮件后缀时，使用各自的组织登录链接。
+2. 将页面给出的 **TXT 类型、完整记录名和本次记录值** 交给 DNS 管理员。例如，`example.com` 的记录名为 `_skillhub-verification.example.com`。如果 DNS 控制台自动拼接区域后缀，只填写相对名称 `_skillhub-verification`。在服务端所在网络使用 `dig +short TXT _skillhub-verification.example.com` 核对解析。配置摘录和截图应隐藏记录值。
+3. DNS 生效后点击检查。记录值只在签发时展示，关闭页面后仍可继续检查。挑战有效期为 72 小时；过期或丢失时显式换发，更新 DNS 后重新检查。遇到解析超时先检查服务端 DNS 可达性，遇到不匹配先核对记录名、值及传播状态。
+   DNS 检查默认每位已登录管理员每 60 秒最多 10 次。可用 `skillhub.ratelimit.categories.organization-domain-verify.authenticated` 调整次数，用 `skillhub.ratelimit.categories.organization-domain-verify.window-seconds` 调整窗口。HTTP 429 表示本次未查询 DNS，等待窗口恢复后可用原挑战重试。
+4. 验证成功后，管理员可单独开启该域名的邮箱发现。开启前核对提示中的组织及登录方式；没有可用连接时，员工仍会看到无结果。使用隔离员工在普通企业登录页输入邮箱测试。命中组织后由员工选择协议；资源权限按现有成员与授权规则核准。限流提示出现时稍后重试。组织链接和短名入口仍可用。
+   邮箱发现默认每个客户端 60 秒可查 20 次。通过 `skillhub.ratelimit.categories.enterprise-discovery.anonymous` 和 `window-seconds` 调整配额及窗口。反向代理部署可在 `skillhub.ratelimit.trusted-proxies` 配置实际入口代理的 CIDR，并让入口覆盖 `X-Real-IP`。未配置受信代理时，同一代理后的员工共享该代理的配额。
+   若旧版已验证的域名（如 `corp`）不符合邮箱域名格式，组织仍保留归属。员工可使用组织登录链接；如需邮箱查找，请添加并验证员工邮箱中实际使用的完整域名。
+5. 临时停止邮箱查找时关闭发现，保留已验证归属。转让域名或不再控制 DNS 时，停用该域名以释放归属；接收组织需重新验证并明确开启发现。停用域名不撤销员工的既有会话或资源授权，人员离职沿用成员停用与撤权流程。
 
 ## 9 裸金属上线清单
 

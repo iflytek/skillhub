@@ -180,11 +180,49 @@ if not any(finding.get("category") == "hardcoded_secrets" for finding in payload
 PY
 }
 
+assert_compose_healthchecks() {
+  local container=$1
+  python3 - "$REPO_ROOT" "$container" <<'PY'
+import json
+import os
+import subprocess
+import sys
+
+root, container = sys.argv[1:]
+for files in (("compose.release.yml",), ("docker-compose.yml",)):
+    filename = files[-1]
+    compose_files = [arg for file in files for arg in ("-f", f"{root}/{file}")]
+    rendered = subprocess.run(
+        ["docker", "compose", "--env-file", "/dev/null", *compose_files,
+         "config", "--format", "json"],
+        check=True, capture_output=True, text=True,
+        env={**os.environ, "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET": "compose-health-contract"},
+    )
+    healthcheck = json.loads(rendered.stdout)["services"]["skill-scanner"].get("healthcheck")
+    if not healthcheck:
+        raise SystemExit(f"{filename}: skill-scanner has no health check")
+    command = healthcheck["test"]
+    if command[0] == "CMD":
+        argv = command[1:]
+    elif command[0] == "CMD-SHELL":
+        argv = ["sh", "-c", command[1]]
+    else:
+        raise SystemExit(f"{filename}: unsupported health check form: {command[0]!r}")
+    result = subprocess.run(["docker", "exec", container, *argv], capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit(
+            f"{filename}: skill-scanner health check failed in the image: "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+PY
+}
+
 MAIN_CONTAINER="skillhub-scanner-contract-main-$$"
 start_scanner "$MAIN_CONTAINER"
 MAIN_PORT="$SCANNER_PORT"
 MAIN_URL="http://127.0.0.1:$MAIN_PORT"
 wait_for_health "$MAIN_URL"
+assert_compose_healthchecks "$MAIN_CONTAINER"
 
 docker exec -i "$MAIN_CONTAINER" python - <<'PY'
 from types import SimpleNamespace

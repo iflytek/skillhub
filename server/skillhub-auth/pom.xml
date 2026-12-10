@@ -10,6 +10,9 @@
         <version>0.1.0</version>
     </parent>
     <artifactId>skillhub-auth</artifactId>
+    <properties>
+        <keycloak-saml.version>26.8.2</keycloak-saml.version>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>com.iflytek.skillhub</groupId>
@@ -22,6 +25,20 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.keycloak</groupId>
+            <artifactId>keycloak-saml-core</artifactId>
+            <version>${keycloak-saml.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.keycloak</groupId>
+            <artifactId>keycloak-common</artifactId>
+            <version>${keycloak-saml.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
         </dependency>
         <dependency>
             <groupId>com.unboundid</groupId>
