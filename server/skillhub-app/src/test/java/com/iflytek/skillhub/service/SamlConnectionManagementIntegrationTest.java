@@ -75,6 +75,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "skillhub.builtin-skills.enabled=false", "skillhub.bootstrap.admin.enabled=false",
         "skillhub.identity.core.mode=ACTIVE", "skillhub.enterprise.organization-allowlist=saml-control,saml-race,saml-key,saml-trial-lock",
         "skillhub.auth.enterprise.saml.enabled=true", "skillhub.auth.enterprise.saml.allowed-organizations=saml-control,saml-race,saml-key,saml-trial-lock",
+        "server.servlet.session.cookie.secure=true",
         "skillhub.auth.enterprise.saml.public-base-url=https://registry.example.test/registry",
         "skillhub.auth.enterprise.saml.approved-endpoints=https://idp.example.test/sso",
         "skillhub.enterprise.secret-envelope.active-key-id=fixture"})

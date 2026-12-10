@@ -23,8 +23,13 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            - name: SKILLHUB_CLUSTER_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: web-cluster-domain
             - name: SKILLHUB_API_UPSTREAM
-              value: http://skillhub-server.$(POD_NAMESPACE).svc.cluster.local:8080
+              value: http://skillhub-server.$(POD_NAMESPACE).svc.$(SKILLHUB_CLUSTER_DOMAIN):8080
             # Leave empty so a fixed-base image keeps its baked base; set to e.g. /skillhub/ to override.
             - name: SKILLHUB_WEB_BASE_PATH
               valueFrom:

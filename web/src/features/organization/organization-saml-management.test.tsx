@@ -7,7 +7,7 @@ import { OrganizationLoginConnections } from './organization-login-connections'
 
 const { connections, admin, registrations } = vi.hoisted(() => ({
   connections: { list: vi.fn(), management: vi.fn(), get: vi.fn(), activate: vi.fn() },
-  admin: { metadataUrl: () => '/skillhub/sp.xml', create: vi.fn(), preview: vi.fn(), revise: vi.fn(), trial: vi.fn(), rotate: vi.fn(), revoke: vi.fn(), history: vi.fn(), rollback: vi.fn() },
+  admin: { metadataUrl: () => '/skillhub/sp.xml', create: vi.fn(), preview: vi.fn(), revise: vi.fn(), trial: vi.fn(), rotate: vi.fn(), revoke: vi.fn(), history: vi.fn(), rollback: vi.fn(), audit: vi.fn() },
   registrations: { list: vi.fn(), candidates: vi.fn(), register: vi.fn(), revoke: vi.fn() },
 }))
 vi.mock('@/api/client', () => ({ organizationConnectionApi: connections }))
@@ -34,6 +34,7 @@ beforeEach(() => {
   connections.get.mockResolvedValue(connection)
   registrations.list.mockResolvedValue({ items: [], total: 0 })
   registrations.candidates.mockResolvedValue({ items: [], total: 0 })
+  admin.audit.mockResolvedValue({ items: [], total: 0, page: 0, size: 10 })
 })
 afterEach(() => { cleanup(); client.clear(); window.history.replaceState({}, '', '/') })
 function mount(canManage = true, canWriteSecret = true, search: Pick<OrganizationDetailSearch, 'samlConnection' | 'samlPage' | 'samlTrial'> = {}) {
@@ -71,6 +72,17 @@ describe('SAML connection administration', () => {
     expect(screen.queryByRole('button', { name: 'organizationSamlAdmin.create' })).toBeNull()
     expect(connections.get).not.toHaveBeenCalled()
     expect(registrations.list).not.toHaveBeenCalled()
+  })
+  it('loads compact connection audit diagnostics on demand without raw detail', async () => {
+    admin.audit.mockResolvedValue({ items: [{ id: 7, action: 'SAML_TRIAL_COMPLETED', category: 'TRIAL', result: 'SUCCESS', revisionId: 'draft', requestId: 'req-7', timestamp: '2026-12-09T10:00:00Z', detailJson: '{"secret":"no"}' }], total: 1, page: 0, size: 10 })
+    mount(); await open()
+    expect(admin.audit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'organizationSamlAdmin.auditShow' }))
+    expect(await screen.findByText('SAML_TRIAL_COMPLETED')).toBeTruthy()
+    expect(screen.getByText('organizationSamlAdmin.auditRevision draft')).toBeTruthy()
+    expect(screen.getByText('organizationSamlAdmin.auditResult.SUCCESS · organizationSamlAdmin.auditCategory.TRIAL')).toBeTruthy()
+    expect(screen.queryByText(/secret/)).toBeNull()
+    expect(admin.audit).toHaveBeenCalledWith('org', 'saml-1', 0, 10, expect.any(AbortSignal))
   })
   it('creates a draft, opens the SP registration information, and keeps activation unavailable', async () => {
     connections.list.mockResolvedValueOnce({ items: [], total: 0 })

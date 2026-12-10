@@ -242,6 +242,7 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | session-cookie-secure | false | HTTPS 环境设为 true |
 | public-base-url | 空 | 外部 HTTPS 基址，含子路径，无尾斜杠 |
 | web-base-path / web-api-base-url | 空 | 同源子路径示例分别为 `/skillhub/` 和 `/skillhub` |
+| web-cluster-domain | cluster.local | Web 解析后端 Service 时使用的集群 DNS 域，命名空间自动取自所在 Pod |
 | trust-forwarded-proto | false | Web 仅接受受信网关请求且网关覆盖转发头时可启用 |
 | identity-core-mode / enterprise-organization-allowlist | LEGACY / 空 | 企业登录试点使用 ACTIVE 和实际组织 ID 列表 |
 | enterprise-saml-enabled | false | 同步设置服务端 SAML 功能与 Web 入口 |
@@ -266,7 +267,7 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | enterprise-envelope-active-key-id | 当前企业加密密钥标识 | SAML 试点必填 |
 | enterprise-envelope-keys | 企业密钥环，每项 `id:Base64(32字节)`，逗号分隔 | SAML 试点必填 |
 
-启用 SAML 的 overlay 须在 `skillhub-config` 显式设置 `session-cookie-secure: "true"`，并给使用 ingress-nginx 的 `skillhub` Ingress 添加注解 `nginx.ingress.kubernetes.io/enable-access-log: "false"`。其他入口控制器须配置等效脱敏。基础清单保留普通部署的日志设置。
+启用 SAML 的 overlay 须在 `skillhub-config` 设置 `session-cookie-secure: "true"`，否则后端拒绝启动。`web-api-base-url` 使用与公开地址相同的路径、完整公开基址或空值（沿用 Web 路径）。为使用 ingress-nginx 的 `skillhub` Ingress 添加 `nginx.ingress.kubernetes.io/enable-access-log: "false"`，再按运维手册验证专用入口控制器和采集端的上游错误日志。
 
 试点上线前在全部节点应用相同密钥环并滚动更新。IdP 注册、真实试登、证书轮换和暂停回退步骤见[组织 SAML 运维手册](../../docs/09-deployment.md#861-组织-saml-登录)。
 

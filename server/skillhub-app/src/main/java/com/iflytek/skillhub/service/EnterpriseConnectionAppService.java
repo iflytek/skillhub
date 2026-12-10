@@ -31,6 +31,7 @@ import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
+import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
@@ -64,6 +65,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class EnterpriseConnectionAppService {
     private final OrganizationAuthorizationService authorization;
     private final OrganizationRepository organizations;
+    private final OrganizationMembershipRepository memberships;
     private final LoginConnectionRepository connections;
     private final LoginConnectionRevisionRepository revisions;
     private final LoginConnectionSecretService secrets;
@@ -87,6 +89,7 @@ public class EnterpriseConnectionAppService {
 
     public EnterpriseConnectionAppService(
             OrganizationAuthorizationService authorization, OrganizationRepository organizations,
+            OrganizationMembershipRepository memberships,
             LoginConnectionRepository connections, LoginConnectionRevisionRepository revisions,
             LoginConnectionSecretService secrets, LoginConnectionProbeRepository probes,
             OidcConnectionProbe oidcProbe, EnterpriseOidcProperties settings, RemoteIdentityIoExecutor remoteIo,
@@ -98,6 +101,7 @@ public class EnterpriseConnectionAppService {
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
+        this.memberships = memberships;
         this.connections = connections;
         this.revisions = revisions;
         this.secrets = secrets;
@@ -584,6 +588,13 @@ public class EnterpriseConnectionAppService {
         // Lock in the same order as organization membership/role writes before reading the caller's authority.
         organizations.findByIdForWrite(organizationId)
                 .orElseThrow(() -> new DomainForbiddenException("error.organization.permission.denied"));
+        memberships.findCurrentByOrganizationIdAndUserId(organizationId, actorId)
+                .ifPresent(member -> {
+                    if (!memberships.lockActiveAuthorityForRead(organizationId, member.getId(), actorId,
+                            member.getAuthorityVersion())) {
+                        throw new DomainForbiddenException("error.organization.permission.denied");
+                    }
+                });
         authorization.requireAllowed(organizationId, actorId, action);
     }
 

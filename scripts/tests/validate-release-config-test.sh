@@ -502,9 +502,26 @@ printf 'SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=fixture:%s\n' "$(head -c 32 /de
 "$SCRIPT" "$saml_env" >/dev/null
 grep -v '^SESSION_COOKIE_SECURE=' "$saml_env" >"$tmp/saml-missing-cookie.env"
 expect_fail "$tmp/saml-missing-cookie.env" 'SESSION_COOKIE_SECURE must be true'
+cp "$saml_env" "$tmp/saml-root-api.env"
+printf '%s\n' 'SKILLHUB_WEB_API_BASE_URL=/skillhub' >>"$tmp/saml-root-api.env"
+expect_fail "$tmp/saml-root-api.env" 'organization SAML requires SKILLHUB_WEB_API_BASE_URL'
 cp "$saml_env" "$tmp/saml-fixed-base.env"
 printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub' 'SKILLHUB_WEB_BASE_PATH=' >>"$tmp/saml-fixed-base.env"
 "$SCRIPT" "$tmp/saml-fixed-base.env" >/dev/null
+for api_base in /skillhub https://skillhub.example.com/skillhub; do
+  cp "$tmp/saml-fixed-base.env" "$tmp/saml-api-base.env"
+  printf '%s\n' 'SKILLHUB_WEB_BASE_PATH=/skillhub/' "SKILLHUB_WEB_API_BASE_URL=$api_base" >>"$tmp/saml-api-base.env"
+  "$SCRIPT" "$tmp/saml-api-base.env" >/dev/null
+done
+for api_base in /other https://skillhub.example.com/other https://api.example.com/skillhub https://skillhub.example.com:8443/skillhub; do
+  cp "$tmp/saml-fixed-base.env" "$tmp/saml-api-mismatch.env"
+  printf 'SKILLHUB_WEB_API_BASE_URL=%s\n' "$api_base" >>"$tmp/saml-api-mismatch.env"
+  expect_fail "$tmp/saml-api-mismatch.env" 'organization SAML requires SKILLHUB_WEB_API_BASE_URL'
+done
+cp "$tmp/saml-fixed-base.env" "$tmp/saml-disabled-api.env"
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED=false' 'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
+  'SKILLHUB_WEB_API_BASE_URL=https://api.example.com/skillhub' >>"$tmp/saml-disabled-api.env"
+"$SCRIPT" "$tmp/saml-disabled-api.env" >/dev/null
 printf '%s\n' 'SKILLHUB_WEB_BASE_PATH=/' >>"$tmp/saml-fixed-base.env"
 expect_fail "$tmp/saml-fixed-base.env" 'SKILLHUB_WEB_BASE_PATH must match'
 for setting in \

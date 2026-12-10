@@ -87,9 +87,9 @@ server:
       value: acme-organization-id
 ```
 
-启用已有企业密钥环时，将原 Secret 中的活动密钥标识和密钥环提供给 `envelopeSecretName`，保留所有仍用于解密的旧密钥，移除 `server.extraEnv` 中重复的两个企业密钥环变量。Chart 检查实际会话 Cookie 配置，入口终止 TLS 时也可通过 `ingress.tls` 配置安全 Cookie。SAML 启用时，Chart 为 `nginx` IngressClass 关闭原始访问日志；其他 IngressClass 由部署方配置等效脱敏。
+启用已有企业密钥环时，将原 Secret 中的活动密钥标识和密钥环提供给 `envelopeSecretName`，保留所有仍用于解密的旧密钥，移除 `server.extraEnv` 中重复的两个企业密钥环变量。Chart 检查实际会话 Cookie 配置，入口终止 TLS 时也可通过 `ingress.tls` 配置安全 Cookie。
 
-Web 入口跟随服务端开关。启用前确认外部网关将完整子路径转给 Web，执行草稿试登后再发布。连接注册、验收和换证步骤见[组织 SAML 运维手册](../../docs/09-deployment.md#861-组织-saml-登录)。
+Web 入口跟随服务端开关。`web.apiBaseUrl` 可留空以沿用 Web 路径，也可使用 `publicBaseUrl` 的路径或原样填写完整 `publicBaseUrl`。Chart 为 `nginx` IngressClass 关闭访问日志。启用前确认外部网关将完整子路径转给 Web，并按运维手册核对入口控制器的上游错误日志，再执行草稿试登。连接注册、验收和换证步骤见[组织 SAML 运维手册](../../docs/09-deployment.md#861-组织-saml-登录)。
 
 ### 可选的公开 GitHub 采集服务
 

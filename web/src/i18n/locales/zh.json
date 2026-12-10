@@ -2247,6 +2247,25 @@
     "rotate": "准备新的 SP 签名密钥",
     "revoke": "撤销证书",
     "history": "修订历史与恢复",
+    "audit": "审计诊断",
+    "auditShow": "查看事件",
+    "auditHide": "收起事件",
+    "auditEmpty": "此连接暂无审计事件。",
+    "auditRevision": "修订 {{revision}}",
+    "auditHistorical": "历史事件（修订不可用）",
+    "auditCategory": {
+      "TRIAL": "真实试登",
+      "AUTHENTICATION": "登录认证",
+      "REGISTRATION": "身份登记",
+      "BINDING": "账号绑定",
+      "CONFIGURATION": "连接配置",
+      "OTHER": "其他"
+    },
+    "auditResult": {
+      "SUCCESS": "成功",
+      "DENIED": "已拒绝",
+      "FAILED": "失败"
+    },
     "rollback": "将此修订复制为草稿",
     "confirm": {
       "rotate": "为此连接准备新的 SP 签名密钥？",

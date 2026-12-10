@@ -9187,6 +9187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SAML connection audit events
+         * @description Returns an organization- and SAML-connection-scoped audit projection without raw detail JSON.
+         */
+        get: operations["listSamlAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/management": {
         parameters: {
             query?: never;
@@ -16699,6 +16719,38 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponsePageResponseSamlConnectionAuditItem: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseSamlConnectionAuditItem"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseSamlConnectionAuditItem: {
+            items?: components["schemas"]["SamlConnectionAuditItem"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        SamlConnectionAuditItem: {
+            /** Format: int64 */
+            id?: number;
+            action?: string;
+            category?: string;
+            result?: string;
+            revisionId?: string;
+            requestId?: string;
+            actorUserId?: string;
+            /** Format: date-time */
+            timestamp?: string;
         };
         ApiResponseLoginConnectionManagementResponse: {
             /** Format: int32 */
@@ -34342,6 +34394,38 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
+    listSamlAudit: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                revision?: string;
+                category?: string;
+                result?: string;
+                requestId?: string;
+                startTime?: string;
+                endTime?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseSamlConnectionAuditItem"];
                 };
             };
         };

@@ -45,8 +45,18 @@
 {{- if ne (include "skillhub.sessionCookieSecure" .) "true" -}}
 {{- fail "organization SAML requires secure session cookies: set session.cookieSecure=true or configure ingress TLS" -}}
 {{- end -}}
-{{- if and (eq .Values.web.basePath "/") (ne (regexReplaceAll "^https://[^/]+" .Values.publicBaseUrl "") "") -}}
+{{- $publicPath := regexReplaceAll "^https://[^/]+" .Values.publicBaseUrl "" -}}
+{{- if and (eq .Values.web.basePath "/") $publicPath -}}
 {{- fail "organization SAML publicBaseUrl path must match explicit web.basePath" -}}
+{{- end -}}
+{{- $apiBase := .Values.web.apiBaseUrl | default "" -}}
+{{- if and $apiBase (ne $apiBase $publicPath) (ne $apiBase .Values.publicBaseUrl) -}}
+{{- fail "organization SAML requires web.apiBaseUrl to be empty, the publicBaseUrl path, or the exact publicBaseUrl" -}}
+{{- end -}}
+{{- range .Values.web.extraEnv -}}
+{{- if has .name (list "SKILLHUB_WEB_API_BASE_URL" "SKILLHUB_WEB_BASE_PATH" "SKILLHUB_PUBLIC_BASE_URL") -}}
+{{- fail (printf "organization SAML: remove duplicate %s from web.extraEnv; use web.apiBaseUrl, web.basePath and publicBaseUrl settings" .name) -}}
+{{- end -}}
 {{- end -}}
 {{- $core := dict -}}
 {{- range .Values.server.extraEnv -}}

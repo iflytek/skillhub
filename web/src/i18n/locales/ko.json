@@ -2237,6 +2237,25 @@
     "rotate": "새 SP 서명 키 준비",
     "revoke": "인증서 폐기",
     "history": "버전 기록 및 복구",
+    "audit": "감사 진단",
+    "auditShow": "이벤트 보기",
+    "auditHide": "이벤트 숨기기",
+    "auditEmpty": "이 연결에 해당하는 감사 이벤트가 없습니다.",
+    "auditRevision": "버전 {{revision}}",
+    "auditHistorical": "기록된 이벤트(버전 확인 불가)",
+    "auditCategory": {
+      "TRIAL": "시험 로그인",
+      "AUTHENTICATION": "인증",
+      "REGISTRATION": "신원 등록",
+      "BINDING": "계정 연결",
+      "CONFIGURATION": "연결 구성",
+      "OTHER": "기타"
+    },
+    "auditResult": {
+      "SUCCESS": "성공",
+      "DENIED": "거부됨",
+      "FAILED": "실패"
+    },
     "rollback": "이 버전을 초안으로 복사",
     "confirm": {
       "rotate": "이 연결에 사용할 새 SP 서명 키를 준비할까요?",

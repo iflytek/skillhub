@@ -80,10 +80,6 @@ public class AuthContextFilter extends OncePerRequestFilter {
                         apiResponseFactory.error(HttpServletResponse.SC_UNAUTHORIZED, "error.auth.enterprise.sessionRevoked"));
                 return;
             }
-            if (!projectContext) {
-                filterChain.doFilter(request, response);
-                return;
-            }
             if (isInactiveUser(principal.userId())) {
                 clearAuthentication(request);
                 if (isAnonymousFallbackAllowed(request, requestPath)) {
@@ -96,6 +92,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
                         response.getOutputStream(),
                         apiResponseFactory.error(HttpServletResponse.SC_UNAUTHORIZED, "error.auth.local.accountDisabled")
                 );
+                return;
+            }
+            if (!projectContext) {
+                filterChain.doFilter(request, response);
                 return;
             }
             request.setAttribute("userId", principal.userId());

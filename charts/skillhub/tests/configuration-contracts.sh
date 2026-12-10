@@ -140,6 +140,27 @@ grep -Fq 'requires secure session cookies' "$TMP_DIR/saml-cookie-omitted.err"
 saml_pilot+=(--set session.cookieSecure=true)
 assert_rejected saml-root "${saml_pilot[@]}" --set-string web.basePath=/
 grep -Fq 'must match explicit web.basePath' "$TMP_DIR/saml-root.err"
+render saml-baked-base "$CHART_DIR" "${saml_pilot[@]}" --show-only templates/configmap.yaml >"$TMP_DIR/saml-baked-base.yaml"
+grep -Fq 'web-base-path: ""' "$TMP_DIR/saml-baked-base.yaml"
+grep -Fq 'web-api-base-url: ""' "$TMP_DIR/saml-baked-base.yaml"
+for api_base in /skillhub https://skills.example.com/skillhub; do
+  render saml-api-base "$CHART_DIR" "${saml_pilot[@]}" --set-string web.basePath=/skillhub/ \
+    --set-string "web.apiBaseUrl=$api_base" --show-only templates/configmap.yaml >"$TMP_DIR/saml-api-base.yaml"
+  grep -Fq "web-api-base-url: \"$api_base\"" "$TMP_DIR/saml-api-base.yaml"
+done
+for api_base in /other https://skills.example.com/other https://api.example.com/skillhub https://skills.example.com:8443/skillhub; do
+  assert_rejected saml-api-mismatch "${saml_pilot[@]}" --set-string "web.apiBaseUrl=$api_base"
+  grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-api-mismatch.err"
+done
+assert_rejected saml-root-api "${saml_pilot[@]}" --set-string publicBaseUrl=https://skills.example.com --set-string web.apiBaseUrl=/skillhub
+grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-root-api.err"
+assert_rejected saml-api-duplicate "${saml_pilot[@]}" --set-string 'web.extraEnv[0].name=SKILLHUB_WEB_API_BASE_URL' \
+  --set-string 'web.extraEnv[0].value=https://api.example.com/skillhub'
+grep -Fq 'remove duplicate SKILLHUB_WEB_API_BASE_URL' "$TMP_DIR/saml-api-duplicate.err"
+render saml-disabled-api "$CHART_DIR" "${saml_pilot[@]}" --set server.enterpriseSaml.enabled=false \
+  --set-string web.basePath=/skillhub/ --set-string web.apiBaseUrl=https://api.example.com/skillhub \
+  --show-only templates/configmap.yaml >"$TMP_DIR/saml-disabled-api.yaml"
+grep -Fq 'web-api-base-url: "https://api.example.com/skillhub"' "$TMP_DIR/saml-disabled-api.yaml"
 assert_rejected saml-duplicate-keyring "${saml_pilot[@]}" --set-string 'server.extraEnv[2].name=SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS' --set-string 'server.extraEnv[2].value=fixture'
 grep -Fq 'remove duplicate SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS' "$TMP_DIR/saml-duplicate-keyring.err"
 render saml-enabled "$CHART_DIR" "${saml_pilot[@]}" --set-string web.basePath=/skillhub/ --set ingress.enabled=true >"$TMP_DIR/saml-enabled.yaml"

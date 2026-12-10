@@ -150,8 +150,13 @@ public abstract class StableSubjectRegistrationService {
     }
 
     private void recordAudit(String actorId, String action, PreProvisionedLoginSubject claim) {
+        String revisionId = connections.findByOrganizationIdAndId(claim.getOrganizationId(), claim.getLoginConnectionId())
+                .map(connection -> connection.getActiveRevisionId()).orElse(null);
         var detail = JsonNodeFactory.instance.objectNode().put("membershipId", claim.getMembershipId())
                 .put("registrationId", claim.getId());
+        if (revisionId != null) {
+            detail.put("revisionId", revisionId);
+        }
         audit.recordOrganizationLoginConnection(actorId, action, claim.getOrganizationId(), claim.getLoginConnectionId(),
                 requestIds.current(), true, detail.toString());
     }

@@ -24,3 +24,4 @@
 - [x] 4.2 用真实 Casdoor 和 Keycloak 作为 SAML IdP，分别记录版本、SP 注册配置、签名方式、稳定标识、认证结果和不支持项。在强制检查 SP 请求签名的上游核实有效请求被接受、无效请求被拒绝。用 Keycloak 的独立 OIDC 客户端验证原账号重验，避免把 SAML 登录本身当作原账号证明。
 - [x] 4.3 用 Windows Ego 在同一候选提交从管理员配置、草稿试登、显式启用，走到门户链接、邮箱找组织、员工首登/重登、纯 OIDC 员工绑定、返回私有 Skill、跨团队拒绝、换证及暂停恢复。记录测试账号初始权限、实际 HTTP 结果、身份/成员一致性和脱敏截图。
 - [x] 4.4 运行影响范围内的后端、前端、运行时 OpenAPI 和严格 OpenSpec 校验；补部署手册、IdP 配置示例、诊断和回退。报告区分协议夹具、真实 IdP、真实企业试点与发行物升级各自取得的证据。
+  - 审计诊断：连接详情页按需加载 `GET /api/v1/organizations/{organizationId}/login-connections/{connectionId}/audit`，只投影 action/category/result/revision/requestId/actor/时间，不返回 `detail_json`。PostgreSQL 集成测试覆盖无筛选、各筛选、分页与租户隔离；Ego 在 `saml-lab` 与 `saml-neighbor` 实际页面验证首次展开才发请求、历史事件修订缺失提示、24 条事件翻页无重叠，以及跨组织连接 ID 返回 404。证据：`saml-acceptance-1209/evidence/saml-audit-panel-*.png`。

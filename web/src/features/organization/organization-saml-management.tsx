@@ -80,6 +80,8 @@ export function SamlConnectionDetails({ organizationId, connectionId, viewerId, 
   const { t, i18n } = useTranslation()
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyPage, setHistoryPage] = useState(0)
+  const [auditOpen, setAuditOpen] = useState(false)
+  const [auditPage, setAuditPage] = useState(0)
   const [feedback, setFeedback] = useState<Action>()
   const [confirmation, setConfirmation] = useState<{ action: Action; detail: string; run: () => Promise<unknown> }>()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -94,6 +96,10 @@ export function SamlConnectionDetails({ organizationId, connectionId, viewerId, 
   const history = useQuery({ queryKey: ['organizations', viewerId, 'detail', organizationId, 'login-connections', connectionId, 'saml-history', historyPage],
     queryFn: ({ signal }) => samlAdminApi.history(organizationId, connectionId, historyPage, 10, signal), enabled: historyOpen,
     meta: { skipGlobalErrorHandler: true } })
+  const audit = useQuery({ queryKey: ['organizations', viewerId, 'detail', organizationId, 'login-connections', connectionId, 'saml-audit', auditPage],
+    queryFn: ({ signal }) => samlAdminApi.audit(organizationId, connectionId, auditPage, 10, signal), enabled: auditOpen,
+    meta: { skipGlobalErrorHandler: true } })
+  const auditPages = Math.ceil((audit.data?.total ?? 0) / 10)
   const pages = Math.ceil((history.data?.total ?? 0) / 10)
   const lifecycle = useMutation({ ...localMutation, mutationFn: (run: () => Promise<unknown>) => run(), onSettled: refresh })
   const trial = useMutation({ ...localMutation, mutationFn: async (revision: string) => {
@@ -164,6 +170,24 @@ export function SamlConnectionDetails({ organizationId, connectionId, viewerId, 
       </div> : null}
       {feedback ? <p role="status" className="text-sm">{t(`${ns}.done.${feedback}`)}</p> : null}
     </div>
+    <section className="space-y-2 border-t pt-4">
+      <div className="flex items-center justify-between gap-3"><h4 className="font-semibold">{t(`${ns}.audit`)}</h4>
+        <Button size="sm" variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen(!auditOpen)}>{t(auditOpen ? `${ns}.auditHide` : `${ns}.auditShow`)}</Button></div>
+      {auditOpen ? <div className="space-y-2" aria-live="polite">
+        {audit.isPending ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+        {audit.isError ? <div><p role="alert" className="text-sm">{audit.error.message}</p><Button size="sm" variant="outline" onClick={() => void audit.refetch()}>{t('organizations.retry')}</Button></div> : null}
+        {audit.isSuccess && (audit.data.items ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t(`${ns}.auditEmpty`)}</p> : null}
+        {audit.isSuccess && (audit.data.items ?? []).length > 0 ? <ul className="divide-y rounded-md border text-sm">{(audit.data.items ?? []).map((item, index) =>
+          <li key={item.id ?? index} className="grid gap-1 px-3 py-2 sm:grid-cols-[1fr_auto]">
+            <span className="font-medium">{item.action}</span>
+            <span className="text-muted-foreground">{item.result ? t(`${ns}.auditResult.${item.result}`, { defaultValue: item.result }) : ''}{item.result && item.category ? ' · ' : ''}{item.category ? t(`${ns}.auditCategory.${item.category}`, { defaultValue: item.category }) : ''}</span>
+            <span className="text-muted-foreground">{item.revisionId ? t(`${ns}.auditRevision`, { revision: item.revisionId }) : t(`${ns}.auditHistorical`)}</span>
+            {item.timestamp ? <time className="text-muted-foreground" dateTime={item.timestamp}>{new Date(item.timestamp).toLocaleString(i18n.language)}</time> : null}
+            {item.requestId ? <span className="break-all text-muted-foreground sm:col-span-2">{t(`${ns}.requestId`, { id: item.requestId })}</span> : null}
+          </li>)} </ul> : null}
+        {auditPages > 1 ? <Pagination compact page={auditPage} totalPages={auditPages} onPageChange={setAuditPage} /> : null}
+      </div> : null}
+    </section>
     {confirmation && (['rotate', 'revoke'].includes(confirmation.action) ? canRotate : canManage) ? <ConfirmDialog open title={t(`${ns}.confirm.${confirmation.action}`)} description={<>{confirmation.detail}
       {lifecycle.error ? <span role="alert" className="block text-destructive">{lifecycle.error.message}</span> : null}</>}
       variant={['revoke', 'disable', 'suspend'].includes(confirmation.action) ? 'destructive' : 'default'}

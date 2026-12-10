@@ -482,9 +482,13 @@ if (not https_url(base) or '?' in base or base != public
         or not re.fullmatch(r'(/[A-Za-z0-9_~.-]+)*', urlsplit(base).path)
         or any(part in {'.', '..'} for part in urlsplit(base).path.split('/'))):
     raise SystemExit(prefix + 'PUBLIC_BASE_URL must match the public HTTPS base including its subpath')
+public_path = urlsplit(base).path
 web_base = env.get('SKILLHUB_WEB_BASE_PATH', '')
-if web_base and web_base.rstrip('/') != urlsplit(base).path:
+if web_base and web_base.rstrip('/') != public_path:
     raise SystemExit('SKILLHUB_WEB_BASE_PATH must match the public HTTPS base path when organization SAML is enabled')
+api_base = env.get('SKILLHUB_WEB_API_BASE_URL', '')
+if api_base not in ('', public_path, base):
+    raise SystemExit('organization SAML requires SKILLHUB_WEB_API_BASE_URL to be empty, the public HTTPS base path, or the exact public HTTPS base')
 if not all(https_url(url.strip()) for url in env.get(prefix + 'APPROVED_ENDPOINTS', '').split(',')):
     raise SystemExit(prefix + 'APPROVED_ENDPOINTS requires exact HTTPS SSO URLs without credentials or fragments')
 

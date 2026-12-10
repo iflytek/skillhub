@@ -2249,6 +2249,25 @@
     "rotate": "Prepare new SP signing key",
     "revoke": "Revoke certificate",
     "history": "Revision history and recovery",
+    "audit": "Audit diagnostics",
+    "auditShow": "View events",
+    "auditHide": "Hide events",
+    "auditEmpty": "No audit events match this connection.",
+    "auditRevision": "Revision {{revision}}",
+    "auditHistorical": "Historical event (revision unavailable)",
+    "auditCategory": {
+      "TRIAL": "Trial",
+      "AUTHENTICATION": "Authentication",
+      "REGISTRATION": "Registration",
+      "BINDING": "Account binding",
+      "CONFIGURATION": "Configuration",
+      "OTHER": "Other"
+    },
+    "auditResult": {
+      "SUCCESS": "Succeeded",
+      "DENIED": "Denied",
+      "FAILED": "Failed"
+    },
     "rollback": "Copy this revision to a draft",
     "confirm": {
       "rotate": "Prepare a new SP signing key for this connection?",

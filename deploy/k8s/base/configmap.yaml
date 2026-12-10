@@ -73,6 +73,7 @@ data:
   enterprise-organization-allowlist: ""
   web-base-path: ""
   web-api-base-url: ""
+  web-cluster-domain: cluster.local
   trust-forwarded-proto: "false"
 ---
 apiVersion: v1

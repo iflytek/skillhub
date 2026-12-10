@@ -13,6 +13,8 @@ type Preview = Post<`${Connection}/saml-preview`>
 type Revisions = paths[`${Connection}/saml-revisions`]
 type Registrations = paths[`${Connection}/saml-registrations`]
 type Trial = Post<'/api/v1/organizations/{organizationId}/saml-connections/{connectionId}/trial'>
+type Audit = paths[`${Connection}/audit`]
+
 const collection = (org: string) => `/api/v1/organizations/${encodeURIComponent(org)}/login-connections`
 const entry = (org: string, id: string) => `${collection(org)}/${encodeURIComponent(id)}`
 
@@ -35,6 +37,8 @@ export const samlAdminApi = {
     `${entry(org, id)}/saml-rollback`, { expectedRevisionId, sourceRevisionId }),
   trial: (org: string, id: string, revision: string, returnTo: string) => post<Trial>(
     `/api/v1/organizations/${encodeURIComponent(org)}/saml-connections/${encodeURIComponent(id)}/trial`, { revision, returnTo }),
+  audit: (org: string, id: string, page: number, size: number, signal?: AbortSignal) => fetchJson<Data<Audit['get']>>(
+    `${entry(org, id)}/audit?page=${page}&size=${size}`, { signal, cache: 'no-store' }),
 }
 const registrations = (org: string, id: string) => `${entry(org, id)}/saml-registrations`
 export const samlRegistrationApi = {
