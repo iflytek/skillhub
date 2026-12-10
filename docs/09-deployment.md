@@ -136,7 +136,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 建议：
 
 - 生产环境务必修改 `BOOTSTRAP_ADMIN_PASSWORD`（`validate-release-config.sh` 会拒绝默认值）
-- 本地密码（含 bootstrap、注册、改密和重置）按 UTF-8 字节计最多 72 字节；中文等非 ASCII 字符占 3 字节，超过时注册/改密返回密码过长错误，bootstrap 密码超限会阻止启动。旧版已保存的更长密码仍可登录，修改时才需要符合新上限
+- 本地密码（含 bootstrap、注册、改密和重置）按 UTF-8 字节计最多 72 字节；中文等非 ASCII 字符占 3 字节，超过时注册/改密返回密码过长错误，bootstrap 密码超限会阻止启动。旧版已保存的更长密码仍可登录，修改时才需要符合新上限；旧版生成的哈希（包括超过 72 字节的密码）在新版本仍可登录，新策略写入的密码都不超过 72 字节，回退旧版本同样可以校验，因此升级或回退都不需要重置密码或迁移数据
 - 完成首次登录后立即修改管理员密码
 - 如果已有外部身份源，通常不需要启用 bootstrap admin
 - `SKILLHUB_PUBLIC_BASE_URL` 应配置为最终 HTTPS 域名，避免 OAuth / Cookie / 设备码链接异常
