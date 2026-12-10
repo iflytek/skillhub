@@ -23,10 +23,20 @@ Observed through the browser (ego):
 
 ## Not yet covered
 
-- Existing-account self-service binding with local-password or original-OIDC reauthentication.
-- Exhaustive Redis concurrency cases (two tabs, cross-browser, expiry) in the browser.
-- Real Feishu tenant credentials; the run above is a reference-service acceptance, not a production-vendor acceptance.
+- Real enterprise Feishu tenant (the recorded real run used a personal tenant and local TLS bypass).
 - Post-merge multi-node revocation rehearsal.
+
+## 2026-12-10 browser transaction and protocol edge checks
+
+The Feishu browser transaction is stored in Redis with a five-minute TTL and an opaque browser binding. New automated coverage uses a real Redis container and two independently constructed `FeishuLoginStartService` instances:
+
+- `FeishuLoginTransactionRedisIntegrationTest` verifies exactly-once consumption across nodes, rejection of another browser binding without deleting the pending transaction, concurrent callback consumption producing exactly one winner, TTL expiry, and independent transactions for two tabs.
+- `FeishuLoginStartServiceTest` verifies malformed state/binding is rejected before Redis, and Redis write failure returns the fail-closed `feishu_login_unavailable` result.
+- `FeishuLoginCallbackServiceTest` verifies missing `open_id` and wrong tenant do not save a confirmation; the tenant case also verifies no identity write.
+- `FeishuProtocolClientTest` verifies a response larger than 64 KiB is rejected before JSON parsing.
+- Configuration tests verify external HTTP endpoints are rejected, endpoint authority/user-info/fragment shapes are rejected, and tenant allow-list behavior. Cancellation is covered by `EnterpriseLoginConfirmationControllerTest` for the shared confirmation flow.
+
+These checks close OpenSpec 2.2 and 2.3. The browser matrix in this section is service/controller-level with real Redis; it is not a multi-node production cluster rehearsal.
 
 ## 2026-12-10 real Feishu personal tenant run
 

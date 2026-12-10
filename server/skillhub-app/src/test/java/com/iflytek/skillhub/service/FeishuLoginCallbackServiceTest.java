@@ -156,6 +156,31 @@ class FeishuLoginCallbackServiceTest {
     }
 
     @Test
+    void rejectsMissingOpenIdWithoutSavingAConfirmation() {
+        var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of("tenant-1"), null, null, null);
+        var revision = LoginConnectionRevision.createFeishu(connection.getId(), 1, configuration, 7L, "admin", now);
+        connection.recordSuccessfulTest(revision.getId(), now);
+        connection.activate(revision.getId(), now);
+        var transaction = new FeishuLoginStartService.Transaction("f" + "a".repeat(43), connection.getPublicHandle(),
+                connection.getId(), "org-1", revision.getId(),
+                "https://hub.example/api/v1/auth/enterprise/" + connection.getPublicHandle() + "/callback", "/");
+        when(transactions.consume(any(), any())).thenReturn(transaction);
+        when(connections.findByPublicHandle(connection.getPublicHandle())).thenReturn(Optional.of(connection));
+        Organization organization = activeOrganization();
+        when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
+        when(revisions.findByConnectionIdAndId(connection.getId(), revision.getId())).thenReturn(Optional.of(revision));
+        when(secrets.read("org-1", connection.getId(), 7L)).thenReturn(Optional.of("secret"));
+        when(protocol.exchangeCode(any(), any(), any(), any())).thenReturn("token");
+        when(protocol.userInfo(configuration, "token")).thenReturn(new FeishuProtocolClient.FeishuUser(
+                null, "tenant-1", null, "Alice", null));
+
+        assertThatThrownBy(() -> service.prepare(connection.getPublicHandle(), transaction.state(), "code", "b".repeat(43)))
+                .isInstanceOf(com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException.class);
+        org.mockito.Mockito.verify(confirmations, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
     void rejectsTenantOutsideAllowedList() {
         var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
         var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of("tenant-1"), null, null, null);
@@ -176,6 +201,7 @@ class FeishuLoginCallbackServiceTest {
 
         assertThatThrownBy(() -> service.prepare(connection.getPublicHandle(), transaction.state(), "code", "b".repeat(43)))
                 .isInstanceOf(com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException.class);
+        org.mockito.Mockito.verify(confirmations, org.mockito.Mockito.never()).save(any());
     }
 
     private static Organization activeOrganization() {

@@ -27,6 +27,9 @@ class FeishuProtocolClientTest {
                 "{\"code\":0,\"data\":{\"tenant_key\":\"tk_a\"}}"));
         server.createContext("/userinfo-tenant", exchange -> respond(exchange,
                 "{\"code\":0,\"data\":{\"open_id\":\"ou_1\",\"tenant_key\":\"tk_other\"}}"));
+        server.createContext("/userinfo-large", exchange -> respond(exchange,
+                "{\"code\":0,\"data\":{\"open_id\":\"ou_1\",\"tenant_key\":\"tk_a\",\"name\":\""
+                        + "x".repeat(70_000) + "\"}}"));
         server.createContext("/open-apis/auth/v3/tenant_access_token/internal", exchange -> {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             boolean valid = body.contains("\"app_id\":\"cli_ab832b52a9389c17\"")
@@ -138,6 +141,15 @@ class FeishuProtocolClientTest {
         assertThatThrownBy(() -> client.userInfo(mismatch, "access-ok"))
                 .isInstanceOf(FeishuProtocolException.class)
                 .hasMessage("feishu_tenant_rejected");
+    }
+
+    @Test
+    void rejectsResponsesLargerThanTheConfiguredBound() {
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of("tk_a"),
+                base + "/authorize", base + "/token", base + "/userinfo-large");
+        assertThatThrownBy(() -> client().userInfo(configuration, "access-ok"))
+                .isInstanceOf(FeishuProtocolException.class)
+                .hasMessage("feishu_response_too_large");
     }
 
     @Test

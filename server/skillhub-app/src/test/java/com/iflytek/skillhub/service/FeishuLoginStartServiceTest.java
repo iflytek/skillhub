@@ -6,7 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -130,6 +132,37 @@ class FeishuLoginStartServiceTest {
         when(redis.execute(any(), anyList(), any())).thenReturn("\nnot-json");
         assertThatThrownBy(() -> service.consume("f" + "a".repeat(43), "b".repeat(43)))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void invalidStateAndBindingAreRejectedBeforeRedis() {
+        assertThatThrownBy(() -> service.consume("bad-state", "b".repeat(43)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.consume("f" + "a".repeat(43), "short"))
+                .isInstanceOf(IllegalStateException.class);
+        verify(redis, never()).execute(any(), anyList(), any());
+    }
+
+    @Test
+    void redisWriteFailureFailsClosed() {
+        var now = Instant.parse("2026-12-10T00:00:00Z");
+        var connection = LoginConnection.createOrganizationFeishu("org-1", "Feishu", "admin", now);
+        var configuration = new FeishuConnectionConfiguration("cli_ab832b52a9389c17", List.of(), null, null, null);
+        var revision = LoginConnectionRevision.createFeishu(connection.getId(), 1, configuration, 1L, "admin", now);
+        connection.recordSuccessfulTest(revision.getId(), now);
+        connection.activate(revision.getId(), now);
+        when(connections.findByPublicHandle(connection.getPublicHandle())).thenReturn(Optional.of(connection));
+        when(revisions.findByConnectionIdAndId(connection.getId(), revision.getId())).thenReturn(Optional.of(revision));
+        Organization organization = activeOrganization();
+        when(organizations.findById("org-1")).thenReturn(Optional.of(organization));
+        when(protocol.authorizationUri(any(), anyString(), anyString()))
+                .thenReturn(URI.create("https://accounts.feishu.cn/authorize?state=stored"));
+        doThrow(new org.springframework.data.redis.RedisConnectionFailureException("down"))
+                .when(values).set(anyString(), anyString(), eq(300L), eq(TimeUnit.SECONDS));
+
+        assertThatThrownBy(() -> service.start(connection.getPublicHandle(), "/dashboard"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("feishu_login_unavailable");
     }
 
     private static Organization activeOrganization() {

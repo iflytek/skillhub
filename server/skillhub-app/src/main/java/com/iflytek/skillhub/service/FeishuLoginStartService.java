@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
@@ -108,7 +109,7 @@ public class FeishuLoginStartService {
         try {
             redis.opsForValue().set(transactionKey(state), binding + "\n" + mapper.writeValueAsString(transaction),
                     LIFETIME.toSeconds(), TimeUnit.SECONDS);
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
         return new StartResult(protocol.authorizationUri(configuration, callback.toString(), state), binding);
@@ -138,7 +139,7 @@ public class FeishuLoginStartService {
         try {
             redis.opsForValue().set(selfLinkKey(state), binding + "\n" + mapper.writeValueAsString(transaction),
                     LIFETIME.toSeconds(), TimeUnit.SECONDS);
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
         return new StartResult(protocol.authorizationUri(revision.getFeishuConfiguration(),
@@ -175,7 +176,7 @@ public class FeishuLoginStartService {
         try {
             redis.opsForValue().set(trialKey(state), binding + "\n" + mapper.writeValueAsString(transaction),
                     LIFETIME.toSeconds(), TimeUnit.SECONDS);
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
         return new TrialStartResult(protocol.authorizationUri(revision.getFeishuConfiguration(),
@@ -186,7 +187,12 @@ public class FeishuLoginStartService {
         if (!isSelfLinkState(state) || !isOpaqueToken(binding)) {
             throw unavailable();
         }
-        String value = redis.execute(CONSUME_SCRIPT, List.of(selfLinkKey(state)), binding);
+        String value;
+        try {
+            value = redis.execute(CONSUME_SCRIPT, List.of(selfLinkKey(state)), binding);
+        } catch (DataAccessException failure) {
+            throw unavailable();
+        }
         if (value == null || "__BINDING_MISMATCH__".equals(value)) {
             throw unavailable();
         }
@@ -196,7 +202,7 @@ public class FeishuLoginStartService {
                 throw unavailable();
             }
             return transaction;
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
     }
@@ -213,7 +219,12 @@ public class FeishuLoginStartService {
         if (!isTrialState(state) || !isOpaqueToken(binding)) {
             throw unavailable();
         }
-        String value = redis.execute(CONSUME_SCRIPT, List.of(trialKey(state)), binding);
+        String value;
+        try {
+            value = redis.execute(CONSUME_SCRIPT, List.of(trialKey(state)), binding);
+        } catch (DataAccessException failure) {
+            throw unavailable();
+        }
         if (value == null || "__BINDING_MISMATCH__".equals(value)) {
             throw unavailable();
         }
@@ -223,7 +234,7 @@ public class FeishuLoginStartService {
                 throw unavailable();
             }
             return transaction;
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
     }
@@ -241,7 +252,12 @@ public class FeishuLoginStartService {
                 || !isOpaqueToken(binding)) {
             throw unavailable();
         }
-        String value = redis.execute(CONSUME_SCRIPT, List.of(transactionKey(state)), binding);
+        String value;
+        try {
+            value = redis.execute(CONSUME_SCRIPT, List.of(transactionKey(state)), binding);
+        } catch (DataAccessException failure) {
+            throw unavailable();
+        }
         if (value == null || "__BINDING_MISMATCH__".equals(value)) {
             throw unavailable();
         }
@@ -251,7 +267,7 @@ public class FeishuLoginStartService {
                 throw unavailable();
             }
             return transaction;
-        } catch (JsonProcessingException invalid) {
+        } catch (JsonProcessingException | DataAccessException invalid) {
             throw unavailable();
         }
     }
