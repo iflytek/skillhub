@@ -3,8 +3,8 @@
 ## 1. 技术基线
 
 - JDK: 21
-- Framework: Spring Boot 3.x（最新稳定版）
-- Security: Spring Security + spring-boot-starter-oauth2-client
+- Framework: Spring Boot 4.1.3
+- Security: Spring Security + spring-boot-starter-security-oauth2-client
 - Database: PostgreSQL 16.x
 - Cache/Session: Redis 7.x（一期必须依赖，用于 Session 存储 + 分布式锁 + 幂等去重）
 - Object Storage: `LocalFile` + S3 协议兼容对象存储双实现

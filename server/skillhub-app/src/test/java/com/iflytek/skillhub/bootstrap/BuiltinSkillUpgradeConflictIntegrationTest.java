@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
@@ -137,22 +137,22 @@ class BuiltinSkillUpgradeConflictIntegrationTest {
     @Autowired
     private SkillPublishService skillPublishService;
 
-    @MockBean
+    @MockitoBean
     private BuiltinSkillManifestLoader manifestLoader;
 
-    @MockBean
+    @MockitoBean
     private BuiltinSkillRemotePackageDownloader downloader;
 
-    @MockBean
+    @MockitoBean
     private BuiltinSkillPackageExtractor extractor;
 
-    @MockBean
+    @MockitoBean
     private ObjectStorageService objectStorageService;
 
-    @MockBean
+    @MockitoBean
     private SecurityScanService securityScanService;
 
-    @MockBean
+    @MockitoBean
     private SearchRebuildService searchRebuildService;
 
     @BeforeEach

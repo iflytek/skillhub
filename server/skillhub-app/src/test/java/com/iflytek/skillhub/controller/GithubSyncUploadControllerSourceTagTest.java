@@ -4,6 +4,7 @@ import com.iflytek.skillhub.githubsync.GithubPackageReportResult;
 import com.iflytek.skillhub.service.GithubSyncUploadAppService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -27,6 +28,8 @@ class GithubSyncUploadControllerSourceTagTest {
                 .thenReturn(new GithubPackageReportResult(GithubPackageReportResult.Status.RECEIVED,
                         UUID.randomUUID(), null));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new GithubSyncUploadController(service))
+                // Standalone MVC does not load the application's preferred Jackson 2 converter.
+                .setMessageConverters(new MappingJackson2HttpMessageConverter())
                 .setControllerAdvice(new GithubSyncInternalErrorHandler()).build();
         String report = """
                 {"lease":{"generation":1,"token":"%s"},"admissionId":"%s","commitSha":"%s",

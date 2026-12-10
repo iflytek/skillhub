@@ -4,6 +4,7 @@ import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.local.LocalCredential;
 import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
+import com.iflytek.skillhub.auth.local.PasswordPolicyValidator;
 import com.iflytek.skillhub.auth.repository.RoleRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
 import com.iflytek.skillhub.domain.namespace.Namespace;
@@ -95,6 +96,11 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
 
         // 2. Create local credential (username/password)
         if (existingCredential == null) {
+            if (PasswordPolicyValidator.exceedsStorageLimit(bootstrapAdminProperties.getPassword())) {
+                throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must not exceed "
+                        + PasswordPolicyValidator.MAX_BYTES
+                        + " UTF-8 bytes; the password encoder cannot store longer values");
+            }
             localCredentialRepository.save(
                     new LocalCredential(
                             admin.getId(),

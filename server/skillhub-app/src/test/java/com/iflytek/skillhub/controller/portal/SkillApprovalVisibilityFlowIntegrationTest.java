@@ -34,9 +34,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -104,19 +104,19 @@ class SkillApprovalVisibilityFlowIntegrationTest {
     @Autowired
     private SkillSearchDocumentJpaRepository skillSearchDocumentJpaRepository;
 
-    @MockBean
+    @MockitoBean
     private NamespaceMemberRepository namespaceMemberRepository;
 
-    @MockBean
+    @MockitoBean
     private DeviceAuthService deviceAuthService;
 
-    @MockBean
+    @MockitoBean
     private SearchEmbeddingService searchEmbeddingService;
 
-    @MockBean
+    @MockitoBean
     private RbacService rbacService;
 
-    @MockBean
+    @MockitoBean
     private AuditLogRepository auditLogRepository;
 
     @BeforeEach
