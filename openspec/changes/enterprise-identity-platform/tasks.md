@@ -77,7 +77,7 @@
 - [x] 8.4 Test configuration combinations, catalog loading/error/empty states, validation, retained input and discovery request errors.
 - [x] 8.5 Pass targeted backend tests, frontend checks and OpenSpec/architecture validation.
 - [x] 8.6 Complete final Windows Chrome desktop/mobile interaction and visual review.
-- [ ] 8.7 Obtain user acceptance and repeat exact-SHA release checks after committing the approved UI; no PR/push authorization is implied.
+- [x] 8.7 Obtain user acceptance and repeat exact-SHA release checks after committing the approved UI; no PR/push authorization is implied. exact-SHA 复核已于 `05f3e2ae9` 完成；用户于 2026-12-10 在本栈人工验收通过，见 [verification.md](./verification.md#2026-12-10-登录注册-ui-exact-sha-复核87待用户验收)。
 - [x] 8.8 Rotate the authorized review lab credentials, certificates and disposable test data without touching other projects.
 - [x] 8.9 Replace accordion interaction with segmented entry switching and shared registration shell; retain existing registration validation/API.
 - [x] 8.10 Recheck laptop/short-screen/mobile layouts, fixed brand position, discovery redirect and full frontend regression for the revised interaction.
