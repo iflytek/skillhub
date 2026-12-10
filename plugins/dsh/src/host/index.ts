@@ -1731,8 +1731,10 @@ export class SkillHubService extends TypertRemoteService {
   async installConversationWithChoice(input: unknown, context: ConversationSearchContext, signal: AbortSignal): Promise<NativeOperation | PendingConversationInstall | CancelledConversationInstall | undefined> {
     const request = conversationInstallRequest.parse(input);
     if ('selectionRef' in request) {
-      const candidate = this.selections.read(request.selectionRef, { ...context, sourceRevision: this.getContext().sourceRevision });
-      if (candidate.requiresConfirmation) {
+      // Prototype-level callers may not build the full service; the default path still applies.
+      const selections: ConversationSelections | undefined = this.selections;
+      const candidate = selections?.read(request.selectionRef, { ...context, sourceRevision: this.getContext().sourceRevision });
+      if (candidate?.requiresConfirmation) {
         // This path only prepares a version-pinned choice. The existing card owns scope selection and confirmation.
         return this.installConversation({ selectionRef: request.selectionRef }, context, signal);
       }

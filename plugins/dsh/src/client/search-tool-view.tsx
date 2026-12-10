@@ -54,7 +54,7 @@ function SearchToolViewContent(props: ToolCallViewProps & { services: SearchView
         <Button variant="outline" className="astron-sh-conversation-detail-action" aria-label={t('skillhub.ui.viewSkillDetail')} aria-describedby={`skillhub-candidate-${item.selectionRef}`} onClick={() => setSelection(item.selectionRef)}>{t('skillhub.ui.viewDetails')}<Icon name="arrow" /></Button>
       </Card>)}
     </div>}
-    {result.nextCursor && <p className="astron-sh-conversation-caption">回复「再找一些」可以继续查找。</p>}
+    {result.nextCursor && <p className="astron-sh-conversation-caption">{t('skillhub.ui.discoveryContinueHint')}</p>}
     <div className="astron-sh-conversation-actions"><Button variant="outline" disabled={opening} onClick={() => {
       setOpening(true); setNavigationError('');
       void props.services.openCatalog(result)
