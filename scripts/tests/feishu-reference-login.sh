@@ -10,6 +10,7 @@
 #   OAUTH2_FEISHU_TOKEN_URI=<reference>/token
 #   OAUTH2_FEISHU_USER_INFO_URI=<reference>/userinfo
 #   OAUTH2_FEISHU_REDIRECT_URI=<public-base>/login/oauth2/code/feishu
+# Set the same OAUTH2_FEISHU_REDIRECT_URI when starting the reference service.
 set -euo pipefail
 
 BASE_URL="${SKILLHUB_BASE_URL:-http://127.0.0.1:18095}"
