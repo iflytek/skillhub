@@ -10,7 +10,10 @@ const state = vi.hoisted(() => ({
 vi.mock('@/api/client', () => ({ fetchJson: vi.fn(), WEB_API_PREFIX: '/api/web' }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => state.navigate, useSearch: () => ({ q: '', source: 'platform', sort: 'newest', starredOnly: state.starredOnly }) }))
 vi.mock('@tanstack/react-query', async original => ({ ...await original<typeof import('@tanstack/react-query')>(), useQueryClient: () => ({ setQueryData: state.trim }) }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'zh' } }) }))
+vi.mock('react-i18next', async original => ({
+  ...await original<typeof import('react-i18next')>(),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'zh' } }),
+}))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ isAuthenticated: true, user: { userId: 'viewer' }, isLoading: false }) }))
 vi.mock('@/shared/hooks/use-label-queries', () => ({ useVisibleLabels: () => ({ data: [] }) }))
 vi.mock('@/shared/hooks/use-user-queries', () => ({ useMyStars: () => ({ data: state.favorites, isLoading: false, isFetching: false }) }))

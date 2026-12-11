@@ -84,6 +84,7 @@ class PostgresSearchRebuildServiceTest {
                     "author": "Jane Doe",
                     "tags": ["automation", "agentic"],
                     "keywords": ["workflow", "assistant"],
+                    "x-astron-discovery-examples": ["Convert the meeting notes into a checklist"],
                     "config": {
                       "provider": "openai"
                     }
@@ -124,6 +125,7 @@ class PostgresSearchRebuildServiceTest {
         assertThat(document.searchText()).doesNotContain("agentic");
         assertThat(document.searchText()).doesNotContain("assistant");
         assertThat(document.searchText()).doesNotContain("# ignored");
+        assertThat(document.searchText()).doesNotContain("x-astron-discovery-examples", "Convert the meeting notes");
     }
 
     @Test

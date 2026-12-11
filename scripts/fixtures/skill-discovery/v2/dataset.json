@@ -1,0 +1,29 @@
+{
+  "snapshot": "isolated-market-v1",
+  "labelStatus": "model-reviewed",
+  "labelModel": "magpie/codex/gpt-6.2-astra",
+  "principal": "discovery-member",
+  "memberNamespaces": [
+    "team"
+  ],
+  "source": "all",
+  "namespace": null,
+  "files": {
+    "prompt": {
+      "name": "../v1/dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "../v1/catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "0838ae5b6df544765ea8abb5ad41099a5797e9e61f8098b68f4950fc9cce0b7d"
+    },
+    "development": {
+      "name": "../v1/development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  }
+}

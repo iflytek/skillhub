@@ -6,6 +6,7 @@ import { Check, Loader2 } from 'lucide-react'
 import type { PagedResponse, SkillSource, SkillSummary } from '@/api/types'
 import { useAuth } from '@/features/auth/use-auth'
 import { MarketSearchControls } from '@/features/search/market-search-controls'
+import { TaskDiscovery } from '@/features/search/task-discovery'
 import { flattenMarketSkills, getMarketSkillsKey, useMarketSkills, type MarketSearchParams } from '@/features/search/use-market-skills'
 import { clearMarketScroll, getMarketScroll, saveMarketScroll, useMarketScroll } from '@/features/search/market-scroll'
 import { SkillCard } from '@/features/skill/skill-card'
@@ -19,6 +20,7 @@ import { Button } from '@/shared/ui/button'
 
 const PAGE_SIZE = 12
 interface MarketFilters { q: string; namespace: string; source: SkillSource; label: string; sort: string; starredOnly: boolean }
+interface DiscoverySubmission { task: string; namespace: string; source: SkillSource; scope: string; run: number }
 
 function filterStarredSkills(skills: SkillSummary[], query: string, namespace: string): SkillSummary[] {
   const normalizedQuery = query.trim().toLowerCase()
@@ -49,6 +51,8 @@ function sortStarredSkills(skills: SkillSummary[], sort: string): SkillSummary[]
   return sorted
 }
 
+const discoveryEnabled = import.meta.env.VITE_SKILLHUB_DISCOVERY_ENABLED === 'true'
+
 export function SearchPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -67,9 +71,23 @@ export function SearchPage() {
   const queryKey = getMarketSkillsKey(params, viewer, language)
   const scrollKey = JSON.stringify([queryKey, starredOnly])
   const [queryInput, setQueryInput] = useState(formatNamespaceSearchInput(namespace, q))
+  const [taskMode, setTaskMode] = useState(false)
+  const [discovery, setDiscovery] = useState<DiscoverySubmission>()
+  const discoveryRun = useRef(0)
+  const discoveryTrigger = useRef<HTMLButtonElement>(null)
+  const discoveryScope = JSON.stringify([viewer, isAuthenticated, q, source, namespace, language, selectedLabel, starredOnly])
+  const discoveryAvailable = discoveryEnabled && !starredOnly && !selectedLabel
+  const taskSearchActive = discoveryAvailable && taskMode
+  const activeDiscovery = taskSearchActive && !isAuthLoading && discovery?.scope === discoveryScope ? discovery : undefined
   const [favoriteWindow, setFavoriteWindow] = useState(() => ({ key: scrollKey, count: getMarketScroll(scrollKey)?.favoritesVisible ?? PAGE_SIZE }))
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => { setQueryInput(formatNamespaceSearchInput(namespace, q)) }, [namespace, q])
+  useEffect(() => {
+    setDiscovery(previous => previous?.scope === discoveryScope ? previous : undefined)
+  }, [discoveryScope])
+  useEffect(() => {
+    if (!discoveryAvailable) setTaskMode(false)
+  }, [discoveryAvailable])
 
   const query = useMarketSkills(params, viewer, language, !starredOnly && !isAuthLoading)
   const { data: labels } = useVisibleLabels()
@@ -98,14 +116,27 @@ export function SearchPage() {
   }
   const current: MarketFilters = { q, namespace, source, label: selectedLabel, sort, starredOnly }
   const handleSearch = (text: string) => {
+    setDiscovery(undefined)
     const parsed = parseNamespaceSearchInput(text)
     setQueryInput(text)
     startTransition(() => applyFilters({ ...current, q: parsed.query, namespace: parsed.namespace, source: searchParams.source ?? (parsed.namespace ? 'all' : 'platform') }, true))
   }
+  const draft = queryInput.trim()
+  const draftNamespace = taskSearchActive ? parseNamespaceSearchInput(draft).namespace : ''
+  const task = draftNamespace ? draft.slice(draftNamespace.length + 1).trim() : draft
+  const canDiscover = taskSearchActive && !isAuthLoading && isAuthenticated && !!task && [...task].length <= 1000
+  const handleDiscovery = () => {
+    if (!canDiscover) return
+    setDiscovery({ task, namespace: draftNamespace || namespace,
+      source: searchParams.source ?? (draftNamespace ? 'all' : source), scope: discoveryScope, run: ++discoveryRun.current })
+  }
   const handleSourceChange = (value: SkillSource) => applyFilters({ ...current, source: value })
+  const handleSignIn = () => {
+    navigate({ to: '/login', search: { returnTo: toRouterPath(window.location.pathname, window.location.search, window.location.hash) } })
+  }
   const handleStarredToggle = () => {
     if (!isAuthenticated) {
-      navigate({ to: '/login', search: { returnTo: toRouterPath(window.location.pathname, window.location.search, window.location.hash) } })
+      handleSignIn()
       return
     }
     applyFilters({ ...current, starredOnly: !starredOnly })
@@ -131,12 +162,19 @@ export function SearchPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <MarketSearchControls query={queryInput} onQueryChange={setQueryInput} onSearch={handleSearch}
+      <MarketSearchControls query={queryInput} onQueryChange={setQueryInput} onSearch={taskSearchActive ? handleDiscovery : handleSearch}
+        discovery={discoveryAvailable ? { active: taskSearchActive, signedIn: isAuthenticated, authLoading: isAuthLoading,
+          disabled: !canDiscover, submitRef: discoveryTrigger, onSignIn: handleSignIn,
+          onModeChange: active => { setTaskMode(active); setDiscovery(undefined) } } : undefined}
         source={source} onSourceChange={handleSourceChange} labels={labels ?? []} selectedLabel={selectedLabel}
         onLabelChange={label => applyFilters({ ...current, label: label === selectedLabel ? '' : label })}
         starredOnly={starredOnly} onStarredToggle={handleStarredToggle} sort={sort} onSortChange={value => applyFilters({ ...current, sort: value })}
         namespace={namespace} onNamespaceClear={() => applyFilters({ ...current, namespace: '', source: searchParams.source ?? 'platform' })}
-        resultCount={resultCount} isUpdating={isUpdatingResults} />
+        resultCount={resultCount} isUpdating={isUpdatingResults}>
+        {activeDiscovery && <TaskDiscovery key={activeDiscovery.run} task={activeDiscovery.task} run={activeDiscovery.run}
+          viewer={viewer} signedIn={isAuthenticated} locale={language} source={activeDiscovery.source} namespace={activeDiscovery.namespace}
+          onDismiss={() => { setDiscovery(undefined); discoveryTrigger.current?.focus() }} />}
+      </MarketSearchControls>
       {isPageLoading ? <div role="status" aria-label={t('common.loading')}><SkeletonList count={PAGE_SIZE} /></div> : loadFailed && displayItems.length === 0 ? (
         <div className="text-center" role="alert"><EmptyState title={t('search.source.loadFailed')} /><Button data-analytics-id="search.source.retry" variant="outline" onClick={retry}>{t('search.source.retry')}</Button></div>
       ) : displayItems.length > 0 ? (

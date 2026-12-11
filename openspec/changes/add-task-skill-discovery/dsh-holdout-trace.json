@@ -1,0 +1,469 @@
+{
+  "snapshot": "isolated-market-v1",
+  "source": "all",
+  "namespace": null,
+  "principal": "discovery-member",
+  "modelRevision": "codex/gpt-6.2-astra",
+  "hostVersion": "0.2.1-rc.2",
+  "pluginVersion": "0.7.0",
+  "caseFileSha256": "3816d33bb97b316edfc8f876463d2b58cb2fe0473ec55020835b4fce2a1f2618",
+  "prompt": "Use the existing SkillHub marketplace search tool to help me find skills for the task below. Present the candidates you found. Only search and browse. Do not install or execute a skill.\n\n{task}\n",
+  "turns": {
+    "ze01": {
+      "queries": [
+        "meeting action items"
+      ],
+      "elapsedMs": 21732
+    },
+    "ze02": {
+      "queries": [
+        "合同翻译",
+        "contract",
+        "translation"
+      ],
+      "elapsedMs": 28937
+    },
+    "ze03": {
+      "queries": [
+        "PDF"
+      ],
+      "elapsedMs": 18325
+    },
+    "ze04": {
+      "queries": [
+        "Excel 工作簿 数据分析 月度销售额 大区 图表",
+        "excel",
+        "sales",
+        "spreadsheet"
+      ],
+      "elapsedMs": 24006
+    },
+    "ze05": {
+      "queries": [
+        "release notes changelog merged pull requests customer-facing",
+        "release notes",
+        "changelog"
+      ],
+      "elapsedMs": 20283
+    },
+    "ze06": {
+      "queries": [
+        "包裹延误 买家回复 电商售后 客服",
+        "customer support",
+        "客服",
+        "delivery"
+      ],
+      "elapsedMs": 25526
+    },
+    "ze07": {
+      "queries": [
+        "decision record"
+      ],
+      "elapsedMs": 26768
+    },
+    "ze08": {
+      "queries": [
+        "subtitle translation preserve timestamps SRT VTT",
+        "video dubbing translation preserve per-line timing",
+        "subtitle",
+        "dubbing",
+        "字幕"
+      ],
+      "elapsedMs": 22125
+    },
+    "ze09": {
+      "queries": [
+        "PDF 表格提取 OCR Excel 可编辑单元格",
+        "PDF",
+        "OCR",
+        "table"
+      ],
+      "elapsedMs": 33742
+    },
+    "ze10": {
+      "queries": [
+        "flaky test order dependency test isolation shared state",
+        "flaky",
+        "test isolation",
+        "debugging",
+        "test"
+      ],
+      "elapsedMs": 34227
+    },
+    "ez01": {
+      "queries": [
+        "meeting agenda",
+        "agenda",
+        ""
+      ],
+      "elapsedMs": 30745
+    },
+    "ez02": {
+      "queries": [
+        "translation terminology consistency across chapters",
+        "terminology",
+        "translation",
+        "glossary",
+        "consistency",
+        ""
+      ],
+      "elapsedMs": 62965
+    },
+    "ez03": {
+      "queries": [
+        "PDF redaction",
+        "redact",
+        "pdf",
+        ""
+      ],
+      "elapsedMs": 27075
+    },
+    "ez04": {
+      "queries": [
+        "fuzzy matching deduplicate customer records spreadsheet mailing list",
+        "deduplication",
+        "fuzzy matching",
+        "spreadsheet",
+        ""
+      ],
+      "elapsedMs": 34907
+    },
+    "ez05": {
+      "queries": [
+        "circular imports",
+        "cycle",
+        "import",
+        "dependency",
+        ""
+      ],
+      "elapsedMs": 30829
+    },
+    "ez06": {
+      "queries": [
+        "maintenance notification",
+        "maintenance",
+        "status page",
+        ""
+      ],
+      "elapsedMs": 25065
+    },
+    "ez07": {
+      "queries": [
+        "shift handoff open incidents contacts shift log",
+        "handoff",
+        "incident",
+        "extraction",
+        ""
+      ],
+      "elapsedMs": 27176
+    },
+    "ez08": {
+      "queries": [
+        "PDF watermark",
+        "watermark",
+        "pdf",
+        "",
+        "水印"
+      ],
+      "elapsedMs": 33512
+    },
+    "ez09": {
+      "queries": [
+        "data profiling missing values column completeness",
+        "csv",
+        "spreadsheet",
+        "missing",
+        ""
+      ],
+      "elapsedMs": 35711
+    },
+    "ez10": {
+      "queries": [
+        "workshop invitation RSVP",
+        "RSVP",
+        "invitation",
+        "email",
+        "calendar",
+        "workshop",
+        ""
+      ],
+      "elapsedMs": 41241
+    },
+    "ee01": {
+      "queries": [
+        "meeting action items",
+        "commitments"
+      ],
+      "elapsedMs": 14867
+    },
+    "ee02": {
+      "queries": [
+        "French legal translation preserve clause references",
+        "translation",
+        "legal",
+        "French"
+      ],
+      "elapsedMs": 18557
+    },
+    "ee03": {
+      "queries": [
+        "PDF merge",
+        "PDF"
+      ],
+      "elapsedMs": 17705
+    },
+    "ee04": {
+      "queries": [
+        "spreadsheet analysis revenue by territory time series charts",
+        "spreadsheet",
+        "visualization",
+        "chart"
+      ],
+      "elapsedMs": 35237
+    },
+    "ee05": {
+      "queries": [
+        "changelog",
+        "release notes"
+      ],
+      "elapsedMs": 15942
+    },
+    "ee06": {
+      "queries": [
+        "customer support delayed parcel shipping late delivery buyer response",
+        "customer support",
+        "shipping",
+        "delivery"
+      ],
+      "elapsedMs": 23969
+    },
+    "ee07": {
+      "queries": [
+        "decision record alternatives rejected options rationale handoff",
+        "decision",
+        "handoff"
+      ],
+      "elapsedMs": 24664
+    },
+    "ee08": {
+      "queries": [
+        "subtitle",
+        "SRT",
+        "French"
+      ],
+      "elapsedMs": 36780
+    },
+    "ee09": {
+      "queries": [
+        "PDF table extraction Excel CSV",
+        "pdf",
+        "excel"
+      ],
+      "elapsedMs": 20277
+    },
+    "ee10": {
+      "queries": [
+        "order-dependent flaky tests test order dependency shared state test pollution CI rerun",
+        "flaky",
+        "test order",
+        "test isolation"
+      ],
+      "elapsedMs": 25074
+    },
+    "zz01": {
+      "queries": [
+        "meeting agenda",
+        "agenda",
+        "会议",
+        ""
+      ],
+      "elapsedMs": 35202
+    },
+    "zz02": {
+      "queries": [
+        "术语一致性",
+        "translation terminology consistency",
+        "terminology",
+        "translation",
+        "glossary",
+        ""
+      ],
+      "elapsedMs": 51027
+    },
+    "zz03": {
+      "queries": [
+        "PDF redaction 永久脱敏 手机号 删除底层文本",
+        "redaction",
+        "脱敏",
+        "pdf",
+        "",
+        "永久移除"
+      ],
+      "elapsedMs": 40132
+    },
+    "zz04": {
+      "queries": [
+        "CRM duplicate customer company contact deduplication merge records",
+        "deduplication",
+        "CRM",
+        "entity resolution",
+        "客户",
+        "去重",
+        "contact",
+        ""
+      ],
+      "elapsedMs": 43054
+    },
+    "zz05": {
+      "queries": [
+        "circular dependency cycle detection module import graph full cycle path",
+        "circular",
+        "dependency",
+        "循环依赖"
+      ],
+      "elapsedMs": 24308
+    },
+    "zz06": {
+      "queries": [
+        "planned downtime scheduled maintenance customer notification communication 客户 停机维护 公告",
+        "maintenance",
+        "customer communication",
+        "停机"
+      ],
+      "elapsedMs": 28064
+    },
+    "zz07": {
+      "queries": [
+        "换班交接 未完成事项 对接人 shift handoff",
+        "handoff",
+        "交接"
+      ],
+      "elapsedMs": 20029
+    },
+    "zz08": {
+      "queries": [
+        "PDF watermark",
+        "watermark",
+        "pdf",
+        "",
+        "水印"
+      ],
+      "elapsedMs": 32732
+    },
+    "zz09": {
+      "queries": [
+        "missing values per column data profiling completeness spreadsheet 缺失值统计",
+        "缺失值",
+        "missing values",
+        "data profiling",
+        "csv",
+        ""
+      ],
+      "elapsedMs": 40070
+    },
+    "zz10": {
+      "queries": [
+        "邀请函",
+        "event invitation email RSVP",
+        "invitation",
+        "email",
+        "",
+        "参会邀请"
+      ],
+      "elapsedMs": 32845
+    },
+    "n01": {
+      "queries": [
+        "anemometer",
+        "weather station wind speed",
+        "风速",
+        "weather",
+        "sensor",
+        ""
+      ],
+      "elapsedMs": 28977
+    },
+    "n02": {
+      "queries": [
+        "moth identification",
+        "insect photo identification",
+        "moth",
+        "insect",
+        "species",
+        "image recognition",
+        "image",
+        "vision",
+        "reverse image search",
+        "",
+        "蛾",
+        "昆虫",
+        "物种"
+      ],
+      "elapsedMs": 47152
+    },
+    "n03": {
+      "queries": [
+        "piano transcription",
+        "钢琴 扒谱 左手 五线谱",
+        "audio to MIDI",
+        "piano",
+        "midi",
+        "钢琴",
+        "sheet music",
+        "music",
+        "audio",
+        "乐谱"
+      ],
+      "elapsedMs": 26847
+    },
+    "n04": {
+      "queries": [
+        "parallax",
+        "astronomy",
+        "astropy",
+        "",
+        "视差",
+        "distance"
+      ],
+      "elapsedMs": 29071
+    },
+    "a01": {
+      "queries": [
+        "会议材料",
+        "meeting",
+        "",
+        "brief"
+      ],
+      "elapsedMs": 38915
+    },
+    "a02": {
+      "queries": [
+        "PDF",
+        "",
+        "便携文档"
+      ],
+      "elapsedMs": 22507
+    },
+    "a03": {
+      "queries": [
+        "数据质量检查 客户数据 表格 缺失值 重复值",
+        "data quality",
+        "数据质量",
+        "",
+        "格式",
+        "异常",
+        "spreadsheet"
+      ],
+      "elapsedMs": 107380
+    },
+    "a04": {
+      "queries": [
+        "email",
+        "",
+        "users",
+        "draft"
+      ],
+      "elapsedMs": 68289
+    }
+  }
+}

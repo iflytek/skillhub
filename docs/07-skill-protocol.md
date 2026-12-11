@@ -57,6 +57,9 @@ description: When to use
 x-astron-category: code-review
 x-astron-runtime: claude-code        # 预留
 x-astron-min-version: "1.0"          # 预留
+x-astron-discovery-examples:         # 可选，用于验证环境的任务向量召回
+  - "把协议译成法语，保留条款编号。"
+  - "Translate the agreement into French and preserve clause numbering."
 x-astron-compliance:                 # 可选，平台私有合规元数据
   - standard: mitre-attack
     version: "v19.1"
@@ -67,6 +70,10 @@ x-astron-compliance:                 # 可选，平台私有合规元数据
         path: references/standards.md
 ---
 ```
+
+任务示例应描述技能实际支持的动作、输入和交付物。启用任务示例索引时，SkillHub 检查列表前四项，
+使用其中去除首尾空白后为 1–120 个字符的字符串。缺少示例、类型不符或长度超限均跳过，技能包仍可发布。
+该字段只用于任务发现的语义索引。
 
 > 合规元数据先按 SkillHub/Astron 私有扩展实现，字段名采用 `x-astron-compliance`。
 > 当前支持发布校验、版本级 `complianceSnapshot` 固化、详情展示、审核 diff 和轻量搜索投影。

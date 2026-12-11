@@ -1,0 +1,31 @@
+targets	en	zh
+workshop/minutes-to-actions team/minutes-to-actions	From the rehearsal transcript, list what the sound team promised, who took each item and by what date.	看一下彩排的逐字记录，把音响组答应做的事、接手的人和交付日期列出来。
+workshop/contract-localizer	Our Montreal partner needs the distribution agreement in French. Keep the numbered clauses and give each defined term the same French name throughout.	蒙特利尔的合作方要法文经销协议。请保留条款序号，同一个有定义的词从头到尾用同一个法文译名。
+workshop/page-stitcher	The annexes and signed cover arrived as separate PDFs. Deliver one PDF with the cover first and the price list immediately behind it.	附件和签字封面分别发成了几个 PDF。交一份合在一起的，封面在最前，价目表紧跟封面。
+workshop/sales-pivots	Use the till spreadsheet to show how monthly takings changed in each sales district, with a chart for the quarterly review.	用收银表做张季度复盘的图，看各销售片区每个月的营业额怎么变。
+workshop/change-digest	Turn this month's merged pull requests into release notes that explain the changes to people using our invoicing app.	把本月已合入的改动写成版本说明，给日常使用开票软件的人看。
+workshop/service-letter	Reply to a parent whose uniform shipment missed the first day of school. Acknowledge the delay and explain what our shop will do next.	校服没赶上开学，给家长回封信，承认延误并交代店里接下来怎么处理。
+workshop/decision-register	File the choice of ferry terminal B with the other sites we considered and the reasons the committee ruled each one out.	给轮渡选址留档，记下为什么定了乙码头，以及委员会考虑过的其他地点和淘汰理由。
+workshop/caption-localizer	Give me Portuguese captions for the training clip. Preserve every cue number and time range in the supplied subtitles.	把培训片已有的字幕译成葡语，每条的编号和起止时间都要保留。
+workshop/table-harvest	The inspection report is a PDF. Put its load-test tables into cells the engineer can edit in a spreadsheet.	验收报告是 PDF，把里面的载荷试验表转成工程师能在电子表格里修改的单元格。
+workshop/flake-triage	Compare these repeated test logs and identify which test only fails after the export test runs first.	对比这几轮测试日志，找出哪条用例只有排在导出测试后面才失败。
+workshop/yicheng	Build a timed agenda for the grant panel, fitting the speakers around lunch and putting the finance questions before the treasurer leaves.	给资助评审会排议程，列出每人发言时间和午休，把财务问答放在出纳离场前。
+workshop/shuyu	Compare the English handbook with its Korean edition and find technical terms translated two different ways. Propose one rendering per term.	对照英文手册和韩文版，找出一个技术词被译成两种说法的地方，每个词建议统一用哪一种。
+workshop/tuomin	Permanently redact the tenants' phone numbers in the PDF lease packet before we send the packet to the review panel.	把租约 PDF 里住户的电话号码永久遮掉，再给评审组一份可转发的副本。
+workshop/chongfu	Several donors registered under different spellings. Merge spreadsheet entries for the same donor using their phone, street address and name.	有些捐赠人换个写法又登记了一次，按电话、住址和姓名把表里同一人的记录合并。
+workshop/yilai	Here is the module import map. List every circular chain and show the sequence of modules that leads back to its starting point.	这是模块引用图，列出所有循环，并把从起点绕回来的完整模块路径写出来。
+workshop/gonggao	Draft an outage notice for patrons that states when renewals stop, which library services remain available and how to resume after maintenance.	给读者拟一则停机公告，写清几点起不能续借、哪些服务还能用以及维护后如何恢复办理。
+workshop/jiaojie	Turn the overnight desk log into a handover for the early crew: open repairs, progress so far and the person to contact about each one.	把夜班登记整理给早班，列出还没修完的事项、已经做到哪一步以及该联系谁。
+workshop/yinzhang	Stamp every page of the tender PDF with a confidential watermark while leaving the drawings and page layout intact.	给标书 PDF 每一页都加上保密水印，图纸和原来的版式都要保留。
+workshop/queshi	For each column of the volunteer roster, report the fraction of entries left blank so we know which field to ask about again.	逐列统计志愿者名册的漏填比例，方便我们知道哪些字段要再问一遍。
+workshop/tongzhi	Draft an invitation email to the seed swap, giving the meeting place, start time, sign-up instructions and the last day to reply.	给种子交换会起草邀请邮件，写上地点、开始时间、报名办法和最晚回复日期。
+workshop/meeting-clock	During today's live budget meeting, measure the elapsed time we actually spend discussing each item.	今天预算会进行时，计量每个议题实际讨论了多久。
+workshop/page-count	Inventory the PDF folder by reporting each file's page count and file size.	清点这个 PDF 文件夹，把每份文件的页数和大小报出来。
+workshop/jine	Group the expense receipts by month, total the reimbursed amounts and reconcile the receipt counts.	把报销票据按月汇总金额，再核对各月票据张数。
+workshop/rili	Convert the hospital duty roster into separate calendar files each clinician can import.	把医院值班表变成各位医生可以分别导入的日历文件。
+-	The captions are fine. Remove the echo from the actual training-room audio and return a cleaned recording.	字幕已经没问题，请消掉培训室录音本身的回声，交一份处理后的音轨。
+-	Verify the cryptographic signature on the tender PDF and report whether its signing certificate was revoked.	验证投标 PDF 的数字签名，查签名证书有没有被吊销。
+-	Predict next quarter's demand from the till records and give a prediction interval for each store.	用收银记录预测下季度需求量，给每家门店一个预测区间。
+-	Find a duty roster that minimizes overtime while meeting all the nurses' rest constraints.	在满足护士休息时间要求的前提下，算出让加班最少的排班方案。
+-	Judge whether this translated contract is enforceable under Quebec law and identify the supporting court precedents.	判断这份译好的合约在魁北克法律下能否执行，并给出支持判断的判例。
+-	From the customer spreadsheet, geocode each address to latitude and longitude for our mapping system.	把客户表里的每个地址转成经纬度，供地图系统使用。

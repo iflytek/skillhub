@@ -34,7 +34,7 @@ docker compose up -d --wait postgres redis
 
 (
   cd "$SERVER_DIR"
-  SPRING_PROFILES_ACTIVE=local ./scripts/run-dev-app.sh
+  SPRING_PROFILES_ACTIVE=local SKILLHUB_DISCOVERY_ENABLED=true ./scripts/run-dev-app.sh
 ) >"$API_LOG" 2>&1 &
 SERVER_PID=$!
 

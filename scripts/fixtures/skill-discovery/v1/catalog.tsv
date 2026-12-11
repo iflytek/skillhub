@@ -1,0 +1,27 @@
+namespace	slug	latestVersion	source	language	visibility	displayName	summary
+workshop	minutes-to-actions	1.1.0	platform	en	PUBLIC	Meeting follow-through	Extract decisions, owners, due dates and action items from a meeting transcript.
+workshop	contract-localizer	1.0.0	platform	en	PUBLIC	Contract translation	Translate contract clauses into another language while preserving defined terms and numbering.
+workshop	page-stitcher	2.0.1	platform	en	PUBLIC	PDF assembly	Merge PDF files and reorder selected pages into a single document.
+workshop	sales-pivots	1.2.0	github	en	PUBLIC	Sales workbook analysis	Group spreadsheet sales by region and month and chart revenue trends.
+workshop	change-digest	1.0.0	github	en	PUBLIC	Release notes writer	Summarize merged code changes as customer-facing release notes.
+workshop	service-letter	1.0.0	platform	en	PUBLIC	Service recovery replies	Draft a customer reply acknowledging a delivery problem and explaining the next step.
+workshop	decision-register	1.0.0	platform	en	PUBLIC	Decision register	Record alternatives considered and the rationale behind a team decision.
+workshop	caption-localizer	1.0.0	github	en	PUBLIC	Subtitle translator	Translate subtitle text while keeping existing timestamps and cue numbering intact.
+workshop	table-harvest	1.0.0	github	en	PUBLIC	PDF table exporter	Extract tables from PDF reports to editable spreadsheet cells.
+workshop	flake-triage	1.0.0	platform	en	PUBLIC	Intermittent test triage	Compare repeated test runs and isolate order-dependent failures.
+workshop	yicheng	1.0.0	platform	zh	PUBLIC	议程编排	按参会人和议题安排讨论顺序、发言时长与休息时间。
+workshop	shuyu	1.0.0	github	zh	PUBLIC	双语术语核对	对照原稿与译稿，找出同一术语的不同译法并建议统一用词。
+workshop	tuomin	1.0.0	platform	zh	PUBLIC	文档隐私遮盖	在便携文档中永久移除个人信息并生成可分享的副本。
+workshop	chongfu	1.0.0	github	zh	PUBLIC	客户名单去重	按电话、地址和名称找出表格中的重复客户并合并记录。
+workshop	yilai	1.0.0	platform	zh	PUBLIC	依赖环检查	从项目模块的引用关系中列出循环依赖和完整路径。
+workshop	gonggao	1.0.0	platform	zh	PUBLIC	停机公告	将维护安排整理成面向用户的服务中断通知，列明时间、影响和恢复方式。
+workshop	jiaojie	1.0.0	platform	zh	PUBLIC	轮班交接	将当班记录整理为下班次的未结事项、联系人和处置进度。
+workshop	yinzhang	1.0.0	platform	zh	PUBLIC	逐页加印	给便携文档的每一页叠加保密水印并保留原排版。
+workshop	queshi	1.0.0	github	zh	PUBLIC	数据缺失检查	逐列统计空值比例，按字段给出缺失情况清单。
+workshop	tongzhi	1.0.0	platform	zh	PUBLIC	活动邀请	起草参会邀请邮件，包含日期、地点、报名方式与回复截止时间。
+workshop	meeting-clock	1.0.0	platform	en	PUBLIC	Meeting time tracker	Measure the duration of each topic during a live meeting.
+workshop	page-count	1.0.0	github	en	PUBLIC	PDF inventory	Count pages and report file sizes for a directory of PDF documents.
+workshop	jine	1.0.0	platform	zh	PUBLIC	发票汇总	按月份统计报销单金额并核对票据张数。
+workshop	rili	1.0.0	platform	zh	PUBLIC	日历导出	从值班表生成每人的日历文件。
+team	minutes-to-actions	1.0.2	platform	en	NAMESPACE_ONLY	Team action tracker	Convert meeting transcripts into owners, deadlines and a to-do list for the team.
+vault	minutes-to-actions	3.0.0	platform	en	PRIVATE	Private action tracker	Extract decisions and action items from confidential transcripts.

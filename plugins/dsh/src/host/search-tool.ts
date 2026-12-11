@@ -3,18 +3,22 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ConversationSearchResult } from './search-result.js';
 
 export const SEARCH_TOOL_NAME = 'astron_skillhub_search';
+export const DISCOVERY_TOOL_NAME = 'astron_skillhub_discover';
 const string = { type: 'string', required: true } as const;
 const integer = { type: 'integer', required: true } as const;
 export const searchOutputSchema = {
   type: 'object', additionalProperties: false,
   properties: {
     schemaVersion: { type: 'integer', const: 1, required: true },
-    kind: { type: 'string', const: 'skillhub-search', required: true },
+    kind: { type: 'string', enum: ['skillhub-search', 'skillhub-discovery'], required: true },
     query: string, sourceRevision: string, sourceLabel: string, createdAt: string,
     total: integer, returned: integer, limit: integer,
+    nextCursor: { type: 'string' },
     items: { type: 'array', required: true, items: {
       type: 'object', additionalProperties: false, properties: {
         namespace: string, slug: string, latestVersion: string, summary: string, selectionRef: string,
+        fitReason: { type: 'string' }, matchType: { type: 'string' }, rank: { type: 'integer' },
+        displayName: { type: 'string' }, source: { type: 'string' },
         installation: { type: 'object', additionalProperties: false, properties: {
           checkedAt: string, complete: { type: 'boolean', required: true },
           unavailable: { type: 'array', required: true, items: { type: 'string', enum: ['user', 'project'] } },
@@ -53,6 +57,37 @@ export function registerSearchTool(tools: Pick<Context['tools'], 'get' | 'regist
         throw new Error('SkillHub search requires a trusted conversation context.');
       }
       return search(args.q.trim(), { sessionId: session.id, cwd: session.header.cwd, callId: exec.callId }, exec.signal);
+    },
+  }));
+}
+
+export function registerDiscoveryTool(tools: Pick<Context['tools'], 'get' | 'register'>, discover: (
+  task: string, context: ConversationSearchContext, signal: AbortSignal, cursor?: string,
+) => Promise<ConversationSearchResult>) {
+  if (tools.get(DISCOVERY_TOOL_NAME)) throw new Error('SkillHub discovery tool name is already registered.');
+  return tools.register(defineTool({
+    name: DISCOVERY_TOOL_NAME,
+    description: 'Find installable SkillHub skills for a task. Pass the original task in its original language. Show candidates in registry order with coordinates, pinned versions and reasons. When nextCursor is present, more candidates can be checked, even if this page is empty. If the user asks for more, call this tool with the same task and that cursor. Keep cursor and selectionRef internal. If continuation is invalid, start a fresh search. Ask for the user’s selection and installation scope before using the installation tool. On registry authentication failure, direct the user to the SkillHub account sign-in. When unavailable, offer keyword search.',
+    parameters: {
+      task: { type: 'string', required: true, description: 'Original natural-language task.' },
+      cursor: { type: 'string', description: 'Continuation from the previous result for this same task.' },
+    },
+    output: {
+      schema: searchOutputSchema,
+      render: (_args, result) => [{ type: 'text', text: JSON.stringify(result) }],
+      presentationMeta: (_args, result) => result,
+    },
+    async execute(args, exec) {
+      const task = args.task.trim();
+      if (!task || [...task].length > 1000 || Object.keys(args).some(key => key !== 'task' && key !== 'cursor')) {
+        throw new Error('Expected a task of 1–1000 characters and an optional continuation cursor.');
+      }
+      if (args.cursor !== undefined && (typeof args.cursor !== 'string' || !args.cursor.trim() || args.cursor.length > 68)) {
+        throw new Error('Invalid discovery continuation. Start a fresh search.');
+      }
+      const session = exec.agent?.session;
+      if (!session?.id || !session.header.cwd || !exec.callId) throw new Error('Discovery requires a trusted conversation context.');
+      return discover(task, { sessionId: session.id, cwd: session.header.cwd, callId: exec.callId }, exec.signal, args.cursor);
     },
   }));
 }

@@ -37,6 +37,11 @@ export const commands = {
     usage: 'skillhub search [query] [--limit <n>] [--registry <url>] [--token <token>] [--json]',
     examples: ['skillhub search', 'skillhub search pdf', 'skillhub search pdf --token sk_xxx']
   },
+  discover: {
+    summary: 'Find installable skill versions for a task',
+    usage: 'skillhub discover <task> [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--registry <url>] [--token <token>] [--json]',
+    examples: ['skillhub discover "Review a contract" --limit 5', 'skillhub discover "整理会议纪要" --locale zh --json']
+  },
   install: {
     summary: 'Install a skill locally',
     usage: 'skillhub install <coordinate> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]',

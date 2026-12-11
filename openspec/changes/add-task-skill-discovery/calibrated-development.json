@@ -1,0 +1,84 @@
+{
+  "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a|768|query: |passage: |v1|public-han-mean-v1|f50eb078d96670def44f277a9a65a9e2ffd91ed92faca9d05b066a224bed5a2c",
+  "publicDocuments": 24,
+  "threshold": 0.15870347518780634,
+  "rows": [
+    {
+      "id": "d01",
+      "top5": [
+        "workshop/page-stitcher",
+        "workshop/yinzhang"
+      ],
+      "maximumSimilarity": 0.33596274637650847,
+      "hit": true
+    },
+    {
+      "id": "d02",
+      "top5": [
+        "workshop/service-letter",
+        "workshop/gonggao",
+        "workshop/change-digest"
+      ],
+      "maximumSimilarity": 0.26510317611009776,
+      "hit": true
+    },
+    {
+      "id": "d03",
+      "top5": [
+        "workshop/yilai"
+      ],
+      "maximumSimilarity": 0.336436051061008,
+      "hit": true
+    },
+    {
+      "id": "d04",
+      "top5": [
+        "workshop/caption-localizer"
+      ],
+      "maximumSimilarity": 0.3005632186979957,
+      "hit": true
+    },
+    {
+      "id": "d05",
+      "top5": [
+        "workshop/sales-pivots",
+        "workshop/jine"
+      ],
+      "maximumSimilarity": 0.36787927316278207,
+      "hit": true
+    },
+    {
+      "id": "d06",
+      "top5": [
+        "workshop/service-letter",
+        "workshop/jiaojie"
+      ],
+      "maximumSimilarity": 0.18724366399700487,
+      "hit": true
+    },
+    {
+      "id": "d07",
+      "top5": [],
+      "maximumSimilarity": 0.0931792887725667,
+      "hit": false
+    },
+    {
+      "id": "d08",
+      "top5": [],
+      "maximumSimilarity": 0.06107217022769666,
+      "hit": false
+    },
+    {
+      "id": "d09",
+      "top5": [],
+      "maximumSimilarity": 0.13775936461028226,
+      "hit": false
+    },
+    {
+      "id": "d10",
+      "top5": [],
+      "maximumSimilarity": 0.15869347518780633,
+      "hit": false
+    }
+  ]
+}

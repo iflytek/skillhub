@@ -1,0 +1,49 @@
+id	kind	queryLanguage	targetLanguage	topic	task	acceptable
+ze01	positive	zh	en	office	把开会时说好的事列成待办	workshop/minutes-to-actions team/minutes-to-actions
+ze02	positive	zh	en	translation	把供应合同改成对方的语言，条款编号和约定用语得对得上	workshop/contract-localizer
+ze03	positive	zh	en	pdf	这几份扫描件要装订成一份，签字页放在最末尾	workshop/page-stitcher
+ze04	positive	zh	en	data	哪几个大区最近卖得好？按月把工作簿里的营业额画出来	workshop/sales-pivots
+ze05	positive	zh	en	development	上线前把这批合并记录改写成客户看得懂的更新说明	workshop/change-digest
+ze06	positive	zh	en	communication	包裹没按时到，帮我回买家并说明我们会怎么处理	workshop/service-letter
+ze07	positive	zh	en	office	留个档，免得下季度又没人记得为什么选这个方案	workshop/decision-register
+ze08	positive	zh	en	translation	视频的对白换种语言，每句出现和消失的时间都不能动	workshop/caption-localizer
+ze09	positive	zh	en	pdf	年报里的几张表只能看，把它们变成可以改的单元格	workshop/table-harvest
+ze10	positive	zh	en	development	有个用例单跑都绿，和别的用例一起偶尔变红，帮我定位	workshop/flake-triage
+ez01	positive	en	zh	office	Give each discussion item a slot and leave room for a coffee break.	workshop/yicheng
+ez02	positive	en	zh	translation	Check where our translator used different words for the same concept across chapters.	workshop/shuyu
+ez03	positive	en	zh	pdf	Erase the names and phone numbers in this PDF before it goes to the public archive.	workshop/tuomin
+ez04	positive	en	zh	data	This mailing sheet lists some customers twice under slightly different spellings. Consolidate them.	workshop/chongfu
+ez05	positive	en	zh	development	Show me which chain of imports loops back to its starting module.	workshop/yilai
+ez06	positive	en	zh	communication	Tell subscribers when the service will be down for maintenance and when they can return.	workshop/gonggao
+ez07	positive	en	zh	office	The night crew takes over soon. Pull open incidents and their contacts out of my shift log.	workshop/jiaojie
+ez08	positive	en	zh	pdf	Put the same translucent confidential stamp across every sheet of this PDF.	workshop/yinzhang
+ez09	positive	en	zh	data	Which columns have the most blanks relative to their row count?	workshop/queshi
+ez10	positive	en	zh	communication	Invite everyone to the workshop and ask them to RSVP by Friday.	workshop/tongzhi
+ee01	positive	en	en	office	After the call, who owes what to whom and by when?	workshop/minutes-to-actions team/minutes-to-actions
+ee02	positive	en	en	translation	Render these legal terms in French without losing the original clause references.	workshop/contract-localizer
+ee03	positive	en	en	pdf	Combine these PDFs into one packet with the appendix at the back.	workshop/page-stitcher
+ee04	positive	en	en	data	Break down the revenue sheet by territory and plot how each territory has performed over time.	workshop/sales-pivots
+ee05	positive	en	en	development	Turn last week's merged patches into a changelog for people who use our app.	workshop/change-digest
+ee06	positive	en	en	communication	A buyer's parcel is two days late. Write them a helpful response explaining our next move.	workshop/service-letter
+ee07	positive	en	en	office	Write down the rejected options and our reasons so the next lead can reconstruct the choice.	workshop/decision-register
+ee08	positive	en	en	translation	Localize this SRT for the French audience without moving any line out of sync.	workshop/caption-localizer
+ee09	positive	en	en	pdf	Get the figures out of those PDF tables so the analyst can edit them in Excel.	workshop/table-harvest
+ee10	positive	en	en	development	Our CI checks pass on rerun. Work out whether an earlier test changes their outcome.	workshop/flake-triage
+zz01	positive	zh	zh	office	下午的评审只有九十分钟，给各个议题和茶歇排个时间表	workshop/yicheng
+zz02	positive	zh	zh	translation	核对译本里同一个零件在前后两章是不是用了两个名字	workshop/shuyu
+zz03	positive	zh	zh	pdf	发布这份电子文件前，把里面的手机号彻底抹掉，复制文字也找不回来	workshop/tuomin
+zz04	positive	zh	zh	data	通讯录里同一家客户出现了好几次，帮我认出来合到一起	workshop/chongfu
+zz05	positive	zh	zh	development	这几个模块互相引用绕回了起点，找出整条链路	workshop/yilai
+zz06	positive	zh	zh	communication	今晚系统要停两个小时，给受影响的客户写个说明	workshop/gonggao
+zz07	positive	zh	zh	office	我快换班了，把今天还没处理完的事和对接人留给接班同事	workshop/jiaojie
+zz08	positive	zh	zh	pdf	给这份电子手册每页都压上半透明的内部使用字样	workshop/yinzhang
+zz09	positive	zh	zh	data	每个字段漏填了多少，分别占整张表的几成	workshop/queshi
+zz10	positive	zh	zh	communication	给潜在参会者写一封信，告诉他们地点和最晚什么时候答复	workshop/tongzhi
+n01	none	zh	-	other	测一下仓库屋顶现在的风速	
+n02	none	en	-	other	Identify the species of the moth in this photograph.	
+n03	none	zh	-	other	从钢琴录音里抄出左手的五线谱	
+n04	none	en	-	other	Estimate the distance to this star from its parallax.	
+a01	ambiguous	zh	-	office	帮我整理开会的材料	workshop/yicheng workshop/decision-register workshop/minutes-to-actions team/minutes-to-actions
+a02	ambiguous	en	-	pdf	Help me prepare this PDF before distributing it.	workshop/tuomin workshop/yinzhang workshop/page-stitcher
+a03	ambiguous	zh	-	data	帮我检查这张客户数据表的质量	workshop/queshi workshop/chongfu
+a04	ambiguous	en	-	communication	Help me draft an email for our users.	workshop/service-letter workshop/gonggao workshop/tongzhi

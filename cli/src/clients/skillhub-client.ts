@@ -59,6 +59,14 @@ export interface SearchResponse {
   limit: number
 }
 
+export interface DiscoveryItem extends SearchItem {
+  displayName: string
+  source: 'platform' | 'github'
+  rank: number
+  matchType: 'exact' | 'lexical' | 'semantic' | 'hybrid'
+  fitReason: string
+}
+
 export interface ResolveResponse {
   namespace: string
   slug: string
@@ -232,11 +240,11 @@ export class SkillHubClient {
   }
 
   async requestDeviceCode(): Promise<DeviceCodeResponse> {
-    return this.postPublicJson('/api/v1/auth/device/code')
+    return this.postJson('/api/v1/auth/device/code')
   }
 
   async pollDeviceToken(deviceCode: string): Promise<DeviceTokenResponse> {
-    return this.postPublicJson('/api/v1/auth/device/token', { deviceCode })
+    return this.postJson('/api/v1/auth/device/token', { deviceCode })
   }
 
   async serverMetadata(): Promise<ServerMetadata> {
@@ -329,6 +337,13 @@ export class SkillHubClient {
   async search(query: string, limit: number): Promise<SearchResponse> {
     const params = new URLSearchParams({ q: query, limit: String(limit) })
     return this.getJson(`/skills/search?${params}`)
+  }
+
+  async discover(task: string, filters: {
+    limit?: number | undefined; topK?: number | undefined; cursor?: string | undefined
+    namespace?: string | undefined; locale?: string | undefined; source?: string | undefined
+  }): Promise<{ items: DiscoveryItem[]; nextCursor?: string }> {
+    return this.postJson('/api/v1/skills/discover', { task, ...filters }, this.headers())
   }
 
   async resolve(namespace: string, slug: string, version?: string, skillId?: string): Promise<ResolveResponse> {
@@ -459,12 +474,12 @@ export class SkillHubClient {
     }
   }
 
-  private async postPublicJson<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  private async postJson<T>(path: string, body?: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> {
     let response: Response
     try {
       response = await this.fetchImpl(`${this.registry}${path}`, {
         method: 'POST',
-        headers: body ? { 'Content-Type': 'application/json' } : {},
+        headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
         ...(body ? { body: JSON.stringify(body) } : {})
       })
     } catch {
@@ -545,7 +560,7 @@ export class SkillHubClient {
     }
   }
 
-  private headers(): HeadersInit {
+  private headers(): Record<string, string> {
     return this.token ? { Authorization: `Bearer ${this.token}` } : {}
   }
 

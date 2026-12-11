@@ -51,6 +51,7 @@ public class ClawHubRegistrySecurityConfig {
                                 PathPatternRequestMatcher.pathPattern("/api/v1/download"),
                                 PathPatternRequestMatcher.pathPattern("/api/v1/skills/*")),
                         new NegatedRequestMatcher(new OrRequestMatcher(
+                                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/skills/discover"),
                                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/skills/package-preview"),
                                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/skills/avatar-uploads")))
                 ))
