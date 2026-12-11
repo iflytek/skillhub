@@ -128,6 +128,10 @@ public class EnterpriseLoginDiscoveryService {
                 return Optional.empty();
             }
         }
+        if (LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey()) && allowsOidcLogin(organizationId)) {
+            return Optional.of(new LoginOption(connection.getDisplayName(),
+                    startUrl(connection.getPublicHandle(), returnTo), LoginOption.Protocol.FEISHU));
+        }
         if (LoginConnection.CAS_ADAPTER_KEY.equals(connection.getAdapterKey())) {
             try {
                 var active = casConnections.requireActive(organizationId, connection.getId());

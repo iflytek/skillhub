@@ -22,6 +22,7 @@ public class LoginConnection {
     public static final String LDAP_ADAPTER_KEY = "ldap";
     public static final String CAS_ADAPTER_KEY = "cas";
     public static final String SAML_ADAPTER_KEY = "saml";
+    public static final String FEISHU_ADAPTER_KEY = "feishu";
 
     @Id
     @Column(length = 64)
@@ -96,6 +97,11 @@ public class LoginConnection {
     public static LoginConnection createOrganizationSaml(String organizationId, String displayName,
                                                           String actorId, Instant now) {
         return createOrganization(organizationId, displayName, actorId, now, SAML_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationFeishu(String organizationId, String displayName,
+                                                            String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, FEISHU_ADAPTER_KEY);
     }
 
     private static LoginConnection createOrganization(String organizationId, String displayName,
@@ -239,6 +245,10 @@ public class LoginConnection {
 
     public boolean isSaml() {
         return SAML_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public boolean isFeishu() {
+        return FEISHU_ADAPTER_KEY.equals(adapterKey);
     }
 
     public Instant getSamlRevokedAt() {

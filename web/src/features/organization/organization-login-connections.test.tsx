@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   create: vi.fn(),
   createLdap: vi.fn(),
+  createFeishu: vi.fn(),
+  reviseFeishu: vi.fn(),
   ldapRevisions: vi.fn(),
   writeSecret: vi.fn(),
   test: vi.fn(),
@@ -19,8 +21,14 @@ const api = vi.hoisted(() => ({
 }))
 
 const registrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn(), lookup: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }))
+const feishuRegistrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn(), register: vi.fn(), revoke: vi.fn() }))
 const bindings = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn() }))
-vi.mock('@/api/client', () => ({ organizationConnectionApi: api, organizationLdapRegistrationApi: registrations, organizationLdapBindingApi: bindings }))
+vi.mock('@/api/client', () => ({
+  organizationConnectionApi: api,
+  organizationLdapRegistrationApi: registrations,
+  organizationFeishuRegistrationApi: feishuRegistrations,
+  organizationLdapBindingApi: bindings,
+}))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),
@@ -93,7 +101,37 @@ afterEach(() => {
   queryClient.clear()
 })
 
+const feishuRevision = {
+  id: 'feishu-draft', revision: 1, secretConfigured: false,
+  feishuConfiguration: { appId: 'cli_testpilot0001', tenantKeys: ['tenant-a'] },
+}
+const feishuConnection = {
+  id: 'feishu-a', displayName: 'Feishu sign-in', protocol: 'FEISHU', status: 'DRAFT', latestRevision: feishuRevision,
+}
+
 describe('OrganizationLoginConnections', () => {
+  it('creates a Feishu connection with app id and tenant keys', async () => {
+    api.list.mockResolvedValue({ items: [{ id: 'feishu-a', displayName: 'Feishu sign-in', adapterKey: 'feishu', status: 'DRAFT' }], total: 1 })
+    api.get.mockResolvedValue(feishuConnection)
+    api.createFeishu.mockResolvedValue(feishuConnection)
+    renderConnections(true, true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationFeishu.create' }))
+    fireEvent.change(screen.getByLabelText('organizationConnections.name'), { target: { value: 'Feishu sign-in' } })
+    fireEvent.change(screen.getByLabelText('organizationFeishu.appId'), { target: { value: 'cli_testpilot0001' } })
+    fireEvent.change(screen.getByLabelText('organizationFeishu.tenantKeys'), { target: { value: 'tenant-a, tenant-b' } })
+    fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.saveDraft' }))
+
+    await waitFor(() => expect(api.createFeishu).toHaveBeenCalledWith('org-a', {
+      displayName: 'Feishu sign-in',
+      configuration: {
+        appId: 'cli_testpilot0001', tenantKeys: ['tenant-a', 'tenant-b'],
+        authorizeUri: undefined, tokenUri: undefined, userInfoUri: undefined,
+      },
+    }))
+  })
+
+
   it('keeps summaries available when connection management is disabled', async () => {
     api.management.mockResolvedValue({ enabled: false })
     renderConnections(true, true)

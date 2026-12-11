@@ -1420,6 +1420,11 @@ type CasRevisions = paths['/api/v1/organizations/{organizationId}/login-connecti
 export type CasConnectionConfiguration = NonNullable<JsonRequest<CasCreate>['configuration']>
 type CasRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations']
 type CasRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates']['get']
+type FeishuCreate = paths['/api/v1/organizations/{organizationId}/login-connections/feishu']['post']
+type FeishuRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-revisions']
+type FeishuRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations']
+type FeishuRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/candidates']['get']
+export type FeishuConnectionConfiguration = components['schemas']['FeishuLoginConnectionSettings']
 type CasBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings']['get']
 type CasBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke']['post']
 type CasLinkOptions = paths['/api/v1/organizations/{organizationId}/cas-self-link/options']['get']
@@ -1446,6 +1451,37 @@ export const organizationOidcLinkApi = {
   async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
+export const organizationFeishuLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/oidc/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationFeishuOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/start`, {
         method: 'POST',
         headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
@@ -1680,6 +1716,12 @@ export const organizationConnectionApi = {
       `${connectionPath(organizationId, connectionId)}/ldap-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
     )
   },
+  createFeishu(organizationId: string, body: JsonRequest<FeishuCreate>) {
+    return postConnection<EnvelopeData<FeishuCreate>>(`${connectionPath(organizationId)}/feishu`, body)
+  },
+  reviseFeishu(organizationId: string, connectionId: string, body: JsonRequest<FeishuRevisions['post']>) {
+    return postConnection<EnvelopeData<FeishuRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/feishu-revisions`, body)
+  },
   createCas(organizationId: string, body: JsonRequest<CasCreate>) {
     return postConnection<EnvelopeData<CasCreate>>(`${connectionPath(organizationId)}/cas`, body)
   },
@@ -1760,6 +1802,31 @@ export const organizationCasRegistrationApi = {
   },
   async revoke(organizationId: string, connectionId: string, registrationId: string) {
     return fetchJson<void>(`${casRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+function feishuRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/feishu-registrations`
+}
+
+export const organizationFeishuRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<FeishuRegistrations['get']>>(
+      `${feishuRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<FeishuRegistrationCandidates>>(
+      `${feishuRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<FeishuRegistrations['post']>) {
+    return postConnection<EnvelopeData<FeishuRegistrations['post']>>(feishuRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${feishuRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
       method: 'DELETE', headers: await ensureCsrfHeaders(),
     })
   },

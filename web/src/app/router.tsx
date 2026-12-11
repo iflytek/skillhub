@@ -597,6 +597,7 @@ type OrganizationListSearch = {
   oidcLink?: OrganizationLinkStatus
   casLink?: OrganizationLinkStatus
   samlLink?: OrganizationLinkStatus
+  feishuLink?: OrganizationLinkStatus
 }
 
 const dashboardOrganizationsRoute = createRoute({
@@ -607,6 +608,7 @@ const dashboardOrganizationsRoute = createRoute({
     oidcLink: parseOrganizationLinkStatus(search.oidcLink),
     casLink: parseOrganizationLinkStatus(search.casLink),
     samlLink: parseOrganizationLinkStatus(search.samlLink),
+    feishuLink: parseOrganizationLinkStatus(search.feishuLink),
   }),
   component: OrganizationsPage,
 })

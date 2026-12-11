@@ -138,8 +138,8 @@ public class JpaOrganizationQueryRepository implements OrganizationQueryReposito
     }
 
     @Override
-    public List<OidcConnectionAvailability> findOidcConnectionAvailability(
-            String userId, Collection<String> organizationIds
+    public List<OidcConnectionAvailability> findConnectionAvailability(
+            String userId, Collection<String> organizationIds, String adapterKey
     ) {
         return entityManager.createQuery("""
                         SELECT DISTINCT connection.organizationId, connection.publicHandle, connection.displayName,
@@ -158,7 +158,7 @@ public class JpaOrganizationQueryRepository implements OrganizationQueryReposito
                 .setParameter("userId", userId)
                 .setParameter("organizationIds", organizationIds)
                 .setParameter("activeConnection", LoginConnectionStatus.ACTIVE)
-                .setParameter("adapterKey", LoginConnection.OIDC_ADAPTER_KEY)
+                .setParameter("adapterKey", adapterKey)
                 .getResultList().stream()
                 .map(row -> new OidcConnectionAvailability((String) row[0], (String) row[1], (String) row[2],
                         (Boolean) row[3], (Boolean) row[4]))

@@ -38,6 +38,15 @@ public class LdapRegistrationQueryRepository {
                         row.getString("display_name"), Status.valueOf(row.getString("registration_status"))));
     }
 
+    public PageResponse<CasRegistrationListItem> listBySubjectType(String organizationId, String connectionId,
+                                                                   String subjectType, int page, int size) {
+        return list(organizationId, connectionId, page, size,
+                REGISTRATIONS + " AND r.subject_type = '" + subjectType + "'",
+                (row, index) -> new CasRegistrationListItem(row.getString("id"), row.getString("membership_id"),
+                        row.getString("display_name"), row.getString("subject_value"),
+                        Status.valueOf(row.getString("registration_status"))));
+    }
+
     public PageResponse<CasRegistrationListItem> listCas(String organizationId, String connectionId, int page, int size) {
         return list(organizationId, connectionId, page, size, REGISTRATIONS + " AND r.subject_type = 'cas'",
                 (row, index) -> new CasRegistrationListItem(row.getString("id"), row.getString("membership_id"),
