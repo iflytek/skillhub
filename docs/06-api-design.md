@@ -407,6 +407,7 @@ OpenAI Chat Completions 严格 JSON Schema 输出的指令模型。启用时需�
 服务端每次请求按召回顺序取最多 20 个有权限的候选，向本机模型发送任务、候选标题、版本说明和最多 1000 字符的 `SKILL.md` 正文开头。
 模型判断技能支持的动作、输入和交付物。`fitReason` 使用带本地化标签的文档原文片段，选出的技能再次核验资格后返回。
 精确坐标和 slug 直接查询。模型未选中技能时返回 200 空列表，超时或输出不符合约束时返回 503。
+选择器与 embedding 通过 Spring AI 的 OpenAI 客户端调用；传输层禁止重定向并限制响应大小，`skillhub.discovery.embedding.endpoint` 需指向以 `/embeddings` 结尾的地址。
 Web、DSH 和 CLI 使用相同的接口和结果字段。该选项默认关闭。
 
 ### ClawHub CLI 协议兼容层

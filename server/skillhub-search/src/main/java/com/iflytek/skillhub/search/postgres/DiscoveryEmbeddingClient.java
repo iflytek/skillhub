@@ -1,17 +1,16 @@
 package com.iflytek.skillhub.search.postgres;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.openai.OpenAiEmbeddingModel;
+import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -19,16 +18,15 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "skillhub.discovery.mode", havingValue = "vector")
 public class DiscoveryEmbeddingClient {
-    private final ObjectMapper mapper;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
-            .followRedirects(HttpClient.Redirect.NEVER).build();
-    private final URI endpoint;
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+    private static final String ENDPOINT_SUFFIX = "/embeddings";
     private final String model;
-    private final String secret;
     private final int dimensions;
     private final String queryPrefix;
     private final String passagePrefix;
     private final DiscoveryCalibration calibration;
+    private final OpenAiEmbeddingOptions options;
+    private final OpenAiEmbeddingModel embeddingModel;
     final boolean taskExamples;
     final String generation;
 
@@ -43,15 +41,13 @@ public class DiscoveryEmbeddingClient {
             @Value("${skillhub.discovery.embedding.passage-prefix:passage: }") String passagePrefix,
             @Value("${skillhub.discovery.embedding.calibration-file:}") String calibrationFile,
             @Value("${skillhub.discovery.embedding.task-examples:false}") boolean taskExamples) {
-        this.mapper = mapper;
         URI uri = URI.create(url);
         boolean loopback = uri.getHost() != null && Set.of("localhost", "127.0.0.1", "[::1]").contains(uri.getHost());
         if ((!url.isEmpty() && (uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null || uri.getQuery() != null
-                || !(loopback && "http".equals(uri.getScheme()) || (loopback || external) && "https".equals(uri.getScheme()))))
+                || !(loopback && "http".equals(uri.getScheme()) || (loopback || external) && "https".equals(uri.getScheme()))
+                || uri.getPath() == null || !uri.getPath().endsWith(ENDPOINT_SUFFIX)))
                 || dimensions < 1 || dimensions > 16000) throw new IllegalArgumentException("Invalid discovery embedding configuration");
-        this.endpoint = url.isEmpty() || revision.isBlank() ? null : uri;
         this.model = model;
-        this.secret = secret;
         this.dimensions = dimensions;
         this.queryPrefix = queryPrefix;
         this.passagePrefix = passagePrefix;
@@ -60,59 +56,56 @@ public class DiscoveryEmbeddingClient {
                 taskExamples ? "v1|task-examples-v1" : "v1");
         calibration = calibrationFile.isBlank() ? null : DiscoveryCalibration.load(calibrationFile, rawGeneration, dimensions, mapper);
         generation = calibration == null ? rawGeneration : rawGeneration + "|public-han-mean-v1|" + calibration.digest();
+        this.options = OpenAiEmbeddingOptions.builder().model(model).build();
+        this.embeddingModel = url.isEmpty() || revision.isBlank() ? null : OpenAiEmbeddingModel.builder()
+                .openAiClient(DiscoveryOpenAi.client(baseUrl(uri), secret, TIMEOUT))
+                .options(options)
+                .build();
     }
 
     List<String> queries(String task) { return embed(DiscoveryQueryInputs.forTask(task), queryPrefix); }
     List<String> passages(List<String> texts) { return embed(texts, passagePrefix); }
 
     private List<String> embed(List<String> inputs, String prefix) {
-        if (endpoint == null) throw new DiscoveryUnavailableException();
+        if (embeddingModel == null) throw new DiscoveryUnavailableException();
         try {
-            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json");
-            if (!secret.isEmpty()) request.header("Authorization", "Bearer " + secret);
-            var response = http.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(
-                    Map.of("model", model, "input", inputs.stream().map(text -> prefix + text).toList())))).build(), HttpResponse.BodyHandlers.ofInputStream());
-            try (var stream = response.body()) {
-                if (response.statusCode() != 200) throw new DiscoveryUnavailableException();
-                int max = 1024 + inputs.size() * (dimensions * 40 + 256);
-                byte[] body = stream.readNBytes(max + 1);
-                if (body.length > max) throw new DiscoveryUnavailableException();
-                JsonNode parsed = mapper.readTree(body);
-                if (parsed == null) throw new DiscoveryUnavailableException();
-                var data = parsed.path("data");
-                if (!data.isArray() || data.size() != inputs.size()) throw new DiscoveryUnavailableException();
-                String[] result = new String[inputs.size()];
-                for (var row : data) {
-                    var position = row.path("index");
-                    int index = position.asInt(-1);
-                    var vector = row.path("embedding");
-                    if (!position.isIntegralNumber() || !position.canConvertToInt() || index < 0 || index >= result.length || result[index] != null
-                            || !vector.isArray() || vector.size() != dimensions) throw new DiscoveryUnavailableException();
-                    double[] values = new double[dimensions];
-                    double norm = 0;
-                    for (int i = 0; i < dimensions; i++) {
-                        if (!vector.get(i).isNumber()) throw new DiscoveryUnavailableException();
-                        values[i] = vector.get(i).doubleValue();
-                        norm += values[i] * values[i];
-                    }
-                    if (!Double.isFinite(norm) || norm <= 0) throw new DiscoveryUnavailableException();
-                    norm = Math.sqrt(norm);
-                    for (int i = 0; i < dimensions; i++) values[i] /= norm;
-                    if (calibration != null) {
-                        calibration.center(inputs.get(index), values);
-                        double magnitude = Math.sqrt(Arrays.stream(values).map(v -> v * v).sum());
-                        if (!(magnitude > 0) || !Double.isFinite(magnitude)) throw new DiscoveryUnavailableException();
-                        for (int i = 0; i < dimensions; i++) values[i] /= magnitude;
-                    }
-                    result[index] = Arrays.toString(values);
+            var request = new EmbeddingRequest(inputs.stream().map(text -> prefix + text).toList(), options);
+            EmbeddingResponse response = embeddingModel.call(request);
+            var rows = response == null ? null : response.getResults();
+            if (rows == null || rows.size() != inputs.size()) throw new DiscoveryUnavailableException();
+            String[] result = new String[inputs.size()];
+            for (Embedding row : rows) {
+                Integer position = row == null ? null : row.getIndex();
+                float[] vector = row == null ? null : row.getOutput();
+                if (position == null || position < 0 || position >= result.length || result[position] != null
+                        || vector == null || vector.length != dimensions) throw new DiscoveryUnavailableException();
+                double[] values = new double[dimensions];
+                double norm = 0;
+                for (int i = 0; i < dimensions; i++) {
+                    values[i] = vector[i];
+                    norm += values[i] * values[i];
                 }
-                return List.of(result);
+                if (!Double.isFinite(norm) || norm <= 0) throw new DiscoveryUnavailableException();
+                norm = Math.sqrt(norm);
+                for (int i = 0; i < dimensions; i++) values[i] /= norm;
+                if (calibration != null) {
+                    calibration.center(inputs.get(position), values);
+                    double magnitude = Math.sqrt(Arrays.stream(values).map(v -> v * v).sum());
+                    if (!(magnitude > 0) || !Double.isFinite(magnitude)) throw new DiscoveryUnavailableException();
+                    for (int i = 0; i < dimensions; i++) values[i] /= magnitude;
+                }
+                result[position] = Arrays.toString(values);
             }
-        } catch (IOException e) {
-            throw new DiscoveryUnavailableException();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            return List.of(result);
+        } catch (DiscoveryUnavailableException e) {
+            throw e;
+        } catch (RuntimeException e) {
             throw new DiscoveryUnavailableException();
         }
+    }
+
+    private static String baseUrl(URI endpoint) {
+        String value = endpoint.toString();
+        return value.substring(0, value.length() - ENDPOINT_SUFFIX.length());
     }
 }
