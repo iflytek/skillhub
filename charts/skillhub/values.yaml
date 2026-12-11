@@ -342,6 +342,18 @@ server:
     # Pre-created Secret with active-key-id and keys (shared across all replicas).
     envelopeSecretName: ""
 
+  # Shared organization OIDC and Feishu login. Feishu connections use the same
+  # enterprise login switches and organization allowlist as OIDC connections.
+  enterpriseOidc:
+    enabled: false
+    loginEnabled: false
+    selfLinkEnabled: false
+    # External HTTPS callback base; must match SKILLHUB_PUBLIC_BASE_URL.
+    callbackBaseUrl: ""
+    # Exact private IdP host names, comma-separated. Defaults to strict TLS validation.
+    privateHostAllowlist: ""
+    envelopeSecretName: ""
+
   # Opt in with health,info,metrics,prometheus. No wildcard exposure.
   actuatorExposureInclude: health,info
 

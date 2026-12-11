@@ -61,6 +61,11 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-saml-enabled
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-login-enabled
           ports:
             - containerPort: 80
               name: http

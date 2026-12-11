@@ -80,6 +80,37 @@
 {{- end -}}
 {{- end -}}
 
+{{- $oidc := .Values.server.enterpriseOidc -}}
+{{- if or $oidc.enabled $oidc.loginEnabled $oidc.selfLinkEnabled -}}
+{{- if $oidc.selfLinkEnabled and not $oidc.loginEnabled -}}
+{{- fail "organization OIDC / Feishu self-link requires server.enterpriseOidc.loginEnabled=true" -}}
+{{- end -}}
+{{- if not (hasPrefix "https://" .Values.publicBaseUrl) -}}
+{{- fail "publicBaseUrl must use HTTPS when organization OIDC / Feishu login is enabled" -}}
+{{- end -}}
+{{- if and $oidc.loginEnabled (ne $oidc.callbackBaseUrl .Values.publicBaseUrl) -}}
+{{- fail "organization OIDC / Feishu login requires server.enterpriseOidc.callbackBaseUrl to equal publicBaseUrl" -}}
+{{- end -}}
+{{- if and $oidc.enabled (not .Values.server.enterpriseSaml.enabled) (not $oidc.envelopeSecretName) -}}
+{{- fail "organization OIDC / Feishu connection management requires server.enterpriseOidc.envelopeSecretName" -}}
+{{- end -}}
+{{- $core := dict -}}
+{{- range .Values.server.extraEnv -}}
+{{- if or (hasPrefix "SKILLHUB_ENTERPRISE_OIDC_" .name) (has .name (list "SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID" "SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS")) -}}
+{{- fail (printf "organization OIDC / Feishu: remove duplicate %s from server.extraEnv; use server.enterpriseOidc settings" .name) -}}
+{{- end -}}
+{{- $_ := set $core .name . -}}
+{{- end -}}
+{{- $mode := get $core "SKILLHUB_IDENTITY_CORE_MODE" | default dict -}}
+{{- $ids := get $core "SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST" | default dict -}}
+{{- if and (not $mode.valueFrom) (ne (upper (default "" $mode.value)) "ACTIVE") -}}
+{{- fail "organization OIDC / Feishu requires SKILLHUB_IDENTITY_CORE_MODE=ACTIVE in server.extraEnv" -}}
+{{- end -}}
+{{- if and (not $ids.valueFrom) (not (regexMatch "^[^,[:space:]]+( *, *[^,[:space:]]+)*$" (default "" $ids.value))) -}}
+{{- fail "organization OIDC / Feishu requires organization IDs in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST in server.extraEnv" -}}
+{{- end -}}
+{{- end -}}
+
 {{- $webBasePath := .Values.web.basePath | default "" -}}
 {{- if and (ne $webBasePath "") (ne $webBasePath "/") -}}
 {{- if not (regexMatch "^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+/$" $webBasePath) -}}

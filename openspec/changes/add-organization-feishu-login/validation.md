@@ -70,3 +70,33 @@ An OIDC-only account (`usr_oidcproof01`, no local password) signed in through th
 The OIDC proof path reuses the existing original-account proof service and validates the browser session, membership authority version, proof expiry, target Feishu connection and active revision. The browser run used the real Feishu app and tenant; the test Keycloak was a local isolated realm. The account used no local password, confirming the path is not a password fallback.
 
 Evidence: `oidc-only-feishu-bound.png`.
+
+## 2026-12-11 deployment closeout (OpenSpec 5.3)
+
+Organization OIDC / Feishu login shares the enterprise login switches and organization allowlist with OIDC connections; it does not use the public Feishu OAuth configuration. The deployment surface is complete and verified:
+
+- **Compose** (`compose.release.yml`): `server` receives `SKILLHUB_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI`, `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST`; `web` derives `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED` from the login switch.
+- **Helm** (`charts/skillhub/`): `server.enterpriseOidc` block (`enabled`, `loginEnabled`, `selfLinkEnabled`, `callbackBaseUrl`, `privateHostAllowlist`, `envelopeSecretName`) feeds `server-deployment.yaml` and `web-deployment.yaml`; `values.schema.json` constrains the shape; `templates/validate.yaml` rejects invalid combinations (self-link without login, non-HTTPS public base, callback mismatch, missing envelope secret, duplicate env vars, non-ACTIVE identity core, malformed allowlist).
+- **Kubernetes** (`deploy/k8s/base/`): ConfigMap keys `enterprise-oidc-*` and backend/frontend deployment env refs; `deploy/k8s/README.md` documents each key and the shared secret-envelope requirement.
+- **Release preflight** (`scripts/validate-release-config.sh`): validates OIDC booleans, ACTIVE identity core, organization allowlist, HTTPS callback equality, private-host allowlist shape, and Base64 32-byte key-envelope format; the test suite (`scripts/tests/validate-release-config-test.sh`) covers valid pilot, invalid values, inactive modes, blank allowlist entries, missing callback, self-link-without-login, and compose pass-through.
+- **Docs** (`docs/09-deployment.md` §8.1–8.3): connection management switches, pilot rollout steps, organization Feishu login access, stop/rollback/revocation order, self-link binding, and fault-diagnosis sequence.
+
+Rollback order: pause or disable the affected connection first, then remove the organization from the enterprise allowlist (rolling), then close `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` for a global stop, and only then roll the Web entry. Image rollback requires checking Flyway V139 `CONSUMED` state compatibility. Merging this change is not deployment or enablement; switches remain `false` by default.
+
+## 2026-12-11 regression and delivery checks (OpenSpec 5.1, 5.2)
+
+This change is deployment/config only: no backend, frontend, or CLI source files are modified. Regression covers the identity and auth surface that the deployment switches control.
+
+**Backend** (`make test-backend-app`, JDK 25, `--release 21`): 2448 tests, 1 failure, 0 errors, 29 skipped. The single failure is `GithubPlatformControlIntegrationTest.realGoExecutorClaimsObservesPauseAcknowledgesAndResumesCheckpoint` — a GitHub sync checkpoint test unrelated to identity/auth; no server source is changed by this PR. All OIDC, LDAP, CAS, SAML, Feishu, local-login, CLI-controller, API-Token, organization, and Namespace-entitlement tests pass.
+
+**Frontend** (`pnpm run typecheck` + `pnpm run test`): typecheck passes. 2322 tests pass, 1 failure in `organization-ldap-link.test.tsx` (focus-after-dialog assertion). The component and test are untouched by this PR; the failure is pre-existing.
+
+**CLI** (`bun test` in `cli/`): 1069 tests pass, 2 failures in `install-service.test.ts` (skill-install inventory state). No CLI source is changed by this PR; the failures are pre-existing.
+
+**Release preflight** (`scripts/tests/validate-release-config-test.sh`): passes — valid pilot, invalid boolean/callback/allowlist/envelope values, inactive identity-core modes, blank allowlist entries, missing callback, self-link-without-login, and compose pass-through.
+
+**Helm** (`charts/skillhub/tests/configuration-contracts.sh`): passes — default rendering, OIDC validation rejections, and env pass-through for server and web.
+
+**OpenSpec** (`openspec validate add-organization-feishu-login --strict`): valid.
+
+**OpenAPI**: no schema change — this PR adds no API endpoints. A local `generate-api` against a mismatched preview server was reverted; the committed schema is unchanged.
