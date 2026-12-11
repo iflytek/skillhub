@@ -23,7 +23,7 @@ class DefaultNamespaceEnrollmentUpgradeTest {
     void upgradePreservesLegacyMembershipsAndDoesNotEnrollExistingAccounts() {
         var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("142")).load().migrate();
+                .target(MigrationVersion.fromVersion("141")).load().migrate();
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("""
                 INSERT INTO user_account (id, display_name) VALUES
@@ -82,10 +82,10 @@ class DefaultNamespaceEnrollmentUpgradeTest {
     }
 
     @Test
-    void v144AndV145PreserveArchivedPolicyAndOrdinaryBackfillHistory() {
+    void enrollmentTablesPreserveArchivedPolicyAndOrdinaryBackfillHistory() {
         var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         var flyway = Flyway.configure().dataSource(dataSource).locations("classpath:db/migration");
-        flyway.target(MigrationVersion.fromVersion("143")).load().migrate();
+        flyway.target(MigrationVersion.fromVersion("142")).load().migrate();
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("""
                 INSERT INTO user_account (id, display_name) VALUES
@@ -180,7 +180,7 @@ class DefaultNamespaceEnrollmentUpgradeTest {
         var v144Items = jdbc.queryForList("SELECT * FROM namespace_enrollment_backfill_item ORDER BY preview_id");
         var v144Grant = jdbc.queryForMap("SELECT * FROM namespace_enrollment_grant");
 
-        flyway.target(MigrationVersion.fromVersion("145")).load().migrate();
+        flyway.target(MigrationVersion.fromVersion("144")).load().migrate();
 
         assertThat(jdbc.queryForObject("""
                 SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema()

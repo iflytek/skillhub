@@ -111,6 +111,9 @@ class FlywayMigrationGuardrailTest {
     }
 
     private void addMigrationFiles(Path root, String suffix, List<Path> files) throws IOException {
+        if (!Files.isDirectory(root)) {
+            return;
+        }
         try (var stream = Files.list(root)) {
             stream.filter(path -> path.getFileName().toString().endsWith(suffix))
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))

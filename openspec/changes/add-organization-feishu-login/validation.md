@@ -17,7 +17,7 @@ Observed through the browser (ego):
 - `FeishuLoginStartServiceTest` and `FeishuLoginCallbackServiceTest` cover start/trial transaction, callback assertion, tenant rejection, and masked trial recording.
 - `EnterpriseLoginCallbackServiceTest` covers the Feishu active-revision gate and Feishu session-origin recording.
 - `IdentitySessionOriginGuardTest` covers origin enforcement.
-- `OrganizationFeishuMigrationTest` covers pre-existing revisions and allows a secret-less Feishu draft after V154 while requiring a secret for tested/active flow.
+- `EnterpriseIdentityUpgradeTest` covers pre-existing OIDC revisions and allows a secret-less Feishu draft while requiring a secret for a tested/active flow.
 - `EnterpriseConnectionControllerIntegrationTest` and `EnterpriseLoginConfirmationControllerTest` pass.
 - Frontend typecheck and the organization/confirmation Vitest suites pass.
 

@@ -23,7 +23,7 @@ class OrganizationDomainDiscoveryMigrationTest {
     @Test
     void upgradingPreservesHistoricalOwnershipAndRequiresExplicitOptInAndRotation() {
         var dataSource = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Flyway.configure().dataSource(dataSource).target("149").load().migrate();
+        Flyway.configure().dataSource(dataSource).target("143").load().migrate();
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('admin', 'Admin')");
         jdbc.update("INSERT INTO organization (id, slug, display_name, created_by) VALUES ('org', 'org', 'Example', 'admin')");
@@ -36,7 +36,7 @@ class OrganizationDomainDiscoveryMigrationTest {
                        ('disabled', 'org', 'disabled.example', 'DISABLED', 'DNS_TXT', null, ?)
                 """, Timestamp.from(verifiedAt), Timestamp.from(verifiedAt));
 
-        Flyway.configure().dataSource(dataSource).target("150").load().migrate();
+        Flyway.configure().dataSource(dataSource).target("144").load().migrate();
 
         assertThat(jdbc.queryForList("""
                 SELECT status FROM organization_domain WHERE NOT discovery_enabled AND challenge_expires_at IS NULL
