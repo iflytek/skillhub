@@ -80,19 +80,26 @@
 {{- end -}}
 {{- end -}}
 
-{{- $oidc := .Values.server.enterpriseOidc -}}
-{{- if or $oidc.enabled $oidc.loginEnabled $oidc.selfLinkEnabled -}}
-{{- if $oidc.selfLinkEnabled and not $oidc.loginEnabled -}}
+{{- if or .Values.server.enterpriseOidc.enabled .Values.server.enterpriseOidc.loginEnabled .Values.server.enterpriseOidc.selfLinkEnabled -}}
+{{- if .Values.server.enterpriseOidc.selfLinkEnabled -}}
+{{- if not .Values.server.enterpriseOidc.loginEnabled -}}
 {{- fail "organization OIDC / Feishu self-link requires server.enterpriseOidc.loginEnabled=true" -}}
+{{- end -}}
 {{- end -}}
 {{- if not (hasPrefix "https://" .Values.publicBaseUrl) -}}
 {{- fail "publicBaseUrl must use HTTPS when organization OIDC / Feishu login is enabled" -}}
 {{- end -}}
-{{- if and $oidc.loginEnabled (ne $oidc.callbackBaseUrl .Values.publicBaseUrl) -}}
+{{- if .Values.server.enterpriseOidc.loginEnabled -}}
+{{- if ne .Values.server.enterpriseOidc.callbackBaseUrl .Values.publicBaseUrl -}}
 {{- fail "organization OIDC / Feishu login requires server.enterpriseOidc.callbackBaseUrl to equal publicBaseUrl" -}}
 {{- end -}}
-{{- if and $oidc.enabled (not .Values.server.enterpriseSaml.enabled) (not $oidc.envelopeSecretName) -}}
+{{- end -}}
+{{- if .Values.server.enterpriseOidc.enabled -}}
+{{- if not .Values.server.enterpriseSaml.enabled -}}
+{{- if not .Values.server.enterpriseOidc.envelopeSecretName -}}
 {{- fail "organization OIDC / Feishu connection management requires server.enterpriseOidc.envelopeSecretName" -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- $core := dict -}}
 {{- range .Values.server.extraEnv -}}
