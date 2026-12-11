@@ -12,6 +12,7 @@ feishu-reference-login.sh for the exact environment values.
 """
 
 import json
+import os
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -24,6 +25,8 @@ TENANT_KEY = "tk_mock_reference"
 
 
 class Handler(BaseHTTPRequestHandler):
+    redirect_uri = "http://127.0.0.1:18095/login/oauth2/code/feishu"
+
     def log_message(self, fmt, *args):  # keep stdout quiet
         pass
 
@@ -43,10 +46,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"code": 1, "msg": "bad client"}, 400)
                 return
             redirect = query.get("redirect_uri", [""])[0]
-            if not redirect:
-                self._json({"code": 1, "msg": "missing redirect_uri"}, 400)
+            if redirect != self.redirect_uri:
+                self._json({"code": 1, "msg": "unregistered redirect_uri"}, 400)
                 return
-            location = redirect + "?" + urllib.parse.urlencode(
+            location = self.redirect_uri + "?" + urllib.parse.urlencode(
                 {"code": CODE, "state": query.get("state", [""])[0]}
             )
             self.send_response(302)
@@ -124,4 +127,17 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9000
+    redirect_uri = os.getenv("OAUTH2_FEISHU_REDIRECT_URI", Handler.redirect_uri)
+    parsed = urllib.parse.urlsplit(redirect_uri)
+    if (
+        not all("!" <= char <= "~" for char in redirect_uri)
+        or "\\" in redirect_uri
+        or parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username is not None
+        or "?" in redirect_uri
+        or "#" in redirect_uri
+    ):
+        raise SystemExit("Configure a valid HTTP(S) OAUTH2_FEISHU_REDIRECT_URI without credentials, query, or fragment.")
+    Handler.redirect_uri = redirect_uri
     HTTPServer(("0.0.0.0", port), Handler).serve_forever()
