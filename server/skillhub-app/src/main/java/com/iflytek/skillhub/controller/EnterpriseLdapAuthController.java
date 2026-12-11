@@ -10,11 +10,12 @@ import com.iflytek.skillhub.dto.EnterpriseLdapAuthDtos.PrepareLinkRequest;
 import com.iflytek.skillhub.ratelimit.ClientIpResolver;
 import com.iflytek.skillhub.ratelimit.RateLimit;
 import com.iflytek.skillhub.service.EnterpriseLdapAuthService;
+import com.iflytek.skillhub.service.SkillWebUrls;
 import com.iflytek.skillhub.service.EnterpriseLdapAuthService.LinkOption;
 import com.iflytek.skillhub.service.EnterpriseLdapAuthService.PreparedLink;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import java.net.URI;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -32,12 +33,14 @@ public class EnterpriseLdapAuthController extends BaseApiController {
     private static final String LINK_PATH = "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link";
     private final EnterpriseLdapAuthService auth;
     private final ClientIpResolver clientIp;
+    private final SkillWebUrls webUrls;
 
     public EnterpriseLdapAuthController(ApiResponseFactory responses, EnterpriseLdapAuthService auth,
-                                        ClientIpResolver clientIp) {
+                                        ClientIpResolver clientIp, SkillWebUrls webUrls) {
         super(responses);
         this.auth = auth;
         this.clientIp = clientIp;
+        this.webUrls = webUrls;
     }
 
     @PostMapping(value = "/api/v1/auth/enterprise/ldap/{publicHandle}/login", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -96,12 +99,12 @@ public class EnterpriseLdapAuthController extends BaseApiController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok("response.success", data));
     }
 
-    private static void requireSameOrigin(HttpServletRequest request) {
+    private void requireSameOrigin(HttpServletRequest request) {
         String fetchSite = request.getHeader("Sec-Fetch-Site");
         String origin = request.getHeader(HttpHeaders.ORIGIN);
         if (request.getHeader(HttpHeaders.AUTHORIZATION) != null
                 || (fetchSite != null && !"same-origin".equals(fetchSite))
-                || (origin != null && !matchesOrigin(request, origin))) {
+                || (origin != null && !matchesOrigin(request, origin) && !webUrls.matchesOrigin(origin))) {
             throw new DomainForbiddenException("error.auth.required");
         }
     }

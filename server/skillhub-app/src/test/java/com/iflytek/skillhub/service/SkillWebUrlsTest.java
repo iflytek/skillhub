@@ -26,4 +26,21 @@ class SkillWebUrlsTest {
             assertThat(new SkillWebUrls(base).detail("team", "demo")).isNull();
         }
     }
+
+    @Test
+    void comparesBrowserOriginAgainstTheConfiguredPublicDeployment() {
+        var urls = new SkillWebUrls("https://skills.example.com/skillhub");
+        assertThat(urls.matchesOrigin("https://skills.example.com")).isTrue();
+        assertThat(urls.matchesOrigin("https://skills.example.com:443")).isTrue();
+        assertThat(urls.matchesOrigin(" https://skills.example.com ")).isTrue();
+        assertThat(urls.matchesOrigin("https://skills.example.com:8443")).isFalse();
+        assertThat(urls.matchesOrigin("http://skills.example.com")).isFalse();
+        assertThat(urls.matchesOrigin("https://other.example.com")).isFalse();
+        assertThat(urls.matchesOrigin("https://skills.example.com/evil")).isFalse();
+        assertThat(urls.matchesOrigin("https://user:pass@skills.example.com")).isFalse();
+        assertThat(urls.matchesOrigin("null")).isFalse();
+        assertThat(urls.matchesOrigin(null)).isFalse();
+        assertThat(new SkillWebUrls("http://internal.example:8080").matchesOrigin("http://internal.example:8080")).isTrue();
+        assertThat(new SkillWebUrls("").matchesOrigin("https://skills.example.com")).isFalse();
+    }
 }
