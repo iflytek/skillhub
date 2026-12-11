@@ -10,5 +10,5 @@ public record EnterpriseLoginConfirmationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Protocol protocol,
         @JsonInclude(JsonInclude.Include.NON_NULL) String platformAccountName
 ) {
-    public enum Protocol { OIDC, CAS }
+    public enum Protocol { OIDC, CAS, FEISHU }
 }

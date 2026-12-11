@@ -22,6 +22,8 @@ public class IdentitySessionOriginService {
     public static final String SAML_PROVIDER_PREFIX = "enterprise-saml:";
     public static final String SAML_ORIGIN_KEY_ATTRIBUTE = "enterprise.samlOriginKey";
     public static final String SAML_ASSURANCE = "saml.signed_assertion";
+    public static final String FEISHU_PROVIDER_PREFIX = "enterprise-feishu:";
+    public static final String FEISHU_ASSURANCE = "feishu.user_access_token";
 
     private final IdentitySessionOriginRepository origins;
     private final Clock clock;
@@ -55,6 +57,13 @@ public class IdentitySessionOriginService {
                           EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
         record(sessionId, userId, organization, membership, connectionId, revisionId, association,
                 SAML_ASSURANCE, connectionRevokedAt);
+    }
+
+    public void recordFeishu(String sessionId, String userId, Organization organization,
+                             OrganizationMembership membership, String connectionId, String revisionId,
+                             EnterpriseIdentityAssociation association) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association,
+                FEISHU_ASSURANCE, null);
     }
 
     private void record(String sessionId, String userId, Organization organization,

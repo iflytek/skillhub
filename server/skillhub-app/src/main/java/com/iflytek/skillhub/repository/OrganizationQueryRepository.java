@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.repository;
 
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
@@ -26,7 +27,13 @@ public interface OrganizationQueryRepository {
             Collection<String> organizationIds
     );
 
-    List<OidcConnectionAvailability> findOidcConnectionAvailability(String userId, Collection<String> organizationIds);
+    default List<OidcConnectionAvailability> findOidcConnectionAvailability(
+            String userId, Collection<String> organizationIds) {
+        return findConnectionAvailability(userId, organizationIds, LoginConnection.OIDC_ADAPTER_KEY);
+    }
+
+    List<OidcConnectionAvailability> findConnectionAvailability(
+            String userId, Collection<String> organizationIds, String adapterKey);
 
     record OidcConnectionAvailability(
             String organizationId, String publicHandle, String displayName, boolean linked, boolean available

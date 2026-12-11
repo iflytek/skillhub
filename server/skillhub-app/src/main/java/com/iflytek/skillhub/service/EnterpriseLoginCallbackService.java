@@ -42,6 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -63,6 +64,7 @@ public class EnterpriseLoginCallbackService {
     private final PlatformSessionService sessions;
     private final IdentitySessionOriginService sessionOrigins;
     private final OrganizationOidcSelfLinkService selfLinks;
+    private final FeishuSelfLinkService feishuSelfLinks;
 
     public EnterpriseLoginCallbackService(
             EnterpriseLoginStartService transactions,
@@ -79,7 +81,8 @@ public class EnterpriseLoginCallbackService {
             UserRoleBindingRepository roles,
             PlatformSessionService sessions,
             IdentitySessionOriginService sessionOrigins,
-            OrganizationOidcSelfLinkService selfLinks
+            OrganizationOidcSelfLinkService selfLinks,
+            @Lazy FeishuSelfLinkService feishuSelfLinks
     ) {
         this.transactions = transactions;
         this.confirmations = confirmations;
@@ -96,6 +99,7 @@ public class EnterpriseLoginCallbackService {
         this.sessions = sessions;
         this.sessionOrigins = sessionOrigins;
         this.selfLinks = selfLinks;
+        this.feishuSelfLinks = feishuSelfLinks;
     }
 
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
@@ -157,9 +161,10 @@ public class EnterpriseLoginCallbackService {
     public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {
         PendingLogin pending = confirmations.read(attempt, binding);
         ActiveConnection active = requireActiveConnection(pending);
-        selfLinks.requireProof(active.organization().getId(), pending.selfLink(), request);
+        requireSelfLinkProof(pending, request);
+        String protocol = SubjectType.FEISHU.equals(pending.assertion().subject().type()) ? "FEISHU" : "OIDC";
         return new Confirmation(active.organization().getDisplayName(), pending.accountName(),
-                pending.selfLink() != null);
+                pending.selfLink() != null, protocol);
     }
 
     public String confirm(String attempt, String binding, HttpServletRequest request) {
@@ -176,12 +181,14 @@ public class EnterpriseLoginCallbackService {
                         pending.assertion(), proof.userId(), proof.membershipId(),
                         proof.membershipAuthorityVersion(), proof.expiresAt(), () -> {
                             lockActiveConnection(pending, organizationId);
-                            selfLinks.requireProof(organizationId, proof, request);
+                            requireSelfLinkProof(pending, request);
                         });
             } catch (EnterpriseIdentityAssociationException rejected) {
                 throw OrganizationOidcSelfLinkService.unavailable();
             }
-            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=linked";
+            String parameter = SubjectType.FEISHU.equals(pending.assertion().subject().type())
+                    ? "?feishuLink=linked" : "?oidcLink=linked";
+            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + parameter;
         }
         EnterpriseIdentityAssociation association;
         try {
@@ -205,7 +212,7 @@ public class EnterpriseLoginCallbackService {
         Organization organization = active.organization();
         String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
         PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
-                account.getAvatarUrl(), "enterprise-oidc:" + connection.getId(),
+                account.getAvatarUrl(), enterpriseProvider(connection),
                 PlatformRoleDefaults.withDefaultUserRole(platformRoles));
         try {
             sessions.establishSession(principal, request, true);
@@ -213,8 +220,13 @@ public class EnterpriseLoginCallbackService {
             session.setAttribute("enterprise.organizationId", organization.getId());
             session.setAttribute("enterprise.connectionId", connection.getId());
             session.setAttribute("enterprise.membershipId", association.membershipId());
-            sessionOrigins.record(session.getId(), account.getId(), organization, membership,
-                    connection.getId(), pending.revisionId(), association);
+            if (connection.isFeishu()) {
+                sessionOrigins.recordFeishu(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            } else {
+                sessionOrigins.record(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            }
         } catch (RuntimeException failure) {
             SecurityContextHolder.clearContext();
             var session = request.getSession(false);
@@ -257,10 +269,22 @@ public class EnterpriseLoginCallbackService {
         // The Redis consume operation still arbitrates concurrent actions on the same immutable attempt.
         PendingLogin pending = confirmations.read(attempt, binding);
         if (pending.selfLink() != null) {
+            requireSelfLinkProof(pending, request);
+        }
+        return confirmations.consume(attempt, binding);
+    }
+
+    private void requireSelfLinkProof(PendingLogin pending, HttpServletRequest request) {
+        if (pending.selfLink() == null) {
+            return;
+        }
+        if (SubjectType.FEISHU.equals(pending.assertion().subject().type())) {
+            feishuSelfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        } else {
             selfLinks.requireProof(pending.assertion().organizationId()
                     .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
         }
-        return confirmations.consume(attempt, binding);
     }
 
     private ActiveConnection requireActiveConnection(PendingLogin pending) {
@@ -282,6 +306,10 @@ public class EnterpriseLoginCallbackService {
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
         return new ActiveConnection(connection, organization);
+    }
+
+    private static String enterpriseProvider(LoginConnection connection) {
+        return (connection.isFeishu() ? "enterprise-feishu:" : "enterprise-oidc:") + connection.getId();
     }
 
     private void lockActiveConnection(PendingLogin pending, String organizationId) {
@@ -307,7 +335,9 @@ public class EnterpriseLoginCallbackService {
     }
 
     private static boolean isActiveRevision(LoginConnection connection, String revisionId) {
-        return LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+        boolean supported = LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+                || LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey());
+        return supported
                 && connection.getStatus() == LoginConnectionStatus.ACTIVE
                 && revisionId.equals(connection.getActiveRevisionId());
     }
@@ -387,7 +417,7 @@ public class EnterpriseLoginCallbackService {
 
     private record ActiveConnection(LoginConnection connection, Organization organization) {}
 
-    public record Confirmation(String organizationName, String accountName, boolean linking) {}
+    public record Confirmation(String organizationName, String accountName, boolean linking, String protocol) {}
 
     public static final class SelfLinkCallbackRejected extends RuntimeException {
         private SelfLinkCallbackRejected() {

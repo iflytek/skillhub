@@ -4,11 +4,12 @@ import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationConnectionApi, type CasConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
+import { organizationConnectionApi, type CasConnectionConfiguration, type FeishuConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { toast } from '@/shared/lib/toast'
+import { withBasePath } from '@/shared/lib/base-path'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -24,8 +25,8 @@ const PAGE_SIZE = 20
 const touchAction = 'min-h-11 sm:min-h-0'
 
 type Draft = NonNullable<OrganizationLoginConnection['latestRevision']>
-type Protocol = 'OIDC' | 'LDAP' | 'CAS'
-const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS' }
+type Protocol = 'OIDC' | 'LDAP' | 'CAS' | 'FEISHU'
+const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS', feishu: 'FEISHU' }
 type ConnectionEditor = { protocol: Protocol } & (
   { kind: 'create' } | { kind: 'revise' | 'secret'; connectionId: string; draft: Draft }
 )
@@ -43,6 +44,10 @@ type Scope = Pick<OrganizationDetailSearch, 'samlPage' | 'samlConnection' | 'sam
 export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, samlPage, samlConnection, samlTrial }: Scope) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [trialFeedback] = useState(() => {
+    const result = new URLSearchParams(window.location.search).get('feishuTrial')
+    return result === 'passed' ? 'passed' : result === 'unavailable' ? 'unavailable' : undefined
+  })
   const [page, setPage] = useState(samlPage ?? 0)
   const [selected, setSelected] = useState(samlConnection)
   const [showHistory, setShowHistory] = useState(false)
@@ -71,7 +76,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const ldapEnabled = !management.error && management.data?.ldapEnabled === true
   const casEnabled = !management.error && management.data?.casEnabled === true
   const samlEnabled = !management.error && management.data?.samlEnabled === true && (canManage || canWriteSecret)
-  const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled }
+  const feishuEnabled = !management.error && management.data?.enabled === true
+  const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled, FEISHU: feishuEnabled }
   const canViewDetails = (protocol: Protocol) => protocolEnabled[protocol] && (canManage || (protocol !== 'CAS' && canWriteSecret))
   const items = list.error ? [] : list.data?.items ?? []
   const selectedItem = items.find((item) => item.id === selected)
@@ -198,13 +204,24 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const latestControls = selected && draft && draftId && connection?.status !== 'DISABLED' ? (
     <>
       {revisionControls(draft, passedProbe)}
+      {canManage && protocol === 'FEISHU' && draft.secretConfigured && connection?.status !== 'DISABLED' ? (
+        <Button size="sm" variant="outline" className={touchAction} disabled={actionPending}
+          onClick={() => {
+            const trialReturnTo = window.location.pathname + window.location.search
+            window.location.href = withBasePath(`/api/v1/organizations/${encodeURIComponent(organizationId)}`
+              + `/login-connections/${encodeURIComponent(selected)}/feishu-trial?revisionId=${encodeURIComponent(draftId)}`
+              + `&returnTo=${encodeURIComponent(trialReturnTo)}`)
+          }}>
+          {t('organizationFeishu.trial')}
+        </Button>
+      ) : null}
       {canManage ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'revise', protocol, connectionId: selected, draft }, event.currentTarget)}>
         {t('organizationConnections.edit')}
       </Button> : null}
       {canWriteSecret && protocol !== 'CAS' ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
         onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft }, event.currentTarget)}>
-        {t(protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
+        {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret' : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
       </Button> : null}
     </>
   ) : null
@@ -231,7 +248,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
         </div>
-        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled) ? (
+        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || feishuEnabled) ? (
           <div className="flex flex-wrap gap-2">
             {oidcEnabled ? (
               <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
@@ -253,6 +270,13 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                 {t('organizationCas.create')}
               </Button>
             ) : null}
+            {feishuEnabled ? (
+              <Button variant={oidcEnabled || ldapEnabled || casEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'FEISHU' }, event.currentTarget)}>
+                <Plus className="size-4" aria-hidden="true" />
+                {t('organizationFeishu.create')}
+              </Button>
+            ) : null}
             {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
               setPage(0)
               setSelected(id)
@@ -261,6 +285,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           </div>
         ) : null}
       </div>
+      {trialFeedback ? (
+        <p role={trialFeedback === 'passed' ? 'status' : 'alert'}
+          className={trialFeedback === 'passed' ? 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm' : 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-destructive'}>
+          {t(trialFeedback === 'passed' ? 'organizationFeishu.trialPassed' : 'organizationFeishu.trialFailed')}
+        </p>
+      ) : null}
       <Card className="divide-y divide-border/60">
         {management.error && (canManage || canWriteSecret) ? (
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
@@ -288,6 +318,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     {item.adapterKey === 'ldap' ? <p className="text-xs text-muted-foreground">{t('login.ldapProtocol')}</p> : null}
                     {item.adapterKey === 'cas' ? <p className="text-xs text-muted-foreground">{t('organizationCas.protocol')}</p> : null}
                     {item.adapterKey === 'saml' ? <p className="text-xs text-muted-foreground">SAML 2.0</p> : null}
+                    {item.adapterKey === 'feishu' ? <p className="text-xs text-muted-foreground">{t('organizationFeishu.protocol')}</p> : null}
                     {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
                   </div>
                   {(item.adapterKey === 'saml' ? samlEnabled : canViewDetails(adapterProtocols[item.adapterKey ?? ''] ?? 'OIDC')) && item.id ? (
@@ -369,11 +400,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                           <OrganizationSubjectRegistrations protocol="cas" key={selected} organizationId={organizationId} connectionId={selected}
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
                         ) : null}
+                        {protocol === 'FEISHU' && canManage ? (
+                          <OrganizationSubjectRegistrations protocol="feishu" key={selected} organizationId={organizationId} connectionId={selected}
+                            viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
+                        ) : null}
                         <ConfigurationDisclosure>
                           {active ? <RevisionConfiguration revision={active} heading={draft && !activeIsLatest ? activeHeading : undefined} /> : null}
                           {draft && !activeIsLatest ? <RevisionConfiguration revision={draft} heading={active ? draftHeading : undefined} /> : null}
                         </ConfigurationDisclosure>
-                        {protocol !== 'OIDC' && (draft?.revision ?? 0) > 1 ? (
+                        {(protocol === 'CAS' || protocol === 'LDAP') && (draft?.revision ?? 0) > 1 ? (
                           <section className="flex flex-col gap-3 border-t border-border pt-3">
                             <Button size="sm" variant="outline" className="self-start" aria-expanded={showHistory}
                               onClick={() => setShowHistory(!showHistory)}>{t('organizationLdapConnection.history')}</Button>
@@ -547,6 +582,30 @@ function CasConfigurationDetails({ configuration }: { configuration: CasConnecti
   )
 }
 
+function FeishuConfigurationDetails({ configuration }: { configuration: FeishuConnectionConfiguration }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <dt className="text-muted-foreground">{t('organizationFeishu.appId')}</dt>
+      <dd className="break-all font-mono text-xs">{configuration.appId}</dd>
+      <dt className="text-muted-foreground">{t('organizationFeishu.tenantKeys')}</dt>
+      <dd className="break-all">{configuration.tenantKeys?.length ? configuration.tenantKeys.join(', ') : t('organizationFeishu.anyTenant')}</dd>
+      {configuration.authorizeUri ? <>
+        <dt className="text-muted-foreground">{t('organizationFeishu.authorizeUri')}</dt>
+        <dd className="break-all">{configuration.authorizeUri}</dd>
+      </> : null}
+      {configuration.tokenUri ? <>
+        <dt className="text-muted-foreground">{t('organizationFeishu.tokenUri')}</dt>
+        <dd className="break-all">{configuration.tokenUri}</dd>
+      </> : null}
+      {configuration.userInfoUri ? <>
+        <dt className="text-muted-foreground">{t('organizationFeishu.userInfoUri')}</dt>
+        <dd className="break-all">{configuration.userInfoUri}</dd>
+      </> : null}
+    </>
+  )
+}
+
 function DirectoryConfigurationDetails({ configuration }: { configuration: LdapConnectionConfiguration }) {
   const { t } = useTranslation()
   return (
@@ -582,6 +641,7 @@ function RevisionConfiguration({ revision, heading }: { revision: Draft; heading
       {heading ? <h5 className="text-sm font-medium">{heading}</h5> : null}
       <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
         {revision.casConfiguration ? <CasConfigurationDetails configuration={revision.casConfiguration} />
+          : revision.feishuConfiguration ? <FeishuConfigurationDetails configuration={revision.feishuConfiguration} />
           : revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
           <>
             <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
@@ -604,6 +664,7 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
   const { t } = useTranslation()
   const headingId = useId()
   const failureHint = probe?.failed ? (revision.casConfiguration ? 'organizationCas.probeError'
+    : revision.feishuConfiguration ? 'organizationFeishu.probeError'
     : revision.ldapConfiguration ? 'organizationLdapConnection.probeError' : probeFailureHint(probe.failureReason)) : undefined
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">
@@ -611,7 +672,8 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
       {!revision.casConfiguration || probe ? <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
         {!revision.casConfiguration ? (
           <>
-            <dt className="text-muted-foreground">{t(revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
+            <dt className="text-muted-foreground">{t(revision.feishuConfiguration ? 'organizationFeishu.appSecret'
+              : revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
             <dd>{t(revision.secretConfigured ? 'organizationConnections.secretReady' : 'organizationConnections.secretMissing')}</dd>
           </>
         ) : null}
@@ -644,11 +706,17 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const id = useId()
   const isLdap = editor.protocol === 'LDAP'
   const isCas = editor.protocol === 'CAS'
+  const isFeishu = editor.protocol === 'FEISHU'
   const casDraft = editor.kind === 'revise' ? editor.draft.casConfiguration : undefined
+  const feishuDraft = editor.kind === 'revise' ? editor.draft.feishuConfiguration : undefined
   const [cas, setCas] = useState<CasConnectionConfiguration>(() => casDraft
     ?? { authority: '', serverUrl: '', version: 'CAS_3_0' })
   const [ldap, setLdap] = useState<LdapConnectionConfiguration>(() => editor.kind !== 'create' && editor.draft.ldapConfiguration
     ? editor.draft.ldapConfiguration : { authority: '', url: '', directoryType: 'OPENLDAP', baseDn: '', loginAttribute: '', bindDn: '' })
+  const [feishu, setFeishu] = useState<FeishuConnectionConfiguration>(() => feishuDraft
+    ? { ...feishuDraft, tenantKeys: [...(feishuDraft.tenantKeys ?? [])] }
+    : { appId: '', tenantKeys: [] })
+  const [tenantKeys, setTenantKeys] = useState(() => (feishuDraft?.tenantKeys ?? []).join(', '))
   const [displayName, setDisplayName] = useState('')
   const [issuer, setIssuer] = useState(editor.kind === 'create' ? '' : editor.draft.issuer ?? '')
   const [clientId, setClientId] = useState(editor.kind === 'create' ? '' : editor.draft.clientId ?? '')
@@ -657,9 +725,11 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const pendingRef = useRef(false)
   const secretInput = useRef<HTMLInputElement>(null)
   const secretAction = isLdap ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret'
-  const title = t(editor.kind === 'create' ? (isCas ? 'organizationCas.create' : isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
+  const title = t(editor.kind === 'create'
+    ? (isCas ? 'organizationCas.create' : isFeishu ? 'organizationFeishu.create' : isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
     : editor.kind === 'revise' ? 'organizationConnections.edit' : secretAction)
   const configurationReady = isCas ? !!cas.authority?.trim() && !!cas.serverUrl?.trim() && !!cas.version
+    : isFeishu ? !!feishu.appId.trim() && tenantKeys.split(/[,\s]+/).filter(Boolean).length <= 20
     : isLdap
     ? ldapTextFields.every(({ name, required }) => !required || ldap[name]?.trim()) && !!ldap.directoryType
     : !!issuer.trim() && !!clientId.trim()
@@ -677,18 +747,27 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
         authority: ldap.authority?.trim() ?? '', url: ldap.url?.trim() ?? '', directoryType: ldap.directoryType,
         baseDn: ldap.baseDn?.trim() ?? '', loginAttribute: ldap.loginAttribute?.trim() || undefined, bindDn: ldap.bindDn?.trim() ?? '',
       } : undefined
+      const feishuConfiguration: FeishuConnectionConfiguration | undefined = isFeishu ? {
+        appId: feishu.appId.trim(),
+        tenantKeys: tenantKeys.trim() ? tenantKeys.split(/[,\s]+/).filter(Boolean) : [],
+        authorizeUri: feishu.authorizeUri?.trim() || undefined,
+        tokenUri: feishu.tokenUri?.trim() || undefined,
+        userInfoUri: feishu.userInfoUri?.trim() || undefined,
+      } : undefined
       const casConfiguration: CasConnectionConfiguration | undefined = isCas ? {
         authority: cas.authority?.trim() ?? '', serverUrl: cas.serverUrl?.trim() ?? '', version: cas.version,
         subjectAttribute: cas.version === 'CAS_3_0' ? cas.subjectAttribute?.trim() || undefined : undefined,
       } : undefined
       if (editor.kind === 'create') {
         if (casConfiguration) await organizationConnectionApi.createCas(organizationId, { displayName: displayName.trim(), configuration: casConfiguration })
+        else if (feishuConfiguration) await organizationConnectionApi.createFeishu(organizationId, { displayName: displayName.trim(), configuration: feishuConfiguration })
         else if (configuration) await organizationConnectionApi.createLdap(organizationId, { displayName: displayName.trim(), configuration })
         else await organizationConnectionApi.create(organizationId, { displayName: displayName.trim(), issuer: issuer.trim(), clientId: clientId.trim() })
       } else if (editor.draft.id) {
         if (editor.kind === 'revise') {
           const expectedRevisionId = editor.draft.id
           if (casConfiguration) await organizationConnectionApi.reviseCas(organizationId, editor.connectionId, { expectedRevisionId, configuration: casConfiguration })
+          else if (feishuConfiguration) await organizationConnectionApi.reviseFeishu(organizationId, editor.connectionId, { expectedRevisionId, configuration: feishuConfiguration })
           else if (configuration) await organizationConnectionApi.reviseLdap(organizationId, editor.connectionId, { expectedRevisionId, configuration })
           else await organizationConnectionApi.revise(organizationId, editor.connectionId, { expectedRevisionId, issuer: issuer.trim(), clientId: clientId.trim() })
         } else if (secretInput.current?.value) {
@@ -719,14 +798,15 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t(editor.kind === 'secret'
-            ? (isLdap ? 'organizationLdapConnection.secretHint' : 'organizationConnections.secretHint') : 'organizationConnections.draftHint')}</DialogDescription>
+            ? (isFeishu ? 'organizationFeishu.secretHint' : isLdap ? 'organizationLdapConnection.secretHint' : 'organizationConnections.secretHint')
+            : 'organizationConnections.draftHint')}</DialogDescription>
         </DialogHeader>
         <form id={`${id}-form`} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1" onSubmit={(event) => void submit(event)}>
           {editor.kind === 'secret' ? (
             <>
               <div className="rounded-lg bg-muted/60 p-3"><RevisionConfiguration revision={editor.draft} /></div>
               <div className="space-y-2">
-                <Label htmlFor={`${id}-secret`}>{t(isLdap ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</Label>
+                <Label htmlFor={`${id}-secret`}>{t(isFeishu ? 'organizationFeishu.appSecret' : isLdap ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</Label>
                 <Input ref={secretInput} id={`${id}-secret`} type="password" autoComplete="new-password" required
                   maxLength={4096} disabled={blocked} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
               </div>
@@ -738,7 +818,36 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                 <Input id={`${id}-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)}
                   maxLength={128} disabled={blocked} required />
               </div> : null}
-              {isCas ? (
+              {isFeishu ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor={`${id}-feishu-app`}>{t('organizationFeishu.appId')}</Label>
+                    <Input id={`${id}-feishu-app`} value={feishu.appId} maxLength={64} autoComplete="off" spellCheck={false}
+                      required disabled={blocked} readOnly={editor.kind === 'revise'}
+                      onChange={(event) => setFeishu({ ...feishu, appId: event.target.value })} placeholder="cli_..." />
+                    <p className="text-xs text-muted-foreground">{t('organizationFeishu.appIdHint')}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor={`${id}-feishu-tenants`}>{t('organizationFeishu.tenantKeys')}</Label>
+                    <Input id={`${id}-feishu-tenants`} value={tenantKeys} maxLength={2600} autoComplete="off" spellCheck={false}
+                      disabled={blocked} onChange={(event) => setTenantKeys(event.target.value)} placeholder={t('organizationFeishu.tenantKeysPlaceholder')} />
+                    <p className="text-xs text-muted-foreground">{t('organizationFeishu.tenantKeysHint')}</p>
+                  </div>
+                  <details className="rounded-lg border border-border/60 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium">{t('organizationFeishu.advanced')}</summary>
+                    <div className="space-y-3 pt-3">
+                      {(['authorizeUri', 'tokenUri', 'userInfoUri'] as const).map((name) => (
+                        <div className="space-y-2" key={name}>
+                          <Label htmlFor={`${id}-feishu-${name}`}>{t(`organizationFeishu.${name}`)}</Label>
+                          <Input id={`${id}-feishu-${name}`} type="url" value={feishu[name] ?? ''} maxLength={512}
+                            disabled={blocked} placeholder="https://" onChange={(event) => setFeishu({ ...feishu, [name]: event.target.value })} />
+                        </div>
+                      ))}
+                      <p className="text-xs text-muted-foreground">{t('organizationFeishu.advancedHint')}</p>
+                    </div>
+                  </details>
+                </>
+              ) : isCas ? (
                 <>
                   <div className="space-y-2">
                     <Label htmlFor={`${id}-cas-version`}>{t('organizationCas.version')}</Label>

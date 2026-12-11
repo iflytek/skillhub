@@ -58,7 +58,9 @@ public class IdentitySessionOriginGuard {
         boolean ldap = provider != null && provider.startsWith(IdentitySessionOriginService.LDAP_PROVIDER_PREFIX);
         boolean cas = provider != null && provider.startsWith(IdentitySessionOriginService.CAS_PROVIDER_PREFIX);
         boolean saml = provider != null && provider.startsWith(IdentitySessionOriginService.SAML_PROVIDER_PREFIX);
-        if (!ldap && !cas && !saml && (session == null || provider == null || !provider.startsWith("enterprise-oidc:"))) {
+        boolean feishu = provider != null && provider.startsWith(IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX);
+        if (!ldap && !cas && !saml && !feishu
+                && (session == null || provider == null || !provider.startsWith("enterprise-oidc:"))) {
             return true;
         }
         if (session == null) {
@@ -70,7 +72,8 @@ public class IdentitySessionOriginGuard {
         if (organizationId == null || membershipId == null || connectionId == null
                 || (ldap && !provider.equals(IdentitySessionOriginService.LDAP_PROVIDER_PREFIX + connectionId))
                 || (saml && !provider.equals(IdentitySessionOriginService.SAML_PROVIDER_PREFIX + connectionId))
-                || (cas && !provider.equals(IdentitySessionOriginService.CAS_PROVIDER_PREFIX + connectionId))) {
+                || (cas && !provider.equals(IdentitySessionOriginService.CAS_PROVIDER_PREFIX + connectionId))
+                || (feishu && !provider.equals(IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX + connectionId))) {
             return false;
         }
         String originKey = saml ? text(session.getAttribute(IdentitySessionOriginService.SAML_ORIGIN_KEY_ATTRIBUTE)) : session.getId();
@@ -81,7 +84,8 @@ public class IdentitySessionOriginGuard {
         if (origin == null || origin.isRevoked() || !originMatches(origin, principal.userId(), organizationId, membershipId, connectionId)
                 || ldap != IdentitySessionOriginService.LDAP_ASSURANCE.equals(origin.getAssurance())
                 || saml != IdentitySessionOriginService.SAML_ASSURANCE.equals(origin.getAssurance())
-                || cas != IdentitySessionOriginService.CAS_ASSURANCE.equals(origin.getAssurance())) {
+                || cas != IdentitySessionOriginService.CAS_ASSURANCE.equals(origin.getAssurance())
+                || feishu != IdentitySessionOriginService.FEISHU_ASSURANCE.equals(origin.getAssurance())) {
             return false;
         }
         var organization = organizations.findById(organizationId).orElse(null);
@@ -114,16 +118,20 @@ public class IdentitySessionOriginGuard {
                 || !Objects.equals(origin.getSamlConnectionRevokedAt(), connection.getSamlRevokedAt()))) {
             return false;
         }
+        if (feishu && (!connection.isFeishu() || connection.getActiveRevisionId() == null)) {
+            return false;
+        }
         return externalIdentities.findByOrganizationIdAndId(organizationId, origin.getExternalIdentityId())
                 .map(identity -> {
                     if (!identity.isActive()) {
                         return false;
                     }
-                    if (ldap || cas || saml) {
+                    if (ldap || cas || saml || feishu) {
                         return principal.userId().equals(identity.getUserId())
                                 && connectionId.equals(identity.getConnectionId())
                                 && (saml ? SubjectType.SAML.value().equals(identity.getSubjectType())
                                     : cas ? SubjectType.CAS.value().equals(identity.getSubjectType())
+                                    : feishu ? SubjectType.FEISHU.value().equals(identity.getSubjectType())
                                     : "ldap_entry_uuid".equals(identity.getSubjectType())
                                       || "ad_object_guid".equals(identity.getSubjectType()));
                     }
