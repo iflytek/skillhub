@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchJson } from '@/api/client'
 import type { PagedResponse, SkillSummary } from '@/api/types'
 import { flattenMarketSkills, useMarketSkills } from './use-market-skills'
+import { announcePublication, listenForPublications } from '@/shared/lib/catalog-updates'
 
 vi.mock('@/api/client', () => ({ fetchJson: vi.fn(), WEB_API_PREFIX: '/api/web' }))
 const clients: QueryClient[] = []
@@ -28,6 +29,38 @@ function deferred<T>() {
 const params = { q: '', source: 'platform' as const, sort: 'newest', size: 2 }
 
 describe('incremental market discovery', () => {
+  it('rechecks the latest first page on return without waiting for the shared cache timeout', async () => {
+    vi.mocked(fetchJson).mockResolvedValueOnce(page([1])).mockResolvedValueOnce(page([2]))
+    const { wrapper } = setup()
+    const useLatest = () => useMarketSkills(params, 'reader', 'en', true)
+    const first = renderHook(useLatest, { wrapper })
+    await waitFor(() => expect(first.result.current.data?.pages[0].items[0].id).toBe(1))
+    first.unmount()
+    const returned = renderHook(useLatest, { wrapper })
+    await waitFor(() => expect(returned.result.current.data?.pages[0].items[0].id).toBe(2))
+  })
+
+  it('re-reads the visible latest list with the current filters when another tab publishes', async () => {
+    vi.mocked(fetchJson).mockResolvedValueOnce(page([1])).mockResolvedValueOnce(page([3]))
+    const { client, wrapper } = setup()
+    const stop = listenForPublications(client)
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    try {
+      const latest = renderHook(() => useMarketSkills({ ...params, namespace: 'team-a' }, 'reader', 'en', true), { wrapper })
+      await waitFor(() => expect(latest.result.current.isSuccess).toBe(true))
+      announcePublication()
+      const [[key, value]] = write.mock.calls
+      expect(value).not.toContain('team-a')
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }))
+      await waitFor(() => expect(latest.result.current.data?.pages[0].items[0].id).toBe(3))
+      expect(fetchJson).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(fetchJson).mock.calls[1][0]).toBe(vi.mocked(fetchJson).mock.calls[0][0])
+    } finally {
+      stop()
+      write.mockRestore()
+    }
+  })
+
   it('starts at zero, coalesces concurrent append calls, deduplicates ids and stops at the end', async () => {
     const second = deferred<PagedResponse<SkillSummary>>()
     vi.mocked(fetchJson).mockResolvedValueOnce(page([1, 2])).mockReturnValueOnce(second.promise)

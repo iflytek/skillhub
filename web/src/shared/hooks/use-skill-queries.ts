@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SkillSummary, SkillDetail, SkillVersion, SkillVersionDetail, SkillVersionCompare, SkillFile, SearchParams, PagedResponse, PublishResult } from '@/api/types'
 import { fetchJson, fetchText, getCsrfHeaders, skillLifecycleApi, WEB_API_PREFIX } from '@/api/client'
 import { clearDeletedSkillQueries } from '@/features/skill/skill-delete-flow'
+import { announcePublication } from '@/shared/lib/catalog-updates'
 import { getSkillDetailQueryKey } from './query-keys'
 import { buildSkillSearchUrl } from './skill-query-helpers'
 
@@ -94,6 +95,10 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
     queryKey: ['skills', 'search', params],
     queryFn: () => searchSkills(params),
     enabled: enabled && params.starredOnly !== true,
+    ...(params.sort === 'newest' && {
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+    }),
     // Keep prior results while typing/debouncing so the grid is not swapped for
     // skeletons (unmount churn that races header portals under React 19).
     placeholderData: (previousData, previousQuery) => {
@@ -187,6 +192,7 @@ export function usePublishSkill() {
       skipGlobalErrorHandler: true,
     },
     onSuccess: async (result, variables) => {
+      if (result.status === 'PUBLISHED') announcePublication()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['skills'], refetchType: variables.avatarAction === 'REMOVE' ? 'all' : 'active' }),
         queryClient.invalidateQueries({ queryKey: ['skill-avatar', result.namespace, result.slug] }),
@@ -316,6 +322,7 @@ export function useConfirmPublish() {
     mutationFn: ({ namespace, slug, version }: { namespace: string; slug: string; version: string }) =>
       skillLifecycleApi.confirmPublish(namespace, slug, version),
     onSuccess: (_data, variables) => {
+      announcePublication()
       queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug, 'versions'] })

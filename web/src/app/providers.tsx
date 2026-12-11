@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { listenForPublications } from '@/shared/lib/catalog-updates'
 import { RouterProvider } from '@tanstack/react-router'
 import { Toaster } from '@/shared/components/toaster'
 import { ApiError, handleApiError } from '@/shared/lib/api-error'
@@ -59,6 +61,7 @@ function ConfiguredApplication() {
 }
 
 export function App() {
+  useEffect(() => listenForPublications(queryClient), [])
   return (
     <QueryClientProvider client={queryClient}>
       <ConfiguredApplication />
