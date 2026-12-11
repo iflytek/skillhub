@@ -1,0 +1,15 @@
+{
+  "samples": 12,
+  "concurrency": 1,
+  "eligibleDocuments": 25,
+  "cache": "warm, repeated single task, no application result cache",
+  "sql": "EXPLAIN ANALYZE exact filtered vector channel; excludes planning, lexical retrieval and projection",
+  "embeddingHttpMs": {
+    "p50": 484.337,
+    "p95": 901.648
+  },
+  "eligibleVectorSqlMs": {
+    "p50": 53.439,
+    "p95": 230.85
+  }
+}

@@ -186,6 +186,11 @@ export function getCsrfHeaders(headers?: HeadersInit): HeadersInit {
   return withCsrf(headers)
 }
 
+export async function discoverSkills(body: components['schemas']['SkillDiscoveryRequest'], signal?: AbortSignal) {
+  const { data, error, response } = await client.POST('/api/v1/skills/discover', { body, signal, headers: await ensureCsrfHeaders() })
+  return unwrapOpenApiResponse<components['schemas']['SkillDiscoveryResponse']>(data, error, response)
+}
+
 type GithubSyncPage<T> = { items?: T[]; total?: number; page?: number; size?: number }
 export type GithubSyncSource = components['schemas']['GithubSyncSourceSummaryResponse']
 export type GithubSyncRun = components['schemas']['GithubSyncRunSummaryResponse']

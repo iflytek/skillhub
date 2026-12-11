@@ -43,16 +43,18 @@ function SearchToolViewContent(props: ToolCallViewProps & { services: SearchView
         .finally(() => setOpening(false));
     }} />}
     <header className="astron-sh-conversation-heading"><span className="astron-sh-conversation-mark"><Icon name="search" /></span><h3>{result.query || t('skillhub.ui.recentSkills')}</h3><span>SkillHub</span></header>
-    <p className="astron-sh-conversation-caption">{t('skillhub.ui.matchCount', { total: result.total, returned: result.returned })}</p>
+    <p className="astron-sh-conversation-caption">{result.kind === 'skillhub-discovery' ? t('skillhub.ui.discoveryCount', { returned: result.returned }) : t('skillhub.ui.matchCount', { total: result.total, returned: result.returned })}</p>
     {result.items.some(item => item.installation) && <p className="astron-sh-conversation-caption">{t('skillhub.ui.installStatusSnapshot')}<time dateTime={result.createdAt}>{readableDate(result.createdAt, true)}</time></p>}
-    {result.items.length === 0 ? <p>{t('skillhub.ui.noMatchingSkills')}</p> : <div className="astron-sh-conversation-list">
+    {result.items.length === 0 ? <p>{result.nextCursor ? t('skillhub.ui.discoveryNoMore') : t('skillhub.ui.noMatchingSkills')}</p> : <div className="astron-sh-conversation-list">
       {result.items.map(item => <Card key={item.selectionRef} className="astron-sh-conversation-skill">
         <div className="astron-sh-conversation-identity"><SkillAvatar slug={item.slug} namespace={item.namespace} /><div><h4>{item.slug}</h4><p title={`@${item.namespace}/${item.slug}`}>@{item.namespace}/{item.slug}<span> · v{item.latestVersion}</span></p></div></div>
         <div className="astron-sh-conversation-summary"><p id={`skillhub-candidate-${item.selectionRef}`} title={item.summary}>{item.summary || t('skillhub.ui.noSummary')}</p>
+          {item.fitReason && <p>{item.fitReason}</p>}
           <InstallationStatus installation={item.installation} snapshot /></div>
         <Button variant="outline" className="astron-sh-conversation-detail-action" aria-label={t('skillhub.ui.viewSkillDetail')} aria-describedby={`skillhub-candidate-${item.selectionRef}`} onClick={() => setSelection(item.selectionRef)}>{t('skillhub.ui.viewDetails')}<Icon name="arrow" /></Button>
       </Card>)}
     </div>}
+    {result.nextCursor && <p className="astron-sh-conversation-caption">{t('skillhub.ui.discoveryContinueHint')}</p>}
     <div className="astron-sh-conversation-actions"><Button variant="outline" disabled={opening} onClick={() => {
       setOpening(true); setNavigationError('');
       void props.services.openCatalog(result)

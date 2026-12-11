@@ -23,7 +23,7 @@ import { registerManagementTools, managementRequests } from './management-tool.j
 import { registerManagementContext } from './management-context.js';
 import type { ManagementAction, ManagementRequest } from './management-tool.js';
 import type { ConversationManagementResult } from './types.js';
-import { registerSearchTool } from './search-tool.js';
+import { registerDiscoveryTool, registerSearchTool } from './search-tool.js';
 import { summarizeInstallation } from './installation-summary.js';
 import { registerInstallTool } from './install-tool.js';
 import type { ConversationSearchContext, ConversationSearchResult } from './search-tool.js';
@@ -141,6 +141,9 @@ export class SkillHubService extends TypertRemoteService {
     ctx.inject(['tools'], ctx => {
       ctx.effect(() => registerManagementTools(ctx.tools, (action, request, context, signal) => this.manageConversation(action, request, context, signal)));
       ctx.effect(() => registerSearchTool(ctx.tools, (query, context, signal) => this.searchConversation(query, context, signal)));
+      if (this.configuration.get().discoveryEnabled) {
+        ctx.effect(() => registerDiscoveryTool(ctx.tools, (task, context, signal, cursor) => this.searchConversation(task, context, signal, 'skillhub-discovery', cursor)));
+      }
       ctx.effect(() => registerInstallTool(ctx.tools, (request, context, signal) => this.installConversationWithChoice(request, context, signal), reason => { this.installationContextDiagnostic = reason; }));
     });
     ctx.effect(() => () => { this.lifetime.abort(); for (const scan of this.installedUpdateScans.values()) scan.close(); this.pendingConversationInstalls.clear(); this.pendingConversationChoices.clear(); this.managementRequests.clear(); this.managementConfirmations.clear(); this.details.clear(); this.capabilities.clear(); this.selections.clear(); this.installationTargets.clear(); this.packageImports.clear(); this.packagePreviewBytes = 0; this.upgradePlans.clear(); this.changes.clear(); this.resets.clear(); this.changeBackups.clear(); this.removalPlans.clear(); this.togglePlans.clear(); });
@@ -1727,6 +1730,15 @@ export class SkillHubService extends TypertRemoteService {
   /** Use the Host question surface without creating an operation until a human answers. */
   async installConversationWithChoice(input: unknown, context: ConversationSearchContext, signal: AbortSignal): Promise<NativeOperation | PendingConversationInstall | CancelledConversationInstall | undefined> {
     const request = conversationInstallRequest.parse(input);
+    if ('selectionRef' in request) {
+      // Prototype-level callers may not build the full service; the default path still applies.
+      const selections: ConversationSelections | undefined = this.selections;
+      const candidate = selections?.read(request.selectionRef, { ...context, sourceRevision: this.getContext().sourceRevision });
+      if (candidate?.requiresConfirmation) {
+        // This path only prepares a version-pinned choice. The existing card owns scope selection and confirmation.
+        return this.installConversation({ selectionRef: request.selectionRef }, context, signal);
+      }
+    }
     return this.installConversation({ ...request, scope: request.scope ?? 'user' }, context, signal);
   }
 
@@ -1761,9 +1773,10 @@ export class SkillHubService extends TypertRemoteService {
         let selectionRef: string;
         let candidate: { namespace: string; slug: string; version: string };
         if ('selectionRef' in request) {
-          const { namespace, slug, version } = this.selections.read(request.selectionRef, scope);
-          candidate = { namespace, slug, version };
-          selectionRef = this.selections.add({ ...context, sourceRevision: scope.sourceRevision }, candidate);
+          const selected = this.selections.read(request.selectionRef, scope);
+          candidate = { namespace: selected.namespace, slug: selected.slug, version: selected.version };
+          selectionRef = this.selections.add({ ...context, sourceRevision: scope.sourceRevision }, { ...candidate,
+            ...(selected.requiresConfirmation && { requiresConfirmation: true }) });
         } else {
           const resolved = await this.readSource(scope.sourceRevision, signal,
             (registry, signal) => registry.resolve(request.namespace, request.slug, undefined, signal));
@@ -1930,7 +1943,8 @@ export class SkillHubService extends TypertRemoteService {
     return resolved;
   }
 
-  async searchConversation(query: string, context: ConversationSearchContext, signal: AbortSignal): Promise<ConversationSearchResult> {
+  async searchConversation(query: string, context: ConversationSearchContext, signal: AbortSignal,
+    kind: ConversationSearchResult['kind'] = 'skillhub-search', cursor?: string): Promise<ConversationSearchResult> {
     const source = this.getContext();
     const agent = this.ctx.get('agents')?.get(SessionId(context.sessionId));
     const fs = agent?.ctx.get('fs');
@@ -1946,7 +1960,9 @@ export class SkillHubService extends TypertRemoteService {
       }
     };
     valid();
-    const result = await this.listSkills(source.sourceRevision, query, combined);
+    const result = kind === 'skillhub-discovery'
+      ? await this.readSource(source.sourceRevision, combined, (registry, signal) => registry.discover(query, signal, cursor))
+      : await this.listSkills(source.sourceRevision, query, combined);
     valid();
     let installed: InstalledSkillList | undefined;
     try {
@@ -1961,10 +1977,10 @@ export class SkillHubService extends TypertRemoteService {
     const checkedAt = new Date().toISOString();
     const items = result.items.map(item => {
       const selectionRef = this.selections.add({ ...context, sourceRevision: source.sourceRevision },
-        { namespace: item.namespace, slug: item.slug, version: item.latestVersion });
+        { namespace: item.namespace, slug: item.slug, version: item.latestVersion, ...(kind === 'skillhub-discovery' && { requiresConfirmation: true }) });
       return { ...item, selectionRef, installation: summarizeInstallation(item, installed ? { ...installed, items: installed.items.filter(entry => entry.currentSource !== false) } : undefined, checkedAt) };
     });
-    return { ...result, items, schemaVersion: 1, kind: 'skillhub-search', query,
+    return { ...result, items, schemaVersion: 1, kind, query,
       sourceRevision: source.sourceRevision, sourceLabel: source.registryUrl, createdAt: checkedAt };
   }
 

@@ -712,6 +712,16 @@
     }
   },
   "search": {
+    "discovery": {
+      "mode": "搜索方式", "keyword": "关键词搜索", "task": "按任务找技能",
+      "placeholder": "描述你想完成的任务",
+      "example": "例如：把会议纪要整理成待办",
+      "guestDescription": "用一句话描述你要做的事，找到适合的技能。",
+      "submit": "查找技能", "signInAction": "登录查找", "matches": "适合此任务的技能", "dismiss": "关闭任务结果",
+      "login": "登录后可以按任务找技能。", "loading": "正在查找适合此任务的技能…",
+      "failed": "暂时无法查找适合此任务的技能，可以重试。", "denied": "当前账号没有按任务查找的权限。",
+      "emptyPage": "这批没有匹配的技能，可以继续加载。", "restart": "搜索结果已变化，重试可从头查找。"
+    },
     "market": {
       "appendFailed": "加载失败，已显示的技能会保留。",
       "loadingMore": "正在加载更多技能…",

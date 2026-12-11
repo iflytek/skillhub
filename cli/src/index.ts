@@ -10,7 +10,7 @@ import { logoutCommand } from './commands/logout'
 import { outdatedCommand, type OutdatedCommandOptions } from './commands/outdated'
 import { publishCommand, type PublishCommandOptions } from './commands/publish'
 import { removeCommand, type RemoveCommandOptions } from './commands/remove'
-import { searchCommand } from './commands/search'
+import { discoverCommand, searchCommand, type DiscoveryCommandOptions } from './commands/search'
 import { repositoryCommand, type RepositoryCommandOptions } from './commands/repository'
 import { suiteCommand, type SuiteCommandOptions } from './commands/suite'
 import { syncDiffCommand, syncPullCommand, syncPushCommand, syncStatusCommand, type SyncCommonOptions, type SyncPullOptions, type SyncPushOptions } from './commands/sync'
@@ -273,6 +273,19 @@ cli
   .action((query: string | undefined, options: { registry?: string; token?: string; limit?: number; json?: boolean }) => {
     return runCommand(() => searchCommand(query ?? '', options), Boolean(options.json))
   })
+
+cli
+  .command('discover <task>', 'Find installable skills for a task')
+  .option('--registry <url>', 'Registry URL')
+  .option('--token <token>', 'API token')
+  .option('--limit <n>', 'Results per page (1–20)', { default: 8 })
+  .option('--top-k <n>', 'Candidate window (10–500, default 100)')
+  .option('--cursor <cursor>', 'Continue a previous search with the same options')
+  .option('--locale <tag>', 'Language for match explanations')
+  .option('--namespace <slug>', 'Restrict to a namespace')
+  .option('--source <source>', 'Skill origin (all, platform, github)')
+  .option('--json', 'Output JSON')
+  .action((task: string, options: DiscoveryCommandOptions) => runCommand(() => discoverCommand(task, options), Boolean(options.json)))
 
 cli
   .command('install <coordinate>', 'Install a skill locally')

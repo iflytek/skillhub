@@ -1,0 +1,29 @@
+{
+  "snapshot": "isolated-market-v1",
+  "labelStatus": "model-reviewed",
+  "labelModel": "magpie default role",
+  "principal": "discovery-member",
+  "memberNamespaces": [
+    "team"
+  ],
+  "source": "all",
+  "namespace": null,
+  "files": {
+    "prompt": {
+      "name": "../v1/dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "../v1/catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "c5645a44044f49bb5ccad6d31ce0d50ee0b593b578d875bcbbb6fdc91540eada"
+    },
+    "development": {
+      "name": "../v1/development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  }
+}

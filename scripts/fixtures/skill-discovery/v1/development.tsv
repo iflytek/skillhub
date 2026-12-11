@@ -1,0 +1,11 @@
+id	kind	queryLanguage	targetLanguage	topic	task	acceptable
+d01	positive	zh	en	pdf	合并附件，再把目录前移到封面后面	workshop/page-stitcher
+d02	positive	en	zh	communication	Draft a customer notice about tomorrow's database maintenance window.	workshop/gonggao
+d03	positive	zh	zh	development	项目初始化顺序卡住了，画出相互依赖的模块环	workshop/yilai
+d04	positive	en	en	translation	Give our webinar captions to Spanish speakers without changing playback timing.	workshop/caption-localizer
+d05	positive	zh	en	data	对比不同地区这半年的销售走势，做一张趋势图	workshop/sales-pivots
+d06	positive	en	zh	office	Prepare a handover for the morning operator, including unfinished tickets and who to call.	workshop/jiaojie
+d07	none	zh	-	other	根据夜空照片辨认星座	
+d08	none	en	-	other	Tune my six-string guitar from a microphone recording.	
+d09	none	zh	-	other	估算池塘里锦鲤的数量	
+d10	none	en	-	other	Build a knitting pattern for a child's sweater.	

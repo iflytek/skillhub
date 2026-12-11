@@ -20,7 +20,7 @@ function setup(labelCount = 8) {
     sort: 'newest', onSortChange: vi.fn(), namespace: '', onNamespaceClear: vi.fn(), resultCount: 26, isUpdating: false,
   }
   const view = render(<MarketSearchControls {...props} />)
-  return { ...props, updateFavorites: (starredOnly: boolean) => view.rerender(<MarketSearchControls {...props} starredOnly={starredOnly} />), updateQuery: (query: string) => view.rerender(<MarketSearchControls {...props} query={query} />) }
+  return { ...props, updateFavorites: (starredOnly: boolean) => view.rerender(<MarketSearchControls {...props} starredOnly={starredOnly} />), updateQuery: (query: string) => view.rerender(<MarketSearchControls {...props} query={query} />), rerender: view.rerender }
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -39,6 +39,38 @@ describe('market search controls', () => {
     expect(props.onSourceChange).toHaveBeenCalledWith('github')
     fireEvent.click(screen.getByRole('button', { name: 'search.market.onlyFavorites' }))
     expect(props.onStarredToggle).toHaveBeenCalledOnce()
+  })
+
+  it('switches modes without submitting and exposes one primary action in each mode', () => {
+    const { rerender, ...props } = setup()
+    const onModeChange = vi.fn()
+    const onSignIn = vi.fn()
+    const discovery = { active: false, signedIn: true, authLoading: false, disabled: false, submitRef: null, onModeChange, onSignIn }
+    const query = 'Turn the meeting transcript into a list of assigned action items'
+    rerender(<MarketSearchControls {...props} query={query} discovery={discovery} />)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'search.discovery.keyword' }).checked).toBe(true)
+    expect(screen.getByRole('button', { name: 'searchBar.button' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'search.discovery.task' }))
+    expect(onModeChange).toHaveBeenCalledWith(true)
+    expect(props.onSearch).not.toHaveBeenCalled()
+
+    const run = vi.fn()
+    rerender(<MarketSearchControls {...props} query={query} onSearch={run} discovery={{ ...discovery, active: true }} />)
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'search.discovery.placeholder' })
+    expect(input.value).toBe(query)
+    expect(screen.queryByRole('button', { name: 'searchBar.button' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'search.discovery.submit' }))
+    expect(run).toHaveBeenCalledWith(query)
+    expect(props.onSearch).not.toHaveBeenCalled()
+
+    rerender(<MarketSearchControls {...props} onSearch={run} discovery={{ ...discovery, active: true, signedIn: false, authLoading: true }} />)
+    expect(screen.queryByRole('button', { name: 'search.discovery.signInAction' })).toBeNull()
+
+    rerender(<MarketSearchControls {...props} onSearch={run} discovery={{ ...discovery, active: true, signedIn: false }} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'search.discovery.signInAction' }))
+    expect(onSignIn).toHaveBeenCalledOnce()
+    expect(run).toHaveBeenCalledOnce()
   })
 
   it('reflects favorite mode in both toggle buttons and restores source controls', () => {

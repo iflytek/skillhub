@@ -1,0 +1,819 @@
+{
+  "snapshot": "isolated-market-v1",
+  "digests": {
+    "prompt": {
+      "name": "dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "3816d33bb97b316edfc8f876463d2b58cb2fe0473ec55020835b4fce2a1f2618"
+    },
+    "development": {
+      "name": "development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  },
+  "catalogSize": 26,
+  "labelStatus": "model-reviewed",
+  "principal": "discovery-member",
+  "source": "all",
+  "mode": "lexical",
+  "split": "holdout",
+  "generation": null,
+  "concurrency": 1,
+  "summary": {
+    "directions": {
+      "en->en": {
+        "n": 10,
+        "hits@5": 0,
+        "hit@5": 0,
+        "recall@5": 0.0,
+        "recall@10": 0.0
+      },
+      "en->zh": {
+        "n": 10,
+        "hits@5": 0,
+        "hit@5": 0,
+        "recall@5": 0.0,
+        "recall@10": 0.0
+      },
+      "zh->en": {
+        "n": 10,
+        "hits@5": 0,
+        "hit@5": 0,
+        "recall@5": 0.0,
+        "recall@10": 0.0
+      },
+      "zh->zh": {
+        "n": 10,
+        "hits@5": 0,
+        "hit@5": 0,
+        "recall@5": 0.0,
+        "recall@10": 0.0
+      }
+    },
+    "empty": 48,
+    "negativeFalsePositives": 0,
+    "ambiguousMisses": 4,
+    "requests": 48,
+    "requestMs": {
+      "p50": 58.36,
+      "p95": 105.05
+    }
+  },
+  "results": [
+    {
+      "id": "ze01",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 90.8
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 90.79718799330294,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze02",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 51.04
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 51.044663006905466,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze03",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 40.77
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 40.76734300178941,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze04",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 34.87
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 34.86700099892914,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze05",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 48.09
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 48.086410999530926,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze06",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 90.25
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 90.24787999805994,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze07",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 94.63
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 94.6338280045893,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze08",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 97.58
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 97.57955999521073,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze09",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 63.38
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 63.38365799456369,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ze10",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 83.53
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 83.53289599472191,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez01",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 37.87
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 37.87401498993859,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez02",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 44.16
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 44.16373399726581,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez03",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 44.65
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 44.64684199774638,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez04",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 72.17
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 72.17064300493803,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez05",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 47.59
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 47.588796995114535,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez06",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 47.05
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 47.04608100291807,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez07",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 52.04
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 52.041607996216044,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez08",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 57.75
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 57.75440399884246,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez09",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 48.79
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 48.78644899872597,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez10",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 55.37
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 55.37188799644355,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee01",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 61.75
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 61.753834001137875,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee02",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 56.04
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 56.03946000337601,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee03",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 28.1
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 28.10190500167664,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee04",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 56.72
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 56.717236002441496,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee05",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 62.22
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 62.21721500332933,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee06",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 51.82
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 51.81866900238674,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee07",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 58.77
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 58.773001001100056,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee08",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 75.66
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 75.65732300281525,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee09",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 33.06
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 33.060515008401126,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee10",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 44.93
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 44.9341089988593,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz01",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 34.0
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 34.004835004452616,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz02",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 70.93
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 70.93046199588571,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz03",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 111.76
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 111.75688399816863,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz04",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 71.55
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 71.55176899686921,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz05",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 73.27
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 73.26796199777164,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz06",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 114.04
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 114.04419400787447,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz07",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 82.81
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 82.80606700282078,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz08",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 79.65
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 79.65064600284677,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz09",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 105.05
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 105.0499109987868,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz10",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 75.62
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 75.61791499028914,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "n01",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 99.22
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 99.21955199388321
+    },
+    {
+      "id": "n02",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 55.49
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 55.49051899288315
+    },
+    {
+      "id": "n03",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 49.59
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 49.58872099814471
+    },
+    {
+      "id": "n04",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 58.5
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 58.5037669952726
+    },
+    {
+      "id": "a01",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 47.97
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 47.96772199915722,
+      "multiplePlausible": false
+    },
+    {
+      "id": "a02",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 58.36
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 58.363054995425045,
+      "multiplePlausible": false
+    },
+    {
+      "id": "a03",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 101.56
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 101.55897799995728,
+      "multiplePlausible": false
+    },
+    {
+      "id": "a04",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 71.68
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 71.67791899701115,
+      "multiplePlausible": false
+    }
+  ]
+}

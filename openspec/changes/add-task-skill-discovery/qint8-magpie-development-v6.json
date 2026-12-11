@@ -1,0 +1,254 @@
+{
+  "snapshot": "isolated-market-v1",
+  "digests": {
+    "prompt": {
+      "name": "../v1/dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "../v1/catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "b79afca6f06deb93ed53afc36c6390a04d0d485967b1a4e567893314fbc59020"
+    },
+    "development": {
+      "name": "../v1/development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  },
+  "catalogSize": 26,
+  "labelStatus": "model-reviewed",
+  "principal": "discovery-member",
+  "source": "all",
+  "mode": "discover",
+  "split": "development",
+  "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a+qint8-avx512-vnni-2523551878658b305550d8759443822dbfda9ed9c8012ef2c354ba2c5b9de503|768|query: |passage: |v1|public-han-mean-v1|7d72179c37335d3d4153556ddf838ab1cd963536452fa4dc98f20b1aa51b02d0",
+  "concurrency": 1,
+  "summary": {
+    "directions": {
+      "en->en": {
+        "n": 1,
+        "hits@5": 1,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "en->zh": {
+        "n": 2,
+        "hits@5": 2,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "zh->en": {
+        "n": 2,
+        "hits@5": 2,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "zh->zh": {
+        "n": 1,
+        "hits@5": 1,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      }
+    },
+    "empty": 4,
+    "unavailable": 0,
+    "negativeFalsePositives": 0,
+    "ambiguousMisses": 0,
+    "requests": 10,
+    "requestMs": {
+      "p50": 2370.36,
+      "p95": 19243.78
+    }
+  },
+  "results": [
+    {
+      "id": "d01",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 3730.22,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 3730.222654005047,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d02",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "ms": 19243.78,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/gonggao@1.0.0"
+      ],
+      "requestMs": 19243.781151017174,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d03",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yilai@1.0.0"
+          ],
+          "ms": 2483.08,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yilai@1.0.0"
+      ],
+      "requestMs": 2483.0776280141436,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d04",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "ms": 2956.57,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "requestMs": 2956.5716829965822,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d05",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 3183.93,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "requestMs": 3183.9337289857212,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d06",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "ms": 2176.96,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/jiaojie@1.0.0"
+      ],
+      "requestMs": 2176.96488101501,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "d07",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1504.65,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1504.6456679992843
+    },
+    {
+      "id": "d08",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1425.16,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1425.1648359932005
+    },
+    {
+      "id": "d09",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 2370.36,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 2370.364453003276
+    },
+    {
+      "id": "d10",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1658.36,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1658.355761988787
+    }
+  ]
+}

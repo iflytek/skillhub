@@ -1,0 +1,49 @@
+id	kind	queryLanguage	targetLanguage	topic	task	acceptable
+c01	positive	zh	en	office	周会录音转成文字后，帮我挑出需要谁跟进、最迟周几交付。	workshop/minutes-to-actions team/minutes-to-actions
+c02	positive	zh	en	translation	采购协议要给德国同事看，译文必须沿用原文条款编号。	workshop/contract-localizer
+c03	positive	zh	en	pdf	扫描好的三个 PDF 顺序乱了，先换几页位置，再拼成一本。	workshop/page-stitcher
+c04	positive	zh	en	data	想从多地区的营收表看季度变化，帮我按地域汇总并画图。	workshop/sales-pivots
+c05	positive	zh	en	development	下周发补丁，要从最近合并的代码变更里写给用户看的更新说明。	workshop/change-digest
+c06	positive	zh	en	communication	顾客投诉送货晚了两天，代我写封安抚邮件，说明补救步骤。	workshop/service-letter
+c07	positive	zh	en	office	把架构会做出的取舍记成决策档案，连同理由一起保存。	workshop/decision-register
+c08	positive	zh	en	translation	视频讲的是英语，生成法语字幕时请保留每句的起止秒数。	workshop/caption-localizer
+c09	positive	zh	en	pdf	年报 PDF 的几十张表没法运算，我想要可导入表格软件的行和列。	workshop/table-harvest
+c10	positive	zh	en	development	同一个测试有时绿有时红，帮我根据多次运行记录排查原因。	workshop/flake-triage
+c11	positive	en	zh	office	We need a running order for a two-hour planning session with time boxes and speakers.	workshop/yicheng
+c12	positive	en	zh	translation	Check whether recurring product terms in this bilingual manual use the same translation throughout.	workshop/shuyu
+c13	positive	en	zh	pdf	I must send this PDF to a vendor. Permanently cover personal identifiers first.	workshop/tuomin
+c14	positive	en	zh	data	Our CRM export repeats people under slightly different spellings. Merge the duplicate contacts.	workshop/chongfu
+c15	positive	en	zh	development	The build graph loops back into itself. Identify the module cycle and show the dependency chain.	workshop/yilai
+c16	positive	en	zh	communication	Notify subscribers that maintenance will interrupt service Sunday, including impact and restoration time.	workshop/gonggao
+c17	positive	en	zh	office	The overnight operator is leaving. Prepare a shift handoff with open incidents and escalation contacts.	workshop/jiaojie
+c18	positive	en	zh	pdf	Stamp a CONFIDENTIAL watermark across every page of this PDF before I circulate it.	workshop/yinzhang
+c19	positive	en	zh	data	Which columns in this dataset are missing values and how often is each blank?	workshop/queshi
+c20	positive	en	zh	communication	Write the invitation to our product demo with the venue, start time and RSVP instructions.	workshop/tongzhi
+c21	positive	en	en	office	Turn the board call transcript into a list of accountable people, deliverables and deadlines.	workshop/minutes-to-actions team/minutes-to-actions
+c22	positive	en	en	translation	Translate the rental agreement for a foreign tenant while preserving numbered clauses.	workshop/contract-localizer
+c23	positive	en	en	pdf	Combine the appendix and signed cover into one PDF, putting the signature page first.	workshop/page-stitcher
+c24	positive	en	en	data	Use the retail workbook to chart monthly revenue by sales territory.	workshop/sales-pivots
+c25	positive	en	en	development	Draft the changelog entry for this version from the merged pull requests.	workshop/change-digest
+c26	positive	en	en	communication	A paying customer received the wrong order. Compose a response acknowledging it and offering a remedy.	workshop/service-letter
+c27	positive	en	en	office	Capture the selected architecture option, its rationale and who approved it for the decision log.	workshop/decision-register
+c28	positive	en	en	translation	localize the dialogue in this subtitle file without changing cue numbers or timings.	workshop/caption-localizer
+c29	positive	en	en	pdf	Move the numerical tables out of this supplier PDF into CSV for our analyst.	workshop/table-harvest
+c30	positive	en	en	development	Investigate why the same CI test intermittently times out despite no code changes.	workshop/flake-triage
+c31	positive	zh	zh	office	设计一个两小时研讨会的议程，标出每个议题的主持人和分钟数。	workshop/yicheng
+c32	positive	zh	zh	translation	这份中英对照手册，同一个零件有三种英文叫法，帮我逐项核对。	workshop/shuyu
+c33	positive	zh	zh	pdf	发给外部审阅前，要把文件里的身份证号遮掉，确保原字符无法恢复。	workshop/tuomin
+c34	positive	zh	zh	data	把客户通讯录中手机号一样、姓名写法不同的重复记录合并。	workshop/chongfu
+c35	positive	zh	zh	development	编译提示 A 引 B、B 又绕回来引用 A，找出所有这样的循环路径。	workshop/yilai
+c36	positive	zh	zh	communication	今晚机房维护会影响下单，起草公告，写清中断时段、影响和恢复方式。	workshop/gonggao
+c37	positive	zh	zh	office	值夜班的人要下班了，整理未结故障、接手同事和紧急联系方式。	workshop/jiaojie
+c38	positive	zh	zh	pdf	投标书每一页都要有同一个水印，帮我一次加完。	workshop/yinzhang
+c39	positive	zh	zh	data	找出导入数据里哪些字段经常为空，列出每列缺失的比例。	workshop/queshi
+c40	positive	zh	zh	communication	给新生写封迎新活动邀请函，说明会场、时间和报名方式。	workshop/tongzhi
+c41	none	en	-	other	Identify the species of the frog in this field recording from its call.	
+c42	none	zh	-	other	根据冰箱里的食材设计一份适合素食者的晚餐菜谱。	
+c43	none	en	-	other	Estimate tomorrow's surf height at the southern end of this beach.	
+c44	none	zh	-	other	听一下这段小提琴独奏，判断有没有音准偏差。	
+c45	ambiguous	en	-	office	Turn a meeting transcript into a team follow-up list with owners and deadlines; either general or team-specific tools are fine.	workshop/minutes-to-actions team/minutes-to-actions
+c46	ambiguous	zh	-	pdf	对外提供这份 PDF 前，挑个工具处理保密标识，遮住敏感内容或逐页加保密水印都可以。	workshop/tuomin workshop/yinzhang
+c47	ambiguous	en	-	communication	I need a customer communication about an outage. A planned maintenance bulletin or a reply to an affected customer could work.	workshop/gonggao workshop/service-letter
+c48	ambiguous	zh	-	data	导入前先检查客户清单的质量，能检查缺项或找出重复客户的工具都可以。	workshop/queshi workshop/chongfu

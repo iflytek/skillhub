@@ -1,0 +1,1055 @@
+{
+  "snapshot": "isolated-market-v1",
+  "digests": {
+    "prompt": {
+      "name": "../v1/dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "../v1/catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "c5645a44044f49bb5ccad6d31ce0d50ee0b593b578d875bcbbb6fdc91540eada"
+    },
+    "development": {
+      "name": "../v1/development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  },
+  "catalogSize": 26,
+  "labelStatus": "model-reviewed",
+  "principal": "discovery-member",
+  "source": "all",
+  "mode": "discover",
+  "split": "holdout",
+  "generation": "intfloat/multilingual-e5-base|d128750597153bb5987e10b1c3493a34e5a4502a+qint8-avx512-vnni-2523551878658b305550d8759443822dbfda9ed9c8012ef2c354ba2c5b9de503|768|query: |passage: |v1|public-han-mean-v1|7d72179c37335d3d4153556ddf838ab1cd963536452fa4dc98f20b1aa51b02d0",
+  "concurrency": 1,
+  "summary": {
+    "directions": {
+      "en->en": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "en->zh": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "zh->en": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "zh->zh": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      }
+    },
+    "empty": 4,
+    "unavailable": 0,
+    "negativeFalsePositives": 0,
+    "ambiguousMisses": 0,
+    "requests": 48,
+    "requestMs": {
+      "p50": 2720.66,
+      "p95": 4416.79
+    }
+  },
+  "results": [
+    {
+      "id": "v5-c01",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 2826.59,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 2826.585928996792,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c02",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 2461.56,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "requestMs": 2461.5628499886952,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c03",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 1828.77,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 1828.7671279977076,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c04",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 2327.3,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "requestMs": 2327.2952109982725,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c05",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "ms": 2570.93,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/change-digest@1.0.0"
+      ],
+      "requestMs": 2570.932199974777,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c06",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 2435.72,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 2435.721209010808,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c07",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "ms": 2542.03,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/decision-register@1.0.0"
+      ],
+      "requestMs": 2542.032114986796,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c08",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "ms": 4762.53,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "requestMs": 4762.526042992249,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c09",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "ms": 2645.68,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/meeting-clock@1.0.0"
+      ],
+      "requestMs": 2645.6831230025273,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c10",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0"
+          ],
+          "ms": 2373.06,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0"
+      ],
+      "requestMs": 2373.063950013602,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c11",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "ms": 3261.82,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yicheng@1.0.0"
+      ],
+      "requestMs": 3261.8175040115602,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c12",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "ms": 3919.36,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/shuyu@1.0.0"
+      ],
+      "requestMs": 3919.3625820043962,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c13",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "ms": 2664.34,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/tuomin@1.0.0"
+      ],
+      "requestMs": 2664.3436059821397,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c14",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "ms": 2848.3,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/chongfu@1.0.0"
+      ],
+      "requestMs": 2848.3021360007115,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c15",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yilai@1.0.0"
+          ],
+          "ms": 7653.25,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yilai@1.0.0"
+      ],
+      "requestMs": 7653.2451800012495,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c16",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "ms": 3573.47,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/gonggao@1.0.0"
+      ],
+      "requestMs": 3573.47312400816,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c17",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "ms": 2229.76,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/jiaojie@1.0.0"
+      ],
+      "requestMs": 2229.757065011654,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c18",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "ms": 3164.6,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yinzhang@1.0.0"
+      ],
+      "requestMs": 3164.596429996891,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c19",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/jine@1.0.0"
+          ],
+          "ms": 4025.78,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/jine@1.0.0"
+      ],
+      "requestMs": 4025.7771390024573,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c20",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/rili@1.0.0"
+          ],
+          "ms": 2647.07,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/rili@1.0.0"
+      ],
+      "requestMs": 2647.068415011745,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c21",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 3471.17,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 3471.1671250115614,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c22",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 3394.83,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "requestMs": 3394.8280590120703,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c23",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 3130.59,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 3130.5854979727883,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c24",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 3782.94,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "requestMs": 3782.935880997684,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c25",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "ms": 3361.31,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/change-digest@1.0.0"
+      ],
+      "requestMs": 3361.3093580061104,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c26",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 2143.8,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 2143.8003040093463,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c27",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "ms": 2232.03,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/decision-register@1.0.0"
+      ],
+      "requestMs": 2232.0279970008414,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c28",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "ms": 2754.49,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "requestMs": 2754.487193975365,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c29",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/meeting-clock@1.0.0"
+          ],
+          "ms": 2145.09,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/meeting-clock@1.0.0"
+      ],
+      "requestMs": 2145.08726799977,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c30",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0"
+          ],
+          "ms": 3921.87,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0"
+      ],
+      "requestMs": 3921.873102983227,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c31",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yicheng@1.0.0"
+          ],
+          "ms": 4225.66,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yicheng@1.0.0"
+      ],
+      "requestMs": 4225.658064999152,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c32",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/shuyu@1.0.0"
+          ],
+          "ms": 3483.06,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/shuyu@1.0.0"
+      ],
+      "requestMs": 3483.0567600147333,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c33",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "ms": 2616.53,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/tuomin@1.0.0"
+      ],
+      "requestMs": 2616.5256160020363,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c34",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "ms": 2385.1,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/chongfu@1.0.0"
+      ],
+      "requestMs": 2385.0962379947305,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c35",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yilai@1.0.0"
+          ],
+          "ms": 3161.34,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yilai@1.0.0"
+      ],
+      "requestMs": 3161.342692008475,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c36",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "ms": 2723.47,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/gonggao@1.0.0"
+      ],
+      "requestMs": 2723.469670978375,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c37",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "ms": 2720.66,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/jiaojie@1.0.0"
+      ],
+      "requestMs": 2720.66117299255,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c38",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "ms": 2405.42,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/yinzhang@1.0.0"
+      ],
+      "requestMs": 2405.4242910060566,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c39",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/jine@1.0.0"
+          ],
+          "ms": 2602.92,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/jine@1.0.0"
+      ],
+      "requestMs": 2602.9236580070574,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c40",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/rili@1.0.0"
+          ],
+          "ms": 2585.81,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/rili@1.0.0"
+      ],
+      "requestMs": 2585.8081259939354,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "v5-c41",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1933.39,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1933.3912729925942
+    },
+    {
+      "id": "v5-c42",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1891.92,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1891.915340005653
+    },
+    {
+      "id": "v5-c43",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1648.73,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1648.7292820238508
+    },
+    {
+      "id": "v5-c44",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 1989.37,
+          "status": 200
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 1989.367363974452
+    },
+    {
+      "id": "v5-c45",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 3890.04,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 3890.0422590086237,
+      "multiplePlausible": true
+    },
+    {
+      "id": "v5-c46",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/tuomin@1.0.0",
+            "workshop/yinzhang@1.0.0"
+          ],
+          "ms": 3310.7,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/tuomin@1.0.0",
+        "workshop/yinzhang@1.0.0"
+      ],
+      "requestMs": 3310.698075016262,
+      "multiplePlausible": true
+    },
+    {
+      "id": "v5-c47",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/gonggao@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 4416.79,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/gonggao@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 4416.792259988142,
+      "multiplePlausible": true
+    },
+    {
+      "id": "v5-c48",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/queshi@1.0.0",
+            "workshop/chongfu@1.0.0"
+          ],
+          "ms": 3203.22,
+          "status": 200
+        }
+      ],
+      "coordinates": [
+        "workshop/queshi@1.0.0",
+        "workshop/chongfu@1.0.0"
+      ],
+      "requestMs": 3203.2165359996725,
+      "multiplePlausible": true
+    }
+  ],
+  "qualityGatePassed": true
+}

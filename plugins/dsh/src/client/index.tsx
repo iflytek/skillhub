@@ -254,8 +254,8 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
       } } };
       },
     }, props => <SkillUseBinding controller={useSkills} sessionId={props.sessionId} actions={props.inputActions}><UiAvailabilityNotice availability={availability} /><InstallToolView {...props} /></SkillUseBinding>));
-    ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-      name: 'tool.call.toolview', key: 'astron_skillhub_search',
+    for (const key of ['astron_skillhub_search', 'astron_skillhub_discover']) ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+      name: 'tool.call.toolview', key,
       inject: sessionId => ({ services: {
         client, remote: ctx.remote.skillhub,
         installation: installationFor(sessionId),

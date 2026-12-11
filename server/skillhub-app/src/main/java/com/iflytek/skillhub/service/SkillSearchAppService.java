@@ -153,6 +153,12 @@ public class SkillSearchAppService {
         return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, List.of(), scope, true, SkillSearchSource.ALL);
     }
 
+    SearchQuery discoveryQuery(String task, String namespace, int limit, String userId,
+            Map<Long, NamespaceRole> roles, SkillSearchSource source) {
+        return new SearchQuery(task, resolveNamespaceId(namespace, userId, roles), buildVisibilityScope(userId, roles),
+                "relevance", 0, limit, List.of(), true, source);
+    }
+
     private Long resolveNamespaceId(String namespaceSlug, String userId, Map<Long, NamespaceRole> userNsRoles) {
         if (namespaceSlug == null || namespaceSlug.isBlank()) {
             return null;

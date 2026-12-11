@@ -170,6 +170,12 @@ skillhub search pdf --json
 
 Output format: `namespace/slug  version  summary`
 
+On a registry with task discovery enabled, use a READ token to find versioned skills for a natural-language task. The text output includes each match reason. `--json` returns `ok`, an ordered `items` array and `nextCursor` when candidates remain. To continue, repeat the same command with `--cursor <nextCursor>`, even after an empty page. `--limit` sets the page size and `--top-k` sets the candidate window.
+
+```bash
+skillhub discover "Turn meeting notes into assigned action items" --limit 5 --source platform --locale en
+```
+
 ## 📥 Install Skills
 
 The install coordinate accepts a bare slug or any of the equivalent namespace
@@ -645,6 +651,7 @@ Update mechanism:
 | `skillhub logout [--registry <url>] [--json]` | Remove token for specified registry |
 | `skillhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
 | `skillhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
+| `skillhub discover <task> [--registry <url>] [--token <token>] [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--json]` | Discover installable skill versions for a task |
 | `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import type { ReactNode, Ref } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { Bookmark, Check, ChevronDown, GitBranch, Layers, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -9,12 +10,23 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { getPortalContainer } from '@/shared/lib/portal-container'
 import { cn } from '@/shared/lib/utils'
+import { MAX_NAMESPACE_SLUG_LENGTH } from '@/shared/lib/search-query'
 import { SearchBar } from './search-bar'
 
 interface MarketSearchControlsProps {
   query: string
   onQueryChange: (value: string) => void
   onSearch: (value: string) => void
+  discovery?: {
+    active: boolean
+    signedIn: boolean
+    authLoading: boolean
+    disabled: boolean
+    onModeChange: (active: boolean) => void
+    onSignIn: () => void
+    submitRef: Ref<HTMLButtonElement>
+  }
+  children?: ReactNode
   source: SkillSource
   onSourceChange: (value: SkillSource) => void
   labels: LabelItem[]
@@ -30,8 +42,14 @@ interface MarketSearchControlsProps {
   isUpdating: boolean
 }
 
+// HTML maxlength counts UTF-16 code units, including an optional namespace prefix.
+const DISCOVERY_INPUT_LENGTH = 2 * 1000 + MAX_NAMESPACE_SLUG_LENGTH + 2
+
 export function MarketSearchControls(props: MarketSearchControlsProps) {
   const { t } = useTranslation()
+  const modeGroup = useId()
+  const discovery = props.discovery
+  const taskMode = discovery?.active === true
   const [desktopOpen, setDesktopOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [labelSearch, setLabelSearch] = useState('')
@@ -87,12 +105,38 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <section aria-label={t('search.market.filters')} className="rounded-lg border border-border bg-card p-4 sm:p-6">
-        <h1 className="sr-only">{t('nav.marketplace')}</h1>
-        <SearchBar variant="market" analyticsId="search.query.submit" value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
-          placeholder={t('search.market.placeholder')} isSearching={props.isUpdating} />
+      <section aria-labelledby="market-search-heading" className="min-w-0">
+        <h1 id="market-search-heading" className="mb-4 break-words text-2xl font-semibold tracking-tight sm:text-3xl">{t('nav.marketplace')}</h1>
+        {discovery && <fieldset className="mb-3 inline-grid max-w-full grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
+          <legend className="sr-only">{t('search.discovery.mode')}</legend>
+          {(['keyword', 'task'] as const).map(mode => <label key={mode} className="min-w-0 cursor-pointer">
+            <input type="radio" name={modeGroup} value={mode} checked={taskMode === (mode === 'task')}
+              onChange={() => discovery.onModeChange(mode === 'task')} className="peer sr-only" />
+            <span className="flex min-h-9 items-center justify-center rounded-md border border-transparent px-2 text-center text-sm font-medium text-muted-foreground hover:text-foreground peer-checked:border-border peer-checked:bg-card peer-checked:text-foreground peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ring sm:px-4">
+              {t(`search.discovery.${mode}`)}
+            </span>
+          </label>)}
+        </fieldset>}
+        {taskMode && discovery.authLoading ? (
+          <p role="status" className="py-3 text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : taskMode && !discovery.signedIn ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-card px-4 py-3 sm:w-fit">
+            <p className="min-w-0 text-sm text-foreground">{t('search.discovery.guestDescription')}</p>
+            <Button type="button" onClick={discovery.onSignIn}>{t('search.discovery.signInAction')}</Button>
+          </div>
+        ) : (
+          <>
+            <SearchBar variant="market" analyticsId={taskMode ? 'search.discovery.submit' : 'search.query.submit'} value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
+              placeholder={t(taskMode ? 'search.discovery.placeholder' : 'search.market.placeholder')} maxLength={taskMode ? DISCOVERY_INPUT_LENGTH : undefined}
+              isSearching={!taskMode && props.isUpdating} submitDisabled={taskMode && discovery.disabled}
+              submitLabel={taskMode ? t('search.discovery.submit') : undefined} submitRef={taskMode ? discovery.submitRef : undefined} />
+            {taskMode && <p className="mt-2 text-sm text-muted-foreground">{t('search.discovery.example')}</p>}
+          </>
+        )}
+      </section>
 
-        <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
+      <section aria-label={t('search.market.filters')} className="border-y border-border py-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
           {!props.starredOnly ? (
             <>
               <span className="text-xs text-muted-foreground" id="market-source-label">{t('search.source.label')}</span>
@@ -114,7 +158,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
           {favoritesToggle(false)}
         </div>
 
-        <div className="mt-3.5 flex flex-col gap-3 border-t border-border pt-2.5 sm:flex-row sm:items-center sm:gap-5">
+        <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
           <div className="relative flex h-4 items-center justify-between sm:h-auto">
             <span className="text-xs text-muted-foreground">{t('search.market.labels')}</span>
             {favoritesToggle(true)}
@@ -167,6 +211,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
         </div>
         {props.namespace && <Button size="sm" variant="soft" className="mt-3 max-w-full" data-analytics-id="search.namespace.clear" onClick={props.onNamespaceClear}><span className="truncate">{t('search.namespaceFilter', { namespace: props.namespace })}</span></Button>}
       </section>
+      {props.children}
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Search, X } from 'lucide-react'
 import { MAX_SEARCH_INPUT_LENGTH } from '@/shared/lib/search-query'
@@ -12,7 +13,11 @@ interface SearchBarProps {
   defaultValue?: string
   value?: string
   placeholder?: string
+  maxLength?: number
   isSearching?: boolean
+  submitLabel?: string
+  submitDisabled?: boolean
+  submitRef?: Ref<HTMLButtonElement>
   onChange?: (query: string) => void
   onSearch?: (query: string) => void
 }
@@ -23,7 +28,8 @@ interface SearchBarProps {
  * It supports both controlled and uncontrolled usage so page-level containers can decide whether
  * query text should be driven from URL state or local form state.
  */
-export function SearchBar({ defaultValue = '', value, placeholder, isSearching = false, onChange, onSearch, analyticsId, variant = 'default' }: SearchBarProps) {
+export function SearchBar({ defaultValue = '', value, placeholder, maxLength = MAX_SEARCH_INPUT_LENGTH, isSearching = false,
+  submitLabel, submitDisabled = false, submitRef, onChange, onSearch, analyticsId, variant = 'default' }: SearchBarProps) {
   const { t } = useTranslation()
   const isMarket = variant === 'market'
   const [query, setQuery] = useState(defaultValue)
@@ -45,7 +51,7 @@ export function SearchBar({ defaultValue = '', value, placeholder, isSearching =
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (onSearch) {
+    if (!submitDisabled && !isSearching && onSearch) {
       onSearch(currentQuery)
     }
   }
@@ -62,7 +68,7 @@ export function SearchBar({ defaultValue = '', value, placeholder, isSearching =
           type="text"
           value={currentQuery}
           onChange={(e) => handleChange(e.target.value)}
-          maxLength={MAX_SEARCH_INPUT_LENGTH}
+          maxLength={maxLength}
           placeholder={placeholder || t('searchBar.placeholder')}
           aria-label={placeholder || t('searchBar.placeholder')}
           className={cn('pr-10 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0', isMarket ? 'h-9 pl-8 text-sm sm:pl-10 sm:text-base' : 'h-10 pl-10')}
@@ -79,9 +85,9 @@ export function SearchBar({ defaultValue = '', value, placeholder, isSearching =
           </button>
         ) : null}
       </div>
-      <Button type="submit" size={isMarket ? 'lg' : 'default'} className={cn('rounded-md', isMarket ? 'h-8 min-w-[4.5rem] px-3 sm:h-9 sm:min-w-24' : 'px-5 min-w-24')} disabled={isSearching}>
+      <Button ref={submitRef} type="submit" size={isMarket ? 'lg' : 'default'} className={cn('shrink-0 rounded-md', isMarket ? 'h-8 min-w-[4.5rem] px-3 sm:h-9 sm:min-w-24' : 'px-5 min-w-24')} disabled={submitDisabled || isSearching}>
         {isSearching && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
-        {t('searchBar.button')}
+        {submitLabel || t('searchBar.button')}
       </Button>
     </form>
   )

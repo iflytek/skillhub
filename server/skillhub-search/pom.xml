@@ -10,6 +10,9 @@
         <version>0.1.0</version>
     </parent>
     <artifactId>skillhub-search</artifactId>
+    <properties>
+        <langchain4j.version>1.24.1</langchain4j.version>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>com.iflytek.skillhub</groupId>
@@ -26,6 +29,16 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai</artifactId>
+            <version>${langchain4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-http-client-jdk</artifactId>
+            <version>${langchain4j.version}</version>
         </dependency>
         <dependency>
             <groupId>io.github.arbing</groupId>

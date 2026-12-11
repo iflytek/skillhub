@@ -1,0 +1,2742 @@
+{
+  "snapshot": "isolated-market-v1",
+  "digests": {
+    "prompt": {
+      "name": "dsh-prompt.txt",
+      "sha256": "b576fc03cc81a60b6dbe4f52b05b353d9fca0222717e5459f8324077ada77834"
+    },
+    "catalog": {
+      "name": "catalog.tsv",
+      "sha256": "14e2b06698e4282b3e7f37f4709d947dae8eb681ea54d7da9c47863019fcf287"
+    },
+    "holdout": {
+      "name": "holdout.tsv",
+      "sha256": "3816d33bb97b316edfc8f876463d2b58cb2fe0473ec55020835b4fce2a1f2618"
+    },
+    "development": {
+      "name": "development.tsv",
+      "sha256": "d65ab9d3c491da7e2456fd51d9ea6571c2edf2772517ad629f2a49a2dac4fc63"
+    }
+  },
+  "catalogSize": 26,
+  "labelStatus": "model-reviewed",
+  "principal": "discovery-member",
+  "source": "all",
+  "mode": "dsh",
+  "split": "holdout",
+  "generation": null,
+  "concurrency": 1,
+  "summary": {
+    "directions": {
+      "en->en": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 0.95,
+        "recall@10": 0.95
+      },
+      "en->zh": {
+        "n": 10,
+        "hits@5": 0,
+        "hit@5": 0,
+        "recall@5": 0.0,
+        "recall@10": 0.5
+      },
+      "zh->en": {
+        "n": 10,
+        "hits@5": 10,
+        "hit@5": 1,
+        "recall@5": 0.95,
+        "recall@10": 0.95
+      },
+      "zh->zh": {
+        "n": 10,
+        "hits@5": 4,
+        "hit@5": 0.4,
+        "recall@5": 0.4,
+        "recall@10": 0.7
+      }
+    },
+    "empty": 1,
+    "negativeFalsePositives": 3,
+    "ambiguousMisses": 0,
+    "requests": 216,
+    "requestMs": {
+      "p50": 108.96,
+      "p95": 178.09
+    },
+    "recordedTurnMs": {
+      "p50": 28937,
+      "p95": 62965
+    }
+  },
+  "results": [
+    {
+      "id": "ze01",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 29.82
+        }
+      ],
+      "coordinates": [
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 29.817360002198257,
+      "recordedTurnMs": 21732,
+      "recall@5": 0.5,
+      "recall@10": 0.5,
+      "hit@5": true
+    },
+    {
+      "id": "ze02",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 23.14
+        },
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 34.6
+        },
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 27.89
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "requestMs": 85.63230499566998,
+      "recordedTurnMs": 28937,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze03",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 32.02
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 32.01814599742647,
+      "recordedTurnMs": 18325,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze04",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 36.51
+        },
+        {
+          "coordinates": [],
+          "ms": 21.97
+        },
+        {
+          "coordinates": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 42.65
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 28.86
+        }
+      ],
+      "coordinates": [
+        "workshop/sales-pivots@1.2.0",
+        "workshop/table-harvest@1.0.0"
+      ],
+      "requestMs": 129.99557101284154,
+      "recordedTurnMs": 24006,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze05",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.8
+        },
+        {
+          "coordinates": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "ms": 24.93
+        },
+        {
+          "coordinates": [],
+          "ms": 20.52
+        }
+      ],
+      "coordinates": [
+        "workshop/change-digest@1.0.0"
+      ],
+      "requestMs": 66.25772299594246,
+      "recordedTurnMs": 20283,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze06",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 31.95
+        },
+        {
+          "coordinates": [],
+          "ms": 28.23
+        },
+        {
+          "coordinates": [],
+          "ms": 28.91
+        },
+        {
+          "coordinates": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 33.64
+        }
+      ],
+      "coordinates": [
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 122.7277489961125,
+      "recordedTurnMs": 25526,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze07",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/decision-register@1.0.0"
+          ],
+          "ms": 25.51
+        }
+      ],
+      "coordinates": [
+        "workshop/decision-register@1.0.0"
+      ],
+      "requestMs": 25.50569799495861,
+      "recordedTurnMs": 26768,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze08",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.11
+        },
+        {
+          "coordinates": [],
+          "ms": 16.83
+        },
+        {
+          "coordinates": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "ms": 22.25
+        },
+        {
+          "coordinates": [],
+          "ms": 18.21
+        },
+        {
+          "coordinates": [],
+          "ms": 25.82
+        }
+      ],
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "requestMs": 105.21319702093024,
+      "recordedTurnMs": 22125,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze09",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.39
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 36.23
+        },
+        {
+          "coordinates": [],
+          "ms": 18.63
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0"
+          ],
+          "ms": 29.02
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 106.27683698839974,
+      "recordedTurnMs": 33742,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ze10",
+      "kind": "positive",
+      "direction": "zh->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.09
+        },
+        {
+          "coordinates": [],
+          "ms": 20.05
+        },
+        {
+          "coordinates": [],
+          "ms": 40.87
+        },
+        {
+          "coordinates": [],
+          "ms": 24.63
+        },
+        {
+          "coordinates": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "ms": 37.71
+        }
+      ],
+      "coordinates": [
+        "workshop/flake-triage@1.0.0"
+      ],
+      "requestMs": 145.34904299944174,
+      "recordedTurnMs": 34227,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ez01",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 33.27
+        },
+        {
+          "coordinates": [],
+          "ms": 31.18
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 34.9
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 99.3500529875746,
+      "recordedTurnMs": 30745,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez02",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 21.5
+        },
+        {
+          "coordinates": [],
+          "ms": 26.43
+        },
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 33.96
+        },
+        {
+          "coordinates": [],
+          "ms": 19.71
+        },
+        {
+          "coordinates": [],
+          "ms": 22.77
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 42.99
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 167.35993600741494,
+      "recordedTurnMs": 62965,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez03",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.86
+        },
+        {
+          "coordinates": [],
+          "ms": 19.88
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 29.71
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 35.18
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 107.63364601007197,
+      "recordedTurnMs": 27075,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez04",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 26.72
+        },
+        {
+          "coordinates": [],
+          "ms": 20.36
+        },
+        {
+          "coordinates": [],
+          "ms": 19.5
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 27.88
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 34.05
+        }
+      ],
+      "coordinates": [
+        "workshop/table-harvest@1.0.0",
+        "workshop/sales-pivots@1.2.0",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 128.4999569907086,
+      "recordedTurnMs": 34907,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez05",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 23.42
+        },
+        {
+          "coordinates": [],
+          "ms": 22.47
+        },
+        {
+          "coordinates": [],
+          "ms": 27.98
+        },
+        {
+          "coordinates": [],
+          "ms": 25.94
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 24.24
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 124.05728100566193,
+      "recordedTurnMs": 30829,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez06",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 19.2
+        },
+        {
+          "coordinates": [],
+          "ms": 21.67
+        },
+        {
+          "coordinates": [],
+          "ms": 23.58
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 29.67
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 94.12798599805683,
+      "recordedTurnMs": 25065,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez07",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.58
+        },
+        {
+          "coordinates": [],
+          "ms": 27.18
+        },
+        {
+          "coordinates": [],
+          "ms": 28.89
+        },
+        {
+          "coordinates": [],
+          "ms": 37.34
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 36.41
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 152.38994600076694,
+      "recordedTurnMs": 27176,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez08",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.3
+        },
+        {
+          "coordinates": [],
+          "ms": 24.32
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 31.42
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 31.47
+        },
+        {
+          "coordinates": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "ms": 31.91
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 141.41682200715877,
+      "recordedTurnMs": 33512,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez09",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 23.02
+        },
+        {
+          "coordinates": [],
+          "ms": 22.6
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 29.12
+        },
+        {
+          "coordinates": [],
+          "ms": 15.62
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 23.43
+        }
+      ],
+      "coordinates": [
+        "workshop/table-harvest@1.0.0",
+        "workshop/sales-pivots@1.2.0",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 113.78902300202753,
+      "recordedTurnMs": 35711,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "ez10",
+      "kind": "positive",
+      "direction": "en->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.5
+        },
+        {
+          "coordinates": [],
+          "ms": 18.32
+        },
+        {
+          "coordinates": [],
+          "ms": 19.73
+        },
+        {
+          "coordinates": [],
+          "ms": 24.72
+        },
+        {
+          "coordinates": [],
+          "ms": 25.89
+        },
+        {
+          "coordinates": [],
+          "ms": 20.53
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 48.4
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 178.09380797552876,
+      "recordedTurnMs": 41241,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "ee01",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 25.29
+        },
+        {
+          "coordinates": [],
+          "ms": 22.09
+        }
+      ],
+      "coordinates": [
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 47.379736992297694,
+      "recordedTurnMs": 14867,
+      "recall@5": 0.5,
+      "recall@10": 0.5,
+      "hit@5": true
+    },
+    {
+      "id": "ee02",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.74
+        },
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 26.91
+        },
+        {
+          "coordinates": [],
+          "ms": 24.96
+        },
+        {
+          "coordinates": [],
+          "ms": 26.34
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0"
+      ],
+      "requestMs": 98.93926800577901,
+      "recordedTurnMs": 18557,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee03",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 29.69
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 50.14
+        }
+      ],
+      "coordinates": [
+        "workshop/page-stitcher@2.0.1",
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0"
+      ],
+      "requestMs": 79.8344870127039,
+      "recordedTurnMs": 17705,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee04",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 18.37
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 29.93
+        },
+        {
+          "coordinates": [],
+          "ms": 18.24
+        },
+        {
+          "coordinates": [
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 42.57
+        }
+      ],
+      "coordinates": [
+        "workshop/table-harvest@1.0.0",
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "requestMs": 109.11657199903857,
+      "recordedTurnMs": 35237,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee05",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 18.09
+        },
+        {
+          "coordinates": [
+            "workshop/change-digest@1.0.0"
+          ],
+          "ms": 30.01
+        }
+      ],
+      "coordinates": [
+        "workshop/change-digest@1.0.0"
+      ],
+      "requestMs": 48.09705200023018,
+      "recordedTurnMs": 15942,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee06",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 26.21
+        },
+        {
+          "coordinates": [],
+          "ms": 21.09
+        },
+        {
+          "coordinates": [],
+          "ms": 27.84
+        },
+        {
+          "coordinates": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 42.14
+        }
+      ],
+      "coordinates": [
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 117.27857300138567,
+      "recordedTurnMs": 23969,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee07",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.35
+        },
+        {
+          "coordinates": [
+            "workshop/decision-register@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 24.33
+        },
+        {
+          "coordinates": [],
+          "ms": 15.29
+        }
+      ],
+      "coordinates": [
+        "workshop/decision-register@1.0.0",
+        "workshop/minutes-to-actions@1.1.0"
+      ],
+      "requestMs": 59.97794300492387,
+      "recordedTurnMs": 24664,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee08",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/caption-localizer@1.0.0"
+          ],
+          "ms": 25.57
+        },
+        {
+          "coordinates": [],
+          "ms": 17.62
+        },
+        {
+          "coordinates": [],
+          "ms": 18.5
+        }
+      ],
+      "coordinates": [
+        "workshop/caption-localizer@1.0.0"
+      ],
+      "requestMs": 61.68973300373182,
+      "recordedTurnMs": 36780,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee09",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.44
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 30.57
+        },
+        {
+          "coordinates": [],
+          "ms": 15.76
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1"
+      ],
+      "requestMs": 63.77173698274419,
+      "recordedTurnMs": 20277,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "ee10",
+      "kind": "positive",
+      "direction": "en->en",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.8
+        },
+        {
+          "coordinates": [],
+          "ms": 17.5
+        },
+        {
+          "coordinates": [
+            "workshop/flake-triage@1.0.0"
+          ],
+          "ms": 29.38
+        },
+        {
+          "coordinates": [],
+          "ms": 18.04
+        }
+      ],
+      "coordinates": [
+        "workshop/flake-triage@1.0.0"
+      ],
+      "requestMs": 82.72545498039108,
+      "recordedTurnMs": 25074,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "zz01",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 19.65
+        },
+        {
+          "coordinates": [],
+          "ms": 20.71
+        },
+        {
+          "coordinates": [],
+          "ms": 19.16
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 52.44
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 111.95820401189849,
+      "recordedTurnMs": 35202,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz02",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 22.78
+        },
+        {
+          "coordinates": [],
+          "ms": 16.14
+        },
+        {
+          "coordinates": [],
+          "ms": 17.55
+        },
+        {
+          "coordinates": [
+            "workshop/contract-localizer@1.0.0"
+          ],
+          "ms": 24.58
+        },
+        {
+          "coordinates": [],
+          "ms": 15.93
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 29.52
+        }
+      ],
+      "coordinates": [
+        "workshop/contract-localizer@1.0.0",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 126.50256197957788,
+      "recordedTurnMs": 51027,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz03",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.29
+        },
+        {
+          "coordinates": [],
+          "ms": 26.55
+        },
+        {
+          "coordinates": [],
+          "ms": 21.38
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 29.88
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 26.09
+        },
+        {
+          "coordinates": [
+            "workshop/tuomin@1.0.0"
+          ],
+          "ms": 26.97
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 151.15627300110646,
+      "recordedTurnMs": 40132,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz04",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.51
+        },
+        {
+          "coordinates": [],
+          "ms": 14.8
+        },
+        {
+          "coordinates": [],
+          "ms": 18.62
+        },
+        {
+          "coordinates": [],
+          "ms": 16.77
+        },
+        {
+          "coordinates": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "ms": 27.44
+        },
+        {
+          "coordinates": [
+            "workshop/chongfu@1.0.0"
+          ],
+          "ms": 40.0
+        },
+        {
+          "coordinates": [],
+          "ms": 59.21
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 49.85
+        }
+      ],
+      "coordinates": [
+        "workshop/chongfu@1.0.0",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 244.1966960032005,
+      "recordedTurnMs": 43054,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "zz05",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.0
+        },
+        {
+          "coordinates": [],
+          "ms": 18.92
+        },
+        {
+          "coordinates": [],
+          "ms": 25.37
+        },
+        {
+          "coordinates": [
+            "workshop/yilai@1.0.0"
+          ],
+          "ms": 28.4
+        }
+      ],
+      "coordinates": [
+        "workshop/yilai@1.0.0"
+      ],
+      "requestMs": 92.68237699870951,
+      "recordedTurnMs": 24308,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "zz06",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 21.72
+        },
+        {
+          "coordinates": [],
+          "ms": 22.29
+        },
+        {
+          "coordinates": [],
+          "ms": 20.72
+        },
+        {
+          "coordinates": [
+            "workshop/gonggao@1.0.0"
+          ],
+          "ms": 29.92
+        }
+      ],
+      "coordinates": [
+        "workshop/gonggao@1.0.0"
+      ],
+      "requestMs": 94.65217798424419,
+      "recordedTurnMs": 28064,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "zz07",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 24.36
+        },
+        {
+          "coordinates": [],
+          "ms": 17.21
+        },
+        {
+          "coordinates": [
+            "workshop/jiaojie@1.0.0"
+          ],
+          "ms": 23.43
+        }
+      ],
+      "coordinates": [
+        "workshop/jiaojie@1.0.0"
+      ],
+      "requestMs": 65.00047500594519,
+      "recordedTurnMs": 20029,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "hit@5": true
+    },
+    {
+      "id": "zz08",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.92
+        },
+        {
+          "coordinates": [],
+          "ms": 26.94
+        },
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 34.44
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 30.66
+        },
+        {
+          "coordinates": [
+            "workshop/yinzhang@1.0.0"
+          ],
+          "ms": 30.76
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 143.71962800214533,
+      "recordedTurnMs": 32732,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz09",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 30.14
+        },
+        {
+          "coordinates": [],
+          "ms": 27.03
+        },
+        {
+          "coordinates": [],
+          "ms": 18.8
+        },
+        {
+          "coordinates": [],
+          "ms": 17.48
+        },
+        {
+          "coordinates": [],
+          "ms": 17.85
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 44.66
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 155.95704400038812,
+      "recordedTurnMs": 40070,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "zz10",
+      "kind": "positive",
+      "direction": "zh->zh",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.4
+        },
+        {
+          "coordinates": [],
+          "ms": 15.54
+        },
+        {
+          "coordinates": [],
+          "ms": 18.65
+        },
+        {
+          "coordinates": [],
+          "ms": 24.54
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 35.56
+        },
+        {
+          "coordinates": [
+            "workshop/tongzhi@1.0.0"
+          ],
+          "ms": 24.26
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 135.9515369986184,
+      "recordedTurnMs": 32845,
+      "recall@5": 0.0,
+      "recall@10": 1.0,
+      "hit@5": false
+    },
+    {
+      "id": "n01",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.24
+        },
+        {
+          "coordinates": [],
+          "ms": 14.14
+        },
+        {
+          "coordinates": [],
+          "ms": 14.53
+        },
+        {
+          "coordinates": [],
+          "ms": 15.64
+        },
+        {
+          "coordinates": [],
+          "ms": 16.13
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 31.29
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 108.96247801429126,
+      "recordedTurnMs": 28977
+    },
+    {
+      "id": "n02",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 40.17
+        },
+        {
+          "coordinates": [],
+          "ms": 22.61
+        },
+        {
+          "coordinates": [],
+          "ms": 17.4
+        },
+        {
+          "coordinates": [],
+          "ms": 15.54
+        },
+        {
+          "coordinates": [],
+          "ms": 18.33
+        },
+        {
+          "coordinates": [],
+          "ms": 16.73
+        },
+        {
+          "coordinates": [],
+          "ms": 15.82
+        },
+        {
+          "coordinates": [],
+          "ms": 21.56
+        },
+        {
+          "coordinates": [],
+          "ms": 61.46
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 52.82
+        },
+        {
+          "coordinates": [],
+          "ms": 26.09
+        },
+        {
+          "coordinates": [],
+          "ms": 15.48
+        },
+        {
+          "coordinates": [],
+          "ms": 17.55
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 341.5629549708683,
+      "recordedTurnMs": 47152
+    },
+    {
+      "id": "n03",
+      "kind": "none",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 17.5
+        },
+        {
+          "coordinates": [],
+          "ms": 18.06
+        },
+        {
+          "coordinates": [],
+          "ms": 15.01
+        },
+        {
+          "coordinates": [],
+          "ms": 18.7
+        },
+        {
+          "coordinates": [],
+          "ms": 18.86
+        },
+        {
+          "coordinates": [],
+          "ms": 18.76
+        },
+        {
+          "coordinates": [],
+          "ms": 16.6
+        },
+        {
+          "coordinates": [],
+          "ms": 14.48
+        },
+        {
+          "coordinates": [],
+          "ms": 14.14
+        },
+        {
+          "coordinates": [],
+          "ms": 13.9
+        }
+      ],
+      "coordinates": [],
+      "requestMs": 166.0056159744272,
+      "recordedTurnMs": 26847
+    },
+    {
+      "id": "n04",
+      "kind": "none",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 16.03
+        },
+        {
+          "coordinates": [],
+          "ms": 17.31
+        },
+        {
+          "coordinates": [],
+          "ms": 18.44
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 28.36
+        },
+        {
+          "coordinates": [],
+          "ms": 24.06
+        },
+        {
+          "coordinates": [],
+          "ms": 23.09
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 127.29126698104665,
+      "recordedTurnMs": 29071
+    },
+    {
+      "id": "a01",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 19.55
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/minutes-to-actions@1.1.0"
+          ],
+          "ms": 25.41
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 27.71
+        },
+        {
+          "coordinates": [],
+          "ms": 18.29
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/minutes-to-actions@1.1.0",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 90.95344401430339,
+      "recordedTurnMs": 38915,
+      "multiplePlausible": true
+    },
+    {
+      "id": "a02",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [
+            "workshop/page-count@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/page-stitcher@2.0.1"
+          ],
+          "ms": 29.05
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 32.33
+        },
+        {
+          "coordinates": [
+            "workshop/yinzhang@1.0.0",
+            "workshop/tuomin@1.0.0"
+          ],
+          "ms": 35.11
+        }
+      ],
+      "coordinates": [
+        "workshop/page-count@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/page-stitcher@2.0.1",
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 96.49691401864402,
+      "recordedTurnMs": 22507,
+      "multiplePlausible": true
+    },
+    {
+      "id": "a03",
+      "kind": "ambiguous",
+      "direction": "zh->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 20.9
+        },
+        {
+          "coordinates": [],
+          "ms": 24.65
+        },
+        {
+          "coordinates": [],
+          "ms": 17.51
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 22.24
+        },
+        {
+          "coordinates": [],
+          "ms": 13.89
+        },
+        {
+          "coordinates": [],
+          "ms": 15.74
+        },
+        {
+          "coordinates": [
+            "workshop/table-harvest@1.0.0",
+            "workshop/sales-pivots@1.2.0"
+          ],
+          "ms": 20.27
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0",
+        "workshop/sales-pivots@1.2.0"
+      ],
+      "requestMs": 135.20786400476936,
+      "recordedTurnMs": 107380,
+      "multiplePlausible": true
+    },
+    {
+      "id": "a04",
+      "kind": "ambiguous",
+      "direction": "en->-",
+      "calls": [
+        {
+          "coordinates": [],
+          "ms": 16.99
+        },
+        {
+          "coordinates": [
+            "team/minutes-to-actions@1.0.2",
+            "workshop/rili@1.0.0",
+            "workshop/jine@1.0.0",
+            "workshop/page-count@1.0.0",
+            "workshop/meeting-clock@1.0.0",
+            "workshop/tongzhi@1.0.0",
+            "workshop/queshi@1.0.0",
+            "workshop/yinzhang@1.0.0",
+            "workshop/jiaojie@1.0.0",
+            "workshop/gonggao@1.0.0",
+            "workshop/yilai@1.0.0",
+            "workshop/chongfu@1.0.0",
+            "workshop/tuomin@1.0.0",
+            "workshop/shuyu@1.0.0",
+            "workshop/yicheng@1.0.0",
+            "workshop/flake-triage@1.0.0",
+            "workshop/table-harvest@1.0.0",
+            "workshop/caption-localizer@1.0.0",
+            "workshop/decision-register@1.0.0",
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 31.43
+        },
+        {
+          "coordinates": [],
+          "ms": 27.22
+        },
+        {
+          "coordinates": [
+            "workshop/service-letter@1.0.0"
+          ],
+          "ms": 69.15
+        }
+      ],
+      "coordinates": [
+        "team/minutes-to-actions@1.0.2",
+        "workshop/rili@1.0.0",
+        "workshop/jine@1.0.0",
+        "workshop/page-count@1.0.0",
+        "workshop/meeting-clock@1.0.0",
+        "workshop/tongzhi@1.0.0",
+        "workshop/queshi@1.0.0",
+        "workshop/yinzhang@1.0.0",
+        "workshop/jiaojie@1.0.0",
+        "workshop/gonggao@1.0.0",
+        "workshop/yilai@1.0.0",
+        "workshop/chongfu@1.0.0",
+        "workshop/tuomin@1.0.0",
+        "workshop/shuyu@1.0.0",
+        "workshop/yicheng@1.0.0",
+        "workshop/flake-triage@1.0.0",
+        "workshop/table-harvest@1.0.0",
+        "workshop/caption-localizer@1.0.0",
+        "workshop/decision-register@1.0.0",
+        "workshop/service-letter@1.0.0"
+      ],
+      "requestMs": 144.79493600083515,
+      "recordedTurnMs": 68289,
+      "multiplePlausible": true
+    }
+  ],
+  "modelRevision": "codex/gpt-6.2-astra",
+  "traceSha256": "cdf8704e74c92ef39baaa1d6672b0a37423c631147f35bef53cc90cca464a411"
+}

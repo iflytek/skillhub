@@ -1,0 +1,86 @@
+{
+  "model": "intfloat/multilingual-e5-base",
+  "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+  "scope": "25 eligible catalog documents, 10 development tasks, no holdout input",
+  "threshold": 0.8342661027424959,
+  "batchRequestMs": [
+    2588.85,
+    976.08
+  ],
+  "rows": [
+    {
+      "id": "d01",
+      "maximumSimilarity": 0.8528426542468149,
+      "top5": [
+        "workshop/yinzhang",
+        "workshop/tuomin"
+      ],
+      "hit": false
+    },
+    {
+      "id": "d02",
+      "maximumSimilarity": 0.8142249822617971,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d03",
+      "maximumSimilarity": 0.8818664506163967,
+      "top5": [
+        "workshop/yilai",
+        "workshop/queshi",
+        "workshop/rili",
+        "workshop/jiaojie",
+        "workshop/tuomin"
+      ],
+      "hit": true
+    },
+    {
+      "id": "d04",
+      "maximumSimilarity": 0.828790199383318,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d05",
+      "maximumSimilarity": 0.8586783576850068,
+      "top5": [
+        "workshop/jine",
+        "workshop/queshi",
+        "workshop/sales-pivots",
+        "workshop/shuyu"
+      ],
+      "hit": true
+    },
+    {
+      "id": "d06",
+      "maximumSimilarity": 0.793905955648385,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d07",
+      "maximumSimilarity": 0.834256102742496,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d08",
+      "maximumSimilarity": 0.7511181884879743,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d09",
+      "maximumSimilarity": 0.8279433422193279,
+      "top5": [],
+      "hit": false
+    },
+    {
+      "id": "d10",
+      "maximumSimilarity": 0.7678199198864465,
+      "top5": [],
+      "hit": false
+    }
+  ]
+}
