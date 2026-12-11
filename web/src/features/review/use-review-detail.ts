@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { reviewApi } from '@/api/client'
+import { announcePublication } from '@/shared/lib/catalog-updates'
 import type { ReviewSkillDetail, ReviewTask } from '@/api/types'
 
 /**
@@ -74,6 +75,7 @@ export function useApproveReview(callbacks?: { onSuccess?: () => void; onError?:
     mutationFn: ({ taskId, comment }: { taskId: number; comment?: string }) =>
       approveReview(taskId, comment),
     onSuccess: async () => {
+      announcePublication()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['reviews'] }),
         queryClient.invalidateQueries({ queryKey: ['governance'] }),

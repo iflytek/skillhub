@@ -10,6 +10,7 @@ export function getMarketSkillsKey(params: MarketSearchParams, viewer: string | 
 }
 
 export function useMarketSkills(params: MarketSearchParams, viewer: string | null, language: string, enabled: boolean) {
+  const newest = params.sort === 'newest'
   return useInfiniteQuery({
     queryKey: getMarketSkillsKey(params, viewer, language),
     queryFn: ({ pageParam, signal }) => fetchJson<PagedResponse<SkillSummary>>(
@@ -21,9 +22,9 @@ export function useMarketSkills(params: MarketSearchParams, viewer: string | nul
       return last.items.length > 0 && page * size + last.items.length < last.total ? page + 1 : undefined
     },
     enabled,
-    // Restore cached batches immediately; stale batches still refresh using the
-    // normal 30-second policy so access/metadata changes are not held indefinitely.
-    staleTime: 30_000,
+    // Keep the scroll-back cache for expanded lists; recheck the latest first page on return.
+    staleTime: query => newest && (query.state.data?.pages.length ?? 0) <= 1 ? 0 : 30_000,
+    refetchOnWindowFocus: newest,
     meta: { skipGlobalErrorHandler: true },
   })
 }
