@@ -125,7 +125,7 @@ class NamespaceEntitlementMigrationTest {
     @Test
     void upgradeCarriesOnlyCurrentV141ApprovalsAcrossProfileAndCredentialUpdates() {
         var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-        migrate(dataSource, "141");
+        migrate(dataSource, "140");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('owner', 'Owner')");
         jdbc.update("INSERT INTO organization (id, slug, display_name, created_by) VALUES ('org', 'org', 'Org', 'owner')");
@@ -161,6 +161,7 @@ class NamespaceEntitlementMigrationTest {
                      namespace_revision, changes, created_by, created_at)
                 VALUES ('applied', 'org', 'mapping', 'APPLIED', 0, 'revision', 0, '[]', 'owner', now())
                 """);
+        migrate(dataSource, "141");
         jdbc.update("""
                 INSERT INTO organization_namespace_entitlement_approval
                     (mapping_id, membership_id, organization_id, directory_connection_id, external_group_id,
@@ -172,7 +173,6 @@ class NamespaceEntitlementMigrationTest {
                   FROM organization_membership WHERE organization_id = 'org'
                 """, team);
 
-        migrate(dataSource, "142");
         String applicable = """
                 SELECT a.membership_id FROM organization_namespace_entitlement_approval a
                   JOIN organization_membership m ON m.id = a.membership_id AND m.authority_version = a.membership_authority_version

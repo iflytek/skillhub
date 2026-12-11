@@ -61,6 +61,7 @@ export default defineConfig({
             collapsed: false,
             items: [
               { text: '管理命名空间', link: '/guide/namespace' },
+              { text: '企业登录接入', link: '/guide/enterprise-login' },
               { text: '审核技能与套装', link: '/guide/review' },
               { text: '团队内自动发布', link: '/guide/team-auto-publication' },
               { text: '安全扫描与报告', link: '/guide/scanner' },
@@ -140,6 +141,7 @@ export default defineConfig({
             collapsed: false,
             items: [
               { text: 'Manage namespaces', link: '/en/guide/namespace' },
+              { text: 'Enterprise sign-in', link: '/en/guide/enterprise-login' },
               { text: 'Review submissions', link: '/en/guide/review' },
               { text: 'Team-only automatic publication', link: '/en/guide/team-auto-publication' },
               { text: 'Configure scanning', link: '/en/guide/scanner' },

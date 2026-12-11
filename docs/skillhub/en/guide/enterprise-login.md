@@ -1,0 +1,134 @@
+# Enterprise sign-in guide
+
+This page is for organization administrators and employees: which enterprise sign-in to choose, which switches the platform needs, where to click in the console, how employees sign in, and what to check first when it fails. Deployment variables, the secret envelope, and the full rollback procedure are in [Deploy with Docker](./deployment.html), section 8.
+
+Every enterprise protocol is disabled by default. While disabled, the login page only shows local accounts and the public OAuth2 entries the instance already configures; existing accounts, permissions, and skill access are unchanged.
+
+## Choose a protocol
+
+| Identity source | Choose | What the other side must do |
+| --- | --- | --- |
+| Standard OIDC: Keycloak, Casdoor, Okta, Azure AD | Organization OIDC | Register the callback and provide a client secret |
+| A Feishu custom app | Organization Feishu | Register the callback, enable sign-in scopes, provide App ID / Secret |
+| OpenLDAP or Windows AD | Organization LDAP / AD | Provide a read-only bind account, search base, and directory URL |
+| Apereo CAS or Casdoor in CAS mode | Organization CAS | Register the connection-specific callback in the Service Registry |
+| An IdP that only speaks SAML 2.0 | Organization SAML | Exchange metadata, approve signing certificates, run a trial sign-in |
+
+Prefer OIDC when the IdP supports it: it needs only a discovery document, JWKS, and one authorization-code callback. Use SAML only when the IdP has no OIDC support; it carries the highest configuration and certificate-rotation cost.
+
+## Platform preparation
+
+All protocols share one identity core, organization allowlist, and secret envelope. Configure them before creating any connection.
+
+```dotenv
+# 1. Identity core and allowed organizations (organization IDs, not slugs)
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-organization-id
+
+# 2. Key envelope for connection secrets (required by SAML and Feishu)
+SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID=2026-12
+SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=2026-12:<base64-32-bytes>
+
+# 3. Public base URL and callback prefix; match the Web prefix on a sub-path deployment
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/skillhub
+SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=https://skills.example.com/skillhub
+SESSION_COOKIE_SECURE=true
+```
+
+Generate each envelope value with `openssl rand -base64 32`; every `id:Base64` entry must decode to 32 bytes. Keep an old key until nothing still encrypted with it remains.
+
+Then enable only the protocols you need. The organization allowlist always uses organization IDs; each protocol allowlist uses organization slugs, so fill both:
+
+| Protocol | Backend switches | Organization allowlist (slugs) |
+| --- | --- | --- |
+| OIDC | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
+| Feishu | Same as OIDC; tenant allowlist lives in the connection | Same as OIDC |
+| LDAP / AD | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS` |
+| CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
+| SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
+
+The Web side needs `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED`, and `SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` to render the matching entries; the Compose release manifest derives them from the backend switches. After editing the environment file, run `make validate-release-config`, roll every backend and Web instance, then read `runtime-config.js` from the external HTTPS entry to confirm the switches landed.
+
+## Administrator: five console steps
+
+Open **Organizations → select organization → Enterprise identity**, or `/dashboard/organizations/{organizationId}?section=identity`.
+
+1. **Check the overview.** The enterprise overview shows which protocols are available, whether a revision is active, the last probe result, and the last sign-in. A protocol that does not appear means its environment variables are still missing.
+2. **Create a draft.** Pick the protocol and enter the approved identity domain or endpoint; LDAP also needs the OpenLDAP / AD choice and the search base. A draft never affects employee sign-in.
+3. **Enter the secret.** The key administrator enters the client secret, App Secret, or directory bind password. Secrets are stored encrypted and never returned to the page.
+4. **Probe.** A probe really calls upstream: OIDC reads discovery and JWKS, Feishu exchanges a token and fetches user info, LDAP verifies TLS, the bind account, and the search base, CAS verifies the endpoint and its rejection response, SAML verifies metadata, certificates, and ACS. A passing probe only proves the configuration works; the real sign-in decides.
+5. **Activate and trial.** Activate the revision, run one real sign-in with a synthetic employee, then confirm the "last successful sign-in for the active revision" time in the overview. Only then hand out the organization link.
+
+What to register on the other side:
+
+| Protocol | Register with the IdP / directory | Key checks |
+| --- | --- | --- |
+| OIDC | Callback `/api/v1/auth/enterprise/{publicHandle}/callback`; Authorization Code with PKCE | issuer, audience, JWKS, stable `sub` |
+| Feishu | The same callback; scopes such as `contact:user.base:readonly` | `tenant_key` matches, `open_id` present |
+| LDAP / AD | A read-only bind account; LDAPS or enforced StartTLS | certificate chain, hostname, search base, unique result |
+| CAS | Connection-specific callback in the Service Registry, allowing a SkillHub `state` | principal or one immutable attribute, stable and non-reusable |
+| SAML | SP metadata: Entity ID, ACS, signing certificate | exact ACS, signature algorithm, persistent NameID |
+
+SAML specifics: SkillHub generates the SP signing certificate (RSA 3072, 730 days); the IdP must sign with at least 2048-bit RSA. When the IdP rotates certificates, first publish metadata carrying both old and new certificates, approve both fingerprints, run a trial, then narrow to the new one. Protocol validation allows a 5-minute maximum age and 60-second clock skew, so keep the IdP, Redis, and every application node in sync.
+
+## Employee: how sign-in actually works
+
+1. **Open the organization link.** It contains only the public organization slug and re-reads the available options on each visit, so switching protocols or pausing a connection needs no new link.
+2. **Or enter a work email on the login page.** When an organization enables email discovery, `name@example.com` lists matching organizations and their sign-in options; only the domain leaves the browser, never the full address.
+3. **Pick an option and authenticate.** The browser goes to the IdP, Feishu, or directory login and returns to the SkillHub confirmation page.
+4. **Press "Continue".** Even with an existing IdP session, the SkillHub session is created only after that explicit confirmation. "Use another account" forces a fresh IdP authentication.
+5. **Start from a private skill if that is where you were.** The skill page offers sign-in and returns to the same resource; access is re-checked against that resource afterwards.
+6. **Link an existing account.** An employee with a local account uses **My organizations → Link enterprise account**, proves it with the local password or a fresh organization OIDC authentication, and confirms. No directory password is shared with administrators.
+
+Two common misunderstandings: being discoverable by email does not grant access, and a successful sign-in does not by itself open a skill. Membership state, namespace roles, and resource visibility still decide.
+
+## Default team enrollment (optional)
+
+`SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED` is off by default and never enrolls existing accounts on upgrade. Create a policy under the organization's **Default team namespace enrollment**: choose the team namespaces, the audience (organization members, selected external identity sources, or all accounts), and enable it. New accounts then join on first activation or first qualifying enterprise binding, always as `MEMBER`. LDAP / AD sign-in and binding do not trigger default enrollment; use directory group mappings or manual grants instead.
+
+Preview existing accounts before confirming. A preview expires after 30 minutes, and unconfirmed previews and their details are purged after 24 hours. Manual, directory, and default-enrollment grants keep separate sources; suspending a member, a departure, rebinding, or removing a policy target revokes only the affected source. To replace a policy, create a successor and backfill instead of editing the old scope.
+
+## Acceptance checklist
+
+Complete these before widening the pilot:
+
+- [ ] `make validate-release-config` passes and every instance has the same environment.
+- [ ] The external HTTPS entry serves the expected Web switches and callback prefix.
+- [ ] Each protocol completes a first sign-in with a synthetic employee; account, membership, and session user ID are as expected.
+- [ ] Signing out and back in keeps the same account; repeated sign-ins never create a second one.
+- [ ] Renaming or moving a directory DN still matches the original account.
+- [ ] Suspending a member or connection blocks new sign-ins and invalidates existing protected requests as intended.
+- [ ] Accounts outside the allowed organizations see no entry and cannot use one.
+- [ ] A private-skill sign-in returns to the original resource; a cancelled confirmation can be retried in the same tab.
+- [ ] Audit and logs locate the event by organization, connection, and request ID without exposing secrets, codes, assertions, or full identity claims.
+
+## Troubleshooting order
+
+Work through configuration, service health, upstream round-trip, then session and revocation. Do not start with a restart.
+
+| Symptom | Check first |
+| --- | --- |
+| No enterprise entry on the login page | Backend sign-in switches, Web runtime switches, organization allowlist, `runtime-config.js` |
+| Entry exists but shows no usable method | Connection active, organization slug in the protocol allowlist, connection not paused |
+| Email discovery returns nothing | Domain verified and discovery enabled, organization allowlisted, rate limit hit (anonymous default 20 per 60 seconds) |
+| Callback returns 404 / 405 | External host, port, path prefix, and the exact callback registered at the IdP |
+| Confirmation page errors or loops | Browser session, Redis, node clocks, expired confirmation transaction |
+| SAML signature failure | Certificate fingerprint, validity, issuer, audience, exact ACS |
+| Directory sign-in failure | TLS and hostname, bind account, search base, unique result |
+| Signed in but a skill will not open | Membership state, directory groups, applied namespace mapping, revoked source |
+
+**Audit diagnostics** on the connection expands events by action, result, category, revision, and request correlation, and returns only redacted data. For deeper investigation, correlate server logs by organization, connection, and request ID.
+
+## Stop and roll back
+
+- **Immediate stop**: pause a single connection, or remove the organization from the allowlist and roll out the change. Turn a protocol switch off only for a global stop.
+- **Revoke**: suspend members, revoke bindings, or withdraw directory grants by source. Disabling an email domain releases ownership only; it does not revoke sessions or skill permissions.
+- **Image rollback**: isolate traffic and pause connections first, then confirm the old version can read the migrated tables and session records. Database migrations cannot be rolled back by swapping images; restoring a backup follows the release procedure.
+- **Key envelope**: keep old keys until no connection revision still needs them. Losing a key makes the corresponding SAML signing key and connection secret unrecoverable.
+
+## Related pages
+
+- [Deploy with Docker](./deployment.html): full variable table, key envelope, migration, and rollback details.
+- [Deploy on Kubernetes](./kubernetes.html): Helm `server.enterpriseOidc` / `enterpriseCas` / `enterpriseSaml` and Kustomize settings.
+- [Manage namespaces](./namespace.html): members, roles, and resource visibility.
+- [Accounts and access tokens](./account-access.html): local sign-in, CLI authorization, and password reset.
