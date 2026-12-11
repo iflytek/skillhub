@@ -3,6 +3,7 @@ package com.iflytek.skillhub.search.postgres;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,7 +24,8 @@ class DiscoveryTaskSelectorTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final AtomicReference<String> output = new AtomicReference<>();
-    private final AtomicReference<String> responseEnvelope = new AtomicReference<>();
+    private final AtomicReference<String> finishReason = new AtomicReference<>("stop");
+    private final AtomicInteger choiceCount = new AtomicInteger(1);
     private final AtomicReference<String> input = new AtomicReference<>();
     private final AtomicInteger calls = new AtomicInteger();
     private final AtomicInteger redirectedCalls = new AtomicInteger();
@@ -37,14 +39,11 @@ class DiscoveryTaskSelectorTest {
             try (exchange) {
                 calls.incrementAndGet();
                 input.set(mapper.readTree(exchange.getRequestBody()).toString());
-                if (responseEnvelope.get() == null && output.get() == null) {
+                if (output.get() == null) {
                     exchange.sendResponseHeaders(503, -1);
                     return;
                 }
-                byte[] response = responseEnvelope.get() == null
-                        ? mapper.writeValueAsBytes(Map.of("choices", List.of(Map.of("finish_reason", "stop",
-                                "message", Map.of("content", output.get())))))
-                        : responseEnvelope.get().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] response = completion(output.get());
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
@@ -110,12 +109,18 @@ class DiscoveryTaskSelectorTest {
                 .isInstanceOf(DiscoveryUnavailableException.class);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"{\\\"selections\\\":[]}\"}}]}",
-            "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"{\\\"selections\\\":[]}\"}},{}]}"})
-    void rejectsInvalidCompletionEnvelope(String response) {
-        responseEnvelope.set(response);
+    @Test
+    void rejectsLengthLimitedCompletion() {
+        finishReason.set("length");
+        output.set("{\"selections\":[]}");
+        assertThatThrownBy(() -> selector.select("Clean this spreadsheet", CANDIDATES))
+                .isInstanceOf(DiscoveryUnavailableException.class);
+    }
+
+    @Test
+    void rejectsMultipleChoices() {
+        choiceCount.set(2);
+        output.set("{\"selections\":[]}");
         assertThatThrownBy(() -> selector.select("Clean this spreadsheet", CANDIDATES))
                 .isInstanceOf(DiscoveryUnavailableException.class);
     }
@@ -132,5 +137,19 @@ class DiscoveryTaskSelectorTest {
         assertThatThrownBy(() -> selector.select("Clean this spreadsheet", CANDIDATES))
                 .isInstanceOf(DiscoveryUnavailableException.class);
         assertThat(redirectedCalls.get()).isZero();
+    }
+
+    private byte[] completion(String content) {
+        try {
+            var choices = new ArrayList<Map<String, Object>>();
+            for (int i = 0; i < choiceCount.get(); i++) {
+                choices.add(Map.of("index", i, "finish_reason", finishReason.get(),
+                        "message", Map.of("role", "assistant", "content", content)));
+            }
+            return mapper.writeValueAsBytes(Map.of("id", "chatcmpl-test", "object", "chat.completion", "created", 1,
+                    "model", "test-model", "choices", choices));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
