@@ -492,7 +492,7 @@ skillhub install my-skill --agent dsh --scope user
 
 项目级安装会写入 `<仓库>/.dsh/skills`，请在仓库根目录执行。dsh 会监听技能根目录，因此安装后无需重启进程即可发现新技能。
 
-📖 **[完整 DeepSeek Harness 集成指南 →](./docs/dsh-integration.md)**
+📖 **[完整 DeepSeek Harness 集成指南 →](./docs/dsh-integration.md)** · [Web 插件快速上手与模型路由](./plugins/dsh/QUICKSTART.md#中文)
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
@@ -529,7 +529,7 @@ SkillHub 是 **[讯飞 Astron](https://github.com/iflytek)** 开源生态的一�
 
 欢迎贡献。请先开启 issue 讨论您想要更改的内容。
 
-- 贡献指南：[`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- 贡献指南：[中文](./CONTRIBUTING.zh-CN.md) · [English](./CONTRIBUTING.md)
 - 行为准则：[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 
 ## 📞 支持
