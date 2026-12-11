@@ -702,11 +702,13 @@ override 或部署平台环境变量把上述 `SPRING_SECURITY_*` 变量注入 `
 | `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID` | 写入新密钥时使用的加密密钥标识。 |
 | `SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS` | 逗号分隔的 `id:Base64` 项，每个值解码后必须为 32 字节。保留仍有关联密文的旧密钥。 |
 | `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` | 逗号分隔的私有身份源确切主机名。默认空，使用标准 TLS 校验。 |
+| `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | 默认 `false`。设为 `true` 后，试点组织的组织 OIDC 或飞书连接可以发起员工登录。 |
+| `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` | 默认 `false`。设为 `true` 且登录开关已打开后，试点成员可以为已有账号绑定组织 OIDC 或飞书身份。 |
 
 Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Secret 引用注入加密密钥。
 管理开关开启后仍需通过一次密钥录入确认加密配置有效。配置缺失或格式无效时，服务拒绝写入密钥。
 
-组织所有者可以委派身份管理员和密钥管理员角色。身份管理员创建草稿，密钥管理员核对发行方（issuer）和客户端 ID 后录入客户端密钥。测试通过后，身份管理员可以激活该版本。连接探测校验 OIDC 元数据和 JWKS，凭据是否可用于授权码交换由后续员工登录验收确认。
+组织所有者可以委派身份管理员和密钥管理员角色。身份管理员创建草稿，密钥管理员核对发行方（issuer）和客户端 ID 后录入客户端密钥。测试通过后，身份管理员可以激活该版本。连接探测校验 OIDC 元数据和 JWKS，凭据是否可用于授权码交换由后续员工登录验收确认。飞书组织连接使用同一套企业登录开关和组织白名单；其身份事实以连接内 `open_id` 为主体，租户必须命中连接的租户允许列表，邮箱始终标记为未验证。
 
 这一阶段的激活仅选定连接版本。匿名企业登录入口仍需后续登录功能启用。关闭管理开关会停止连接写入和探测，保留组织功能和已保存的版本。
 
@@ -759,11 +761,31 @@ V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认
 3. 保持目录连接和映射处于活动状态，由目录负责人从试点群组移除试点员工。预览并显式应用对应映射，核对目录授权已撤回、现存手工授权符合预期，再停用映射或目录连接。若试点映射永久退役，可由有权管理员归档映射并核查归档记录中的撤权结果。然后从目录 allowlist 中移除试点组织，撤销试点 SCIM 凭据与身份源客户端密钥，核对连接停用及凭据失效。参考[映射操作](../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/organization/NamespaceEntitlementAppService.java)。
 4. 按发布记录恢复开关和名单并复查有效配置。应用镜像回退前检查数据库兼容性及本节所述 V139 `CONSUMED` 状态。发现不兼容时，使用当前候选执行配置回退，另按审批执行数据恢复方案。保留数据库和审计证据，记录恢复批准、实际执行及操作后的访问验证结果。
 
-### 8.3 组织 OIDC 首次绑定
+#### 8.2.2 组织飞书登录接入
 
-服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC 试点启用员工本人绑定，沿用该试点的组织名单、OIDC 登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。
+组织飞书登录复用企业登录试点开关和组织白名单，不使用公共飞书 OAuth 配置。启用前先确认所有后端实例的 `SKILLHUB_ENTERPRISE_OIDC_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 和 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` 一致，且 Web 运行时从外部 HTTPS 入口读取到 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED=true`。子路径部署时，回调地址必须包含与 Web 一致的路径前缀。
 
-「我的组织」只向符合试点条件且有可用 OIDC 连接和本地密码的有效成员展示「绑定企业账号」。员工从该入口选择连接，重新验证 SkillHub 密码并完成企业身份源认证。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。绑定要求身份源在签名的 ID Token 中返回本次重新认证的 `auth_time`。现阶段使用其他登录方式且没有本地密码的员工继续使用已有账号登录流程。
+在组织管理页为每个租户创建飞书登录连接，填写飞书自建应用的 App ID 和 App Secret，明确允许的租户 `tenant_key`。自定义授权、Token 或 user-info 端点仅用于 Lark 国际版、私有化网关或本地参考服务；外网端点必须使用 HTTPS，历史 base-URI 兼容回退不得在新部署中使用。密钥管理员录入 App Secret 后，连接探测会执行真实 token exchange 和 user-info 检查，只有探测通过且版本被激活后，员工登录入口才可用。
+
+飞书回调地址必须是 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 下的 `/api/v1/auth/enterprise/{publicHandle}/callback`。在飞书自建应用中登记该地址，并开启 `contact:user.base:readonly` 等登录所需权限。员工完成飞书授权后会先进入组织和企业账号确认页，只有点击「继续登录」才建立 SkillHub 会话。重复登录、换绑、缺失 `open_id`、错误租户或回调无效都必须失败且不写入身份；失败路径只记录可定位的请求 ID、连接和阶段，不记录 App Secret、授权码、access token 或完整身份声明。
+
+启用前用独立合成账号完成一轮真实飞书回调验收，核对首登、重复登录、已有账号绑定、连接暂停与恢复。没有可用飞书租户时，该项应记录为「未验证」，不要把协议夹具或本地参考服务验收称为真实飞书接入。
+
+#### 8.2.3 企业登录故障诊断
+
+按「配置生效 → 服务健康 → 外部往返 → 会话与撤权」的顺序排查，避免用重启掩盖配置不一致。
+
+1. 核对 `.env.release` 和所有实例环境：`SKILLHUB_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI`、`SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST`、`SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 必须在各后端实例一致。运行 `make validate-release-config`，确认密钥信封格式、回调地址与公共 HTTPS 地址匹配。
+2. 从外部 HTTPS 入口读取 Web 运行时配置，确认 `authEnterpriseOidcEnabled` 与后端登录开关一致；从服务端核对连接的 `publicHandle`、活动版本、状态、探测结果和 `lastTestedRevisionId`。
+3. 调用 `/api/v1/auth/methods` 和 `/actuator/health`，确认登录入口与服务健康。检查企业连接详情中的 `health.failureReason`；OIDC 连接关注元数据、JWKS 和 issuer/audience，飞书连接关注 App ID/Secret、租户和回调地址。
+4. 结合 `requestId`、组织 ID、连接 ID、成员 ID 和阶段定位日志。失败日志应包含 HTTP 状态、业务错误码、阶段和请求 ID，不应包含 App Secret、client secret、授权码、access token、`open_id` 或完整上游错误正文。飞书授权页不可达时先核对公网回调地址、TLS 终止和出站网络；服务端无法访问上游时再核对 DNS、TLS 信任、私网主机允许名单和出口策略。
+5. 绑定失败先核对会话、成员权限版本、证明过期、目标连接与活跃版本；登录失败先暂停或停用对应连接，停止扩大白名单，再按迁移版本和数据库兼容性决定是否回退镜像或执行配置回退。
+
+### 8.3 组织 OIDC / 飞书首次绑定
+
+服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC 或飞书试点启用员工本人绑定，沿用该试点的组织名单、企业登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。
+
+「我的组织」只向符合试点条件且有可用企业连接的有效成员展示「绑定企业账号」。员工从该入口选择连接后，可以重新验证当前 SkillHub 本地密码，也可以使用已有的组织 OIDC 新鲜认证作为原账号证明。飞书组织连接同样支持这两种证明：本地密码路径适用于有本地密码的账号；没有本地密码、已通过组织 OIDC 登录的账号，可让 SkillHub 发起一次带 `prompt=login` 和 `max_age=0` 的原 OIDC 重认证，再进入飞书授权。绑定证明会校验浏览器会话、成员权限版本、证明过期、目标连接和活跃版本；飞书回调会校验飞书租户与 `open_id`，并要求在确认页显式确认。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。
 
 #### 8.3.1 默认加入团队 Namespace
 

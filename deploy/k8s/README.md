@@ -248,6 +248,11 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | enterprise-saml-enabled | false | 同步设置服务端 SAML 功能与 Web 入口 |
 | enterprise-saml-allowed-organizations | 空 | SAML 试点的组织短名，逗号分隔 |
 | enterprise-saml-approved-endpoints | 空 | 元数据中的完整 HTTPS Redirect SSO URL，逗号分隔 |
+| enterprise-oidc-enabled | false | 组织 OIDC / 飞书连接管理开关 |
+| enterprise-oidc-login-enabled | false | 组织 OIDC / 飞书员工登录开关；同步设置 Web 入口 |
+| enterprise-oidc-self-link-enabled | false | 已有账号绑定组织 OIDC / 飞书身份的开关 |
+| enterprise-oidc-callback-base-uri | 空 | 与 `public-base-url` 一致的外部 HTTPS 回调基址 |
+| enterprise-oidc-private-host-allowlist | 空 | 私有 IdP 的确切主机名，逗号分隔 |
 
 ### Secret 配置项
 
@@ -264,8 +269,8 @@ Go Pod 通过 `skillhub-server:8080` 领取任务。S3/MinIO 模式还要把 `SK
 | skill-scanner-llm-api-key | LLM API 密钥 | 否 |
 | skill-scanner-llm-base-url | 本地/自定义 LLM 服务地址 | 否 |
 | skill-scanner-llm-model | LLM 模型名称 | 否 |
-| enterprise-envelope-active-key-id | 当前企业加密密钥标识 | SAML 试点必填 |
-| enterprise-envelope-keys | 企业密钥环，每项 `id:Base64(32字节)`，逗号分隔 | SAML 试点必填 |
+| enterprise-envelope-active-key-id | 当前企业加密密钥标识 | 企业 OIDC / 飞书或 SAML 试点必填 |
+| enterprise-envelope-keys | 企业密钥环，每项 `id:Base64(32字节)`，逗号分隔 | 企业 OIDC / 飞书或 SAML 试点必填 |
 
 启用 SAML 的 overlay 须在 `skillhub-config` 设置 `session-cookie-secure: "true"`，否则后端拒绝启动。`web-api-base-url` 使用与公开地址相同的路径、完整公开基址或空值（沿用 Web 路径）。为使用 ingress-nginx 的 `skillhub` Ingress 添加 `nginx.ingress.kubernetes.io/enable-access-log: "false"`，再按运维手册验证专用入口控制器和采集端的上游错误日志。
 

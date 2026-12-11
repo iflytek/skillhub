@@ -260,6 +260,31 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-saml-approved-endpoints
+            - name: SKILLHUB_ENTERPRISE_OIDC_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-enabled
+            - name: SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-login-enabled
+            - name: SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-self-link-enabled
+            - name: SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-callback-base-uri
+            - name: SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-oidc-private-host-allowlist
             - name: SKILLHUB_IDENTITY_CORE_MODE
               valueFrom:
                 configMapKeyRef:

@@ -445,6 +445,73 @@ if [ "${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:-false}" = "true" ]; then
     *) error "SKILLHUB_PUBLIC_BASE_URL must use HTTPS when organization CAS is enabled" ;;
   esac
 fi
+validate_boolean SKILLHUB_ENTERPRISE_OIDC_ENABLED
+validate_boolean SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
+validate_boolean SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED
+if ! python3 - <<'PY'
+import base64
+import os
+import re
+
+env = os.environ
+
+def truthy(value):
+    return value.strip().lower() in ('true', '1', 'yes')
+
+enabled = any(truthy(env.get(name, '')) for name in (
+    'SKILLHUB_ENTERPRISE_OIDC_ENABLED',
+    'SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED',
+    'SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED',
+))
+if not enabled:
+    raise SystemExit
+
+if env.get('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED', '').strip().lower() in ('true', '1', 'yes') \
+        and not truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')):
+    raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED requires SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true')
+
+if env.get('SKILLHUB_IDENTITY_CORE_MODE', '').strip().upper() != 'ACTIVE':
+    raise SystemExit('SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization OIDC / Feishu login is enabled')
+
+allowlist = env.get('SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST', '')
+if not allowlist.strip() or any(not item.strip() for item in allowlist.split(',')):
+    raise SystemExit('SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST is required and must be a comma-separated list without blank entries')
+
+public = env.get('SKILLHUB_PUBLIC_BASE_URL', '')
+callback = env.get('SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI', '')
+if truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')) or truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED', '')):
+    if not public.startswith('https://') or public.endswith('/') or '?' in public or '#' in public:
+        raise SystemExit('SKILLHUB_PUBLIC_BASE_URL must be an external HTTPS base without a trailing slash or query/fragment when organization OIDC login is enabled')
+    if not callback:
+        raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI is required when organization OIDC login is enabled')
+    if callback != public:
+        raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI must equal SKILLHUB_PUBLIC_BASE_URL')
+
+host_allowlist = env.get('SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST', '')
+if host_allowlist.strip():
+    for host in host_allowlist.split(','):
+        host = host.strip()
+        if not host or not re.fullmatch(r'[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?', host):
+            raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST must contain exact private IdP host names without wildcards')
+
+key_ids = set()
+try:
+    for item in env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS', '').split(','):
+        key_id, encoded = item.strip().split(':', 1)
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{2,127}', key_id) or key_id in key_ids:
+            raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS must contain distinct key IDs')
+        if len(base64.b64decode(encoded + '=' * (-len(encoded) % 4), validate=True)) != 32:
+            raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS values must be Base64-encoded 32-byte keys')
+        key_ids.add(key_id)
+except ValueError:
+    raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS values must be Base64-encoded 32-byte keys')
+if env.get('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID', '').strip() not in key_ids:
+    raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID must match a key in SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS')
+PY
+then
+  error "organization OIDC / Feishu configuration is invalid (preflight requires python3)"
+fi
 validate_boolean SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
 validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
 if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ]; then

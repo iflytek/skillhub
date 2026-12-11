@@ -374,6 +374,28 @@ spec:
               value: {{ join "," .Values.server.enterpriseCas.approvedEndpoints | quote }}
             - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
               value: {{ .Values.server.enterpriseSaml.enabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_ENABLED
+              value: {{ .Values.server.enterpriseOidc.enabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
+              value: {{ .Values.server.enterpriseOidc.loginEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
+              value: {{ .Values.server.enterpriseOidc.selfLinkEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI
+              value: {{ .Values.server.enterpriseOidc.callbackBaseUrl | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST
+              value: {{ .Values.server.enterpriseOidc.privateHostAllowlist | quote }}
+            {{- if and .Values.server.enterpriseOidc.enabled (not .Values.server.enterpriseSaml.enabled) }}
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseOidc.envelopeSecretName | quote }}
+                  key: active-key-id
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseOidc.envelopeSecretName | quote }}
+                  key: keys
+            {{- end }}
             {{- if .Values.server.enterpriseSaml.enabled }}
             - name: SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL
               value: {{ .Values.publicBaseUrl | quote }}

@@ -4,6 +4,14 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="$REPO_ROOT/scripts/validate-release-config.sh"
 
+# Isolate from ambient SKILLHUB_* environment: validate-release-config.sh and
+# docker compose both inherit shell variables, which would otherwise satisfy
+# requirements the fixture env file intentionally leaves unset.
+unset SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED \
+      SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID \
+      SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID \
+      SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET 2>/dev/null || true
+
 TMP_DIRS=()
 cleanup() {
   local d
@@ -138,7 +146,11 @@ for mode in default enabled; do
     done
   fi
   "$SCRIPT" "$feishu_directory_env" >/dev/null
-  docker compose --env-file "$feishu_directory_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+  env -u SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED \
+      -u SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID \
+      -u SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID \
+      -u SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET \
+      docker compose --env-file "$feishu_directory_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
     >"$tmp/compose-feishu-directory.json"
   python3 - "$tmp/compose-feishu-directory.json" "$mode" <<'CHECK'
 import json
@@ -546,6 +558,84 @@ for setting in \
   printf '%s\n' "$setting" >>"$tmp/bad-saml.env"
   expect_fail "$tmp/bad-saml.env" "${setting%%=*}"
 done
+
+oidc_env="$tmp/oidc.env"
+write_env "$oidc_env" "release-download-secret-32-bytes-minimum"
+cat >>"$oidc_env" <<'EOF'
+SKILLHUB_ENTERPRISE_OIDC_ENABLED=true
+SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true
+SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
+SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=https://skillhub.example.com
+SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST=idp.private.example
+SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID=oidc
+EOF
+printf 'SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=oidc:%s\n' "$(head -c 32 /dev/zero | base64)" >>"$oidc_env"
+"$SCRIPT" "$oidc_env" >/dev/null
+
+for setting in \
+  SKILLHUB_ENTERPRISE_OIDC_ENABLED=maybe \
+  SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=maybe \
+  SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED=maybe \
+  SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=https://other.example.com \
+  SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=http://skillhub.example.com \
+  SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=https://skillhub.example.com/ \
+  SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST=idp.* \
+  SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=oidc:too-short; do
+  cp "$oidc_env" "$tmp/bad-oidc.env"
+  printf '%s\n' "$setting" >>"$tmp/bad-oidc.env"
+  expect_fail "$tmp/bad-oidc.env" "${setting%%=*}"
+done
+
+for mode in '' LEGACY SHADOW; do
+  cp "$oidc_env" "$tmp/inactive-oidc.env"
+  printf 'SKILLHUB_IDENTITY_CORE_MODE=%s\n' "$mode" >>"$tmp/inactive-oidc.env"
+  expect_fail "$tmp/inactive-oidc.env" 'SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE'
+done
+for allowlist in SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST; do
+  for value in '' '   ' ', ,' ',acme' 'acme, ,north' 'acme,'; do
+    cp "$oidc_env" "$tmp/unlisted-oidc.env"
+    printf '%s=%s\n' "$allowlist" "$value" >>"$tmp/unlisted-oidc.env"
+    expect_fail "$tmp/unlisted-oidc.env" "$allowlist is required"
+  done
+done
+
+missing_oidc_callback_env="$tmp/missing-oidc-callback.env"
+cp "$oidc_env" "$missing_oidc_callback_env"
+printf '%s\n' 'SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=' >>"$missing_oidc_callback_env"
+expect_fail "$missing_oidc_callback_env" 'SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI is required'
+
+self_link_without_login_env="$tmp/self-link-without-login.env"
+cp "$oidc_env" "$self_link_without_login_env"
+printf '%s\n' 'SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=false' >>"$self_link_without_login_env"
+expect_fail "$self_link_without_login_env" 'SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED requires'
+
+# Compose must pass OIDC switches to Server and the derived Web login entry.
+oidc_compose_env="$tmp/oidc-compose.env"
+cp "$oidc_env" "$oidc_compose_env"
+env -u SKILLHUB_ENTERPRISE_OIDC_ENABLED \
+    -u SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED \
+    -u SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED \
+    -u SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI \
+    -u SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST \
+    docker compose --env-file "$oidc_compose_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+  >"$tmp/compose-oidc.json"
+python3 - "$tmp/compose-oidc.json" <<'CHECK'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as config:
+    services = json.load(config)["services"]
+server = services["server"]["environment"]
+web = services["web"]["environment"]
+assert server["SKILLHUB_ENTERPRISE_OIDC_ENABLED"] == "true"
+assert server["SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED"] == "true"
+assert server["SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED"] == "true"
+assert server["SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI"] == "https://skillhub.example.com"
+assert server["SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST"] == "idp.private.example"
+assert web["SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED"] == "true"
+CHECK
 
 missing_cas_approval_env="$tmp/missing-cas-approval.env"
 write_env "$missing_cas_approval_env" "release-download-secret-32-bytes-minimum"

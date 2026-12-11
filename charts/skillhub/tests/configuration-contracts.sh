@@ -148,6 +148,30 @@ for api_base in /skillhub https://skills.example.com/skillhub; do
     --set-string "web.apiBaseUrl=$api_base" --show-only templates/configmap.yaml >"$TMP_DIR/saml-api-base.yaml"
   grep -Fq "web-api-base-url: \"$api_base\"" "$TMP_DIR/saml-api-base.yaml"
 done
+
+oidc_pilot=(
+  --set server.enterpriseOidc.enabled=true --set server.enterpriseOidc.loginEnabled=true
+  --set server.enterpriseOidc.selfLinkEnabled=true
+  --set-string publicBaseUrl=https://skills.example.com/skillhub
+  --set-string server.enterpriseOidc.callbackBaseUrl=https://skills.example.com/skillhub
+  --set-string server.enterpriseOidc.privateHostAllowlist=idp.private.example
+  --set-string server.enterpriseOidc.envelopeSecretName=oidc-envelope
+  --set-string server.extraEnv[0].name=SKILLHUB_IDENTITY_CORE_MODE --set-string server.extraEnv[0].value=ACTIVE
+  --set-string server.extraEnv[1].name=SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST --set-string server.extraEnv[1].value=acme-id
+)
+assert_rejected oidc-self-link-no-login --set server.enterpriseOidc.enabled=true --set server.enterpriseOidc.selfLinkEnabled=true \
+  --set-string publicBaseUrl=https://skills.example.com/skillhub
+grep -Fq 'organization OIDC / Feishu self-link requires' "$TMP_DIR/oidc-self-link-no-login.err"
+assert_rejected oidc-callback-mismatch "${oidc_pilot[@]}" \
+  --set-string server.enterpriseOidc.callbackBaseUrl=https://other.example.com/skillhub
+grep -Fq 'callbackBaseUrl to equal publicBaseUrl' "$TMP_DIR/oidc-callback-mismatch.err"
+render oidc-enabled "$CHART_DIR" "${oidc_pilot[@]}" >"$TMP_DIR/oidc-enabled.yaml"
+for env in SKILLHUB_ENTERPRISE_OIDC_ENABLED SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED \
+  SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST; do
+  grep -A1 -F "name: $env" "$TMP_DIR/oidc-enabled.yaml" | grep -Fq 'value:'
+done
+grep -A1 -F 'name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED' "$TMP_DIR/oidc-enabled.yaml" | grep -Fq 'value: "true"'
+grep -A1 -F 'name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED' "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
 for api_base in /other https://skills.example.com/other https://api.example.com/skillhub https://skills.example.com:8443/skillhub; do
   assert_rejected saml-api-mismatch "${saml_pilot[@]}" --set-string "web.apiBaseUrl=$api_base"
   grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-api-mismatch.err"
