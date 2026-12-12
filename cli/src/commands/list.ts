@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import { ConfigStore } from '../stores/config-store'
 import { InventoryStore } from '../stores/inventory-store'
 import { resolveRegistry } from '../services/registry-service'
+import { matchesTargetFilters } from '../services/upgrade-service'
 
 export interface ListCommandOptions {
   agent?: string[] | undefined
@@ -23,8 +24,7 @@ export async function listCommand(options: ListCommandOptions): Promise<string> 
   for (const item of inventory.items) {
     if (item.registry !== registry) continue
     for (const target of item.targets) {
-      if (options.agent?.length && !options.agent.includes(target.agent)) continue
-      if (options.dir && !target.installDir.startsWith(options.dir)) continue
+      if (!matchesTargetFilters(target, options.agent, options.dir)) continue
 
       let status = 'ok'
       try {
