@@ -476,6 +476,7 @@ const dashboardPublishRoute = createRoute({
     visibility?: string
     updateName?: string
     updateSkill?: string
+    updateSkillId?: number
     resubmitSkill?: string
     resubmitVersion?: string
   } => ({
@@ -483,6 +484,7 @@ const dashboardPublishRoute = createRoute({
     visibility: typeof search.visibility === 'string' && search.visibility ? search.visibility : undefined,
     updateName: typeof search.updateName === 'string' && search.updateName ? search.updateName : undefined,
     updateSkill: typeof search.updateSkill === 'string' && search.updateSkill ? search.updateSkill : undefined,
+    updateSkillId: toOptionalNumber(search.updateSkillId),
     resubmitSkill: typeof search.resubmitSkill === 'string' && search.resubmitSkill
       ? search.resubmitSkill
       : undefined,

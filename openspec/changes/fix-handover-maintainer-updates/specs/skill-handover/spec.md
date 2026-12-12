@@ -20,4 +20,4 @@ The recipient SHALL accept before the change takes effect. When the initiator of
 
 #### Scenario: Governance for a Skill without a maintainer
 - **WHEN** a member's removal leaves a namespace-owned Skill with no maintainer, and a namespace ADMIN assigns it to member C with a reason
-- **THEN** a request is created, and C becomes maintainer when C accepts
+- **THEN** a request is created, the Skill stays without a maintainer and C gains no rights until C accepts, and C becomes maintainer when C accepts

@@ -5,6 +5,7 @@ import {
   isPrecheckConfirmationMessage,
   isPrecheckFailureMessage,
   isVersionExistsMessage,
+  selectionCandidates,
 } from './publish-error-utils'
 
 describe('publish-error-utils', () => {
@@ -32,5 +33,22 @@ describe('publish-error-utils', () => {
   it('keeps version and frontmatter detection helpers', () => {
     expect(isVersionExistsMessage('Version already exists')).toBe(true)
     expect(isFrontmatterFailureMessage('Invalid SKILL.md frontmatter')).toBe(true)
+  })
+})
+
+describe('selectionCandidates', () => {
+  const conflict = (data: unknown, errorCode = 'error.skill.selectionRequired', status = 409) => ({ status, errorCode, data })
+
+  it('reads the candidates the server sent with a selection-required error', () => {
+    expect(selectionCandidates(conflict({ candidates: [{ skillId: 202, displayName: 'A', visibility: 'PUBLIC' }] })))
+      .toEqual([{ skillId: 202, displayName: 'A', visibility: 'PUBLIC' }])
+  })
+
+  it('ignores other errors and malformed data', () => {
+    expect(selectionCandidates(conflict({ candidates: [{ skillId: 202 }] }, 'error.request.conflict'))).toBeNull()
+    expect(selectionCandidates(conflict({ candidates: [{ skillId: 202 }] }, undefined, 400))).toBeNull()
+    expect(selectionCandidates(conflict({ candidates: [{ skillId: '202' }, { skillId: -1 }] }))).toBeNull()
+    expect(selectionCandidates(conflict(null))).toBeNull()
+    expect(selectionCandidates(undefined)).toBeNull()
   })
 })

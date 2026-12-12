@@ -18,6 +18,10 @@ export class ApiError extends Error {
     public status: number,
     public serverMessage?: string,
     public serverMessageKey?: string,
+    /** Machine-readable error code, when the server sends one with the envelope. */
+    public errorCode?: string,
+    /** Error data the server sends alongside some errors, for example selection candidates. */
+    public data?: unknown,
   ) {
     super(resolveLocalizedMessage(message) || message)
     this.name = 'ApiError'

@@ -98,8 +98,13 @@ public class SkillHandoverService {
 
         assertHandoverAllowed(skill);
         requireRecipient(namespace.getId(), toUserId);
-        String responsible = responsibilityResolver.responsibleUser(skill)
-                .orElseThrow(() -> new DomainForbiddenException("error.skill.handover.noResponsible", skill.getSlug()));
+        // A governance assignment is how a namespace-owned Skill left without a maintainer, for
+        // example by a member's removal, gets one again (REQ-HO-01, REQ-DEP-01). The other kinds
+        // hand over an existing responsibility, so they still need one.
+        String responsible = responsibilityResolver.responsibleUser(skill).orElse(null);
+        if (responsible == null && kind != SkillHandoverKind.GOVERNANCE) {
+            throw new DomainForbiddenException("error.skill.handover.noResponsible", skill.getSlug());
+        }
         if (toUserId.equals(responsible)) {
             throw new DomainBadRequestException("error.skill.handover.recipient.isResponsible");
         }

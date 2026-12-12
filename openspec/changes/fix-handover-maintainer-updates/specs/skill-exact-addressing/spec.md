@@ -19,3 +19,11 @@ New management flows SHALL distinguish creating a Skill from updating a particul
 #### Scenario: Token update with an explicit selector
 - **WHEN** B runs `skillhub publish --skill-id 202` with a Token that may publish
 - **THEN** only 202 gets the new version, subject to the Token's capabilities and the existing checks
+
+#### Scenario: Only updatable candidates are offered
+- **WHEN** namespace-owned Skills 202 and 203 share slug `x`, B maintains only 202, and B uploads `namespace/x` without a selector
+- **THEN** the selection-required error lists only 202, and after B selects 202 only 202 gets the new version
+
+#### Scenario: Selecting a record the uploader may not update
+- **WHEN** B uploads `namespace/x` with `skillId` 203, which B does not maintain
+- **THEN** the upload fails exactly as for a `skillId` that does not exist, and no Skill or version changes

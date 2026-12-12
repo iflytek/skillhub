@@ -359,6 +359,26 @@ class CliSkillAppServiceTest {
         assertEquals("PUBLISHED", response.status());
     }
 
+    @Test
+    void publish_withTokenPassesTheSelectedRecordOn() {
+        // `skillhub publish --skill-id` with a Token used to be refused outright (REQ-ADDR-02).
+        List<PackageEntry> entries = List.of(
+                new PackageEntry("SKILL.md", "name: test".getBytes(), 10, "text/markdown"));
+        var mockVersion = org.mockito.Mockito.mock(SkillVersion.class);
+        given(mockVersion.getVersion()).willReturn("2.0.0");
+        given(mockVersion.getStatus()).willReturn(SkillVersionStatus.PENDING_REVIEW);
+        Set<String> capabilities = Set.of("skill:submit");
+        given(skillPublishService.publishCandidateFromEntries("team", entries, "user-1", SkillVisibility.NAMESPACE_ONLY,
+                Set.of("USER"), false, null, null, null, false, capabilities, 202L))
+                .willReturn(new SkillPublishService.PublishResult(202L, "test-skill", mockVersion));
+
+        CliPublishResponse response = service.publish("team", entries, "user-1", SkillVisibility.NAMESPACE_ONLY,
+                Set.of("USER"), capabilities, null, 202L);
+
+        assertEquals("test-skill", response.slug());
+        assertEquals("2.0.0", response.version());
+    }
+
     private boolean requiresInstallableLatest(SearchQuery query) {
         try {
             return (boolean) query.getClass().getMethod("requireInstallableLatest").invoke(query);

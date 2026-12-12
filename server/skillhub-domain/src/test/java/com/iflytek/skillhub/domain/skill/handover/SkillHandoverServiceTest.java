@@ -169,6 +169,40 @@ class SkillHandoverServiceTest {
     }
 
     @Test
+    void governanceAssignsANamespaceSkillLeftWithoutAMaintainer() {
+        // A member's removal leaves a namespace-owned Skill with no maintainer (REQ-DEP-01).
+        Skill orphaned = Skill.namespaceOwned(NAMESPACE_ID, "demo", SkillVisibility.PUBLIC);
+        setId(orphaned, SKILL_ID);
+        when(skillRepository.findById(SKILL_ID)).thenReturn(Optional.of(orphaned));
+        when(skillRepository.findLockedById(SKILL_ID)).thenReturn(Optional.of(orphaned));
+        when(responsibilityResolver.responsibleUser(orphaned)).thenReturn(Optional.empty());
+
+        SkillHandoverRequest request = service.start(SKILL_ID, SkillHandoverKind.GOVERNANCE,
+                RECIPIENT, OWNER, "maintainer left");
+
+        assertEquals(SkillHandoverStatus.PENDING, request.getStatus());
+        assertNull(request.getFromMaintainerId());
+        assertNull(orphaned.getMaintainerId(), "nothing changes before the recipient accepts");
+
+        when(requestRepository.findRoutingById(1L)).thenReturn(Optional.of(routing(request)));
+        when(requestRepository.findLockedById(1L)).thenReturn(Optional.of(request));
+        service.accept(1L, RECIPIENT);
+
+        assertEquals(SkillHandoverStatus.ACCEPTED, request.getStatus());
+        assertEquals(RECIPIENT, orphaned.getMaintainerId());
+    }
+
+    @Test
+    void voluntaryHandoverStillNeedsAResponsibleUser() {
+        when(responsibilityResolver.responsibleUser(skill)).thenReturn(Optional.empty());
+
+        DomainForbiddenException error = assertThrows(DomainForbiddenException.class, () -> service.start(
+                SKILL_ID, SkillHandoverKind.VOLUNTARY, RECIPIENT, OWNER, "please maintain"));
+
+        assertEquals("error.skill.handover.noResponsible", error.messageCode());
+    }
+
+    @Test
     void recoveryRequiresTheOwnerToBeGone() {
         // The owner account is active and still a member: recovery is not available.
         assertThrows(DomainConflictException.class, () -> service.start(SKILL_ID,

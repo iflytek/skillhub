@@ -178,10 +178,11 @@ export function MySkillsPage() {
     updateSearch({ q: undefined, namespace: undefined, filter: undefined, page: 0 })
   }
 
-  const handleUpdateSkill = (namespace: string, slug: string, name: string, visibility?: string) => {
+  // The exact record travels with the update, so a same-slug record is never picked instead (REQ-ADDR-07).
+  const handleUpdateSkill = (namespace: string, slug: string, name: string, visibility: string | undefined, skillId: number) => {
     navigate({
       to: '/dashboard/publish',
-      search: { namespace, updateSkill: slug, updateName: name, visibility: visibility || 'PUBLIC' },
+      search: { namespace, updateSkill: slug, updateSkillId: skillId, updateName: name, visibility: visibility || 'PUBLIC' },
     })
   }
 
@@ -541,7 +542,7 @@ export function MySkillsPage() {
                           {writable && skill.status !== 'ARCHIVED' && <Button data-analytics-id="skill.update.open" size="sm" variant="outline"
                             className={`${styles.updateButton} ${styles.desktopUpdate}`} onClick={event => {
                               event.stopPropagation()
-                              handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC')
+                              handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC', skill.id)
                             }}><Upload aria-hidden="true" className="h-4 w-4" />{t('mySkills.update')}</Button>}
                           {/* Keep the menu nonmodal so a new Dialog owns the focus trap during the handoff. */}
                           <DropdownMenu modal={false}>
@@ -565,7 +566,7 @@ export function MySkillsPage() {
                                 setCompareTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })
                               }}><GitCompareArrows aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.compareVersions')}</DropdownMenuItem>}
                               {writable && skill.status !== 'ARCHIVED' && <DropdownMenuItem data-analytics-id="skill.update.open" className={styles.mobileUpdate}
-                                onSelect={() => deferMenuNavigation(() => handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC'))}>
+                                onSelect={() => deferMenuNavigation(() => handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC', skill.id))}>
                                 <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.update')}
                               </DropdownMenuItem>}
                               {skill.managementState?.promotionRole && relatedNamespace && relatedSlug && <DropdownMenuItem data-analytics-id="skill.related.open" onSelect={() => deferMenuNavigation(() => handleSkillClick(relatedNamespace, relatedSlug))}>

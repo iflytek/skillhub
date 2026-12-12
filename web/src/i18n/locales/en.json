@@ -4207,7 +4207,12 @@
       "receiptHint": "This is the submission receipt. Open this version to check its latest progress."
     },
     "changelog": "Release notes (optional)",
-    "changelogHelp": "Say what changed in this version. It is shown in the skill's version list so others can decide whether to upgrade."
+    "changelogHelp": "Say what changed in this version. It is shown in the skill's version list so others can decide whether to upgrade.",
+    "selectTarget": {
+      "title": "Choose the Skill to update",
+      "description": "This upload matches {{skill}}, which you maintain. Choose the Skill this version updates.",
+      "recordId": "ID {{id}}"
+    }
   },
   "toast": {
     "success": "Success",

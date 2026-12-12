@@ -659,6 +659,7 @@ type ApiEnvelope<T> = {
   data: T
   timestamp: string
   requestId: string
+  errorCode?: string
 }
 
 type RequestWithTimeout = RequestInit & {
@@ -723,7 +724,7 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
   }
 
   if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg)
+    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg, json.errorCode, json.data)
   }
 
   return json.data

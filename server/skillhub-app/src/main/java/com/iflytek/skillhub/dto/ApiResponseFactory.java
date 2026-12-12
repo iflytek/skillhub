@@ -38,6 +38,13 @@ public class ApiResponseFactory {
         return new ApiResponse<>(code, msg, null, Instant.now(clock), requestIdAccessor.current());
     }
 
+    /** An error that also carries machine-readable data, identified by its message code. */
+    public <T> ApiResponse<T> errorWithData(int code, String messageCode, T data, Object... args) {
+        String msg = messageSource.getMessage(messageCode, args, messageCode, LocaleContextHolder.getLocale());
+        return new ApiResponse<>(code, msg, data, Instant.now(clock), requestIdAccessor.current(),
+                messageCode, null);
+    }
+
     public ApiResponse<Void> errorMessage(int code, String msg) {
         return new ApiResponse<>(code, msg, null, Instant.now(clock), requestIdAccessor.current());
     }

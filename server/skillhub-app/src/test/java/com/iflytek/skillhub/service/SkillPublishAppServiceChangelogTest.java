@@ -68,4 +68,21 @@ class SkillPublishAppServiceChangelogTest {
         assertThat(version.getChangelog()).isNull();
         verify(versions, org.mockito.Mockito.never()).save(any());
     }
+
+    @Test
+    void publish_passesTheSelectedRecordOnForATokenRequest() {
+        // A Token request used to drop skillId and fall back to slug resolution (REQ-ADDR-05).
+        SkillVersion version = new SkillVersion(202L, "2.0.0", "publisher");
+        Set<String> capabilities = Set.of("skill:submit");
+        given(publications.publishCandidateFromEntries("global", List.of(), "publisher", SkillVisibility.PUBLIC,
+                Set.of(), false, null, null, null, false, capabilities, 202L))
+                .willReturn(new SkillPublishService.PublishResult(202L, "demo", version));
+        given(reviews.findBySkillVersionIdAndStatus(any(), any())).willReturn(Optional.empty());
+
+        var result = service.publish("global", List.of(), "publisher", SkillVisibility.PUBLIC, Set.of(), false,
+                SkillPublishAppService.AvatarAction.KEEP, null, null, null, null, null, false,
+                new AuditRequestContext("127.0.0.1", "test"), capabilities, null, 202L);
+
+        assertThat(result.skillId()).isEqualTo(202L);
+    }
 }
