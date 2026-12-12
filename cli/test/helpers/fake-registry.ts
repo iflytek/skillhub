@@ -118,6 +118,7 @@ const MINIMAL_ZIP = new Uint8Array([
  * Inspect via `registry.received.publish` in tests.
  */
 export interface CapturedPublish {
+  skillId: string | null
   namespace: string
   /** Original file name from the multipart form field. */
   fileName: string
@@ -136,6 +137,7 @@ export interface CapturedValidate {
 
 /** Last resolve GET: useful for verifying --version is forwarded as ?version=. */
 export interface CapturedResolve {
+  skillId: string | null
   namespace: string
   slug: string
   version: string | null
@@ -401,6 +403,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         const namespace = resolveMatch[1]!
         const slug = resolveMatch[2]!
         state.resolve = {
+          skillId: url.searchParams.get('skillId'),
           namespace,
           slug,
           version: url.searchParams.get('version'),
@@ -550,6 +553,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
 
           // Record for test assertions.
           state.publish = {
+            skillId: form.get('skillId') as string | null,
             namespace,
             fileName,
             visibility,

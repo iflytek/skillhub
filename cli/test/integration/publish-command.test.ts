@@ -204,6 +204,35 @@ describe('publish command — P0', () => {
 // ---------------------------------------------------------------------------
 
 describe('publish command — P1', () => {
+  test('forwards --skill-id=value without rounding a 64-bit ID in the multipart form', async () => {
+    const { home } = await createTempHome()
+    registry = await startFakeRegistry({ token: 'sk_ok' })
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const skillId = '9007199254740993'
+    const result = await runCli(
+      ['publish', dir, `--skill-id=${skillId}`, '--registry', registry.url, '--token', 'sk_ok'],
+      { HOME: home, USERPROFILE: home }
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.publish?.skillId).toBe(skillId)
+  })
+
+  test('rejects repeated --skill-id before publishing', async () => {
+    const { home } = await createTempHome()
+    registry = await startFakeRegistry({ token: 'sk_ok' })
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(
+      ['publish', dir, '--skill-id', '1', '--skill-id=2', '--registry', registry.url, '--token', 'sk_ok', '--json'],
+      { HOME: home, USERPROFILE: home }
+    )
+
+    expect(result.exitCode).toBe(5)
+    expect(result.stdout).toBe('')
+    expect(JSON.parse(result.stderr).message).toContain('--skill-id')
+    expect(registry.received.publish).toBeNull()
+  })
+
   test('--namespace override is forwarded to server', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({ token: 'sk_ok' })
