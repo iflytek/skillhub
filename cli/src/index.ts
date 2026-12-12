@@ -31,8 +31,8 @@ function toArray(val: string | string[] | undefined): string[] | undefined {
 }
 
 /** Read a string option before cac/mri coerces numeric-looking values to numbers. */
-function rawStringOption(argv: string[], name: string): string | undefined {
-  const optionWithEquals = `${name}=`
+function rawStringOption(argv: string[], name: string, ...aliases: string[]): string | undefined {
+  const names = [name, ...aliases]
   const end = argv.indexOf('--')
   const args = end === -1 ? argv : argv.slice(0, end)
   let value: string | undefined
@@ -40,7 +40,7 @@ function rawStringOption(argv: string[], name: string): string | undefined {
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]!
-    if (argument === name) {
+    if (names.includes(argument)) {
       occurrences += 1
       const candidate = args[index + 1]
       if (candidate === undefined || candidate.startsWith('-')) {
@@ -48,9 +48,9 @@ function rawStringOption(argv: string[], name: string): string | undefined {
       }
       value = candidate
       index += 1
-    } else if (argument.startsWith(optionWithEquals)) {
+    } else if (names.some(key => argument.startsWith(`${key}=`))) {
       occurrences += 1
-      value = argument.slice(optionWithEquals.length)
+      value = argument.slice(argument.indexOf('=') + 1)
       if (!value) {
         throw new CliError(`option "${name}" value is missing`, EXIT.usage)
       }
@@ -303,6 +303,7 @@ cli
     return runCommand(() => installCommand(slug, {
       ...options,
       version: rawStringOption(process.argv.slice(2), '--version'),
+      skillId: rawStringOption(process.argv.slice(2), '--skill-id', '--skillId'),
       agent: toArray(options.agent)
     }), Boolean(options.json))
   })
@@ -479,8 +480,11 @@ cli
   .option('--json', 'Output JSON')
   .action((path: string, options: PublishCommandOptions) => {
     // cac coerces numeric-looking option values (e.g. --changelog 2 -> 2, --changelog 1.10 -> 1.1).
-    const changelog = rawStringOption(process.argv.slice(2), '--changelog')
-    return runCommand(() => publishCommand(path, { ...options, changelog }), Boolean(options.json))
+    return runCommand(() => publishCommand(path, {
+      ...options,
+      changelog: rawStringOption(process.argv.slice(2), '--changelog'),
+      skillId: rawStringOption(process.argv.slice(2), '--skill-id', '--skillId')
+    }), Boolean(options.json))
   })
 
 cli.help()

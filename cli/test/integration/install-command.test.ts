@@ -31,6 +31,21 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('install command — P0', () => {
+  test.each(['--skill-id', '--skillId'])('forwards %s without rounding a 64-bit ID during resolution', async option => {
+    const { home, cwd } = await createTempHome()
+    registry = await startFakeRegistry({
+      skills: [{ namespace: 'global', slug: 'pdf-parser', zipBytes: makeSkillZip() }]
+    })
+    const skillId = '9007199254740993'
+    const result = await runCli(
+      ['install', 'pdf-parser', option, skillId, '--dir', join(cwd, 'skills'), '--registry', registry.url],
+      { HOME: home, USERPROFILE: home }
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.resolve?.skillId).toBe(skillId)
+  })
+
   test('happy-path: exit 0, writes metadata.json and inventory.json', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({
