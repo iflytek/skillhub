@@ -22,6 +22,20 @@ describe('help command', () => {
     expect(result.stdout).toContain('team--my-skill')
   })
 
+  test('documents exact skill selection in install and publish help', async () => {
+    for (const command of ['install', 'publish']) {
+      const text = await runCli(['help', command])
+      expect(text.exitCode).toBe(0)
+      expect(text.stdout).toContain('--skill-id <id>')
+
+      const json = await runCli(['help', command, '--json'])
+      expect(json.exitCode).toBe(0)
+      const detail = JSON.parse(json.stdout)
+      expect(detail.usage).toContain('--skill-id <id>')
+      expect(detail.examples).toContainEqual(expect.stringContaining('--skill-id '))
+    }
+  })
+
   test('prints namespaced local remove contract in command help', async () => {
     const result = await runCli(['help', 'remove'])
     expect(result.exitCode).toBe(0)
