@@ -351,7 +351,9 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 
 启用服务端模型连接时，设置 `SKILLHUB_AI_ENABLED=true`、`SKILLHUB_AI_BASE_URL`（OpenAI 兼容 API 的完整前缀，例如 `http://gateway:3425/v1`）和 `SKILLHUB_AI_MODEL`（网关公布的模型 ID）。需要认证的网关通过服务端密钥配置提供 `SKILLHUB_AI_API_KEY`。请求超时由 `SKILLHUB_AI_TIMEOUT` 控制，默认 `30s`。
 
-升级前记录服务端镜像摘要、环境配置、Redis 会话命名空间和 Flyway 当前版本，备份数据库并核对恢复流程。Flyway 会执行目标镜像包含的所有待执行迁移。`v0.2.30` 的最后一个迁移是 V139，已包含企业登录的镜像还会执行到 V144。框架升级本身未新增 SQL 迁移。回退服务包时保留数据库、Redis 和对象存储，恢复旧应用配置并核对登录、下载及写入。回退应用不会撤销已执行的迁移。
+按任务查找默认关闭。设置 `SKILLHUB_DISCOVERY_ENABLED=true` 并重启 `server` 后启用 `POST /api/v1/skills/discover`；Web 市场的任务模式还需在构建 Web 时设置 `VITE_SKILLHUB_DISCOVERY_ENABLED=true`。普通关键词搜索不依赖该开关，关闭后按任务查找不可用，已存技能与版本不受影响。
+
+升级前记录服务端镜像摘要、环境配置、Redis 会话命名空间和 Flyway 当前版本，备份数据库并核对恢复流程。Flyway 会执行目标镜像包含的所有待执行迁移。`v0.2.30` 的最后一个迁移是 V139；`v0.2.31` 依次执行 V140–V145（V145 为任务发现示例迁移）。框架升级本身未新增 SQL 迁移。回退服务包时保留数据库、Redis 和对象存储，恢复旧应用配置并核对登录、下载及写入。回退应用不会撤销已执行的迁移。
 
 升级验收在隔离环境覆盖了 PostgreSQL 16/17 的新建与旧库迁移。Java 21 服务复用了旧版创建的 Redis 登录会话；切回旧服务包后，同一用户和关键词搜索均返回 HTTP 200。模型验收使用合成任务，覆盖真实网关选取指定候选、超时、无效 JSON、未知和重复候选 ID。
 
@@ -789,7 +791,7 @@ V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认
 
 #### 8.3.1 默认加入团队 Namespace
 
-`SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED` 默认关闭。所有负责激活、绑定、鉴权和管理操作的服务端实例完成升级后，再为 `server` 注入该变量并开启。升级不自动为已有账号入会。功能开启后，在组织或平台管理端创建策略，选择已有且启用的团队 Namespace，再核对作用范围并启用。所有默认入会和回填均授予 `MEMBER`。
+`SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED` 默认关闭。所有负责激活、绑定、鉴权和管理操作的服务端实例完成升级后，再在 `.env.release` 设置 `SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED=true` 并重启 `server`。升级不自动为已有账号入会。功能开启后，在组织或平台管理端创建策略，选择已有且启用的团队 Namespace，再核对作用范围并启用。所有默认入会和回填均授予 `MEMBER`。
 
 - 在组织的企业接入总览选择「新员工默认团队」配置组织策略。有效的企业绑定和组织成员关系决定入会资格。已有个人账号第一次完成本组织的已验证绑定也可以命中。创建、管理和回填要求组织所有者同时是各受影响 Namespace 的所有者。
 - 部署级策略由平台超级管理员管理。选择外部身份范围时，逐项确认服务端配置的来源。启用全部账号范围时，确认业务确实需要覆盖本地注册和来源不明的活跃账号。该范围只能依据 SkillHub 当前记录的账户和绑定状态判断，企业需要随组织离职自动撤权时使用组织策略。

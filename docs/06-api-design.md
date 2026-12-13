@@ -384,7 +384,7 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 设置 `skillhub.discovery.enabled=true` 后，`POST /api/v1/skills/discover` 接受会话或具有 `skill:read` 的 API token。会话请求沿用 CSRF 保护，配额与市场搜索共享。请求字段为 `task`（去除首尾空白后 1 至 1000 个字符）、每页 `limit`（1 至 20，默认 8）、候选窗口 `topK`（10 至 500，默认 100），以及可选的 `cursor`、`namespace`、`source`（`all`、`platform`、`github`）和说明语言 `locale`。
 
-`data.items` 按本页连续 `rank` 排列，包含 `namespace`、`slug`、`latestVersion`、`displayName`、`summary`、`source`、`matchType`、`fitReason`。仅返回当前可见且可下载的已发布版本。无匹配返回 200 和空数组。如果 `data.nextCursor` 存在，仍可用同样的任务、身份和查询选项续查，即使本页为空。候选顺序变化后，旧游标返回 400，请重新搜索。构建验证用 Web 市场时使用 `VITE_SKILLHUB_DISCOVERY_ENABLED=true` 开启按任务查找入口。
+`data.items` 按本页连续 `rank` 排列，包含 `namespace`、`slug`、`latestVersion`、`displayName`、`summary`、`source`、`matchType`、`fitReason`。仅返回当前可见且可下载的已发布版本。无匹配返回 200 和空数组。如果 `data.nextCursor` 存在，仍可用同样的任务、身份和查询选项续查，即使本页为空。候选顺序变化后，旧游标返回 400，请重新搜索。服务端需设置 `SKILLHUB_DISCOVERY_ENABLED=true` 才能启用该接口；构建 Web 市场任务模式时还需使用 `VITE_SKILLHUB_DISCOVERY_ENABLED=true` 开启按任务查找入口。
 
 普通配置使用词法召回，无需安装 pgvector。验证环境可设置 `skillhub.discovery.mode=vector`，并在 PostgreSQL 安装与主版本匹配的 pgvector 扩展文件。应用数据库用户需要初始化 `vector` 扩展和 `skill_discovery_embedding` 表的权限。两路召回均在用户可见范围内检索，各取最多 `topK` 条，合并去重后保留前 `topK` 条。
 
