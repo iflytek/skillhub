@@ -176,6 +176,8 @@ On a registry with task discovery enabled, use a READ token to find versioned sk
 skillhub discover "Turn meeting notes into assigned action items" --limit 5 --source platform --locale en
 ```
 
+`discover` fails with a validation error when the registry has no task-discovery route (the current SaaS deployment answers 405); task discovery must be enabled on the server. `--skill-id` on `install` and `publish` requires the registry to advertise `skill-exact-addressing-v1` at `/.well-known/clawhub.json`; the current SaaS deployment and servers that predate the capability advertisement (v0.2.32) are rejected before any installation or publish request.
+
 ## 📥 Install Skills
 
 The install coordinate accepts a bare slug or any of the equivalent namespace
@@ -652,7 +654,7 @@ Update mechanism:
 | `skillhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
 | `skillhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
 | `skillhub discover <task> [--registry <url>] [--token <token>] [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--json]` | Discover installable skill versions for a task |
-| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
+| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
