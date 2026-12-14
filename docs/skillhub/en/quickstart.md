@@ -1,5 +1,7 @@
 # Quickstart: install and use a skill
 
+[简体中文](../quickstart.md) · [日本語](../ja/quickstart.md)
+
 Start in the project directory you will open in Codex, with Node.js 18 or later and npm. Public skills are available from the default registry.
 
 1. Install the CLI with `npm install -g @astron-team/skillhub`, then run `skillhub search pdf` to find a PDF skill.
