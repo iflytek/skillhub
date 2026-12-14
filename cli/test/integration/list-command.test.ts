@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createTempHome } from '../helpers/temp-env'
 import { runCli } from '../helpers/run-cli'
@@ -246,12 +246,13 @@ describe('list command', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // P1-8: --dir prefix filter
+  // P1-8: --dir directory filter
   // ---------------------------------------------------------------------------
-  test('--dir prefix filter shows only targets under the prefix', async () => {
-    const { home } = await createTempHome()
-    const prefixA = join(home, 'skills', 'prefix-a')
-    const prefixB = join(home, 'skills', 'prefix-b')
+  test('--dir resolves relative paths and excludes siblings sharing the prefix', async () => {
+    const { home, cwd } = await createTempHome()
+    const root = await realpath(cwd)
+    const prefixA = join(root, 'skills')
+    const prefixB = join(root, 'skills-backup')
     const installDirA = join(prefixA, 'global', 'skill-x')
     const installDirB = join(prefixB, 'global', 'skill-x')
     await mkdir(installDirA, { recursive: true })
@@ -278,6 +279,15 @@ describe('list command', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(installDirA)
     expect(result.stdout).not.toContain(installDirB)
+
+    const relative = await runCli(
+      ['list', '--registry', FAKE_REGISTRY_A, '--dir', './skills', '--json'],
+      { HOME: home, USERPROFILE: home },
+      { cwd }
+    )
+    expect(relative.exitCode).toBe(0)
+    expect(relative.stderr).toBe('')
+    expect(JSON.parse(relative.stdout).items).toEqual([expect.objectContaining({ installDir: installDirA })])
   })
 
   // ---------------------------------------------------------------------------
