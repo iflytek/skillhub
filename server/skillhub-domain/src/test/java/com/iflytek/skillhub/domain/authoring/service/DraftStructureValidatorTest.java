@@ -105,6 +105,138 @@ class DraftStructureValidatorTest {
                 .contains("PATH_INVALID");
     }
 
+    @Test
+    void frontmatterFindingsIncludeLineLocation() {
+        String missingDesc = "---\nname: demo\n---\n\n# Demo\n";
+        DraftStructureValidator.StructureReport missingReport = validator.validate("demo", null,
+                List.of(entry("SKILL.md", missingDesc)));
+        assertThat(missingReport.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.ruleCode()).isEqualTo("FRONTMATTER_FIELD_MISSING");
+            assertThat(finding.location()).isEqualTo("line:1");
+        });
+
+        String badYaml = "---\n[unterminated\n---\n\n# Demo\n";
+        DraftStructureValidator.StructureReport yamlReport = validator.validate("demo", null,
+                List.of(entry("SKILL.md", badYaml)));
+        assertThat(yamlReport.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.ruleCode()).isEqualTo("FRONTMATTER_YAML_INVALID");
+            assertThat(finding.location()).startsWith("line:");
+        });
+    }
+
+    @Test
+    void validResourceReferencesProduceNoFindings() {
+        String skillMd = """
+                ---
+                name: text-stats
+                description: Computes text statistics
+                ---
+
+                # text-stats
+
+                Read [metrics guide](references/metrics.md#counts) or `./references/sample.txt`.
+                Run `scripts/text-stats.sh` with `references/sample.txt` and write `artifacts/report.json`.
+                Browse `scripts/` and [external docs](https://example.com/docs) or [section](#usage).
+
+                ```sh
+                # Missing paths inside fenced code blocks are ignored
+                cat references/does-not-exist.txt
+                ```
+                """;
+
+        DraftStructureValidator.StructureReport report = validator.validate("text-stats", null,
+                List.of(
+                        entry("SKILL.md", skillMd),
+                        entry("references/metrics.md", "# Metrics\n"),
+                        entry("references/sample.txt", "hello world\n"),
+                        entry("scripts/text-stats.sh", "#!/bin/sh\necho ok\n")));
+
+        assertThat(report.findings()).isEmpty();
+        assertThat(report.hasErrors()).isFalse();
+    }
+
+    @Test
+    void missingMarkdownLinkResourceIsReportedAsErrorWithLineNumber() {
+        String skillMd = """
+                ---
+                name: demo
+                description: A demo skill
+                ---
+
+                # Demo
+
+                See [missing guide](references/missing.md) and [missing dir](assets/).
+                """;
+
+        DraftStructureValidator.StructureReport report = validator.validate("demo", null,
+                List.of(entry("SKILL.md", skillMd)));
+
+        assertThat(report.hasErrors()).isTrue();
+        assertThat(report.findings()).hasSize(2);
+        assertThat(report.findings()).allSatisfy(finding -> {
+            assertThat(finding.ruleCode()).isEqualTo("RESOURCE_REF_MISSING");
+            assertThat(finding.severity()).isEqualTo(
+                    com.iflytek.skillhub.domain.authoring.validation.FindingSeverity.ERROR);
+            assertThat(finding.filePath()).isEqualTo("SKILL.md");
+            assertThat(finding.location()).isEqualTo("line:8");
+        });
+    }
+
+    @Test
+    void missingInlineCodeResourcePathIsReportedAsWarningWithLineNumber() {
+        String skillMd = """
+                ---
+                name: demo
+                description: A demo skill
+                ---
+
+                # Demo
+
+                Run `scripts/nonexistent.sh` and check `references/missing.md`.
+                Placeholders like `references/<topic>.md` are ignored.
+                """;
+
+        DraftStructureValidator.StructureReport report = validator.validate("demo", null,
+                List.of(entry("SKILL.md", skillMd)));
+
+        assertThat(report.hasErrors()).isFalse();
+        assertThat(report.findings()).hasSize(2);
+        assertThat(report.findings()).allSatisfy(finding -> {
+            assertThat(finding.ruleCode()).isEqualTo("RESOURCE_REF_MISSING");
+            assertThat(finding.severity()).isEqualTo(
+                    com.iflytek.skillhub.domain.authoring.validation.FindingSeverity.WARNING);
+            assertThat(finding.filePath()).isEqualTo("SKILL.md");
+            assertThat(finding.location()).isEqualTo("line:8");
+        });
+    }
+
+    @Test
+    void escapingOrAbsoluteResourceReferenceIsAnErrorWithLineNumber() {
+        String skillMd = """
+                ---
+                name: demo
+                description: A demo skill
+                ---
+
+                # Demo
+
+                Do not read [parent](../secrets.txt) or [abs](/etc/passwd).
+                """;
+
+        DraftStructureValidator.StructureReport report = validator.validate("demo", null,
+                List.of(entry("SKILL.md", skillMd)));
+
+        assertThat(report.hasErrors()).isTrue();
+        assertThat(report.findings()).hasSize(2);
+        assertThat(report.findings()).allSatisfy(finding -> {
+            assertThat(finding.ruleCode()).isEqualTo("RESOURCE_REF_INVALID");
+            assertThat(finding.severity()).isEqualTo(
+                    com.iflytek.skillhub.domain.authoring.validation.FindingSeverity.ERROR);
+            assertThat(finding.filePath()).isEqualTo("SKILL.md");
+            assertThat(finding.location()).isEqualTo("line:8");
+        });
+    }
+
     private String validSkillMd() {
         return "---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n";
     }
