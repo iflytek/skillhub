@@ -1,5 +1,7 @@
 package com.iflytek.skillhub.authoring;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
@@ -36,9 +38,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import org.springframework.http.MediaType;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -162,11 +167,67 @@ class SkillAuthoringControllerAuthorizationTest {
     }
 
     @Test
+    void revisionEndpointsRequireOwnershipOnBothPrefixes() throws Exception {
+        SkillDraft draft = draftService.createDraft(NS_SLUG, OWNER, "authz-revisions", null, null);
+
+        for (String prefix : new String[] {"/api/v1/authoring", "/api/web/authoring"}) {
+            mockMvc.perform(get(prefix + "/drafts/" + draft.getId() + "/revisions")
+                            .with(asUser(OWNER)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(0));
+            mockMvc.perform(get(prefix + "/drafts/" + draft.getId() + "/revisions")
+                            .with(asUser(OTHER_USER)).with(csrf()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(prefix + "/drafts/" + draft.getId() + "/revisions/1/files")
+                            .with(asUser(OTHER_USER)).with(csrf()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(prefix + "/drafts/" + draft.getId() + "/revisions/1/files/content")
+                            .param("path", "SKILL.md")
+                            .with(asUser(OTHER_USER)).with(csrf()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(prefix + "/drafts/" + draft.getId() + "/revisions/diff")
+                            .param("from", "1").param("to", "1")
+                            .with(asUser(OTHER_USER)).with(csrf()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post(prefix + "/drafts/" + draft.getId() + "/revisions/1/restore")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}")
+                            .with(asUser(OTHER_USER)).with(csrf()))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void openApiDescribesBinarySafeDraftContent() throws Exception {
         String schema = mockMvc.perform(get("/v3/api-docs").with(asUser(ADMIN, "SUPER_ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.components.schemas.DraftFileContentResponse.properties.encoding").exists())
                 .andReturn().getResponse().getContentAsString();
+        JsonNode root = new ObjectMapper().readTree(schema);
+        JsonNode schemas = root.path("components").path("schemas");
+        assertThat(schemas.path("DraftFileContentResponse").path("properties").has("encoding")).isTrue();
+        assertThat(schemas.has("DraftRevisionResponse")).isTrue();
+        assertThat(schemas.has("DraftRevisionFileResponse")).isTrue();
+        assertThat(schemas.has("DraftRevisionDiffResponse")).isTrue();
+        assertThat(schemas.has("RestoreDraftRevisionRequest")).isTrue();
+        assertThat(schemas.has("RestoreDraftRevisionResponse")).isTrue();
+        JsonNode paths = root.path("paths");
+        for (String prefix : new String[] {"/api/v1/authoring", "/api/web/authoring"}) {
+            assertThat(paths.path(prefix + "/drafts/{draftId}/revisions")
+                    .path("get").path("operationId").asText())
+                    .startsWith("listDraftRevisions");
+            assertThat(paths.path(prefix + "/drafts/{draftId}/revisions/{revision}/files")
+                    .path("get").path("operationId").asText())
+                    .startsWith("listDraftRevisionFiles");
+            assertThat(paths.path(prefix + "/drafts/{draftId}/revisions/{revision}/files/content")
+                    .path("get").path("operationId").asText())
+                    .startsWith("readDraftRevisionFile");
+            assertThat(paths.path(prefix + "/drafts/{draftId}/revisions/diff")
+                    .path("get").path("operationId").asText())
+                    .startsWith("diffDraftRevisions");
+            assertThat(paths.path(prefix + "/drafts/{draftId}/revisions/{revision}/restore")
+                    .path("post").path("operationId").asText())
+                    .startsWith("restoreDraftRevision");
+        }
         Files.writeString(Path.of("target", "authoring-openapi.json"), schema);
     }
 }
