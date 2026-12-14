@@ -477,7 +477,8 @@ class ScimGroupsIntegrationTest {
         var browser = new PlatformPrincipal("browser", "Owner", "owner@example.test", null, "local", Set.of("SUPER_ADMIN"));
         var session = new org.springframework.mock.web.MockHttpSession();
         session.setAttribute("platformPrincipal", browser);
-        Cookie[] cookies = {new Cookie("SESSION", "old-session"), new Cookie("XSRF-TOKEN", "old-csrf")};
+        String originalId = session.getId();
+        Cookie[] cookies = {new Cookie("SESSION", originalId), new Cookie("XSRF-TOKEN", "old-csrf")};
         String path = connection.base() + "/Groups";
         String body = group("coexisting", "Browser cookies");
         mvc.perform(request(HttpMethod.POST, path).session(session).cookie(cookies)
@@ -488,10 +489,16 @@ class ScimGroupsIntegrationTest {
                         .contentType(ScimGroupController.SCIM_JSON).content(body))
                 .andExpect(status().isUnauthorized());
         var result = mvc.perform(authenticated(connection, "POST", "/Groups").session(session).cookie(cookies)
+                        .with(req -> {
+                            req.setRequestedSessionId(originalId);
+                            req.setRequestedSessionIdValid(true);
+                            return req;
+                        })
                         .contentType(ScimGroupController.SCIM_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn();
         assertThat(result.getRequest().getAttribute("userId")).isNull();
         assertThat(result.getResponse().getHeaders("Set-Cookie")).isEmpty();
+        assertThat(session.getId()).isEqualTo(originalId);
         assertThat(session.getAttribute("platformPrincipal")).isSameAs(browser);
         mvc.perform(request(HttpMethod.POST, "/api/v1/organizations").session(session).cookie(cookies)
                         .contentType("application/json").content("{}"))
