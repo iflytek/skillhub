@@ -20,6 +20,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -34,6 +35,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -111,6 +113,23 @@ public class SecurityConfig {
         this.sessionCookieName = sessionCookieName;
     }
 
+    // SCIM clients retain cookies between writes. Only the directory bearer
+    // authenticates this chain, which never establishes a browser login.
+    @Bean
+    @Order(2)
+    SecurityFilterChain scimFilterChain(HttpSecurity http) throws Exception {
+        return http.securityMatcher(request -> RouteSecurityPolicyRegistry.isDirectoryScimPath(
+                        RouteSecurityPolicyRegistry.requestPath(request)))
+                // Even a stateless session policy can rotate an existing browser session ID.
+                .sessionManagement(session -> session.disable())
+                .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+                .requestCache(cache -> cache.disable())
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("SCIM_DIRECTORY"))
+                .addFilterBefore(scimBearerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
     /**
      * Builds the ordered security filter chain used by both browser and API
      * clients.
@@ -184,7 +203,6 @@ public class SecurityConfig {
             )
             .addFilterBefore(new ExpiredPublicSessionFilter(
                     routeSecurityPolicyRegistry, corruptSessionRemover, sessionCookieName), CsrfFilter.class)
-            .addFilterBefore(scimBearerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(apiTokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(apiTokenScopeFilter, ApiTokenAuthenticationFilter.class);
 

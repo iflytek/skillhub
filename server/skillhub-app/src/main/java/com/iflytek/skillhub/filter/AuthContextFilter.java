@@ -62,6 +62,11 @@ public class AuthContextFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         String requestPath = RouteSecurityPolicyRegistry.requestPath(request);
+        // A coexisting browser session must not supply a user or roles to a directory client.
+        if (RouteSecurityPolicyRegistry.isDirectoryScimPath(requestPath)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         boolean projectContext = routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath);
         boolean protectedManagement = requestPath != null && requestPath.startsWith("/actuator/")
                 && routeSecurityPolicyRegistry.accessLevel(request.getMethod(), requestPath)

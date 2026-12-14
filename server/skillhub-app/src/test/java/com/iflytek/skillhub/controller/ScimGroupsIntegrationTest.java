@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
@@ -28,7 +29,9 @@ import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -324,8 +327,12 @@ class ScimGroupsIntegrationTest {
                         eq(connection.organization()), eq(user), any(), any());
         try {
             try (var client = HttpClient.newHttpClient()) {
-                assertThat(send(client, connection, "DELETE", "/Users/" + user, null, null).statusCode())
-                        .isEqualTo(500);
+                var failed = send(client, connection, "DELETE", "/Users/" + user, null, null);
+                assertThat(failed.statusCode()).isEqualTo(500);
+                assertThat(failed.headers().firstValue("Content-Type").orElseThrow())
+                        .startsWith(ScimGroupController.SCIM_JSON);
+                assertThat(mapper.readTree(failed.body()).path("status").asText()).isEqualTo("500");
+                assertThat(failed.body()).doesNotContain("Fixture audit write failed");
             }
         } finally {
             reset(audit);
@@ -423,10 +430,86 @@ class ScimGroupsIntegrationTest {
     }
 
     @Test
+    void reusesOneCookieJarAcrossDirectoryWritesWithoutEstablishingABrowserSession() throws Exception {
+        Connection connection = fixture().primary();
+        var cookies = new CookieManager();
+        try (var client = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+            assertThat(send(client, connection, "GET", "/ServiceProviderConfig", null, null).statusCode())
+                    .isEqualTo(200);
+            for (int i = 0; i < 2; i++) {
+                String profile = """
+                        {"externalId":"batch-%1$d","userName":"member-%1$d@example.test"}
+                        """.formatted(i);
+                var user = send(client, connection, "POST", "/Users", profile, null);
+                assertThat(user.statusCode()).isEqualTo(201);
+                String id = mapper.readTree(user.body()).get("id").asText();
+                String userPath = "/Users/" + id;
+                var group = send(client, connection, "POST", "/Groups", group("batch-" + i, "Team " + i, id), null);
+                assertThat(group.statusCode()).isEqualTo(201);
+                String groupPath = "/Groups/" + mapper.readTree(group.body()).get("id").asText();
+                var renamed = send(client, connection, "PUT", groupPath, group(null, "Renamed " + i, id), null);
+                assertThat(renamed.statusCode()).isEqualTo(200);
+                assertThat(mapper.readTree(renamed.body()).path("displayName").asText()).isEqualTo("Renamed " + i);
+                var suspended = send(client, connection, "PATCH", userPath,
+                        patch("{\"op\":\"replace\",\"path\":\"active\",\"value\":false}"), null);
+                assertThat(suspended.statusCode()).isEqualTo(200);
+                assertThat(mapper.readTree(suspended.body()).get("active").booleanValue()).isFalse();
+                var restored = send(client, connection, "PUT", userPath, profile, null);
+                assertThat(restored.statusCode()).isEqualTo(200);
+                assertThat(mapper.readTree(restored.body()).get("active").booleanValue()).isTrue();
+                assertThat(send(client, connection, "DELETE", groupPath, null, null).statusCode()).isEqualTo(204);
+                assertThat(send(client, connection, "DELETE", userPath, null, null).statusCode()).isEqualTo(204);
+                assertThat(send(client, connection, "GET", groupPath, null, null).statusCode()).isEqualTo(404);
+                var removed = send(client, connection, "GET", userPath, null, null);
+                assertThat(removed.statusCode()).isEqualTo(200);
+                assertThat(mapper.readTree(removed.body()).get("active").booleanValue()).isFalse();
+                assertThat(jdbc.queryForObject("SELECT status FROM organization_membership WHERE id = ?",
+                        String.class, id)).isEqualTo("DEPROVISIONED");
+                assertThat(cookies.getCookieStore().getCookies()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void browserCookiesNeitherAuthenticateNorInterfereWithDirectoryWrites() throws Exception {
+        Fixture fixture = fixture();
+        Connection connection = fixture.primary();
+        var browser = new PlatformPrincipal("browser", "Owner", "owner@example.test", null, "local", Set.of("SUPER_ADMIN"));
+        var session = new org.springframework.mock.web.MockHttpSession();
+        session.setAttribute("platformPrincipal", browser);
+        String originalId = session.getId();
+        Cookie[] cookies = {new Cookie("SESSION", originalId), new Cookie("XSRF-TOKEN", "old-csrf")};
+        String path = connection.base() + "/Groups";
+        String body = group("coexisting", "Browser cookies");
+        mvc.perform(request(HttpMethod.POST, path).session(session).cookie(cookies)
+                        .contentType(ScimGroupController.SCIM_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(request(HttpMethod.POST, path).session(session).cookie(cookies)
+                        .header("Authorization", "Bearer " + fixture.sibling().token())
+                        .contentType(ScimGroupController.SCIM_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        var result = mvc.perform(authenticated(connection, "POST", "/Groups").session(session).cookie(cookies)
+                        .with(req -> {
+                            req.setRequestedSessionId(originalId);
+                            req.setRequestedSessionIdValid(true);
+                            return req;
+                        })
+                        .contentType(ScimGroupController.SCIM_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn();
+        assertThat(result.getRequest().getAttribute("userId")).isNull();
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).isEmpty();
+        assertThat(session.getId()).isEqualTo(originalId);
+        assertThat(session.getAttribute("platformPrincipal")).isSameAs(browser);
+        mvc.perform(request(HttpMethod.POST, "/api/v1/organizations").session(session).cookie(cookies)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void syncsUsersAndGroupsThroughTheRunningHttpServer() throws Exception {
         Fixture fixture = fixture();
         Connection connection = fixture.primary();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
             var createdUser = send(client, connection, "POST", "/Users",
                     "{\"externalId\":\"directory-person\",\"userName\":\"person@example.test\"}", null);
             assertThat(createdUser.statusCode()).isEqualTo(201);

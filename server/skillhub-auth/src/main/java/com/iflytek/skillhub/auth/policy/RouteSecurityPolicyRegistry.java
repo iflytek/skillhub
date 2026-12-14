@@ -16,6 +16,8 @@ import org.springframework.util.AntPathMatcher;
  */
 @Component
 public class RouteSecurityPolicyRegistry {
+    public static final java.util.regex.Pattern DIRECTORY_SCIM_PATH = java.util.regex.Pattern.compile(
+            "^/api/v1/organizations/([^/]+)/directory-connections/([^/]+)/scim/v2(?:/.*)?$");
     private static final String ENTERPRISE_CONFIRMATION_PREFIX = "/api/v1/auth/enterprise/confirmation/";
     private static final String SAML_PREFIX = "/api/v1/auth/enterprise/saml/";
     private static final String SAML_CONFIRMATION_PREFIX = SAML_PREFIX + "confirmations/";
@@ -41,7 +43,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/local/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/enterprise/**"),
-            RouteAuthorizationPolicy.permitAll(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**", "SCIM_DIRECTORY"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/cas-self-link/options"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/cas-self-link/*/prepare"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/saml-self-link/options"),
@@ -453,10 +455,7 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public static boolean isDirectoryScimPath(String path) {
-        return path != null
-                && path.startsWith("/api/v1/organizations/")
-                && path.contains("/directory-connections/")
-                && path.contains("/scim/v2");
+        return path != null && path.startsWith("/api/v1/organizations/") && DIRECTORY_SCIM_PATH.matcher(path).matches();
     }
 
     public ApiTokenAuthorizationDecision authorizeApiToken(String method, String path, Set<String> tokenScopes) {
