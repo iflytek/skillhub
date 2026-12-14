@@ -3,6 +3,7 @@ package com.iflytek.skillhub.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
+import com.iflytek.skillhub.dto.ScimErrorResponse;
 import com.iflytek.skillhub.dto.ScimGroupResource;
 import com.iflytek.skillhub.dto.ScimListResponse;
 import com.iflytek.skillhub.dto.ScimUserRequest;
@@ -13,9 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 )
 public class ScimDirectoryController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ScimDirectoryController.class);
     private static final MediaType SCIM_JSON = MediaType.parseMediaType("application/scim+json");
 
     private final DirectoryScimAppService scim;
@@ -200,5 +205,14 @@ public class ScimDirectoryController {
     ) {
         scim.delete(organizationId, connectionId, membershipId, ifMatch);
         return ResponseEntity.noContent().build();
+    }
+
+    // A failed directory transaction must not redispatch to the browser login chain.
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ScimErrorResponse> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
+        LOG.error("SCIM directory request failed [method={}, exceptionType={}]",
+                request.getMethod(), ex.getClass().getSimpleName());
+        return ResponseEntity.internalServerError().contentType(SCIM_JSON).body(new ScimErrorResponse(
+                List.of("urn:ietf:params:scim:api:messages:2.0:Error"), "SCIM directory request failed", "500", null));
     }
 }
