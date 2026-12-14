@@ -1419,6 +1419,7 @@ type ConnectionConfirmation = components['schemas']['ConfirmedConnectionActionRe
 
 type LdapCreate = paths['/api/v1/organizations/{organizationId}/login-connections/ldap']['post']
 type LdapRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-revisions']
+type LdapEmployeeCheck = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/ldap-employee-check']['post']
 export type LdapConnectionConfiguration = NonNullable<JsonRequest<LdapCreate>['configuration']>
 
 type CasCreate = paths['/api/v1/organizations/{organizationId}/login-connections/cas']['post']
@@ -1744,6 +1745,11 @@ export const organizationConnectionApi = {
   },
   test(organizationId: string, connectionId: string, revisionId: string) {
     return postConnection<ConnectionProbe>(`${connectionPath(organizationId, connectionId, revisionId)}/test`)
+  },
+  checkLdapEmployee(organizationId: string, connectionId: string, revisionId: string, body: JsonRequest<LdapEmployeeCheck>) {
+    return postConnection<EnvelopeData<LdapEmployeeCheck>>(
+      `${connectionPath(organizationId, connectionId, revisionId)}/ldap-employee-check`, body,
+    )
   },
   activate(organizationId: string, connectionId: string, revisionId: string) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/activate`, {

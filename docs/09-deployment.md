@@ -841,14 +841,22 @@ skillhub:
           company-directory:
             - ldaps://directory.example.com:636
             - ldap://directory.example.com:389
+          staff-outpost:
+            - ldaps://ldap.example.org:636
+        approved-authentik-endpoints:
+          staff-outpost:
+            - ldaps://ldap.example.org:636
 ```
 
 将该文件只读挂载到服务端，通过 `SPRING_CONFIG_ADDITIONAL_LOCATION` 加载。Compose 用 override 注入服务端配置和挂载。Helm 可通过 `server.extraEnv`、配置挂载及 `web.extraEnv` 注入。Web 设 `SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED=true` 显示组织目录登录；组织范围仍由服务端核验。
 
-1. 组织身份管理员创建 LDAP 草稿，选择 OpenLDAP 或 Active Directory，配置批准的身份域、端点和搜索根。默认登录属性分别为 `uid` 和 `sAMAccountName`。密钥管理员录入只读服务账号的 bind 密码。探测实际校验 TLS、服务账号和搜索根。探测通过后激活版本。
+使用 authentik LDAP Outpost 时，在所有节点升级完成后，才将同一身份域与端点同时加入 `approved-endpoints` 和 `approved-authentik-endpoints`。仅对直接查询、直接绑定的 Provider 启用。确认服务账号拥有该 Provider 的目录查询权限，内置 `cn`、`uid` 和用户类别未被自定义属性覆盖。必须确认员工不能改写身份标识、改登录名时标识保持不变、删除重建后标识不会复用。无法确认时不要批准该映射。
+
+1. 身份管理员创建 LDAP 草稿，配置批准的身份域、端点和搜索根。OpenLDAP 与 AD 默认登录属性分别为 `uid` 和 `sAMAccountName`。authentik 填完整用户子树，如 `ou=users,dc=example,dc=org`，用 `cn` 查询员工。密钥管理员录入只读服务账号密码。测试 TLS、服务账号和搜索根后，用完整登录名检查唯一用户及其标识。authentik 每次重测后均须通过员工检查才能激活，其他两类目录可选。
 2. 在连接的 LDAP 首登登记中精确查询员工，核对唯一结果后确认。无平台账号的员工可通过管理员逐人登记首登。已有账号的成员从「我的组织」重新验证 SkillHub 本地密码和所选 LDAP 身份后绑定，无需共享目录密码给管理员。
 3. 在同一组织核对首登、重复登录、账号冲突及停用。LDAP / AD 禁用阻止下一次认证。需要立即收回已有访问时，停用 SkillHub 成员、暂停连接或撤销绑定。LDAP 登录和绑定不触发组织默认 Namespace 入会。
 4. 切换配置时测试版本后激活。回退同一目录身份域时，从版本历史重新探测已批准版本再激活；原有身份绑定和审计保留。全局止损关闭 LDAP 开关，组织止损暂停对应连接。需要回退到不识别 LDAP 的旧应用时，先隔离流量并核对旧应用能否读取既有连接版本及会话记录。保留迁移备份及登记审计。
+5. 更换目录类型或身份域时新建连接，分别完成登记或本人绑定，试登成功后再停用旧入口。降级前暂停新类型的连接，核实旧节点能否读取保留的配置和身份记录。
 
 详细行为见 [LDAP / AD 登录规范](../openspec/changes/add-enterprise-ldap-login/specs/enterprise-ldap-login/spec.md)。
 

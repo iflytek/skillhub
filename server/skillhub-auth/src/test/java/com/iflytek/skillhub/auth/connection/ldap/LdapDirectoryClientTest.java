@@ -20,12 +20,16 @@ import com.unboundid.ldap.listener.interceptor.InMemoryOperationInterceptor;
 import com.unboundid.ldap.sdk.Attribute;
 import com.unboundid.ldap.sdk.Control;
 import com.unboundid.ldap.sdk.Entry;
+import com.unboundid.ldap.sdk.Filter;
 import com.unboundid.ldap.sdk.LDAPException;
+import com.unboundid.ldap.sdk.LDAPResult;
 import com.unboundid.ldap.sdk.Modification;
 import com.unboundid.ldap.sdk.ModificationType;
 import com.unboundid.ldap.sdk.OperationType;
+import com.unboundid.ldap.sdk.RDN;
 import com.unboundid.ldap.sdk.ResultCode;
 import com.unboundid.ldap.sdk.SearchResultReference;
+import com.unboundid.ldap.sdk.SearchScope;
 import com.unboundid.util.ssl.KeyStoreKeyManager;
 import com.unboundid.util.ssl.SSLUtil;
 import com.unboundid.util.ssl.TrustStoreTrustManager;
@@ -36,6 +40,7 @@ import java.net.InetAddress;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -54,6 +59,9 @@ class LdapDirectoryClientTest {
     private static final String AUTHORITY = "corp";
     private static final String ROOT_DN = "dc=example,dc=org";
     private static final String BASE_DN = "ou=people," + ROOT_DN;
+    private static final String USERS_DN = "ou=users," + ROOT_DN;
+    private static final String ALICE_DN = "cn=alice," + USERS_DN;
+    private static final String AUTHENTIK_UID = "CaseSensitive-员工-42";
     private static final String BIND_DN = "cn=reader," + ROOT_DN;
     private static final String USER_DN = "uid=alice," + BASE_DN;
     private static final String SERVICE_PASSWORD = "test-directory-reader";
@@ -113,7 +121,7 @@ class LdapDirectoryClientTest {
                 .isEqualTo(new LdapDirectoryIdentity(SUBJECT, "alice", "Alice Example", "alice@example.org"));
         assertThat(client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD).subject())
                 .isEqualTo(SUBJECT);
-        assertFailure(INVALID_CONFIGURATION, () -> client.probe(configuration, USER_PASSWORD));
+        assertFailure(INVALID_CONFIGURATION, "LDAP_SERVICE_BIND", () -> client.probe(configuration, USER_PASSWORD));
         assertFailure(INVALID_CREDENTIALS,
                 () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", SERVICE_PASSWORD));
     }
@@ -124,7 +132,161 @@ class LdapDirectoryClientTest {
         LdapConnectionConfiguration wrongRoot = new LdapConnectionConfiguration(AUTHORITY, configuration.url(),
                 LdapDirectoryType.OPENLDAP, "ou=missing," + ROOT_DN, null, BIND_DN);
 
-        assertFailure(INVALID_CONFIGURATION, () -> client.probe(wrongRoot, SERVICE_PASSWORD));
+        assertFailure(INVALID_CONFIGURATION, "LDAP_BASE", () -> client.probe(wrongRoot, SERVICE_PASSWORD));
+    }
+
+    @Test
+    void authentikSearchesOnlyUsersWithOneLiteralCnAndPreservesTheBuiltInUid() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchRequest(InMemoryInterceptedSearchRequest search) throws LDAPException {
+                var request = search.getRequest();
+                if (request.getScope() == SearchScope.SUB
+                        && (request.getFilter().getFilterType() != Filter.FILTER_TYPE_EQUALITY
+                        || !"cn".equals(request.getFilter().getAttributeName()))) {
+                    throw new LDAPException(ResultCode.FILTER_ERROR, "Only direct cn equality supported");
+                }
+            }
+        });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        String groups = "ou=virtual-groups," + ROOT_DN;
+        directory.add(new Entry(groups, new Attribute("objectClass", "organizationalUnit")));
+        directory.add(new Entry("cn=alice," + groups, new Attribute("cn", "alice"),
+                new Attribute("objectClass", "group", "goauthentik.io/ldap/virtual-group")));
+        String literal = "literal*)(cn=*\\)";
+        directory.add(authentikUser(literal, "Second"));
+
+        client.probe(configuration, SERVICE_PASSWORD);
+        assertThat(client.lookup(configuration, SERVICE_PASSWORD, "alice"))
+                .isEqualTo(new LdapDirectoryIdentity(AUTHENTIK_UID, "alice", "Alice Example", "alice@example.org"));
+        assertThat(client.lookup(configuration, SERVICE_PASSWORD, literal).subject()).isEqualTo("Second");
+        assertFailure(INVALID_CREDENTIALS, "LDAP_NOT_FOUND", () -> client.lookup(configuration, SERVICE_PASSWORD, "*"));
+        assertThat(binds.get()).isEqualTo(4);
+        assertThat(client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD).subject())
+                .isEqualTo(AUTHENTIK_UID);
+        assertThat(binds.get()).isEqualTo(6);
+    }
+
+    @Test
+    void endpointPermissionAloneCannotContactAnAuthentikDirectory() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() { });
+        var restricted = trustedClient(approval(configuration.url()));
+        assertFailure(INVALID_CONFIGURATION, "LDAP_TARGET", () -> restricted.probe(configuration, SERVICE_PASSWORD));
+        assertFailure(INVALID_CONFIGURATION, "LDAP_TARGET",
+                () -> restricted.lookup(configuration, SERVICE_PASSWORD, "alice"));
+        assertFailure(INVALID_CONFIGURATION, "LDAP_TARGET",
+                () -> restricted.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isZero();
+    }
+
+    @Test
+    void refusesTheServiceAccountEvenWhenItIsAnAuthentikUser() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() { });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        var service = new LdapConnectionConfiguration(AUTHORITY, configuration.url(), LdapDirectoryType.AUTHENTIK,
+                USERS_DN, null, "CN=Alice," + USERS_DN);
+        assertFailure(INVALID_CREDENTIALS, "LDAP_INVALID_USER",
+                () -> client.authenticate(service, USER_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"outside", "root", "nonUser", "group", "wrongCn", "multipleCn", "missingCn"})
+    void refusesIneligibleAuthentikEntriesBeforeUserBind(String anomaly) throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchEntry(InMemoryInterceptedSearchEntry search) {
+                Entry entry = search.getSearchEntry().duplicate();
+                switch (anomaly) {
+                    case "outside" -> entry.setDN("cn=alice,ou=virtual-groups," + ROOT_DN);
+                    case "root" -> entry.setDN(USERS_DN);
+                    case "nonUser" -> entry.setAttribute("objectClass", "user", "organizationalPerson");
+                    case "group" -> entry.addAttribute("objectClass", "goauthentik.io/ldap/virtual-group");
+                    case "wrongCn" -> entry.setAttribute("cn", "someoneElse");
+                    case "multipleCn" -> entry.addAttribute("cn", "someoneElse");
+                    case "missingCn" -> entry.removeAttribute("cn");
+                    default -> throw new AssertionError(anomaly);
+                }
+                search.setSearchEntry(entry);
+            }
+        });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        assertFailure(INVALID_CREDENTIALS, "LDAP_INVALID_USER",
+                () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isOne();
+    }
+
+    @Test
+    void rejectsInvalidAuthentikSubjectsWithoutFallbackOrEmployeeBind() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() { });
+        var employee = authentikUser("alice", "x".repeat(1024));
+        employee.setAttribute("entryUUID", SUBJECT);
+        directory.add(employee);
+        assertThat(client.lookup(configuration, SERVICE_PASSWORD, "alice").subject()).isEqualTo("x".repeat(1024));
+        var invalidSubjects = List.of(
+                new Modification(ModificationType.DELETE, "uid"),
+                new Modification(ModificationType.REPLACE, "uid", ""),
+                new Modification(ModificationType.REPLACE, "uid", " first"),
+                new Modification(ModificationType.REPLACE, "uid", "last\u00a0"),
+                new Modification(ModificationType.REPLACE, "uid", "embedded\ncontrol"),
+                new Modification(ModificationType.REPLACE, "uid", "x".repeat(1025)),
+                new Modification(ModificationType.REPLACE, "uid", "first", "second"),
+                new Modification(ModificationType.REPLACE, "uid", new byte[]{(byte) 0xc3, 0x28}),
+                new Modification(ModificationType.REPLACE, "uid", new byte[]{(byte) 0xe4, (byte) 0xb8}));
+        for (var modification : invalidSubjects) {
+            directory.modify(ALICE_DN, modification);
+            assertFailure(UNAVAILABLE, "LDAP_INVALID_SUBJECT",
+                    () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        }
+        assertThat(binds.get()).isEqualTo(1 + invalidSubjects.size());
+    }
+
+    @Test
+    void authentikRefusesMultipleMatchesEvenWhenOnlyOneIsAUser() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() { });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        directory.add(new Entry("uid=second," + USERS_DN, new Attribute("objectClass", "group"),
+                new Attribute("cn", "alice"), new Attribute("uid", "second")));
+        assertFailure(AMBIGUOUS_IDENTITY, "LDAP_MULTIPLE",
+                () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isOne();
+    }
+
+    @Test
+    void authentikRejectsAValidEntryFollowedByAnIncompleteSearch() throws Exception {
+        start("ldap", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchResult(InMemoryInterceptedSearchResult search) {
+                search.setResult(new LDAPResult(search.getResult().getMessageID(), ResultCode.TIME_LIMIT_EXCEEDED));
+            }
+        });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        assertFailure(UNAVAILABLE, "LDAP_UNAVAILABLE",
+                () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dn", "uid"})
+    void rechecksAuthentikDnAndCaseSensitiveUidAfterEmployeeBind(String change) throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchEntry(InMemoryInterceptedSearchEntry search) {
+                if (binds.get() == 2) {
+                    Entry entry = search.getSearchEntry().duplicate();
+                    if (change.equals("dn")) {
+                        entry.setDN("cn=moved," + USERS_DN);
+                    } else {
+                        entry.setAttribute("uid", AUTHENTIK_UID.toLowerCase(java.util.Locale.ROOT));
+                    }
+                    search.setSearchEntry(entry);
+                }
+            }
+        });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        assertFailure(INVALID_CREDENTIALS,
+                () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
+        assertThat(binds.get()).isEqualTo(2);
     }
 
     @Test
@@ -161,7 +323,7 @@ class LdapDirectoryClientTest {
         assertThat(client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD).subject())
                 .isEqualTo(SUBJECT);
         directory.modify(USER_DN, new Modification(ModificationType.REPLACE, "objectGUID", new byte[15]));
-        assertFailure(UNAVAILABLE, () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
+        assertFailure(UNAVAILABLE, "LDAP_INVALID_SUBJECT", () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
         directory.modify(USER_DN, new Modification(ModificationType.REPLACE, "objectGUID", AD_GUID, new byte[16]));
         assertFailure(UNAVAILABLE, () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
     }
@@ -173,7 +335,7 @@ class LdapDirectoryClientTest {
         employee.removeAttribute("entryUUID");
         directory.add(employee);
 
-        assertFailure(UNAVAILABLE, () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
+        assertFailure(UNAVAILABLE, "LDAP_INVALID_SUBJECT", () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
         directory.modify(USER_DN, new Modification(ModificationType.REPLACE, "entryUUID", "1-2-3-4-5"));
         assertFailure(UNAVAILABLE, () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
         directory.modify(USER_DN, new Modification(ModificationType.REPLACE, "entryUUID", SUBJECT, SECOND_SUBJECT));
@@ -254,7 +416,7 @@ class LdapDirectoryClientTest {
     void startTlsDoesNotSendCredentialsToAPlaintextDirectory() throws Exception {
         start("ldap", false, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() { });
 
-        assertFailure(UNAVAILABLE, () -> client.probe(configuration, SERVICE_PASSWORD));
+        assertFailure(UNAVAILABLE, "LDAP_TLS", () -> client.probe(configuration, SERVICE_PASSWORD));
         assertThat(binds.get()).isZero();
     }
 
@@ -295,8 +457,8 @@ class LdapDirectoryClientTest {
                 LdapDirectoryType.OPENLDAP, BASE_DN, null, BIND_DN);
         LdapDirectoryClient trustedWrongHostname = trustedClient(approval(wrongHostname));
 
-        assertFailure(UNAVAILABLE, () -> jvmTrustClient.probe(configuration, SERVICE_PASSWORD));
-        assertFailure(UNAVAILABLE, () -> trustedWrongHostname.probe(mismatch, SERVICE_PASSWORD));
+        assertFailure(UNAVAILABLE, "LDAP_TLS", () -> jvmTrustClient.probe(configuration, SERVICE_PASSWORD));
+        assertFailure(UNAVAILABLE, "LDAP_TLS", () -> trustedWrongHostname.probe(mismatch, SERVICE_PASSWORD));
         assertThat(binds.get()).isZero();
     }
 
@@ -322,11 +484,24 @@ class LdapDirectoryClientTest {
         directory.startListening();
         directory.add(new Entry(ROOT_DN, new Attribute("objectClass", "top", "domain"),
                 new Attribute("dc", "example")));
-        directory.add(new Entry(BASE_DN, new Attribute("objectClass", "top", "organizationalUnit"),
-                new Attribute("ou", "people")));
+        boolean authentik = type == LdapDirectoryType.AUTHENTIK;
+        String base = authentik ? USERS_DN : BASE_DN;
+        directory.add(new Entry(base, new Attribute("objectClass", "top", "organizationalUnit"),
+                new Attribute("ou", authentik ? "users" : "people")));
         String url = scheme + "://localhost:" + directory.getListenPort();
-        configuration = new LdapConnectionConfiguration(AUTHORITY, url, type, BASE_DN, null, BIND_DN);
-        client = trustedClient(approval(url));
+        configuration = new LdapConnectionConfiguration(AUTHORITY, url, type, base, null, BIND_DN);
+        var properties = approval(url);
+        if (authentik) {
+            properties.setApprovedAuthentikEndpoints(Map.of(AUTHORITY, List.of(url)));
+        }
+        client = trustedClient(properties);
+    }
+
+    private static Entry authentikUser(String login, String uid) {
+        return new Entry(new RDN("cn", login) + "," + USERS_DN,
+                new Attribute("objectClass", "user", "organizationalPerson", "goauthentik.io/ldap/user"),
+                new Attribute("cn", login), new Attribute("uid", uid), new Attribute("displayName", "Alice Example"),
+                new Attribute("mail", "alice@example.org"), new Attribute("userPassword", USER_PASSWORD));
     }
 
     private static Entry user(String dn, String loginName, Attribute subject) {
@@ -347,8 +522,15 @@ class LdapDirectoryClientTest {
     }
 
     private static void assertFailure(LdapDirectoryException.Reason reason, Executable operation) {
+        assertFailure(reason, null, operation);
+    }
+
+    private static void assertFailure(LdapDirectoryException.Reason reason, String diagnostic, Executable operation) {
         assertThatThrownBy(operation::execute).isInstanceOfSatisfying(LdapDirectoryException.class, failure -> {
             assertThat(failure.reason()).isEqualTo(reason);
+            if (diagnostic != null) {
+                assertThat(failure.diagnosticCode()).isEqualTo(diagnostic);
+            }
             assertThat(failure.getMessage()).isEqualTo(reason.name());
             assertThat(failure.getCause()).isNull();
         });

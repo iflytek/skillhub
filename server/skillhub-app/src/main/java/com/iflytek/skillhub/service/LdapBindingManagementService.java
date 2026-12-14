@@ -4,9 +4,11 @@ import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativ
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_LOGIN_CONNECTIONS;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentityRepository;
+import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
@@ -17,6 +19,7 @@ import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.repository.LdapBindingQueryRepository;
 import java.time.Clock;
+import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +69,7 @@ public class LdapBindingManagementService {
         connections.findByOrganizationIdAndId(organizationId, connectionId)
                 .filter(connection -> adapterKey.equals(connection.getAdapterKey()))
                 .orElseThrow(LdapBindingManagementService::connectionNotFound);
-        return PageResponse.from(query.list(organizationId, connectionId,
+        return PageResponse.from(query.list(organizationId, connectionId, subjectTypes(adapterKey),
                 PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100))));
     }
 
@@ -89,6 +92,7 @@ public class LdapBindingManagementService {
                 .orElseThrow(LdapBindingManagementService::connectionNotFound);
         var identity = identities.findByOrganizationIdAndId(organizationId, bindingId)
                 .filter(value -> connectionId.equals(value.getConnectionId()))
+                .filter(value -> subjectTypes(adapterKey).contains(value.getSubjectType()))
                 .orElseThrow(() -> new DomainNotFoundException(LoginConnection.CAS_ADAPTER_KEY.equals(adapterKey)
                         ? "error.casBinding.notFound" : "error.ldapBinding.notFound"));
         if (identity.revoke(clock.instant())) {
@@ -98,6 +102,14 @@ public class LdapBindingManagementService {
             audit.recordOrganizationLoginConnection(actorId, action, organizationId, connectionId,
                     requestIds.current(), true, detail.toString());
         }
+    }
+
+    private static Set<String> subjectTypes(String adapterKey) {
+        return switch (adapterKey) {
+            case LoginConnection.LDAP_ADAPTER_KEY -> LdapDirectoryType.SUBJECT_TYPES;
+            case LoginConnection.CAS_ADAPTER_KEY -> Set.of(SubjectType.CAS.value());
+            default -> throw connectionNotFound();
+        };
     }
 
     private static DomainNotFoundException connectionNotFound() {

@@ -3,8 +3,22 @@ package com.iflytek.skillhub.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 import com.iflytek.skillhub.TestRedisConfig;
+import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
+import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryIdentity;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevision;
+import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
+import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretService;
+import com.iflytek.skillhub.auth.exception.AuthFlowException;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationException;
+import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationFailure;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
@@ -13,23 +27,33 @@ import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.identity.IdentityBindingService;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
 import com.iflytek.skillhub.auth.oauth.OAuthClaims;
+import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.auth.session.IdentitySessionOriginGuard;
 import com.iflytek.skillhub.auth.settings.LocalAuthSettingsService;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserStatus;
+import com.iflytek.skillhub.dto.LdapRegistrationResponse.Status;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
+import jakarta.servlet.http.HttpSession;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +61,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -54,6 +80,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "skillhub.enterprise.oidc-login-enabled=true",
         "logging.level.com.iflytek.skillhub.service.NamespaceEnrollmentAutomaticProcessor=WARN",
         "skillhub.enterprise.oidc-callback-base-uri=https://registry.example.test",
+        "skillhub.enterprise.secret-envelope.active-key-id=fixture",
         "skillhub.identity.core.mode=ACTIVE"
 })
 @ActiveProfiles("test")
@@ -72,6 +99,8 @@ class NamespaceEnrollmentEventsPostgresTest {
         registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
         registry.add("spring.flyway.enabled", () -> true);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        registry.add("skillhub.enterprise.secret-envelope.keys",
+                () -> "fixture:" + Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @Autowired private JdbcTemplate jdbc;
@@ -84,6 +113,15 @@ class NamespaceEnrollmentEventsPostgresTest {
     @Autowired private NamespaceEnrollmentAutomaticProcessor automatic;
     @Autowired private EnterpriseIdentityAssociationService associations;
     @Autowired private EnterpriseIdentityRolloutProperties rollout;
+    @Autowired private LdapAccessProperties ldapAccess;
+    @Autowired private LoginConnectionSecretService secrets;
+    @Autowired private LoginConnectionRevisionRepository revisions;
+    @Autowired private EnterpriseLdapConnectionService ldapConnections;
+    @Autowired private EnterpriseLdapAuthService ldapAuth;
+    @Autowired private LdapRegistrationService registrations;
+    @Autowired private LdapBindingManagementService bindings;
+    @Autowired private IdentitySessionOriginGuard sessionGuard;
+    @MockitoBean private LdapDirectoryClient directory;
     @MockitoBean private LocalAuthSettingsService localSettings;
     @MockitoBean private ObjectStorageService storage;
     @MockitoBean private SearchRebuildService searchRebuild;
@@ -276,6 +314,174 @@ class NamespaceEnrollmentEventsPostgresTest {
         } finally {
             rollout.setOrganizationAllowlist(previous);
         }
+    }
+
+    @Test
+    void authentikClaimsAndSelfLinksRemainScopedAndNeverGrantOrganizationEnrollment() throws Exception {
+        String admin = registerLocal();
+        String organization = "org-" + suffix;
+        String other = "other-" + suffix;
+        String connection = "ldap-" + suffix;
+        String second = "second-" + suffix;
+        String foreign = "foreign-" + suffix;
+        var config = new LdapConnectionConfiguration("work", "ldaps://directory.example.test",
+                LdapDirectoryType.AUTHENTIK, "ou=users,dc=example,dc=test", "cn", "cn=reader,dc=example,dc=test");
+        var previous = rollout.getOrganizationAllowlist();
+        var allowed = ldapAccess.getAllowedOrganizations();
+        var endpoints = ldapAccess.getApprovedEndpoints();
+        var approved = ldapAccess.getApprovedAuthentikEndpoints();
+        boolean enabled = ldapAccess.isEnabled();
+        try {
+            rollout.setOrganizationAllowlist(Set.of(organization, other));
+            ldapAccess.setEnabled(true);
+            ldapAccess.setAllowedOrganizations(Set.of(organization, other));
+            ldapAccess.setApprovedEndpoints(Map.of("work", Set.of(config.url())));
+            ldapAccess.setApprovedAuthentikEndpoints(Map.of("work", List.of(config.url())));
+            for (String org : List.of(organization, other)) {
+                jdbc.update("INSERT INTO organization(id, slug, display_name, created_by) VALUES (?, ?, ?, ?)",
+                        org, org, org, admin);
+                jdbc.update("""
+                        INSERT INTO organization_membership(id, organization_id, user_id, status, source_type)
+                        VALUES (?, ?, ?, 'ACTIVE', 'MANUAL')
+                        """, "admin-" + org, org, admin);
+                jdbc.update("""
+                        INSERT INTO organization_role_binding(id, organization_id, user_id, role, created_by)
+                        VALUES (?, ?, ?, 'IDENTITY_ADMIN', ?)
+                        """, "role-" + org, org, admin, admin);
+            }
+            activateLdap(organization, connection, admin, config);
+            activateLdap(organization, second, admin, config);
+            activateLdap(other, foreign, admin, config);
+            var team = teamPolicy("authentik", "ORGANIZATION", organization, null);
+            String uid = "Employee-ABC";
+            String claim = reserveLdap(organization, connection, uid);
+            String withdrawn = reserveLdap(organization, second, uid);
+            assertThatThrownBy(() -> registrations.revoke(organization, connection, admin, withdrawn))
+                    .isInstanceOf(DomainNotFoundException.class);
+            registrations.revoke(organization, second, admin, withdrawn);
+            assertThat(registrations.list(organization, second, admin, 0, 10).items()).singleElement()
+                    .satisfies(item -> assertThat(item.status()).isEqualTo(Status.REVOKED));
+            when(directory.authenticate(eq(config), anyString(), eq("employee"), anyString()))
+                    .thenReturn(new LdapDirectoryIdentity(uid, "employee", "Employee", null));
+            assertDenied(second, "employee");
+            assertDenied(foreign, "employee");
+            when(directory.authenticate(eq(config), anyString(), eq("employee"), anyString()))
+                    .thenReturn(new LdapDirectoryIdentity("employee-abc", "employee", "Employee", null));
+            assertDenied(connection, "employee");
+            assertThat(registrations.list(organization, connection, admin, 0, 10).items()).singleElement()
+                    .satisfies(item -> assertThat(item.status()).isEqualTo(Status.PENDING));
+
+            var ready = new CyclicBarrier(2);
+            when(directory.authenticate(eq(config), anyString(), eq("renamed"), anyString())).thenAnswer(call -> {
+                ready.await(5, TimeUnit.SECONDS);
+                return new LdapDirectoryIdentity(uid, "renamed", "Renamed", null);
+            });
+            HttpSession first;
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var one = workers.submit(() -> ldapLogin(connection, "renamed"));
+                var two = workers.submit(() -> ldapLogin(connection, "renamed"));
+                first = one.get(10, TimeUnit.SECONDS);
+                assertThat(principal(two.get(10, TimeUnit.SECONDS)).userId()).isEqualTo(principal(first).userId());
+            }
+            String employee = principal(first).userId();
+            assertThat(sessionGuard.isAllowed(first, principal(first))).isTrue();
+            assertThat(jdbc.queryForObject("""
+                    SELECT m.user_id FROM organization_membership m JOIN preprovisioned_login_subject p ON m.id = p.membership_id
+                    WHERE p.id = ? AND p.status = 'CONSUMED' AND m.status = 'ACTIVE'
+                    """, String.class, claim)).isEqualTo(employee);
+            assertThatThrownBy(() -> registrations.revoke(organization, connection, admin, claim))
+                    .isInstanceOf(DomainConflictException.class);
+            assertDenied(connection, "employee");
+            assertThat(jdbc.queryForList("SELECT subject_value FROM external_identity WHERE connection_id = ? "
+                    + "AND subject_type = 'ldap_authentik_uid'", String.class, connection)).containsExactly(uid);
+
+            var snapshot = ldapConnections.requireActive(organization, second);
+            var coordinate = ldapConnections.coordinate(snapshot, uid);
+            var assertion = new IdentityAssertion(coordinate.organizationId(), second, coordinate.issuer(),
+                    coordinate.subject(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                    Set.of(), Instant.now(), Map.of());
+            Runnable lock = () -> ldapConnections.lockCurrent(snapshot);
+            assertThatThrownBy(() -> associations.linkVerifiedActor(assertion, admin, "admin-" + organization,
+                    0, Instant.EPOCH, lock)).isInstanceOfSatisfying(EnterpriseIdentityAssociationException.class,
+                    failure -> assertThat(failure.getFailure())
+                            .isEqualTo(EnterpriseIdentityAssociationFailure.ACCOUNT_REAUTHENTICATION_REQUIRED));
+            assertThat(bindings.list(organization, second, admin, 0, 10).items()).isEmpty();
+            associations.linkVerifiedActor(assertion, admin, "admin-" + organization, 0, Instant.now().plusSeconds(30), lock);
+            when(directory.authenticate(eq(config), anyString(), eq("linked"), anyString()))
+                    .thenReturn(new LdapDirectoryIdentity(uid, "linked", "Existing", null));
+            var linked = ldapLogin(second, "linked");
+            assertThat(principal(linked).userId()).isEqualTo(admin);
+            assertThat(sessionGuard.isAllowed(linked, principal(linked))).isTrue();
+            assertDenied(foreign, "linked");
+            for (String user : List.of(employee, admin)) {
+                assertThat(facts(user)).noneMatch(fact -> "ORGANIZATION_BINDING".equals(fact.get("kind")));
+                assertThat(workStates(user)).doesNotContainKey(team.namespaceId());
+                assertThat(access.findRole(team.namespaceId(), user)).isEmpty();
+            }
+            var listed = bindings.list(organization, second, admin, 0, 10);
+            assertThat(listed.total()).isOne();
+            String binding = listed.items().getFirst().id();
+            assertThatThrownBy(() -> bindings.revoke(organization, connection, binding, admin))
+                    .isInstanceOf(DomainNotFoundException.class);
+            bindings.revoke(organization, second, binding, admin);
+            assertThat(sessionGuard.isAllowed(linked, principal(linked))).isFalse();
+            assertDenied(second, "linked");
+            assertThat(sessionGuard.isAllowed(first, principal(first))).isTrue();
+        } finally {
+            rollout.setOrganizationAllowlist(previous);
+            ldapAccess.setEnabled(enabled);
+            ldapAccess.setAllowedOrganizations(allowed);
+            ldapAccess.setApprovedEndpoints(endpoints);
+            ldapAccess.setApprovedAuthentikEndpoints(approved);
+        }
+    }
+
+    private void activateLdap(String organization, String connection, String actor, LdapConnectionConfiguration config) {
+        transactions.executeWithoutResult(status -> {
+            jdbc.update("""
+                    INSERT INTO login_connection(id, public_handle, scope_type, organization_id, display_name, adapter_key)
+                    VALUES (?, ?, 'ORGANIZATION', ?, ?, 'ldap')
+                    """, connection, connection, organization, connection);
+            var now = Instant.now();
+            long version = secrets.writeLdap(organization, connection, actor, new byte[] {1, 2, 3}, now);
+            var revision = revisions.saveAndFlush(LoginConnectionRevision.createLdap(connection, 1, config, version, actor, now));
+            jdbc.update("UPDATE login_connection SET status = 'ACTIVE', active_revision_id = ? WHERE id = ?",
+                    revision.getId(), connection);
+        });
+    }
+
+    private String reserveLdap(String organization, String connection, String uid) {
+        String member = "pending-" + connection;
+        jdbc.update("""
+                INSERT INTO organization_membership(id, organization_id, status, source_type, display_name)
+                VALUES (?, ?, 'PROVISIONED', 'MANUAL', 'Employee')
+                """, member, organization);
+        String claim = "claim-" + connection;
+        jdbc.update("""
+                INSERT INTO preprovisioned_login_subject(id, organization_id, membership_id, login_connection_id,
+                    issuer, subject_type, subject_value, first_login_only)
+                VALUES (?, ?, ?, ?, 'urn:skillhub:ldap:work', 'ldap_authentik_uid', ?, TRUE)
+                """, claim, organization, member, connection, uid);
+        return claim;
+    }
+
+    private HttpSession ldapLogin(String connection, String login) {
+        var request = new MockHttpServletRequest();
+        try {
+            ldapAuth.login(connection, login, "fixture", "/", null, request);
+            return request.getSession(false);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private void assertDenied(String connection, String login) {
+        assertThatThrownBy(() -> ldapLogin(connection, login)).isInstanceOf(AuthFlowException.class)
+                .hasMessage("error.auth.enterprise.ldapLoginUnavailable");
+    }
+
+    private static PlatformPrincipal principal(HttpSession session) {
+        return (PlatformPrincipal) session.getAttribute("platformPrincipal");
     }
 
     private void awaitAttempts(String user, Target target, int attempts) {

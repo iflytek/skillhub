@@ -19,6 +19,7 @@ import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
+import com.iflytek.skillhub.auth.federation.core.VerifiedEmail;
 import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
@@ -38,6 +39,8 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -233,9 +236,10 @@ class EnterpriseOidcSelfLinkTest {
         verifyNoInteractions(events);
     }
 
-    @Test
-    void releasedLdapReservationCannotLogInAndAllowsExplicitLinkWithoutEnrollment() {
-        var ldap = assertion(new SubjectType("ldap_entry_uuid"));
+    @ParameterizedTest
+    @ValueSource(strings = {"ldap_entry_uuid", "ad_object_guid", "ldap_authentik_uid"})
+    void releasedLdapReservationCannotLogInAndAllowsExplicitLinkWithoutEnrollment(String subjectType) {
+        var ldap = assertion(new SubjectType(subjectType));
         var ldapCoordinate = ExternalIdentityCoordinate.from(ldap);
         var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
                 "pending", "Employee", null, NOW);
@@ -259,9 +263,10 @@ class EnterpriseOidcSelfLinkTest {
         verifyNoInteractions(events);
     }
 
-    @Test
-    void ldapEmailCollisionBlocksAnExactFirstLoginClaimButAllowsAnExistingBinding() {
-        var ldap = assertion(new SubjectType("ad_object_guid"));
+    @ParameterizedTest
+    @ValueSource(strings = {"ldap_entry_uuid", "ad_object_guid", "ldap_authentik_uid"})
+    void ldapEmailCollisionBlocksAnExactFirstLoginClaimButAllowsAnExistingBinding(String subjectType) {
+        var ldap = assertion(new SubjectType(subjectType));
         var ldapCoordinate = ExternalIdentityCoordinate.from(ldap);
         String email = "employee@example.com";
         var pending = OrganizationMembership.provisioned(ORGANIZATION, MembershipSourceType.MANUAL,
@@ -282,6 +287,24 @@ class EnterpriseOidcSelfLinkTest {
         when(memberships.findCurrentByOrganizationIdAndUserId(ORGANIZATION, ACTOR)).thenReturn(Optional.of(membership));
         assertThat(service.associateLdapWithAuthorityCheck(ldap, email, authority).userId()).isEqualTo(ACTOR);
         verify(accounts, times(1)).findByEmailIgnoreCase(email);
+    }
+
+    @Test
+    void ldapCannotUseVerifiedEmailOrOidcProvisioningAndUnknownSubjectsCannotEnterLdap() {
+        var ldap = assertion(new SubjectType("ldap_authentik_uid"));
+        var withEmail = new IdentityAssertion(ldap.organizationId(), ldap.connectionId(), ldap.issuer(), ldap.subject(),
+                Optional.of(new VerifiedEmail("employee@example.com")), ldap.loginName(), ldap.displayName(),
+                ldap.avatarUrl(), ldap.assurance(), NOW, Map.of());
+        assertRejected(() -> service.associate(withEmail, IdentityCorrelationPolicySettings.verifiedEmailWithJit()),
+                EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        assertRejected(() -> service.associateLdapWithAuthorityCheck(withEmail, null, authority),
+                EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        var unknown = assertion(new SubjectType("ldap_unknown"));
+        assertRejected(() -> service.associateLdapWithAuthorityCheck(unknown, null, authority),
+                EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        assertRejected(() -> service.linkVerifiedActor(unknown, ACTOR, membership.getId(), membership.getAuthorityVersion(),
+                PROOF_EXPIRY, authority), EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        verifyNoInteractions(claims, namespace);
     }
 
     @Test

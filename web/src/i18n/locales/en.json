@@ -1926,6 +1926,7 @@
     },
     "activeRevisionLogin": "Last successful sign-in on this version",
     "awaitingTestLogin": "Awaiting an employee test sign-in",
+    "ldapTrialHelp": "Register a new employee on this connection or ask an existing member to link their account. Then have them sign in separately from the employee sign-in page. Checking or linking an account does not count as a sign-in.",
     "noRevisionLogin": "No successful sign-in on this version",
     "lastLogin": "Last successful sign-in on this connection",
     "noLogin": "No successful enterprise sign-in recorded.",
@@ -2030,17 +2031,49 @@
     }
   },
   "organizationLdapConnection": {
-    "create": "Add LDAP / Active Directory connection",
+    "create": "Add LDAP connection",
     "directoryType": "Directory type",
     "types": {
       "OPENLDAP": "OpenLDAP",
-      "ACTIVE_DIRECTORY": "Active Directory"
+      "ACTIVE_DIRECTORY": "Active Directory",
+      "AUTHENTIK": "authentik LDAP Outpost"
+    },
+    "subject": "Stable identifier",
+    "mapping": {
+      "OPENLDAP": "Search the user subtree by uid or a custom login attribute. SkillHub identifies the same employee by entryUUID.",
+      "ACTIVE_DIRECTORY": "Search user accounts by sAMAccountName or a custom login attribute. SkillHub identifies the same employee by objectGUID.",
+      "AUTHENTIK": "Employees enter their full cn. SkillHub uses the case-sensitive built-in uid. The deployment administrator must confirm it is unique and cannot be overridden or reused."
+    },
+    "baseHint": "Enter the full user subtree, for example ou=users,dc=example,dc=org. Include ou=users before the provider base DN.",
+    "locked": "To change the directory type or realm after activation, create a new connection.",
+    "basicCheck": "Connection test",
+    "lookup": "Unique employee lookup",
+    "subjectCheck": "Stable identifier check",
+    "notRun": "Not run",
+    "sampleLogin": "Full employee login ({{attribute}})",
+    "sampleHint": "Read-only lookup. No employee password is needed. This does not register, link or sign in the employee.",
+    "checkEmployee": "Check employee",
+    "required": "Test the connection, then check an employee. Both must pass before activation. Retesting the connection clears the employee check.",
+    "optional": "The employee check is optional after the connection test passes. Retesting the connection clears the employee check.",
+    "optionalWarning": "You can still activate this version, but employee sign-in may fail.",
+    "retest": "Another version was tested more recently. Test this version again before checking an employee or activating it.",
+    "requestFailed": "Could not complete the check. Refresh the status, check your permissions and try again.",
+    "failure": {
+      "LDAP_TARGET": "Directory target not approved. Ask the deployment administrator to verify the realm, directory type and URL. Network, service account and search base checks were skipped.",
+      "LDAP_TLS": "Network or TLS connection failed. Check reachability, the certificate chain and the host name. Service account and search base checks were skipped.",
+      "LDAP_SERVICE_BIND": "Service account sign-in failed. Check the account DN and password for this version. The search base check was skipped.",
+      "LDAP_BASE": "Cannot read the search base. Verify the full user subtree DN and the service account’s read access.",
+      "LDAP_NOT_FOUND": "No employee found. Check the full login, user subtree, login attribute and the service account’s read access, then try again.",
+      "LDAP_MULTIPLE": "More than one match. Narrow the user subtree and verify the login attribute is unique.",
+      "LDAP_INVALID_USER": "The entry is not an eligible employee. Check the user subtree and use an employee account instead of a group or service account.",
+      "LDAP_INVALID_SUBJECT": "The stable identifier is missing or invalid. Check the directory mapping and confirm that one trusted value is readable.",
+      "LDAP_UNAVAILABLE": "The directory is unavailable. Check network connectivity and directory health, then retry."
     },
     "fields": {
       "authority": "Approved directory realm",
       "url": "Directory URL",
       "baseDn": "Search base DN",
-      "loginAttribute": "Login attribute (optional)",
+      "loginAttribute": "Login attribute",
       "bindDn": "Service account DN"
     },
     "secret": "Service account password",

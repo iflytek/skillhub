@@ -2,6 +2,7 @@ package com.iflytek.skillhub.auth.session;
 
 import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
@@ -132,8 +133,7 @@ public class IdentitySessionOriginGuard {
                                 && (saml ? SubjectType.SAML.value().equals(identity.getSubjectType())
                                     : cas ? SubjectType.CAS.value().equals(identity.getSubjectType())
                                     : feishu ? SubjectType.FEISHU.value().equals(identity.getSubjectType())
-                                    : "ldap_entry_uuid".equals(identity.getSubjectType())
-                                      || "ad_object_guid".equals(identity.getSubjectType()));
+                                    : LdapDirectoryType.SUBJECT_TYPES.contains(identity.getSubjectType()));
                     }
                     return true;
                 })

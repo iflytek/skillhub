@@ -5,6 +5,7 @@ import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class LdapLoginConnectionRequest {
@@ -24,6 +25,19 @@ public final class LdapLoginConnectionRequest {
         @JsonAnySetter
         public void rejectUnknownField(String name, Object value) {
             throw unsupportedField();
+        }
+    }
+
+    public record LdapEmployeeCheckRequest(
+            @NotBlank @Size(max = 512) @Pattern(regexp = "[^\\p{Cntrl}]*") String username) {
+        @JsonAnySetter
+        public void rejectUnknownField(String name, Object value) {
+            throw unsupportedField();
+        }
+
+        @Override
+        public String toString() {
+            return "LdapEmployeeCheckRequest";
         }
     }
 

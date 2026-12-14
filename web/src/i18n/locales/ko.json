@@ -1914,6 +1914,7 @@
     },
     "activeRevisionLogin": "이 버전의 마지막 로그인 성공",
     "awaitingTestLogin": "직원 테스트 로그인 대기 중",
+    "ldapTrialHelp": "이 연결에 신규 직원의 첫 로그인을 등록하거나 기존 구성원에게 계정 연결을 요청하세요. 이후 직원 로그인 페이지에서 따로 로그인해야 합니다. 직원 확인이나 계정 연결은 로그인으로 기록되지 않습니다.",
     "noRevisionLogin": "이 버전의 로그인 성공 기록 없음",
     "lastLogin": "이 연결의 마지막 로그인 성공",
     "noLogin": "성공한 기업 로그인 기록이 없습니다.",
@@ -2018,17 +2019,49 @@
     }
   },
   "organizationLdapConnection": {
-    "create": "LDAP / Active Directory 연결 추가",
+    "create": "LDAP 연결 추가",
     "directoryType": "디렉터리 유형",
     "types": {
       "OPENLDAP": "OpenLDAP",
-      "ACTIVE_DIRECTORY": "Active Directory"
+      "ACTIVE_DIRECTORY": "Active Directory",
+      "AUTHENTIK": "authentik LDAP Outpost"
+    },
+    "subject": "고정 식별자",
+    "mapping": {
+      "OPENLDAP": "사용자 하위 트리에서 uid 또는 사용자 지정 로그인 속성으로 검색합니다. SkillHub는 entryUUID로 같은 직원을 식별합니다.",
+      "ACTIVE_DIRECTORY": "sAMAccountName 또는 사용자 지정 로그인 속성으로 사용자 계정을 검색합니다. SkillHub는 objectGUID로 같은 직원을 식별합니다.",
+      "AUTHENTIK": "직원이 전체 cn을 입력합니다. SkillHub는 대소문자를 구분하는 기본 uid를 사용합니다. 배포 관리자는 이 값이 고유하며 덮어쓰거나 재사용할 수 없음을 확인해야 합니다."
+    },
+    "baseHint": "ou=users,dc=example,dc=org와 같이 전체 사용자 하위 트리를 입력하세요. 공급자의 기본 DN 앞에 ou=users를 직접 추가하세요.",
+    "locked": "활성화 후 디렉터리 유형이나 영역을 변경하려면 새 연결을 만드세요.",
+    "basicCheck": "연결 테스트",
+    "lookup": "직원 한 명 조회",
+    "subjectCheck": "고정 식별자 확인",
+    "notRun": "실행 안 함",
+    "sampleLogin": "직원의 전체 로그인 이름({{attribute}})",
+    "sampleHint": "읽기 전용 조회로 직원 비밀번호가 필요하지 않습니다. 직원 등록, 계정 연결 또는 로그인이 수행되지 않습니다.",
+    "checkEmployee": "직원 확인",
+    "required": "연결 테스트 후 직원을 확인하세요. 두 검사에 모두 통과해야 활성화할 수 있습니다. 연결을 다시 테스트하면 직원 확인 결과가 삭제됩니다.",
+    "optional": "연결 테스트에 통과한 후 선택적으로 직원을 확인할 수 있습니다. 연결을 다시 테스트하면 직원 확인 결과가 삭제됩니다.",
+    "optionalWarning": "이 버전을 활성화할 수 있지만 직원 로그인이 실패할 수 있습니다.",
+    "retest": "다른 버전을 더 최근에 테스트했습니다. 직원을 확인하거나 활성화하기 전에 이 버전을 다시 테스트하세요.",
+    "requestFailed": "확인하지 못했습니다. 상태를 새로 고치고 권한을 확인한 후 다시 시도하세요.",
+    "failure": {
+      "LDAP_TARGET": "승인되지 않은 대상입니다. 배포 관리자에게 디렉터리 영역, 유형 및 URL 확인을 요청하세요. 네트워크, 서비스 계정 및 검색 기준 검사를 건너뛰었습니다.",
+      "LDAP_TLS": "네트워크 또는 TLS 연결 실패. 네트워크, 인증서 체인 및 호스트 이름을 확인하세요. 서비스 계정 및 검색 기준 검사를 건너뛰었습니다.",
+      "LDAP_SERVICE_BIND": "서비스 계정 로그인 실패. 이 버전의 계정 DN과 비밀번호를 확인하세요. 검색 기준 검사를 건너뛰었습니다.",
+      "LDAP_BASE": "검색 기준을 읽을 수 없습니다. 전체 사용자 하위 트리 DN과 서비스 계정의 읽기 권한을 확인하세요.",
+      "LDAP_NOT_FOUND": "직원을 찾을 수 없습니다. 전체 로그인 이름, 사용자 하위 트리, 로그인 속성 및 서비스 계정의 읽기 권한을 확인한 후 다시 시도하세요.",
+      "LDAP_MULTIPLE": "여러 항목이 일치합니다. 검색 범위를 좁히고 로그인 속성이 고유한지 확인하세요.",
+      "LDAP_INVALID_USER": "유효한 직원이 아닙니다. 사용자 하위 트리를 확인하고 그룹이나 서비스 계정 대신 직원 계정을 사용하세요.",
+      "LDAP_INVALID_SUBJECT": "고정 식별자가 없거나 유효하지 않습니다. 디렉터리 매핑을 확인하고 신뢰할 수 있는 값 하나만 읽을 수 있는지 확인하세요.",
+      "LDAP_UNAVAILABLE": "디렉터리를 사용할 수 없습니다. 네트워크 연결과 디렉터리 상태를 확인하고 다시 시도하세요."
     },
     "fields": {
       "authority": "승인된 디렉터리 영역",
       "url": "디렉터리 URL",
       "baseDn": "검색 기준 DN",
-      "loginAttribute": "로그인 속성(선택 사항)",
+      "loginAttribute": "로그인 속성",
       "bindDn": "서비스 계정 DN"
     },
     "secret": "서비스 계정 비밀번호",

@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Keycloak、Casdoor、Okta、Azure AD 等标准 OIDC | 组织 OIDC | 登记回调地址，提供 client secret |
 | 飞书自建应用 | 组织飞书 | 登记回调地址，开启登录所需权限，提供 App ID / Secret |
-| OpenLDAP、Windows AD | 组织 LDAP / AD | 提供只读服务账号、搜索根和目录地址 |
+| OpenLDAP、Windows AD、authentik LDAP Outpost | 组织 LDAP / AD | 提供只读服务账号、用户搜索根和已核准的目录地址 |
 | Apereo CAS、Casdoor 的 CAS 模式 | 组织 CAS | 在 Service Registry 登记连接专用回调 |
 | 只支持 SAML 2.0 的 IdP | 组织 SAML | 交换元数据、审批签名证书、配合试登 |
 
@@ -54,10 +54,14 @@ Web 侧另需 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_WEB_AUTH_E
 入口是「组织管理 → 选择组织 → 企业身份」。也可以直接访问 `/dashboard/organizations/{organizationId}?section=identity`。
 
 1. **核对总览。** 企业接入总览列出各协议是否可用、是否有活动修订、最近一次探测结果和最近登录。哪个协议没有显示，就回到上一步补环境变量。
-2. **建草稿。** 选择协议，填写批准的身份域或端点；LDAP 还要选 OpenLDAP / AD 并填写搜索根。草稿不会影响员工登录。
+2. **建草稿。** 选择协议，填写批准的身份域或端点。LDAP 还要选择目录类型并填写用户搜索根。草稿不会影响员工登录。
 3. **录密钥。** 密钥管理员录入 client secret、App Secret 或目录服务账号密码。密钥加密保存，不回传页面。
 4. **探测。** 探测会真实访问上游：OIDC 读发现文档与 JWKS，飞书换取 token 并拉取用户信息，LDAP 校验 TLS、账号和搜索根，CAS 校验端点与拒绝响应，SAML 校验元数据、证书和 ACS。探测通过只说明配置可用，最终以真实试登为准。
 5. **激活并试登。** 激活修订后，用合成员工走完一次真实登录，再核对总览中的「当前版本成功登录时间」。随后分发组织登录链接。
+
+对 LDAP 连接，探测通过后可在同一版本输入一个完整员工登录名，检查能否找到唯一用户并读取稳定标识。无需员工密码，也不会登记或绑定账号。零条结果时检查搜索根、登录属性和服务账号可见范围，多条结果时缩小搜索范围。标识无效时请目录管理员核对映射。
+
+authentik 必须通过两项检查才能激活。搜索根填完整的 `ou=users,dc=example,dc=org`（将后缀替换为 Provider 的 Base DN），登录名用 `cn`，身份标识用内置 `uid`。重新探测连接后要再次检查员工。OpenLDAP 和 AD 的员工检查可选。已激活的连接如需改变目录类型，请新建连接并重新登记或绑定。
 
 各协议的对方侧登记项：
 

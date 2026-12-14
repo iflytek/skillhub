@@ -3,7 +3,6 @@ package com.iflytek.skillhub.service;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException;
-import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRevisionRepository;
@@ -13,7 +12,6 @@ import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
-import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
@@ -82,8 +80,7 @@ public class EnterpriseLdapConnectionService {
     }
 
     public ExternalIdentityCoordinate coordinate(ActiveConnection connection, String normalizedSubject) {
-        var subjectType = connection.configuration().directoryType() == LdapDirectoryType.OPENLDAP
-                ? new SubjectType("ldap_entry_uuid") : new SubjectType("ad_object_guid");
+        var subjectType = connection.configuration().directoryType().subjectType();
         return new ExternalIdentityCoordinate(Optional.of(connection.organizationId()), connection.connectionId(),
                 URI.create("urn:skillhub:ldap:" + connection.configuration().authority()),
                 new SubjectRef(subjectType, normalizedSubject));

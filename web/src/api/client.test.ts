@@ -45,6 +45,7 @@ import {
   namespaceApi,
   organizationCasLinkApi,
   organizationCasRegistrationApi,
+  organizationConnectionApi,
   organizationDirectoryEmployeeApi,
   organizationOidcLinkApi,
   organizationOidcPreauthorizationApi,
@@ -218,6 +219,22 @@ describe('organization OIDC link API', () => {
 })
 
 describe('organization LDAP sign-in API', () => {
+  it('checks an exact sample login on the selected revision without putting it in the URL', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=test-token' })
+    const result = { success: false, revisionId: 'rev/3', failureReason: 'LDAP_NOT_FOUND' }
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ code: 0, data: result }))
+    vi.stubGlobal('fetch', fetchMock)
+    const body = { username: 'MiXed*(user)' }
+
+    await expect(organizationConnectionApi.checkLdapEmployee('org/a', 'staff/b', 'rev/3', body)).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/skillhub/api/v1/organizations/org%2Fa/login-connections/staff%2Fb/revisions/rev%2F3/ldap-employee-check',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+    )
+    expect(fetchMock.mock.calls[0][1].headers.get('X-XSRF-TOKEN')).toBe('test-token')
+  })
+
   it('posts only to the selected same-origin connection with CSRF and the submitted form', async () => {
     window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
     vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=ldap-test-token' })

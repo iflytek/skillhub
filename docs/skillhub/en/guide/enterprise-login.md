@@ -10,7 +10,7 @@ Every enterprise protocol is disabled by default. While disabled, the login page
 | --- | --- | --- |
 | Standard OIDC: Keycloak, Casdoor, Okta, Azure AD | Organization OIDC | Register the callback and provide a client secret |
 | A Feishu custom app | Organization Feishu | Register the callback, enable sign-in scopes, provide App ID / Secret |
-| OpenLDAP or Windows AD | Organization LDAP / AD | Provide a read-only bind account, search base, and directory URL |
+| OpenLDAP, Windows AD or authentik LDAP Outpost | Organization LDAP / AD | Provide a read-only bind account, user search base and approved directory URL |
 | Apereo CAS or Casdoor in CAS mode | Organization CAS | Register the connection-specific callback in the Service Registry |
 | An IdP that only speaks SAML 2.0 | Organization SAML | Exchange metadata, approve signing certificates, run a trial sign-in |
 
@@ -54,10 +54,14 @@ The Web side needs `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_WEB_AU
 Open **Organizations → select organization → Enterprise identity**, or `/dashboard/organizations/{organizationId}?section=identity`.
 
 1. **Check the overview.** The enterprise overview shows which protocols are available, whether a revision is active, the last probe result, and the last sign-in. A protocol that does not appear means its environment variables are still missing.
-2. **Create a draft.** Pick the protocol and enter the approved identity domain or endpoint; LDAP also needs the OpenLDAP / AD choice and the search base. A draft never affects employee sign-in.
+2. **Create a draft.** Pick the protocol and enter the approved identity domain or endpoint. For LDAP, select the directory type and user search base. Drafts do not affect employee sign-in.
 3. **Enter the secret.** The key administrator enters the client secret, App Secret, or directory bind password. Secrets are stored encrypted and never returned to the page.
 4. **Probe.** A probe really calls upstream: OIDC reads discovery and JWKS, Feishu exchanges a token and fetches user info, LDAP verifies TLS, the bind account, and the search base, CAS verifies the endpoint and its rejection response, SAML verifies metadata, certificates, and ACS. A passing probe only proves the configuration works; the real sign-in decides.
 5. **Activate and trial.** Activate the revision, run one real sign-in with a synthetic employee, then confirm the "last successful sign-in for the active revision" time in the overview. Only then hand out the organization link.
+
+After a successful LDAP probe, enter one complete employee login name on that revision to check for a unique user and a valid stable identifier. This requires no employee password and creates no registration or binding. For zero results, check the search base, login attribute and service account visibility. For multiple results, narrow the search base. Ask the directory administrator to check any invalid identifier mapping.
+
+authentik requires both checks before activation. Use the full user search base, for example `ou=users,dc=example,dc=org` with your provider’s Base DN as the suffix. Employees sign in with `cn` and the built-in `uid` identifies the account. Repeat the employee check after each new connection probe. Employee checks are optional for OpenLDAP and AD. To change directory types after activation, create a new connection and register or link each employee again.
 
 What to register on the other side:
 

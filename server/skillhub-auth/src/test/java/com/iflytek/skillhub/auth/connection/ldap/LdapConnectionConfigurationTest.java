@@ -4,6 +4,7 @@ import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.R
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 
 class LdapConnectionConfigurationTest {
     private static final String BASE_DN = "ou=people,dc=example,dc=org";
+    private static final String USERS_DN = "ou=users,dc=example,dc=org";
     private static final String BIND_DN = "cn=reader,dc=example,dc=org";
 
     @Test
@@ -32,6 +34,73 @@ class LdapConnectionConfigurationTest {
                 LdapDirectoryType.ACTIVE_DIRECTORY, "userPrincipalName").loginAttribute())
                 .isEqualTo("userPrincipalName");
         assertThat(openLdap.toString()).doesNotContain(openLdap.url(), BIND_DN, BASE_DN);
+    }
+
+    @Test
+    void authentikUsesOnlyCnAndAParsedUsersRoot() {
+        var defaults = new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.AUTHENTIK, USERS_DN, null, BIND_DN);
+        var explicit = new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.AUTHENTIK, "OU=Users,ou=company,dc=org", " CN ", BIND_DN);
+        assertThat(defaults.loginAttribute()).isEqualTo("cn");
+        assertThat(explicit.loginAttribute()).isEqualTo("cn");
+        assertThatThrownBy(() -> new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.AUTHENTIK, USERS_DN, "uid", BIND_DN))
+                .isInstanceOfSatisfying(LdapDirectoryException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dc=example,dc=org", "ou=users", "ou=groups,dc=org", "ou=virtual-groups,dc=org",
+            "ou=users+cn=other,dc=org", "ou=users\\,dc=org", "cn=alice,ou=users,dc=org"})
+    void rejectsRootsOtherThanTheFullAuthentikUsersSubtree(String root) {
+        assertThatThrownBy(() -> new LdapConnectionConfiguration("company", "ldaps://directory.example",
+                LdapDirectoryType.AUTHENTIK, root, null, BIND_DN))
+                .isInstanceOfSatisfying(LdapDirectoryException.class, failure -> {
+                    assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION);
+                    assertThat(failure.diagnosticCode()).isEqualTo("LDAP_BASE");
+                });
+    }
+
+    @Test
+    void requiresBothEndpointAndAuthentikApprovalForEachAuthorityAndRotation() {
+        String prefix = "skillhub.auth.enterprise.ldap";
+        String current = "ldaps://directory.example";
+        String next = "ldaps://next.example";
+        var configured = new Binder(new MapConfigurationPropertySource(Map.of(
+                prefix + ".enabled", "true",
+                prefix + ".approved-endpoints[company.global][0]", current,
+                prefix + ".approved-endpoints[company.global][1]", next,
+                prefix + ".approved-endpoints[other][0]", current,
+                prefix + ".approved-authentik-endpoints[company.global][0]", "LDAPS://Directory.Example/",
+                prefix + ".approved-authentik-endpoints[company.global][1]", "ldap://next.example")))
+                .bind(prefix, Bindable.of(LdapAccessProperties.class)).get();
+        var existing = new LdapConnectionConfiguration("company.global", current,
+                LdapDirectoryType.AUTHENTIK, USERS_DN, null, BIND_DN);
+        var rotated = new LdapConnectionConfiguration("company.global", next,
+                LdapDirectoryType.AUTHENTIK, USERS_DN, null, BIND_DN);
+        configured.validateApproval(existing);
+        configured.validateApproval(configuration("other", current, LdapDirectoryType.ACTIVE_DIRECTORY, "mail"));
+        assertAuthentikRejected(configured, new LdapConnectionConfiguration("other", current,
+                LdapDirectoryType.AUTHENTIK, USERS_DN, null, BIND_DN));
+        assertAuthentikRejected(configured, rotated);
+        assertAuthentikRejected(configured, new LdapConnectionConfiguration("company.global", "ldap://next.example",
+                LdapDirectoryType.AUTHENTIK, USERS_DN, null, BIND_DN));
+        configured.setApprovedAuthentikEndpoints(Map.of("company.global", List.of(current, next)));
+        configured.validateApproval(rotated);
+        configured.validateApproval(existing);
+        configured.setApprovedEndpoints(Map.of("company.global", Set.of(next)));
+        assertAuthentikRejected(configured, existing);
+        configured.setEnabled(false);
+        assertAuthentikRejected(configured, rotated);
+    }
+
+    private static void assertAuthentikRejected(LdapAccessProperties properties, LdapConnectionConfiguration config) {
+        assertThatThrownBy(() -> properties.validateApproval(config))
+                .isInstanceOfSatisfying(LdapDirectoryException.class, failure -> {
+                    assertThat(failure.reason()).isEqualTo(INVALID_CONFIGURATION);
+                    assertThat(failure.diagnosticCode()).isEqualTo("LDAP_TARGET");
+                });
     }
 
     @ParameterizedTest

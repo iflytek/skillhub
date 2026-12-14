@@ -198,6 +198,40 @@ class LdapRegistrationServiceTest {
     }
 
     @Test
+    void authentikConfirmationRequiresTheIdenticalCaseSensitiveUidAndPreservesItForRevocation() {
+        var config = new LdapConnectionConfiguration("work-directory", "ldaps://directory.example.test",
+                LdapDirectoryType.AUTHENTIK, "ou=users,dc=example,dc=test", "cn", "cn=reader,dc=example,dc=test");
+        var active = new ActiveConnection(ORG, CONNECTION, REVISION, "public-handle", "Directory", config, 4);
+        var pending = new PendingRegistration(ORG, CONNECTION, ACTOR, REVISION, 4, LOGIN, "Employee-ABC", null);
+        when(ldapConnections.requireActive(ORG, CONNECTION)).thenReturn(active);
+        when(ldapConnections.secret(active)).thenReturn("fixture");
+        when(ldapConnections.coordinate(active, pending.subject())).thenCallRealMethod();
+        when(directory.lookup(config, "fixture", LOGIN)).thenReturn(
+                new LdapDirectoryIdentity("employee-abc", LOGIN, "Employee", null),
+                new LdapDirectoryIdentity(pending.subject(), LOGIN, "Employee", null));
+        prepareConfirmation(pending);
+        assertThatThrownBy(this::confirm).isInstanceOf(DomainConflictException.class)
+                .hasMessage("error.ldapRegistration.changed");
+        verifyNoInteractions(transactions, claims, audit);
+        when(memberships.save(any())).thenAnswer(call -> call.getArgument(0));
+        var created = confirm();
+        var saved = ArgumentCaptor.forClass(PreProvisionedLoginSubject.class);
+        verify(claims).saveAndFlush(saved.capture());
+        var registration = saved.getValue();
+        assertThat(registration.coordinate().subject()).isEqualTo(
+                new SubjectRef(new SubjectType("ldap_authentik_uid"), "Employee-ABC"));
+        when(organizations.findByIdForWrite(ORG)).thenReturn(Optional.of(mock(Organization.class)));
+        var connection = mock(LoginConnection.class);
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.LDAP_ADAPTER_KEY);
+        when(connections.lockByOrganizationIdAndId(ORG, CONNECTION)).thenReturn(Optional.of(connection));
+        when(claims.findByOrganizationIdAndId(ORG, created.id())).thenReturn(Optional.of(registration));
+        service.revoke(ORG, CONNECTION, ACTOR, created.id());
+        assertThat(registration.getRevokedAt()).isEqualTo(NOW);
+        verify(audit).recordOrganizationLoginConnection(eq(ACTOR), eq("LDAP_REGISTRATION_REVOKED"), eq(ORG),
+                eq(CONNECTION), isNull(), eq(true), contains(created.id()));
+    }
+
+    @Test
     void rechecksIdentityAdministratorAuthorityInsideTheWriteTransaction() {
         var pending = pending(null);
         prepareConfirmation(pending);
