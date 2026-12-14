@@ -15,9 +15,12 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,6 +34,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class DraftStructureValidator {
+
+    private static final Pattern FENCE_PATTERN = Pattern.compile("^\\s{0,3}(`{3,}|~{3,}).*$");
+    private static final Pattern MARKDOWN_LINK_PATTERN = Pattern.compile("!?\\[[^\\]]*]\\(([^)\\r\\n]+)\\)");
+    private static final Pattern INLINE_CODE_PATTERN = Pattern.compile("`([^`\\r\\n]+)`");
+    private static final Pattern RESOURCE_CODE_PATH_PATTERN = Pattern.compile(
+            "^(?:\\./)?(?:references|scripts|assets)/(?:[^\\s\"'()<>?*{}]+)?$");
+    private static final Pattern YAML_LINE_PATTERN = Pattern.compile("line\\s+(\\d+)");
 
     private final SkillMetadataParser metadataParser;
     private final ComplianceMetadataService complianceMetadataService;
@@ -125,8 +135,225 @@ public class DraftStructureValidator {
         } catch (LocalizedDomainException exception) {
             findings.add(frontmatterFinding(exception, skillMdContent, draftName));
         }
+        findings.addAll(resourceReferenceFindings(skillMdContent, normalizedPaths));
 
         return new StructureReport(findings, true);
+    }
+
+    /**
+     * Inspects the Markdown body of SKILL.md (skipping frontmatter and fenced code
+     * blocks) for relative resource references. Explicit Markdown links pointing to
+     * missing files are reported as errors; bare inline-code paths under the protocol
+     * resource directories (references/, scripts/, assets/) are reported as warnings.
+     * Escaping or absolute paths are always errors.
+     */
+    private List<FindingDraft> resourceReferenceFindings(String skillMdContent,
+                                                         Set<String> normalizedPaths) {
+        List<FindingDraft> findings = new ArrayList<>();
+        String[] lines = skillMdContent.split("\\r?\\n", -1);
+        int startLineIndex = skipFrontmatter(lines);
+
+        char activeFenceChar = 0;
+        int activeFenceLen = 0;
+
+        for (int i = startLineIndex; i < lines.length; i++) {
+            String line = lines[i];
+            int lineNumber = i + 1;
+
+            Matcher fenceMatcher = FENCE_PATTERN.matcher(line);
+            if (fenceMatcher.matches()) {
+                String marker = fenceMatcher.group(1);
+                char markerChar = marker.charAt(0);
+                if (activeFenceChar == 0) {
+                    activeFenceChar = markerChar;
+                    activeFenceLen = marker.length();
+                } else if (markerChar == activeFenceChar && marker.length() >= activeFenceLen
+                        && line.trim().equals(marker)) {
+                    activeFenceChar = 0;
+                    activeFenceLen = 0;
+                }
+                continue;
+            }
+            if (activeFenceChar != 0) {
+                continue;
+            }
+
+            Set<String> checkedOnLine = new LinkedHashSet<>();
+
+            Matcher linkMatcher = MARKDOWN_LINK_PATTERN.matcher(line);
+            while (linkMatcher.find()) {
+                String rawTarget = extractLinkTarget(linkMatcher.group(1));
+                if (rawTarget == null || !checkedOnLine.add(rawTarget)) {
+                    continue;
+                }
+                FindingDraft finding = validateResourceTarget(
+                        rawTarget, lineNumber, normalizedPaths, true);
+                if (finding != null) {
+                    findings.add(finding);
+                }
+            }
+
+            // Strip Markdown link targets before scanning inline code spans on the same line.
+            String lineWithoutLinks = MARKDOWN_LINK_PATTERN.matcher(line).replaceAll("");
+            Matcher codeMatcher = INLINE_CODE_PATTERN.matcher(lineWithoutLinks);
+            while (codeMatcher.find()) {
+                String candidate = codeMatcher.group(1).trim();
+                if (!RESOURCE_CODE_PATH_PATTERN.matcher(candidate).matches()) {
+                    continue;
+                }
+                if (!checkedOnLine.add(candidate)) {
+                    continue;
+                }
+                FindingDraft finding = validateResourceTarget(
+                        candidate, lineNumber, normalizedPaths, false);
+                if (finding != null) {
+                    findings.add(finding);
+                }
+            }
+        }
+        return findings;
+    }
+
+    private int skipFrontmatter(String[] lines) {
+        if (lines.length == 0 || !lines[0].trim().equals("---")) {
+            return 0;
+        }
+        for (int i = 1; i < lines.length; i++) {
+            if (lines[i].trim().equals("---")) {
+                return i + 1;
+            }
+        }
+        return lines.length;
+    }
+
+    private String extractLinkTarget(String rawDestination) {
+        if (rawDestination == null) {
+            return null;
+        }
+        String trimmed = rawDestination.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.startsWith("<")) {
+            int close = trimmed.indexOf('>');
+            if (close <= 1) {
+                return null;
+            }
+            trimmed = trimmed.substring(1, close).trim();
+        } else {
+            int space = trimmed.indexOf(' ');
+            if (space > 0) {
+                trimmed = trimmed.substring(0, space).trim();
+            }
+        }
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private FindingDraft validateResourceTarget(String rawTarget, int lineNumber,
+                                                Set<String> normalizedPaths,
+                                                boolean isMarkdownLink) {
+        String lower = rawTarget.toLowerCase();
+        if (rawTarget.startsWith("#")
+                || lower.startsWith("http://")
+                || lower.startsWith("https://")
+                || lower.startsWith("mailto:")
+                || lower.startsWith("tel:")
+                || lower.startsWith("data:")
+                || lower.startsWith("javascript:")) {
+            return null;
+        }
+        // Ignore obvious template placeholders (e.g. references/<name>.md, scripts/${file}).
+        if (rawTarget.contains("<") || rawTarget.contains(">")
+                || rawTarget.contains("{") || rawTarget.contains("}")
+                || rawTarget.contains("*") || rawTarget.contains("$")
+                || rawTarget.endsWith("...")) {
+            return null;
+        }
+
+        String pathPart = stripQueryAndFragment(rawTarget);
+        if (pathPart.isEmpty()) {
+            return null;
+        }
+
+        String location = "line:" + lineNumber;
+        if (pathPart.startsWith("/") || pathPart.contains("\\") || containsParentTraversal(pathPart)) {
+            return FindingDraft.errorAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_INVALID",
+                    SkillPackagePolicy.SKILL_MD_PATH, location,
+                    "SKILL.md references an invalid resource path: " + rawTarget, null);
+        }
+
+        String candidate = pathPart;
+        while (candidate.startsWith("./")) {
+            candidate = candidate.substring(2);
+        }
+        if (candidate.isEmpty()) {
+            return null;
+        }
+
+        boolean isDirectoryRef = candidate.endsWith("/");
+        if (isDirectoryRef) {
+            String dirWithoutSlash = candidate.substring(0, candidate.length() - 1);
+            String normalizedDir;
+            try {
+                normalizedDir = SkillPackagePolicy.normalizeEntryPath(dirWithoutSlash) + "/";
+            } catch (IllegalArgumentException exception) {
+                return FindingDraft.errorAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_INVALID",
+                        SkillPackagePolicy.SKILL_MD_PATH, location,
+                        "SKILL.md references an invalid resource path: " + rawTarget, null);
+            }
+            boolean exists = normalizedPaths.stream().anyMatch(path -> path.startsWith(normalizedDir));
+            if (exists) {
+                return null;
+            }
+            String message = "SKILL.md references missing resource directory: " + normalizedDir;
+            return isMarkdownLink
+                    ? FindingDraft.errorAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_MISSING",
+                            SkillPackagePolicy.SKILL_MD_PATH, location, message, null)
+                    : FindingDraft.warningAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_MISSING",
+                            SkillPackagePolicy.SKILL_MD_PATH, location, message);
+        }
+
+        String normalizedTarget;
+        try {
+            normalizedTarget = SkillPackagePolicy.canonicalizeSkillMdPath(
+                    SkillPackagePolicy.normalizeEntryPath(candidate));
+        } catch (IllegalArgumentException exception) {
+            return FindingDraft.errorAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_INVALID",
+                    SkillPackagePolicy.SKILL_MD_PATH, location,
+                    "SKILL.md references an invalid resource path: " + rawTarget, null);
+        }
+
+        if (normalizedPaths.contains(normalizedTarget)) {
+            return null;
+        }
+        String message = "SKILL.md references missing resource file: " + normalizedTarget;
+        return isMarkdownLink
+                ? FindingDraft.errorAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_MISSING",
+                        SkillPackagePolicy.SKILL_MD_PATH, location, message, null)
+                : FindingDraft.warningAt(ValidationLayer.STRUCTURE, "RESOURCE_REF_MISSING",
+                        SkillPackagePolicy.SKILL_MD_PATH, location, message);
+    }
+
+    private String stripQueryAndFragment(String target) {
+        int cut = target.length();
+        int hash = target.indexOf('#');
+        if (hash >= 0 && hash < cut) {
+            cut = hash;
+        }
+        int query = target.indexOf('?');
+        if (query >= 0 && query < cut) {
+            cut = query;
+        }
+        return target.substring(0, cut);
+    }
+
+    private boolean containsParentTraversal(String path) {
+        for (String segment : path.split("/")) {
+            if ("..".equals(segment)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<FindingDraft> complianceFindings(Map<String, Object> frontmatter,
@@ -146,38 +373,59 @@ public class DraftStructureValidator {
                 String field = String.valueOf(exception.messageArgs()[0]);
                 String replacement = insertFrontmatterField(skillMdContent, field,
                         suggestionValue(field, draftName));
-                yield FindingDraft.error(ValidationLayer.STRUCTURE, "FRONTMATTER_FIELD_MISSING",
-                        SkillPackagePolicy.SKILL_MD_PATH,
+                yield FindingDraft.errorAt(ValidationLayer.STRUCTURE, "FRONTMATTER_FIELD_MISSING",
+                        SkillPackagePolicy.SKILL_MD_PATH, "line:1",
                         "SKILL.md frontmatter is missing required field: " + field,
                         new FixSuggestion("Add required field '" + field + "'",
                                 List.of(new FilePatch(SkillPackagePolicy.SKILL_MD_PATH,
                                         sha256Hex(skillMdContent),
                                         skillMdContent, replacement))));
             }
-            case "error.skill.metadata.frontmatter.missingStart" -> FindingDraft.error(
+            case "error.skill.metadata.frontmatter.missingStart" -> FindingDraft.errorAt(
                     ValidationLayer.STRUCTURE, "FRONTMATTER_MISSING_START",
-                    SkillPackagePolicy.SKILL_MD_PATH,
+                    SkillPackagePolicy.SKILL_MD_PATH, "line:1",
                     "SKILL.md must start with a '---' frontmatter block", null);
-            case "error.skill.metadata.frontmatter.missingEnd" -> FindingDraft.error(
+            case "error.skill.metadata.frontmatter.missingEnd" -> FindingDraft.errorAt(
                     ValidationLayer.STRUCTURE, "FRONTMATTER_MISSING_END",
-                    SkillPackagePolicy.SKILL_MD_PATH,
+                    SkillPackagePolicy.SKILL_MD_PATH, "line:1",
                     "SKILL.md frontmatter is missing the closing '---' marker", null);
-            case "error.skill.metadata.frontmatter.missingContent" -> FindingDraft.error(
+            case "error.skill.metadata.frontmatter.missingContent" -> FindingDraft.errorAt(
                     ValidationLayer.STRUCTURE, "FRONTMATTER_EMPTY",
-                    SkillPackagePolicy.SKILL_MD_PATH, "SKILL.md frontmatter is empty", null);
-            case "error.skill.metadata.yaml.notMap" -> FindingDraft.error(
+                    SkillPackagePolicy.SKILL_MD_PATH, "line:1",
+                    "SKILL.md frontmatter is empty", null);
+            case "error.skill.metadata.yaml.notMap" -> FindingDraft.errorAt(
                     ValidationLayer.STRUCTURE, "FRONTMATTER_NOT_MAP",
-                    SkillPackagePolicy.SKILL_MD_PATH,
+                    SkillPackagePolicy.SKILL_MD_PATH, "line:2",
                     "SKILL.md frontmatter must be a YAML object", null);
-            case "error.skill.metadata.yaml.invalid" -> FindingDraft.error(
-                    ValidationLayer.STRUCTURE, "FRONTMATTER_YAML_INVALID",
-                    SkillPackagePolicy.SKILL_MD_PATH,
-                    "SKILL.md frontmatter has invalid YAML: "
-                            + (exception.messageArgs().length > 0 ? exception.messageArgs()[0] : ""),
-                    null);
-            default -> FindingDraft.error(ValidationLayer.STRUCTURE, "FRONTMATTER_INVALID",
-                    SkillPackagePolicy.SKILL_MD_PATH, exception.messageCode(), null);
+            case "error.skill.metadata.yaml.invalid" -> {
+                String detail = exception.messageArgs().length > 0
+                        ? String.valueOf(exception.messageArgs()[0])
+                        : "";
+                yield FindingDraft.errorAt(
+                        ValidationLayer.STRUCTURE, "FRONTMATTER_YAML_INVALID",
+                        SkillPackagePolicy.SKILL_MD_PATH, extractYamlLocation(detail),
+                        "SKILL.md frontmatter has invalid YAML: " + detail,
+                        null);
+            }
+            default -> FindingDraft.errorAt(ValidationLayer.STRUCTURE, "FRONTMATTER_INVALID",
+                    SkillPackagePolicy.SKILL_MD_PATH, "line:1", exception.messageCode(), null);
         };
+    }
+
+    private String extractYamlLocation(String detail) {
+        if (detail != null) {
+            Matcher matcher = YAML_LINE_PATTERN.matcher(detail);
+            if (matcher.find()) {
+                try {
+                    int yamlLine = Integer.parseInt(matcher.group(1));
+                    // Frontmatter body begins on line 2 (right after opening '---').
+                    return "line:" + (yamlLine + 1);
+                } catch (NumberFormatException ignored) {
+                    // fall through
+                }
+            }
+        }
+        return "line:1";
     }
 
     private String suggestionValue(String field, String draftName) {
