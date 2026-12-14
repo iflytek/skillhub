@@ -147,7 +147,8 @@ public class ValidationRunService {
         if (run.getStatus().isTerminal()) {
             return Optional.empty();
         }
-        run.finish(terminalStatus, errorCount, warningCount, summary, clock.instant());
+        run.finish(terminalStatus, errorCount, warningCount,
+                AuthoringEventRedactor.sanitizePayload(summary), clock.instant());
         ValidationRun settled = runRepository.save(run);
 
         if (terminalStatus == ValidationRunStatus.SUCCEEDED && errorCount == 0
@@ -170,7 +171,8 @@ public class ValidationRunService {
         if (run.getStatus() != ValidationRunStatus.QUEUED) {
             return Optional.empty();
         }
-        run.finish(ValidationRunStatus.FAILED, errorCount, warningCount, summary, clock.instant());
+        run.finish(ValidationRunStatus.FAILED, errorCount, warningCount,
+                AuthoringEventRedactor.sanitizePayload(summary), clock.instant());
         return Optional.of(runRepository.save(run));
     }
 
@@ -208,7 +210,8 @@ public class ValidationRunService {
     private ValidationEvent saveEvent(Long runId, ValidationEventType type, String phase,
                                       Map<String, Object> payload) {
         int nextSeq = eventRepository.findMaxSeqByRunId(runId).map(seq -> seq + 1).orElse(1);
-        return eventRepository.save(new ValidationEvent(runId, nextSeq, type, phase, payload));
+        return eventRepository.save(new ValidationEvent(
+                runId, nextSeq, type, phase, AuthoringEventRedactor.sanitizePayload(payload)));
     }
 
     private ValidationRun lockRun(Long runId) {
@@ -228,7 +231,8 @@ public class ValidationRunService {
         requireActive(lockRun(runId));
         return findingRepository.save(new ValidationFinding(
                 runId, draft.layer(), draft.ruleCode(), draft.severity(),
-                draft.filePath(), draft.location(), draft.message(), draft.suggestion()));
+                draft.filePath(), draft.location(),
+                AuthoringEventRedactor.sanitizeText(draft.message()), draft.suggestion()));
     }
 
     // ---------------------------------------------------------------- queries
