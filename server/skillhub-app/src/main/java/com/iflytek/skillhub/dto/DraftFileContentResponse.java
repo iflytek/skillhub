@@ -17,20 +17,25 @@ public record DraftFileContentResponse(
         String encoding
 ) {
     public static DraftFileContentResponse from(SkillDraftService.FileContent fileContent) {
+        var file = fileContent.file();
+        return fromBytes(file.getFilePath(), file.getSha256(), file.getSize(),
+                file.getContentType(), fileContent.content());
+    }
+
+    public static DraftFileContentResponse fromBytes(String path, String sha256, Long size,
+                                                     String contentType, byte[] rawBytes) {
         String content;
         String encoding;
         try {
             content = StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(fileContent.content())).toString();
+                    .decode(ByteBuffer.wrap(rawBytes)).toString();
             encoding = "text";
         } catch (CharacterCodingException exception) {
-            content = Base64.getEncoder().encodeToString(fileContent.content());
+            content = Base64.getEncoder().encodeToString(rawBytes);
             encoding = "base64";
         }
-        var file = fileContent.file();
-        return new DraftFileContentResponse(file.getFilePath(), file.getSha256(), file.getSize(),
-                file.getContentType(), content, encoding);
+        return new DraftFileContentResponse(path, sha256, size, contentType, content, encoding);
     }
 }

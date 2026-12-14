@@ -2,6 +2,7 @@ package com.iflytek.skillhub.controller.authoring;
 
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.domain.authoring.SkillDraft;
+import com.iflytek.skillhub.domain.authoring.service.DraftRevisionService;
 import com.iflytek.skillhub.domain.authoring.service.SkillDraftService;
 import com.iflytek.skillhub.domain.authoring.service.ValidationRunService;
 import com.iflytek.skillhub.domain.authoring.validation.ValidationRun;
@@ -10,6 +11,11 @@ import com.iflytek.skillhub.dto.CreateDraftRequest;
 import com.iflytek.skillhub.dto.DraftFileContentResponse;
 import com.iflytek.skillhub.dto.DraftFileResponse;
 import com.iflytek.skillhub.dto.DraftResponse;
+import com.iflytek.skillhub.dto.DraftRevisionDiffResponse;
+import com.iflytek.skillhub.dto.DraftRevisionFileResponse;
+import com.iflytek.skillhub.dto.DraftRevisionResponse;
+import com.iflytek.skillhub.dto.RestoreDraftRevisionRequest;
+import com.iflytek.skillhub.dto.RestoreDraftRevisionResponse;
 import com.iflytek.skillhub.dto.SaveDraftFileRequest;
 import com.iflytek.skillhub.dto.SaveDraftFileResponse;
 import com.iflytek.skillhub.dto.ValidationEventResponse;
@@ -45,15 +51,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class SkillAuthoringController extends BaseApiController {
 
     private final SkillDraftService draftService;
+    private final DraftRevisionService revisionService;
     private final ValidationRunService runService;
     private final ValidationRunOrchestrator orchestrator;
 
     public SkillAuthoringController(com.iflytek.skillhub.dto.ApiResponseFactory responseFactory,
                                     SkillDraftService draftService,
+                                    DraftRevisionService revisionService,
                                     ValidationRunService runService,
                                     ValidationRunOrchestrator orchestrator) {
         super(responseFactory);
         this.draftService = draftService;
+        this.revisionService = revisionService;
         this.runService = runService;
         this.orchestrator = orchestrator;
     }
@@ -227,5 +236,78 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success", runService.listFindings(runId).stream()
                 .map(ValidationFindingResponse::from)
                 .toList());
+    }
+
+    // ---------------------------------------------------------------- revision history & restore
+
+    @Operation(operationId = "listDraftRevisions", summary = "List persisted revision snapshots of a draft")
+    @GetMapping("/drafts/{draftId}/revisions")
+    public ApiResponse<List<DraftRevisionResponse>> listRevisions(
+            @PathVariable Long draftId,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "platformRoles", required = false)
+            Set<String> platformRoles) {
+        return ok("response.success", revisionService.listRevisions(draftId, userId, platformRoles).stream()
+                .map(DraftRevisionResponse::from)
+                .toList());
+    }
+
+    @Operation(operationId = "listDraftRevisionFiles", summary = "List files captured in a specific draft revision")
+    @GetMapping("/drafts/{draftId}/revisions/{revision}/files")
+    public ApiResponse<List<DraftRevisionFileResponse>> listRevisionFiles(
+            @PathVariable Long draftId,
+            @PathVariable int revision,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "platformRoles", required = false)
+            Set<String> platformRoles) {
+        return ok("response.success",
+                revisionService.listRevisionFiles(draftId, revision, userId, platformRoles).stream()
+                        .map(DraftRevisionFileResponse::from)
+                        .toList());
+    }
+
+    @Operation(operationId = "readDraftRevisionFile", summary = "Read one file from a specific draft revision")
+    @GetMapping("/drafts/{draftId}/revisions/{revision}/files/content")
+    public ApiResponse<DraftFileContentResponse> readRevisionFile(
+            @PathVariable Long draftId,
+            @PathVariable int revision,
+            @RequestParam String path,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "platformRoles", required = false)
+            Set<String> platformRoles) {
+        DraftRevisionService.RevisionFileContent content =
+                revisionService.readRevisionFile(draftId, revision, path, userId, platformRoles);
+        var file = content.file();
+        return ok("response.success", DraftFileContentResponse.fromBytes(
+                file.getFilePath(), file.getSha256(), file.getSize(),
+                file.getContentType(), content.content()));
+    }
+
+    @Operation(operationId = "diffDraftRevisions", summary = "Compare file changes between two draft revisions")
+    @GetMapping("/drafts/{draftId}/revisions/diff")
+    public ApiResponse<DraftRevisionDiffResponse> diffRevisions(
+            @PathVariable Long draftId,
+            @RequestParam int from,
+            @RequestParam int to,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "platformRoles", required = false)
+            Set<String> platformRoles) {
+        return ok("response.success", DraftRevisionDiffResponse.from(
+                revisionService.diffRevisions(draftId, from, to, userId, platformRoles)));
+    }
+
+    @Operation(operationId = "restoreDraftRevision", summary = "Restore a draft to an earlier revision as a new revision")
+    @PostMapping("/drafts/{draftId}/revisions/{revision}/restore")
+    public ApiResponse<RestoreDraftRevisionResponse> restoreRevision(
+            @PathVariable Long draftId,
+            @PathVariable int revision,
+            @RequestBody(required = false) RestoreDraftRevisionRequest request,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "platformRoles", required = false)
+            Set<String> platformRoles) {
+        Integer expectedRevision = request == null ? null : request.expectedRevision();
+        SkillDraftService.RestoreRevisionOutcome outcome =
+                draftService.restoreRevision(draftId, revision, expectedRevision, userId, platformRoles);
+        return ok("response.success.updated", RestoreDraftRevisionResponse.from(outcome));
     }
 }

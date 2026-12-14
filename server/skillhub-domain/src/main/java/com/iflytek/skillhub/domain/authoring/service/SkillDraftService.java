@@ -2,6 +2,11 @@ package com.iflytek.skillhub.domain.authoring.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.domain.authoring.DraftFile;
+import com.iflytek.skillhub.domain.authoring.DraftRevision;
+import com.iflytek.skillhub.domain.authoring.DraftRevisionFile;
+import com.iflytek.skillhub.domain.authoring.DraftRevisionFileRepository;
+import com.iflytek.skillhub.domain.authoring.DraftRevisionRepository;
+import com.iflytek.skillhub.domain.authoring.DraftRevisionSource;
 import com.iflytek.skillhub.domain.authoring.FilePatch;
 import com.iflytek.skillhub.domain.authoring.SkillDraft;
 import com.iflytek.skillhub.domain.authoring.SkillDraftRepository;
@@ -27,8 +32,11 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -56,9 +64,12 @@ public class SkillDraftService {
     private static final String SUPER_ADMIN = "SUPER_ADMIN";
 
     public record SaveFileOutcome(SkillDraft draft, DraftFile file, boolean created, boolean revisionAdvanced) {}
+    public record RestoreRevisionOutcome(SkillDraft draft, int restoredFromRevision, boolean revisionAdvanced) {}
 
     private final SkillDraftRepository draftRepository;
     private final DraftFileRepository fileRepository;
+    private final DraftRevisionRepository revisionRepository;
+    private final DraftRevisionFileRepository revisionFileRepository;
     private final NamespaceRepository namespaceRepository;
     private final NamespaceAccessService namespaceAccessService;
     private final ObjectStorageService objectStorageService;
@@ -67,6 +78,8 @@ public class SkillDraftService {
 
     public SkillDraftService(SkillDraftRepository draftRepository,
                              DraftFileRepository fileRepository,
+                             DraftRevisionRepository revisionRepository,
+                             DraftRevisionFileRepository revisionFileRepository,
                              NamespaceRepository namespaceRepository,
                              NamespaceAccessService namespaceAccessService,
                              ObjectStorageService objectStorageService,
@@ -74,6 +87,8 @@ public class SkillDraftService {
                              ObjectMapper objectMapper) {
         this.draftRepository = draftRepository;
         this.fileRepository = fileRepository;
+        this.revisionRepository = revisionRepository;
+        this.revisionFileRepository = revisionFileRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceAccessService = namespaceAccessService;
         this.objectStorageService = objectStorageService;
@@ -116,7 +131,9 @@ public class SkillDraftService {
         putContent(scaffoldFile.getStorageKey(), scaffold.getBytes(StandardCharsets.UTF_8),
                 "text/markdown");
         draft.applyContentChange(1, computeDigest(draft.getId()));
-        return draftRepository.save(draft);
+        SkillDraft saved = draftRepository.save(draft);
+        recordRevisionSnapshot(saved, DraftRevisionSource.CREATE, null, ownerId);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -142,9 +159,10 @@ public class SkillDraftService {
     @Transactional
     public void deleteDraft(Long draftId, String userId, Set<String> platformRoles) {
         SkillDraft draft = getOwnedDraftForUpdate(draftId, userId, platformRoles);
-        List<String> storageKeys = fileRepository.findByDraftIdOrderByFilePath(draftId).stream()
-                .map(DraftFile::getStorageKey)
-                .toList();
+        Set<String> uniqueKeys = new LinkedHashSet<>();
+        fileRepository.findByDraftIdOrderByFilePath(draftId).forEach(file -> uniqueKeys.add(file.getStorageKey()));
+        uniqueKeys.addAll(revisionFileRepository.findDistinctStorageKeysByDraftId(draftId));
+        List<String> storageKeys = List.copyOf(uniqueKeys);
         draftRepository.delete(draft);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -209,7 +227,8 @@ public class SkillDraftService {
         // write content after resolving the key so the same digest always lands in the same object
         putContent(storageKey(draftId, content), content, resolveContentType(path, contentType));
 
-        boolean revisionAdvanced = advanceRevisionIfContentChanged(draft);
+        boolean revisionAdvanced = advanceRevisionIfContentChanged(
+                draft, DraftRevisionSource.EDIT, null, userId);
         return new SaveFileOutcome(draft, file, existing.isEmpty(), revisionAdvanced);
     }
 
@@ -222,7 +241,7 @@ public class SkillDraftService {
         DraftFile file = fileRepository.findByDraftIdAndFilePath(draftId, path)
                 .orElseThrow(() -> new DomainNotFoundException("error.authoring.file.notFound", path));
         fileRepository.delete(file);
-        advanceRevisionIfContentChanged(draft);
+        advanceRevisionIfContentChanged(draft, DraftRevisionSource.DELETE_FILE, null, userId);
     }
 
     @Transactional(readOnly = true)
@@ -298,12 +317,73 @@ public class SkillDraftService {
             putContent(storageKey(draftId, content), content, contentType);
         }
 
-        boolean advanced = advanceRevisionIfContentChanged(draft);
+        boolean advanced = advanceRevisionIfContentChanged(
+                draft, DraftRevisionSource.PATCH, null, userId);
         if (!advanced) {
             // a patch that does not change the digest is a programming error upstream
             throw new DomainBadRequestException("error.authoring.patch.noChange");
         }
         return draft;
+    }
+
+    /**
+     * Restores the draft's file set to a persisted historical revision, producing a brand-new
+     * revision (never overwriting history) and invalidating any prior validation verdict.
+     * If the target revision already matches the current content digest, returns without
+     * advancing the revision.
+     */
+    @Transactional
+    public RestoreRevisionOutcome restoreRevision(Long draftId, int targetRevision,
+                                                  Integer expectedRevision, String userId,
+                                                  Set<String> platformRoles) {
+        SkillDraft draft = getOwnedDraftForUpdate(draftId, userId, platformRoles);
+        assertRevisionMatches(draft, expectedRevision);
+
+        DraftRevision snapshot = revisionRepository.findByDraftIdAndRevision(draftId, targetRevision)
+                .orElseThrow(() -> new DomainNotFoundException(
+                        "error.authoring.revision.notFound", draftId, targetRevision));
+
+        if (snapshot.getContentDigest().equals(draft.getContentDigest())) {
+            return new RestoreRevisionOutcome(draft, targetRevision, false);
+        }
+
+        List<DraftRevisionFile> snapshotFiles =
+                revisionFileRepository.findByDraftIdAndRevisionOrderByFilePath(draftId, targetRevision);
+        for (DraftRevisionFile snapshotFile : snapshotFiles) {
+            if (!objectStorageService.exists(snapshotFile.getStorageKey())) {
+                throw new DomainConflictException(
+                        "error.authoring.revision.blobMissing", targetRevision, snapshotFile.getFilePath());
+            }
+        }
+
+        // Reconcile draft_file rows in-place to avoid unique-constraint flush ordering conflicts.
+        Map<String, DraftFile> currentByPath = new LinkedHashMap<>();
+        for (DraftFile current : fileRepository.findByDraftIdOrderByFilePath(draftId)) {
+            currentByPath.put(current.getFilePath(), current);
+        }
+        Set<String> targetPaths = new LinkedHashSet<>();
+        for (DraftRevisionFile snapshotFile : snapshotFiles) {
+            targetPaths.add(snapshotFile.getFilePath());
+            DraftFile existing = currentByPath.get(snapshotFile.getFilePath());
+            if (existing != null) {
+                existing.updateContent(snapshotFile.getSha256(), snapshotFile.getSize(),
+                        snapshotFile.getContentType(), snapshotFile.getStorageKey());
+                fileRepository.save(existing);
+            } else {
+                fileRepository.save(new DraftFile(
+                        draftId, snapshotFile.getFilePath(), snapshotFile.getSha256(),
+                        snapshotFile.getSize(), snapshotFile.getContentType(), snapshotFile.getStorageKey()));
+            }
+        }
+        for (DraftFile current : currentByPath.values()) {
+            if (!targetPaths.contains(current.getFilePath())) {
+                fileRepository.delete(current);
+            }
+        }
+
+        boolean advanced = advanceRevisionIfContentChanged(
+                draft, DraftRevisionSource.RESTORE, targetRevision, userId);
+        return new RestoreRevisionOutcome(draft, targetRevision, advanced);
     }
 
     // ---------------------------------------------------------------- materialization
@@ -381,14 +461,30 @@ public class SkillDraftService {
         }
     }
 
-    private boolean advanceRevisionIfContentChanged(SkillDraft draft) {
+    private boolean advanceRevisionIfContentChanged(SkillDraft draft,
+                                                    DraftRevisionSource source,
+                                                    Integer restoredFromRevision,
+                                                    String actorUserId) {
         String newDigest = computeDigest(draft.getId());
         if (newDigest.equals(draft.getContentDigest())) {
             return false;
         }
         draft.applyContentChange(draft.getRevision() + 1, newDigest);
         draftRepository.save(draft);
+        recordRevisionSnapshot(draft, source, restoredFromRevision, actorUserId);
         return true;
+    }
+
+    private void recordRevisionSnapshot(SkillDraft draft, DraftRevisionSource source,
+                                        Integer restoredFromRevision, String actorUserId) {
+        List<DraftFile> files = fileRepository.findByDraftIdOrderByFilePath(draft.getId());
+        long totalSize = files.stream().mapToLong(DraftFile::getSize).sum();
+        revisionRepository.save(new DraftRevision(
+                draft.getId(), draft.getRevision(), draft.getContentDigest(),
+                files.size(), totalSize, source, restoredFromRevision, actorUserId));
+        for (DraftFile file : files) {
+            revisionFileRepository.save(DraftRevisionFile.fromDraftFile(draft.getRevision(), file));
+        }
     }
 
     private String storageKey(Long draftId, byte[] content) {

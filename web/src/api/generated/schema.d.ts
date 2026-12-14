@@ -3378,6 +3378,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/authoring/drafts/{draftId}/revisions/{revision}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a draft to an earlier revision as a new revision */
+        post: operations["restoreDraftRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/revisions/{revision}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a draft to an earlier revision as a new revision */
+        post: operations["restoreDraftRevision_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authoring/drafts": {
         parameters: {
             query?: never;
@@ -8631,6 +8665,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/authoring/drafts/{draftId}/revisions/{revision}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one file from a specific draft revision */
+        get: operations["readDraftRevisionFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/revisions/{revision}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one file from a specific draft revision */
+        get: operations["readDraftRevisionFile_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/drafts/{draftId}/revisions/{revision}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List files captured in a specific draft revision */
+        get: operations["listDraftRevisionFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/revisions/{revision}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List files captured in a specific draft revision */
+        get: operations["listDraftRevisionFiles_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/revisions/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare file changes between two draft revisions */
+        get: operations["diffDraftRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/drafts/{draftId}/revisions/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare file changes between two draft revisions */
+        get: operations["diffDraftRevisions_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List persisted revision snapshots of a draft */
+        get: operations["listDraftRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/drafts/{draftId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List persisted revision snapshots of a draft */
+        get: operations["listDraftRevisions_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authoring/drafts/{draftId}/files/content": {
         parameters: {
             query?: never;
@@ -12693,6 +12863,27 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        RestoreDraftRevisionRequest: {
+            /** Format: int32 */
+            expectedRevision?: number;
+        };
+        ApiResponseRestoreDraftRevisionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["RestoreDraftRevisionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        RestoreDraftRevisionResponse: {
+            draft?: components["schemas"]["DraftResponse"];
+            /** Format: int32 */
+            restoredFromRevision?: number;
+            revisionAdvanced?: boolean;
+        };
         CreateDraftRequest: {
             namespaceSlug: string;
             name: string;
@@ -13943,29 +14134,29 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
             number?: boolean;
+            valueNode?: boolean;
+            containerNode?: boolean;
+            missingNode?: boolean;
+            binary?: boolean;
+            pojo?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            short?: boolean;
             int?: boolean;
             long?: boolean;
-            short?: boolean;
             double?: boolean;
             bigDecimal?: boolean;
             bigInteger?: boolean;
-            containerNode?: boolean;
-            valueNode?: boolean;
-            missingNode?: boolean;
-            object?: boolean;
-            pojo?: boolean;
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
             textual?: boolean;
             boolean?: boolean;
-            binary?: boolean;
+            floatingPointNumber?: boolean;
+            array?: boolean;
+            empty?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -16088,6 +16279,84 @@ export interface components {
             contentType?: string;
             content?: string;
             encoding?: string;
+        };
+        ApiResponseListDraftRevisionFileResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DraftRevisionFileResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        DraftRevisionFileResponse: {
+            path?: string;
+            sha256?: string;
+            /** Format: int64 */
+            size?: number;
+            contentType?: string;
+        };
+        ApiResponseDraftRevisionDiffResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DraftRevisionDiffResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        DraftRevisionDiffResponse: {
+            /** Format: int64 */
+            draftId?: number;
+            /** Format: int32 */
+            fromRevision?: number;
+            /** Format: int32 */
+            toRevision?: number;
+            changes?: components["schemas"]["FileDiffEntryResponse"][];
+        };
+        FileDiffEntryResponse: {
+            filePath?: string;
+            changeType?: string;
+            fromSha256?: string;
+            toSha256?: string;
+            /** Format: int64 */
+            fromSize?: number;
+            /** Format: int64 */
+            toSize?: number;
+            fromContent?: string;
+            toContent?: string;
+            binary?: boolean;
+            truncated?: boolean;
+        };
+        ApiResponseListDraftRevisionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DraftRevisionResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        DraftRevisionResponse: {
+            /** Format: int32 */
+            revision?: number;
+            contentDigest?: string;
+            /** Format: int32 */
+            fileCount?: number;
+            /** Format: int64 */
+            totalSize?: number;
+            source?: string;
+            /** Format: int32 */
+            restoredFromRevision?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         ApiResponseListDraftFileResponse: {
             /** Format: int32 */
@@ -25138,6 +25407,60 @@ export interface operations {
             };
         };
     };
+    restoreDraftRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestoreDraftRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRestoreDraftRevisionResponse"];
+                };
+            };
+        };
+    };
+    restoreDraftRevision_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestoreDraftRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRestoreDraftRevisionResponse"];
+                };
+            };
+        };
+    };
     listAuthoringDrafts: {
         parameters: {
             query?: never;
@@ -33805,6 +34128,196 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseValidationRunResponse"];
+                };
+            };
+        };
+    };
+    readDraftRevisionFile: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDraftFileContentResponse"];
+                };
+            };
+        };
+    };
+    readDraftRevisionFile_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDraftFileContentResponse"];
+                };
+            };
+        };
+    };
+    listDraftRevisionFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDraftRevisionFileResponse"];
+                };
+            };
+        };
+    };
+    listDraftRevisionFiles_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDraftRevisionFileResponse"];
+                };
+            };
+        };
+    };
+    diffDraftRevisions: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+            };
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDraftRevisionDiffResponse"];
+                };
+            };
+        };
+    };
+    diffDraftRevisions_1: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+            };
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDraftRevisionDiffResponse"];
+                };
+            };
+        };
+    };
+    listDraftRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDraftRevisionResponse"];
+                };
+            };
+        };
+    };
+    listDraftRevisions_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDraftRevisionResponse"];
                 };
             };
         };
