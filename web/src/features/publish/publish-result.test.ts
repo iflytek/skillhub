@@ -18,6 +18,11 @@ describe('publish submission outcomes', () => {
   it('recognizes the localized version conflict without classifying arbitrary conflicts', () => {
     expect(classifyPublishFailure(new ApiError('Версия уже существует: 1.0.0', 400), '1.0.0')).toEqual({ kind: 'version-conflict', version: '1.0.0' })
   })
+  it('leaves a selection-required conflict to the selection flow', () => {
+    const error = new ApiError('choose', 409, 'choose', 'choose', 'error.skill.selectionRequired', { candidates: [{ skillId: 202 }] })
+    expect(classifyPublishFailure(error)).toBeNull()
+    expect(classifyPublishFailure(new ApiError('conflict', 409, 'conflict'))).toEqual({ kind: 'error', reason: 'failed' })
+  })
   it('leaves warnings in the original confirmation flow', () => {
     expect(classifyPublishFailure(new ApiError('预发布发现以下风险提醒，确认后仍可继续发布', 400))).toBeNull()
   })

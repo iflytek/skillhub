@@ -110,6 +110,7 @@ class SkillHandoverConcurrencyPostgresTest {
     }
 
     @Autowired private SkillHandoverService handover;
+    @Autowired private SkillResponsibilityResolver responsibility;
     @Autowired private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversions;
     @Autowired private SkillHandoverRequestJpaRepository requests;
     @Autowired private SkillJpaRepository skills;
@@ -326,6 +327,60 @@ class SkillHandoverConcurrencyPostgresTest {
         }
         assertThat(accepted.get() + refused.get()).isEqualTo(1);
         assertThat(originalOwnerIsMember).isTrue();
+    }
+
+    @Test
+    void governanceAssignsASkillLeftWithoutAMaintainerByAMemberRemoval() {
+        // REQ-HO-01 with REQ-DEP-01: removal leaves the Skill namespace-owned without a maintainer,
+        // a namespace ADMIN assigns it, and nothing changes until the recipient accepts.
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String adminId = "ho-orphan-admin-" + suffix;
+        String departingId = "ho-orphan-departing-" + suffix;
+        String recipientId = "ho-orphan-recipient-" + suffix;
+        Fixture fixture = inTransaction(() -> {
+            users.saveAndFlush(new UserAccount(adminId, adminId, null, null));
+            users.saveAndFlush(new UserAccount(departingId, departingId, null, null));
+            users.saveAndFlush(new UserAccount(recipientId, recipientId, null, null));
+            Namespace namespace = namespaces.saveAndFlush(new Namespace("ho-orphan-" + suffix, "Orphan", adminId));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), adminId, NamespaceRole.ADMIN));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), departingId, NamespaceRole.MEMBER));
+            members.saveAndFlush(new NamespaceMember(namespace.getId(), recipientId, NamespaceRole.MEMBER));
+            Skill skill = skills.saveAndFlush(
+                    new Skill(namespace.getId(), "orphan-skill", departingId, SkillVisibility.NAMESPACE_ONLY));
+            SkillVersion published = versions.saveAndFlush(publishedVersion(skill.getId(), departingId));
+            skill.setLatestVersionId(published.getId());
+            skills.saveAndFlush(skill);
+            return new Fixture(skill.getId(), null, namespace.getId(), departingId, recipientId);
+        });
+
+        inTransaction(() -> {
+            members.findByNamespaceIdAndUserId(fixture.namespaceId(), departingId).ifPresent(members::delete);
+            return null;
+        });
+        conversions.registerRemoval(fixture.namespaceId(), departingId, adminId, "MEMBER_REMOVED");
+        conversions.convertBatch(10);
+
+        Skill orphaned = reload(fixture.skillId());
+        assertThat(orphaned.getOwnershipType()).isEqualTo(SkillOwnershipType.NAMESPACE);
+        assertThat(orphaned.getMaintainerId()).isNull();
+        int revisionBefore = orphaned.getOwnershipRevision();
+
+        SkillHandoverRequest request = handover.start(fixture.skillId(), SkillHandoverKind.GOVERNANCE,
+                recipientId, adminId, "maintainer left the team");
+
+        assertThat(request.getStatus()).isEqualTo(SkillHandoverStatus.PENDING);
+        Skill pending = reload(fixture.skillId());
+        assertThat(pending.getMaintainerId()).isNull();
+        assertThat(pending.getOwnershipRevision()).isEqualTo(revisionBefore);
+        assertThat(responsibility.isResponsible(pending, recipientId)).isFalse();
+
+        handover.accept(request.getId(), recipientId);
+
+        Skill assigned = reload(fixture.skillId());
+        assertThat(requests.findById(request.getId()).orElseThrow().getStatus())
+                .isEqualTo(SkillHandoverStatus.ACCEPTED);
+        assertThat(assigned.getMaintainerId()).isEqualTo(recipientId);
+        assertThat(responsibility.isResponsible(assigned, recipientId)).isTrue();
     }
 
     @Test

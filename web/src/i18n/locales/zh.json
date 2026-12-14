@@ -4200,7 +4200,12 @@
       "receiptHint": "这是本次提交的返回结果，最新进度请进入本次版本查看。"
     },
     "changelog": "版本更新说明（可选）",
-    "changelogHelp": "写清这个版本改了什么。会显示在该技能的版本列表里，方便他人判断是否升级。"
+    "changelogHelp": "写清这个版本改了什么。会显示在该技能的版本列表里，方便他人判断是否升级。",
+    "selectTarget": {
+      "title": "选择要更新的技能",
+      "description": "此次上传对应你维护的 {{skill}}。请选择此版本要更新的技能。",
+      "recordId": "ID {{id}}"
+    }
   },
   "toast": {
     "success": "成功",

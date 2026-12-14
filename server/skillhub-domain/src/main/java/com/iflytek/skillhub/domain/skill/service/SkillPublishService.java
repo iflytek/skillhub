@@ -23,7 +23,6 @@ import com.iflytek.skillhub.domain.review.TeamAutoPublicationPolicy;
 import com.iflytek.skillhub.domain.security.SecurityScanService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
-import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.LocalizedDomainException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.ComplianceMetadataService;
@@ -392,9 +391,26 @@ public class SkillPublishService {
             SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
             String displayName, String shortDescription, String overview, boolean resetPresentation,
             Set<String> tokenCapabilities) {
+        return publishCandidateFromEntries(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, displayName, shortDescription, overview, resetPresentation, tokenCapabilities,
+                null);
+    }
+
+    /**
+     * Publishes a Token request into one explicitly selected record, or by slug when no id is given.
+     *
+     * <p>The Token capabilities and the publisher's right to update the selected record both apply
+     * (REQ-ADDR-02, REQ-ADDR-05).
+     */
+    @Transactional
+    public PublishResult publishCandidateFromEntries(
+            String namespaceSlug, List<PackageEntry> entries, String publisherId,
+            SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
+            String displayName, String shortDescription, String overview, boolean resetPresentation,
+            Set<String> tokenCapabilities, Long requestedSkillId) {
         return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
                 confirmWarnings, false, false, null, null, displayName, shortDescription, overview,
-                resetPresentation, tokenCapabilities);
+                resetPresentation, tokenCapabilities, false, requestedSkillId);
     }
 
     /** Publishes a validated GitHub package into the dedicated sync review queue. */
@@ -724,17 +740,25 @@ public class SkillPublishService {
         // 6. Find or create Skill record (with owner isolation)
         List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), skillSlug);
         Long selectedSkillId = null;
+        boolean updatesPublishedRecord = false;
         if (requestedSkillId != null) {
+            // A record the publisher may not update fails like a missing one, so an id confirms
+            // nothing about records the caller cannot use (REQ-ADDR-02).
             Skill requested = existingSkills.stream()
                     .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
+                    .filter(existing -> isResponsiblePublisher(existing, publisherId))
                     .findFirst()
                     .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
-            if (!isResponsiblePublisher(requested, publisherId)) {
-                throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
-            }
             selectedSkillId = requested.getId();
+            // Updating a record that already holds a published version, without changing its
+            // visibility, claims no new publication coordinate, so other same-slug records do not
+            // block it (REQ-ADDR-01, REQ-ADDR-05).
+            updatesPublishedRecord = requested.getVisibility() == visibility
+                    && !skillVersionRepository.findBySkillIdAndStatus(
+                            requested.getId(), SkillVersionStatus.PUBLISHED).isEmpty();
         }
         List<Skill> publishedWithoutPersonalRecord = new ArrayList<>();
+        DomainBadRequestException slugOnlyConflict = null;
         boolean exactBoundSkill = syncTarget != null && syncTarget.expectedSkillId() != null
                 && existingSkills.stream().anyMatch(existing ->
                         Objects.equals(existing.getId(), syncTarget.expectedSkillId()));
@@ -771,6 +795,9 @@ public class SkillPublishService {
                         .findBySkillIdAndStatus(existing.getId(), SkillVersionStatus.PUBLISHED)
                         .isEmpty();
                 if (hasPublished) {
+                    if (updatesPublishedRecord) {
+                        continue;
+                    }
                     if (requestedSkillId == null && isResponsiblePublisher(existing, publisherId)) {
                         // A namespace-owned record the caller now maintains: a slug-only upload cannot
                         // choose between it and any personal record, so it asks for an explicit id.
@@ -778,10 +805,16 @@ public class SkillPublishService {
                         continue;
                     }
                     // Distinguish between PRIVATE and PUBLIC/NAMESPACE_ONLY conflicts
-                    if (existing.getVisibility() == SkillVisibility.PRIVATE) {
-                        throw new DomainBadRequestException("error.skill.publish.nameConflict.private", skillSlug);
-                    } else {
-                        throw new DomainBadRequestException("error.skill.publish.nameConflict", skillSlug);
+                    DomainBadRequestException conflict = existing.getVisibility() == SkillVisibility.PRIVATE
+                            ? new DomainBadRequestException("error.skill.publish.nameConflict.private", skillSlug)
+                            : new DomainBadRequestException("error.skill.publish.nameConflict", skillSlug);
+                    if (requestedSkillId != null) {
+                        throw conflict;
+                    }
+                    // A slug-only upload may still be meant for a record the caller maintains; that
+                    // case asks for a selection below, otherwise this conflict stands.
+                    if (slugOnlyConflict == null) {
+                        slugOnlyConflict = conflict;
                     }
                 }
             }
@@ -790,12 +823,10 @@ public class SkillPublishService {
         if (requestedSkillId == null
                 && !publishedWithoutPersonalRecord.isEmpty()
                 && skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId).isEmpty()) {
-            throw new DomainConflictException(
-                    "error.skill.selectionRequired",
-                    skillSlug,
-                    publishedWithoutPersonalRecord.stream()
-                            .map(existing -> String.valueOf(existing.getId()))
-                            .collect(Collectors.joining(", ")));
+            throw new SkillSelectionRequiredException(skillSlug, publishedWithoutPersonalRecord);
+        }
+        if (slugOnlyConflict != null) {
+            throw slugOnlyConflict;
         }
 
         Skill skill;
@@ -808,14 +839,10 @@ public class SkillPublishService {
             if (requestedSkillId != null) {
                 // An explicitly selected record is updated or refused; a wrong id never falls back to
                 // creating a new record (REQ-ADDR-05).
-                Skill selected = existingSkills.stream()
+                skill = existingSkills.stream()
                         .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
                         .findFirst()
                         .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
-                if (!isResponsiblePublisher(selected, publisherId)) {
-                    throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
-                }
-                skill = selected;
             } else {
                 var owned = skillRepository.findByNamespaceIdAndSlugAndOwnerId(
                         namespace.getId(), skillSlug, publisherId);

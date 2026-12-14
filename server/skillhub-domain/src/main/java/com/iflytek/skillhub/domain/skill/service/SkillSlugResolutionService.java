@@ -1,7 +1,6 @@
 package com.iflytek.skillhub.domain.skill.service;
 
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
-import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * Resolves ambiguous namespace-slug pairs to the most appropriate skill record for the caller.
@@ -77,10 +75,7 @@ public class SkillSlugResolutionService {
             if (readable.isEmpty()) {
                 throw new DomainBadRequestException("error.skill.notFound", slug);
             }
-            throw new DomainConflictException(
-                    "error.skill.selectionRequired",
-                    slug,
-                    readable.stream().map(skill -> String.valueOf(skill.getId())).collect(Collectors.joining(", ")));
+            throw new SkillSelectionRequiredException(slug, readable);
         }
         if (candidates.isEmpty()) {
             throw new DomainBadRequestException("error.skill.notFound", slug);

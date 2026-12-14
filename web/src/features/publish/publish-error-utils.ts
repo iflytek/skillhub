@@ -73,3 +73,27 @@ export function extractPrecheckWarnings(message?: string): string[] {
     })
     .filter((line): line is string => Boolean(line))
 }
+
+/** One record the server offers when an upload cannot tell which Skill it updates (REQ-ADDR-05). */
+export interface SkillSelectionCandidate {
+  skillId: number
+  displayName?: string | null
+  visibility?: string | null
+}
+
+export const SELECTION_REQUIRED_ERROR_CODE = 'error.skill.selectionRequired'
+
+/**
+ * The candidates the server listed with a selection-required error, or null for any other error.
+ * The list comes from the server, which includes only records the caller may update.
+ */
+export function selectionCandidates(error: { status?: number; errorCode?: string; data?: unknown } | null | undefined): SkillSelectionCandidate[] | null {
+  if (!error || error.status !== 409 || error.errorCode !== SELECTION_REQUIRED_ERROR_CODE) return null
+  const candidates = (error.data as { candidates?: unknown } | null | undefined)?.candidates
+  if (!Array.isArray(candidates)) return null
+  const valid = candidates.filter((candidate): candidate is SkillSelectionCandidate =>
+    typeof candidate === 'object' && candidate !== null
+    && Number.isInteger((candidate as { skillId?: unknown }).skillId)
+    && (candidate as { skillId: number }).skillId > 0)
+  return valid.length > 0 ? valid : null
+}

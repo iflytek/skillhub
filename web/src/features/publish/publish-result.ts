@@ -1,6 +1,6 @@
 import type { PublishResult } from '@/api/types'
 import { ApiError } from '@/shared/lib/api-error'
-import { isPrecheckConfirmationMessage, isVersionExistsMessage } from './publish-error-utils'
+import { isPrecheckConfirmationMessage, isVersionExistsMessage, selectionCandidates } from './publish-error-utils'
 
 export type PublishSubmissionState =
   | { kind: 'submitting'; label: string; version?: string }
@@ -15,6 +15,8 @@ export function classifyPublishFailure(error: unknown, version?: string): Publis
   const message = error.serverMessage || error.message
   if (isVersionExistsMessage(message) || isVersionExistsMessage(error.serverMessageKey)) return { kind: 'version-conflict', version }
   if (isPrecheckConfirmationMessage(message)) return null
+  // The page asks which record to update; nothing was submitted.
+  if (selectionCandidates(error)) return null
   if (error.status === 0 || error.status === 408 || error.status >= 500 || (error.status >= 200 && error.status < 300)) {
     return { kind: 'unknown' }
   }

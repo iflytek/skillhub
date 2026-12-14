@@ -2469,9 +2469,10 @@ class SkillPublishServiceTest {
         when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
         when(ownerAccess.isResponsible(own, "publisher")).thenReturn(false);
 
-        assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
                 "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
                 true, null, null, null, false, 7L));
+        assertEquals("error.skill.notFound", error.messageCode());
         verify(skillVersionRepository, never()).save(any());
     }
 
@@ -2485,9 +2486,11 @@ class SkillPublishServiceTest {
         stubTeamPublish(member, own, "1.0.1");
         when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own, other));
 
-        assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
+        // Fails exactly like an id that does not exist, so the id confirms nothing (REQ-ADDR-02).
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
                 "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
                 true, null, null, null, false, 8L));
+        assertEquals("error.skill.notFound", error.messageCode());
         verify(skillVersionRepository, never()).save(any());
     }
 
@@ -2503,5 +2506,120 @@ class SkillPublishServiceTest {
                 "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
                 true, null, null, null, false, 999L));
         verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void slugOnlyUploadOffersOnlyTheRecordTheCallerMaintains() throws Exception {
+        TwoMaintainedRecords records = twoPublishedNamespaceRecords();
+
+        SkillSelectionRequiredException error = assertThrows(SkillSelectionRequiredException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true));
+
+        assertEquals("error.skill.selectionRequired", error.messageCode());
+        assertEquals(List.of(202L), error.candidates().stream()
+                .map(SkillSelectionRequiredException.Candidate::skillId).toList());
+        verify(skillRepository, never()).save(any(Skill.class));
+        verify(skillVersionRepository, never()).save(any());
+        assertEquals(2020L, records.maintained().getLatestVersionId());
+    }
+
+    @Test
+    void selectedMaintainedRecordGetsTheVersionDespiteAnotherPublishedRecord() throws Exception {
+        TwoMaintainedRecords records = twoPublishedNamespaceRecords();
+
+        SkillPublishService.PublishResult result = service.publishFromEntries("team", teamEntries("2.0.0"),
+                "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 202L);
+
+        assertEquals(202L, result.skillId());
+        ArgumentCaptor<SkillVersion> saved = ArgumentCaptor.forClass(SkillVersion.class);
+        verify(skillVersionRepository, atLeastOnce()).save(saved.capture());
+        assertTrue(saved.getAllValues().stream().allMatch(version -> version.getSkillId().equals(202L)));
+        assertEquals(2030L, records.foreign().getLatestVersionId());
+    }
+
+    @Test
+    void selectingARecordTheCallerDoesNotMaintainFailsLikeAMissingId() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException foreign = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 203L));
+        DomainBadRequestException missing = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 999L));
+
+        assertEquals(missing.messageCode(), foreign.messageCode());
+        assertArrayEquals(missing.messageArgs(), foreign.messageArgs());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void selectedRecordStillMeetsTheNameConflictWhenItsVisibilityChanges() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.PUBLIC, Set.of(), true, null, null, null, false, 202L));
+
+        assertEquals("error.skill.publish.nameConflict", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void tokenPublishWithSkillIdUpdatesThatRecordUnderTheTokenCapabilities() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        SkillPublishService.PublishResult result = service.publishCandidateFromEntries("team",
+                teamEntries("2.0.0"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(), true,
+                null, null, null, false, Set.of(SkillTokenCapabilityPolicy.SUBMIT), 202L);
+
+        assertEquals(202L, result.skillId());
+        assertEquals(202L, savedReviewTask().getSkillId());
+    }
+
+    @Test
+    void tokenPublishWithSkillIdOfAnotherRecordFailsLikeAMissingId() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class,
+                () -> service.publishCandidateFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false,
+                        Set.of(SkillTokenCapabilityPolicy.SUBMIT, SkillTokenCapabilityPolicy.MANAGE), 203L));
+
+        assertEquals("error.skill.notFound", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    private record TwoMaintainedRecords(Skill maintained, Skill foreign) {
+    }
+
+    /** Namespace-owned 202 (maintained by the publisher) and 203 (someone else), both published. */
+    private TwoMaintainedRecords twoPublishedNamespaceRecords() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        stubTeamPublish(member, null, "2.0.0");
+        Skill maintained = Skill.namespaceOwned(1L, "sample", SkillVisibility.NAMESPACE_ONLY);
+        setId(maintained, 202L);
+        maintained.assignMaintainer("publisher");
+        maintained.setLatestVersionId(2020L);
+        Skill foreign = Skill.namespaceOwned(1L, "sample", SkillVisibility.NAMESPACE_ONLY);
+        setId(foreign, 203L);
+        foreign.assignMaintainer("someone-else");
+        foreign.setLatestVersionId(2030L);
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(maintained, foreign));
+        lenient().when(skillRepository.findById(202L)).thenReturn(Optional.of(maintained));
+        lenient().when(skillRepository.findById(203L)).thenReturn(Optional.of(foreign));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(202L, SkillVersionStatus.PUBLISHED))
+                .thenReturn(List.of(publishedVersion(202L, 2020L)));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(203L, SkillVersionStatus.PUBLISHED))
+                .thenReturn(List.of(publishedVersion(203L, 2030L)));
+        return new TwoMaintainedRecords(maintained, foreign);
+    }
+
+    private SkillVersion publishedVersion(Long skillId, Long versionId) throws Exception {
+        SkillVersion version = new SkillVersion(skillId, "1.0.0", "publisher");
+        setId(version, versionId);
+        version.setStatus(SkillVersionStatus.PUBLISHED);
+        return version;
     }
 }

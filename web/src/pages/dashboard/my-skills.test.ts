@@ -262,6 +262,7 @@ describe('MySkillsPage', () => {
       search: {
         namespace: 'team-ai',
         updateSkill: 'team-agent',
+        updateSkillId: 1,
         updateName: 'Team Agent',
         visibility: 'PRIVATE',
       },
@@ -345,6 +346,7 @@ describe('MySkillsPage', () => {
       search: {
         namespace: 'team-ai',
         updateSkill: 'default-visibility-agent',
+        updateSkillId: 3,
         updateName: 'Default Visibility Agent',
         visibility: 'PUBLIC',
       },

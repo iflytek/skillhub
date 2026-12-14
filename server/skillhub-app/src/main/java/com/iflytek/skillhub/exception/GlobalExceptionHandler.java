@@ -7,6 +7,8 @@ import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.dto.ScimErrorResponse;
 import com.iflytek.skillhub.domain.shared.exception.LocalizedDomainException;
 import com.iflytek.skillhub.domain.shared.exception.LocalizedMessage;
+import com.iflytek.skillhub.domain.skill.service.SkillSelectionRequiredException;
+import com.iflytek.skillhub.dto.SkillSelectionRequiredResponse;
 import com.iflytek.skillhub.metrics.SkillHubMetrics;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.security.SensitiveLogSanitizer;
@@ -83,6 +85,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthFlowException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthFlowException(AuthFlowException ex, HttpServletRequest request) {
         return renderLocalizedError(ex, ex.getStatus(), request);
+    }
+
+    @ExceptionHandler(SkillSelectionRequiredException.class)
+    public ResponseEntity<ApiResponse<SkillSelectionRequiredResponse>> handleSelectionRequired(
+            SkillSelectionRequiredException ex, HttpServletRequest request) {
+        logHandledException(HttpStatus.CONFLICT, ex.messageCode(), request);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiResponseFactory.errorWithData(
+                HttpStatus.CONFLICT.value(), ex.messageCode(), SkillSelectionRequiredResponse.from(ex),
+                ex.messageArgs()));
     }
 
     @ExceptionHandler(LocalizedDomainException.class)

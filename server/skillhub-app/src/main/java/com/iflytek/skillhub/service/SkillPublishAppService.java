@@ -101,7 +101,8 @@ public class SkillPublishAppService {
         }
         SkillPublishService.PublishResult result = tokenCapabilities != null
                 ? publications.publishCandidateFromEntries(namespace, entries, actor, visibility, roles,
-                        confirmWarnings, displayName, shortDescription, overview, resetPresentation, tokenCapabilities)
+                        confirmWarnings, displayName, shortDescription, overview, resetPresentation, tokenCapabilities,
+                        skillId)
                 : skillId != null
                 ? publications.publishFromEntries(namespace, entries, actor, visibility, roles, confirmWarnings,
                         displayName, shortDescription, overview, resetPresentation, skillId)
