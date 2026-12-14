@@ -5,7 +5,11 @@ test('discover submits the original task and filters with the registry token and
   const items = ['team', 'global'].map((namespace, index) => ({ namespace, slug: 'notes', latestVersion: `${index + 1}.0.0`, rank: index + 1, summary: '摘要', fitReason: '匹配', displayName: 'Notes', source: 'platform', matchType: 'exact' }))
   const requests: unknown[] = []
   const server = Bun.serve({ port: 0, async fetch(req) {
-    requests.push([new URL(req.url).pathname, req.method, req.headers.get('authorization'), await req.json()])
+    const url = new URL(req.url)
+    if (url.pathname === '/.well-known/clawhub.json') {
+      return Response.json({ apiBase: '/api/v1', capabilities: ['skill-discovery-v1'] })
+    }
+    requests.push([url.pathname, req.method, req.headers.get('authorization'), await req.json()])
     return Response.json({ code: 0, data: { items } })
   } })
   try {
@@ -23,6 +27,10 @@ test('discover continues after an empty page without changing the task or window
   const nextCursor = '20.' + 'a'.repeat(64)
   const requests: unknown[] = []
   const server = Bun.serve({ port: 0, async fetch(req) {
+    const url = new URL(req.url)
+    if (url.pathname === '/.well-known/clawhub.json') {
+      return Response.json({ apiBase: '/api/v1', capabilities: ['skill-discovery-v1'] })
+    }
     const body = await req.json() as { cursor?: string }
     requests.push(body)
     const items = body.cursor ? [{ namespace: 'team', slug: 'actions', latestVersion: '1.0.2', rank: 1, fitReason: 'Extracts actions' }] : []

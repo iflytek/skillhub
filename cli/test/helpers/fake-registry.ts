@@ -118,6 +118,7 @@ const MINIMAL_ZIP = new Uint8Array([
  * Inspect via `registry.received.publish` in tests.
  */
 export interface CapturedPublish {
+  skillId: string | null
   namespace: string
   /** Original file name from the multipart form field. */
   fileName: string
@@ -136,6 +137,7 @@ export interface CapturedValidate {
 
 /** Last resolve GET: useful for verifying --version is forwarded as ?version=. */
 export interface CapturedResolve {
+  skillId: string | null
   namespace: string
   slug: string
   version: string | null
@@ -167,6 +169,10 @@ interface FakeRegistryOptions {
   applicationRelativeDownloads?: boolean
   token?: string
   user?: { handle: string; displayName: string; email?: string }
+  /** Capabilities advertised at /.well-known/clawhub.json. Defaults to all current ones. */
+  capabilities?: string[]
+  /** Items returned by POST /api/v1/skills/discover. */
+  discoveryItems?: Array<Record<string, unknown>>
   searchItems?: Array<{ namespace: string; slug: string; latestVersion: string; summary: string }>
   /** Skills available for resolve / download / delete / publish. */
   skills?: FakeSkill[]
@@ -244,6 +250,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
     reviews: number
     namespaceRequests: number
     devicePolls: number
+    discover: number
   } = {
     publish: null,
     resolve: null,
@@ -254,7 +261,8 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
     downloads: 0,
     reviews: 0,
     namespaceRequests: 0,
-    devicePolls: 0
+    devicePolls: 0,
+    discover: 0
   }
 
   // If any endpoint is configured with 'network' failure mode, we need a real
@@ -302,6 +310,24 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
       if (prefix && !url.pathname.startsWith(`${prefix}/`)) return new Response(null, { status: 404 })
       const path = url.pathname.slice(prefix.length)
       const baseUrl = `${url.protocol}//${url.host}`
+
+      if (path === '/.well-known/clawhub.json') {
+        return Response.json({
+          apiBase: `${prefix}/api/v1`,
+          capabilities: options.capabilities ?? ['skill-suite-v1', 'skill-exact-addressing-v1', 'skill-discovery-v1']
+        })
+      }
+
+      if (path === '/api/v1/skills/discover' && req.method === 'POST') {
+        if (!(options.capabilities ?? ['skill-suite-v1', 'skill-exact-addressing-v1', 'skill-discovery-v1'])
+          .includes('skill-discovery-v1')) {
+          return new Response(null, { status: 405 })
+        }
+        state.discover += 1
+        const authErr = checkAuth(req)
+        if (authErr) return authErr
+        return Response.json({ code: 0, data: { items: options.discoveryItems ?? [], nextCursor: null } })
+      }
 
       // ------------------------------------------------------------------ //
       // POST /api/v1/auth/device/code and /api/v1/auth/device/token
@@ -401,6 +427,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         const namespace = resolveMatch[1]!
         const slug = resolveMatch[2]!
         state.resolve = {
+          skillId: url.searchParams.get('skillId'),
           namespace,
           slug,
           version: url.searchParams.get('version'),
@@ -550,6 +577,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
 
           // Record for test assertions.
           state.publish = {
+            skillId: form.get('skillId') as string | null,
             namespace,
             fileName,
             visibility,
