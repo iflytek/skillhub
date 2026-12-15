@@ -3308,6 +3308,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authoring/runs/{runId}/findings/{findingId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss a finding as not applicable */
+        post: operations["dismissFindingFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/runs/{runId}/findings/{findingId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss a finding as not applicable */
+        post: operations["dismissFindingFix_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/runs/{runId}/findings/{findingId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a finding's fix suggestion to the draft */
+        post: operations["applyFindingFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/runs/{runId}/findings/{findingId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a finding's fix suggestion to the draft */
+        post: operations["applyFindingFix_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authoring/runs/{runId}/cancel": {
         parameters: {
             query?: never;
@@ -3336,6 +3404,40 @@ export interface paths {
         put?: never;
         /** Request cooperative cancellation of a run */
         post: operations["cancelValidationRun_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/authoring/drafts/{draftId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a validated draft into the publish pipeline */
+        post: operations["submitValidatedDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authoring/drafts/{draftId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a validated draft into the publish pipeline */
+        post: operations["submitValidatedDraft_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4440,214 +4542,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createCasLoginConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["indexLdapDirectory"];
-        put?: never;
-        post: operations["createLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["unlinkLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["suspendLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/secret": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rotateLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/schedule": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["scheduleLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/runs/{runId}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["applyLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["previewLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/configure": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["configureLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["checkLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["checkBatchLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/batch/{batchId}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirmBatchLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/approve-scope": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approveScopeLdapDirectory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["activateLdapDirectory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9761,54 +9655,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["historyLdapDirectory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/employees": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["employeesLdapDirectory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/ldap-directory/{connectionId}/candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["candidatesLdapDirectory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/organizations/{organizationId}/feishu-link/options": {
         parameters: {
             query?: never;
@@ -13098,6 +12944,45 @@ export interface components {
             createdAt?: string;
             readAt?: string;
         };
+        ApiResponseValidationFindingResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ValidationFindingResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        FilePatch: {
+            filePath?: string;
+            oldSha256?: string;
+            oldValue?: string;
+            newValue?: string;
+        };
+        FixSuggestion: {
+            description?: string;
+            patches?: components["schemas"]["FilePatch"][];
+        };
+        ValidationFindingResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            runId?: number;
+            layer?: string;
+            ruleCode?: string;
+            severity?: string;
+            filePath?: string;
+            location?: string;
+            message?: string;
+            suggestion?: components["schemas"]["FixSuggestion"];
+            status?: string;
+            /** Format: int32 */
+            appliedRevision?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
         ApiResponseValidationRunResponse: {
             /** Format: int32 */
             code?: number;
@@ -13134,6 +13019,28 @@ export interface components {
             summary?: {
                 [key: string]: Record<string, never>;
             };
+        };
+        SubmitDraftRequest: {
+            visibility?: string;
+        };
+        ApiResponseSubmitDraftResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SubmitDraftResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SubmitDraftResponse: {
+            /** Format: int64 */
+            skillId?: number;
+            /** Format: int64 */
+            versionId?: number;
+            slug?: string;
+            version?: string;
         };
         RestoreDraftRevisionRequest: {
             /** Format: int32 */
@@ -13765,7 +13672,7 @@ export interface components {
             authority: string;
             url: string;
             /** @enum {string} */
-            directoryType: "OPENLDAP" | "ACTIVE_DIRECTORY" | "AUTHENTIK" | "CUSTOM";
+            directoryType: "OPENLDAP" | "ACTIVE_DIRECTORY" | "AUTHENTIK";
             baseDn: string;
             loginAttribute?: string;
             bindDn: string;
@@ -13929,171 +13836,6 @@ export interface components {
         CasLoginConnectionCreate: {
             displayName: string;
             configuration: components["schemas"]["CasLoginConnectionSettings"];
-        };
-        LdapSyncConfig: {
-            template: string;
-            name: string;
-            baseDn: string;
-            bindDn: string;
-            loginAttribute: string;
-            displayAttribute: string;
-            emailAttribute?: string;
-            departmentAttribute?: string;
-            employeeNumberAttribute?: string;
-            groupBaseDn?: string;
-            memberAttribute?: string;
-        };
-        ApiResponseLdapSyncSource: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncSource"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncSource: {
-            id?: string;
-            config?: components["schemas"]["LdapSyncConfig"];
-            status?: string;
-            /** Format: int64 */
-            version?: number;
-            hasSecret?: boolean;
-            verified?: boolean;
-            diagnostic?: string;
-            sample?: string;
-            canAutoSuspend?: boolean;
-            /** Format: int32 */
-            intervalMinutes?: number;
-            autoSuspend?: boolean;
-            /** Format: date-time */
-            nextRun?: string;
-            /** Format: date-time */
-            lastRead?: string;
-            /** Format: date-time */
-            lastApplied?: string;
-            loginConnectionId?: string;
-            checks?: {
-                [key: string]: string;
-            };
-            traceId?: string;
-        };
-        LdapSyncUnlink: {
-            membershipId: string;
-            referenceVersion: string;
-        };
-        ApiResponseListLdapSyncEmployee: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncEmployee"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncEmployee: {
-            membershipId?: string;
-            label?: string;
-            managed?: boolean;
-            status?: string;
-            referenceVersion?: string;
-        };
-        LdapSyncSecret: {
-            password: string;
-        };
-        LdapSyncSchedule: {
-            /** Format: int32 */
-            intervalMinutes?: number;
-            autoSuspend?: boolean;
-        };
-        LdapSyncSelection: {
-            selected: string[];
-        };
-        ApiResponseLdapSyncRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncRun"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncChange: {
-            id?: string;
-            action?: string;
-            label?: string;
-            detail?: string;
-            groupId?: string;
-            requires?: string[];
-            selectable?: boolean;
-        };
-        LdapSyncRun: {
-            id?: string;
-            status?: string;
-            trigger?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            expiresAt?: string;
-            changes?: components["schemas"]["LdapSyncChange"][];
-            diagnostic?: string;
-            /** Format: int32 */
-            autoSuspended?: number;
-            /** Format: int32 */
-            skippedNested?: number;
-            /** Format: int32 */
-            excluded?: number;
-            selected?: string[];
-            scopeSummary?: string;
-            actor?: string;
-            /** Format: int64 */
-            version?: number;
-            /** Format: int32 */
-            totalChanges?: number;
-            /** Format: int32 */
-            appliedCount?: number;
-            /** Format: int32 */
-            peopleCount?: number;
-            /** Format: int32 */
-            groupCount?: number;
-        };
-        LdapSyncCheck: {
-            loginName: string;
-        };
-        LdapSyncMembers: {
-            membershipIds: string[];
-        };
-        ApiResponseLdapSyncBatch: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncBatch"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncBatch: {
-            id?: string;
-            rows?: components["schemas"]["LdapSyncBatchRow"][];
-            /** Format: date-time */
-            expiresAt?: string;
-            applied?: boolean;
-        };
-        LdapSyncBatchRow: {
-            membershipId?: string;
-            label?: string;
-            status?: string;
-        };
-        LdapSyncApproval: {
-            runId: string;
         };
         OrganizationFeishuOidcLinkStartRequest: {
             publicHandle: string;
@@ -14578,29 +14320,29 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            array?: boolean;
             empty?: boolean;
+            array?: boolean;
             null?: boolean;
+            object?: boolean;
             float?: boolean;
             number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            int?: boolean;
-            long?: boolean;
-            short?: boolean;
-            double?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
             containerNode?: boolean;
-            valueNode?: boolean;
             missingNode?: boolean;
-            object?: boolean;
             pojo?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
+            short?: boolean;
+            int?: boolean;
+            long?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
+            valueNode?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -16635,34 +16377,6 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
-        FilePatch: {
-            filePath?: string;
-            oldSha256?: string;
-            oldValue?: string;
-            newValue?: string;
-        };
-        FixSuggestion: {
-            description?: string;
-            patches?: components["schemas"]["FilePatch"][];
-        };
-        ValidationFindingResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            runId?: number;
-            layer?: string;
-            ruleCode?: string;
-            severity?: string;
-            filePath?: string;
-            location?: string;
-            message?: string;
-            suggestion?: components["schemas"]["FixSuggestion"];
-            status?: string;
-            /** Format: int32 */
-            appliedRevision?: number;
-            /** Format: date-time */
-            createdAt?: string;
-        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -17276,7 +16990,7 @@ export interface components {
         OrganizationOnboardingOverviewSource: {
             id: string;
             /** @enum {string} */
-            protocol: "SCIM_2_0" | "FEISHU" | "LDAP";
+            protocol: "SCIM_2_0" | "FEISHU";
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
             hasReceivedMembers?: boolean;
@@ -17756,72 +17470,6 @@ export interface components {
             connectionId?: string;
             displayName?: string;
         };
-        ApiResponseLdapSyncIndex: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncIndex"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncIndex: {
-            enabled?: boolean;
-            templates?: components["schemas"]["LdapSyncTemplate"][];
-            sources?: components["schemas"]["LdapSyncSource"][];
-            canManage?: boolean;
-            canRotate?: boolean;
-            canSuspendMembers?: boolean;
-            canRegister?: boolean;
-            /** Format: int32 */
-            minIntervalMinutes?: number;
-        };
-        LdapSyncTemplate: {
-            key?: string;
-            type?: string;
-            authority?: string;
-            url?: string;
-            baseDn?: string;
-            groupBaseDn?: string;
-            loginAttributes?: string[];
-            profileAttributes?: string[];
-            memberAttributes?: string[];
-            stableAttribute?: string;
-            groupIdAttribute?: string;
-            supportsDisable?: boolean;
-            loginConnectionId?: string;
-            disableAttribute?: string;
-        };
-        ApiResponseListLdapSyncRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncRun"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        ApiResponseListLdapSyncCandidate: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LdapSyncCandidate"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LdapSyncCandidate: {
-            membershipId?: string;
-            label?: string;
-            loginName?: string;
-            groups?: string[];
-        };
         ApiResponseListOrganizationDomainResponse: {
             /** Format: int32 */
             code?: number;
@@ -17878,7 +17526,7 @@ export interface components {
             membershipId: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU";
             /** @enum {string} */
             membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
             oidcLinked: boolean;
@@ -17909,7 +17557,7 @@ export interface components {
             membershipId: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU";
             /** @enum {string} */
             membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
             oidcLinked: boolean;
@@ -17960,7 +17608,7 @@ export interface components {
             id: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU";
         };
         OrganizationDirectoryEmployeeNamespaceAccess: {
             namespaceSlug: string;
@@ -18097,7 +17745,7 @@ export interface components {
             accountName?: string | null;
             linking: boolean;
             /** @enum {string} */
-            protocol: "OIDC" | "CAS" | "FEISHU" | "LDAP";
+            protocol: "OIDC" | "CAS" | "FEISHU";
             platformAccountName?: string;
         };
         AdminUserSummaryResponse: {
@@ -25785,6 +25433,98 @@ export interface operations {
             };
         };
     };
+    dismissFindingFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+                findingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseValidationFindingResponse"];
+                };
+            };
+        };
+    };
+    dismissFindingFix_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+                findingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseValidationFindingResponse"];
+                };
+            };
+        };
+    };
+    applyFindingFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+                findingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseValidationFindingResponse"];
+                };
+            };
+        };
+    };
+    applyFindingFix_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+                findingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseValidationFindingResponse"];
+                };
+            };
+        };
+    };
     cancelValidationRun: {
         parameters: {
             query?: never;
@@ -25825,6 +25565,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseValidationRunResponse"];
+                };
+            };
+        };
+    };
+    submitValidatedDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSubmitDraftResponse"];
+                };
+            };
+        };
+    };
+    submitValidatedDraft_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSubmitDraftResponse"];
                 };
             };
         };
@@ -28001,380 +27793,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    indexLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncIndex"];
-                };
-            };
-        };
-    };
-    createLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncConfig"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    unlinkLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncUnlink"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListLdapSyncEmployee"];
-                };
-            };
-        };
-    };
-    suspendLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    rotateLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncSecret"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    scheduleLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncSchedule"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    applyLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncSelection"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncRun"];
-                };
-            };
-        };
-    };
-    previewLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncRun"];
-                };
-            };
-        };
-    };
-    configureLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncConfig"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    checkLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncCheck"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    checkBatchLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncMembers"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncBatch"];
-                };
-            };
-        };
-    };
-    confirmBatchLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                batchId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncBatch"];
-                };
-            };
-        };
-    };
-    approveScopeLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LdapSyncApproval"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
-                };
-            };
-        };
-    };
-    activateLdapDirectory: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLdapSyncSource"];
                 };
             };
         };
@@ -36386,75 +35804,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListLinkOption"];
-                };
-            };
-        };
-    };
-    historyLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListLdapSyncRun"];
-                };
-            };
-        };
-    };
-    employeesLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListLdapSyncEmployee"];
-                };
-            };
-        };
-    };
-    candidatesLdapDirectory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListLdapSyncCandidate"];
                 };
             };
         };
