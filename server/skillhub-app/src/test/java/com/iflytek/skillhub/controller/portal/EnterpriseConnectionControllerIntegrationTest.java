@@ -526,6 +526,16 @@ class EnterpriseConnectionControllerIntegrationTest {
             submit(tenant.identity(), check, sample).andExpect(status().isOk());
             submit(tenant.identity(), rev + "/activate", confirmed).andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.activeRevisionId").value(id));
+
+            doAnswer(call -> {
+                ldapSettings.setApprovedAuthentikEndpoints(Map.of());
+                return null;
+            }).when(ldapClient).probe(any(), eq(FAKE_CREDENTIAL));
+            submit(tenant.identity(), rev + "/test", null).andExpect(status().isBadRequest());
+            mvc.perform(get(path).with(authentication(auth(tenant.identity())))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.lastTestedRevisionId").doesNotExist())
+                    .andExpect(jsonPath("$.data.activeRevision.ldapConnectionCheck.failureReason").value("LDAP_TARGET"))
+                    .andExpect(jsonPath("$.data.activeRevision.ldapEmployeeCheck").doesNotExist());
         } finally {
             ldapSettings.setApprovedAuthentikEndpoints(Map.of());
             ldapSettings.setApprovedEndpoints(Map.of());
@@ -575,7 +585,11 @@ class EnterpriseConnectionControllerIntegrationTest {
             var next = data(submit(tenant.identity(), path + "/ldap-revisions", change.toString())
                     .andExpect(jsonPath("$.data.activeRevisionId").value(first))
                     .andExpect(jsonPath("$.data.latestRevision.secretConfigured").value(false)));
+            assertThat(jdbc.queryForObject("SELECT secret_binding_version FROM login_connection_revision WHERE id = ?",
+                    Long.class, latestId(next))).isNull();
+            clearInvocations(ldapClient, secretReader);
             submit(tenant.identity(), revision(path, latestId(next)) + "/test", null).andExpect(status().isConflict());
+            verifyNoInteractions(ldapClient, secretReader);
         } finally {
             ldapSettings.setApprovedEndpoints(Map.of());
             ldapSettings.setAllowedOrganizations(Set.of());

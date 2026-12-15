@@ -135,9 +135,17 @@ class LdapDirectoryClientTest {
         assertFailure(INVALID_CONFIGURATION, "LDAP_BASE", () -> client.probe(wrongRoot, SERVICE_PASSWORD));
     }
 
-    @Test
-    void distinguishesTemporarySearchFailureFromMissingBase() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void distinguishesTemporaryFailureFromBadServiceCredentialsOrMissingBase(boolean busyAtBind) throws Exception {
         start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSimpleBindRequest(InMemoryInterceptedSimpleBindRequest request) throws LDAPException {
+                if (busyAtBind) {
+                    throw new LDAPException(ResultCode.BUSY);
+                }
+            }
+
             @Override
             public void processSearchRequest(InMemoryInterceptedSearchRequest request) throws LDAPException {
                 throw new LDAPException(ResultCode.BUSY);
@@ -145,6 +153,9 @@ class LdapDirectoryClientTest {
         });
 
         assertFailure(UNAVAILABLE, "LDAP_UNAVAILABLE", () -> client.probe(configuration, SERVICE_PASSWORD));
+        assertFailure(UNAVAILABLE, "LDAP_UNAVAILABLE", () -> client.lookup(configuration, SERVICE_PASSWORD, "alice"));
+        assertFailure(UNAVAILABLE, "LDAP_UNAVAILABLE",
+                () -> client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD));
     }
 
     @Test

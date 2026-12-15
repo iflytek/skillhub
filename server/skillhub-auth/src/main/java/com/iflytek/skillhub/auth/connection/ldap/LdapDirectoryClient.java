@@ -180,11 +180,11 @@ public class LdapDirectoryClient {
         } catch (LDAPException exception) {
             ResultCode code = exception.getResultCode();
             boolean rejected = code == ResultCode.INVALID_CREDENTIALS || code == ResultCode.NO_SUCH_OBJECT;
-            if (userBind) {
-                throw new LdapDirectoryException(rejected ? INVALID_CREDENTIALS : directoryFailureReason(code));
+            var reason = directoryFailureReason(code);
+            if (userBind || (!rejected && reason == UNAVAILABLE)) {
+                throw new LdapDirectoryException(rejected ? INVALID_CREDENTIALS : reason);
             }
-            throw new LdapDirectoryException(rejected ? INVALID_CONFIGURATION : directoryFailureReason(code),
-                    LDAP_SERVICE_BIND);
+            throw new LdapDirectoryException(INVALID_CONFIGURATION, LDAP_SERVICE_BIND);
         }
     }
 
