@@ -136,10 +136,10 @@ export function PublishPage() {
       setPrecheckWarnings([])
       setChosenSkillId(undefined)
       setSelectionOptions(null)
+      setNamespaceSlug(prefill.namespace)
+      setAvatarEdit(KEEP_AVATAR)
     }
-    setNamespaceSlug(prefill.namespace)
     setVisibility(prefill.visibility)
-    setAvatarEdit(KEEP_AVATAR)
   }, [prefill.namespace, prefill.visibility, updateSlug])
 
   const { data: namespaces, isLoading: isLoadingNamespaces } = useMyNamespaces()
@@ -151,6 +151,10 @@ export function PublishPage() {
     queryKey: ['skill-package-preview', previewId, resourceIdentity, fileRevision],
     queryFn: () => previewSkillPackage(selectedFile!),
     enabled: resourceReady && selectedFile !== null,
+    // A preview POST transfers the entire ZIP. Only a new selection or an explicit retry should repeat it.
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     retry: false,
     gcTime: 0,
   })
@@ -158,6 +162,7 @@ export function PublishPage() {
     queryKey: ['skill-package-overview', previewId, resourceIdentity, fileRevision],
     queryFn: ({ signal }) => readPackageOverview(selectedFile!, signal),
     enabled: resourceReady && selectedFile !== null && packagePreview.isSuccess && !packagePreview.data?.overview,
+    staleTime: Infinity,
     retry: false,
     gcTime: 0,
   })
@@ -440,7 +445,7 @@ export function PublishPage() {
             <h2 id="publish-identity-heading" className="text-lg font-semibold">{t('publish.form.identity')}</h2>
             <div className="grid min-w-0 gap-6 sm:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-3">
-                <SkillAvatarEditor key={`${namespaceSlug}/${updateSlug}`} name={displayName || search.updateName || updateSlug} currentUrl={avatarTarget.data?.avatarUrl} canRemove={!!updateSlug} disabled={ownerReadOnly || isBusy || avatarUnavailable} onChange={setAvatarEdit} />
+                <SkillAvatarEditor key={resourceIdentity} name={displayName || search.updateName || updateSlug} currentUrl={avatarTarget.data?.avatarUrl} canRemove={!!updateSlug} disabled={ownerReadOnly || isBusy || avatarUnavailable} onChange={setAvatarEdit} />
                 {updateSlug && <SkillAvatarManager namespace={namespaceSlug} slug={updateSlug} disabled={ownerReadOnly || isBusy} />}
                 {avatarTarget.isError && <p role="alert" className="text-sm text-destructive">{t('skillAvatar.failed')}</p>}
               </div>
@@ -472,7 +477,7 @@ export function PublishPage() {
                 {isLoadingNamespaces ? <div className="h-11 animate-shimmer rounded-lg" /> : <Select
                   disabled={!!updateSlug || ownerReadOnly || isBusy}
                   value={normalizeSelectValue(namespaceSlug) ?? EMPTY_NAMESPACE_VALUE}
-                  onValueChange={value => { setNamespaceSlug(value === EMPTY_NAMESPACE_VALUE ? '' : value); setAvatarEdit(KEEP_AVATAR); setChosenSkillId(undefined) }}
+                  onValueChange={value => { setNamespaceSlug(value === EMPTY_NAMESPACE_VALUE ? '' : value); setChosenSkillId(undefined) }}
                 >
                   <SelectTrigger data-analytics-id="skill.publish.namespace.interact" id="namespace" aria-invalid={attempted && !namespaceSlug}><SelectValue /></SelectTrigger>
                   <SelectContent>
