@@ -185,7 +185,7 @@ A: Compatibility depends on the command. Basic CLI support does not imply suppor
 
 A: Compose, the one-click installer and the Kustomize manifests (`deploy/k8s/`) default to PostgreSQL 16 (`postgres:16-alpine`). The Helm chart pins its bundled Bitnami PostgreSQL image by digest; that digest is currently PostgreSQL 18.4, which is outside the verified range below. For a verified version, use an external PostgreSQL 16/17 instance or override `postgresql.image` accordingly.
 
-- Verified: PostgreSQL 16 and 17. The backend tests run on each version: fresh Flyway migrations, `validate`, compatibility with migration history and checksums written by Flyway 9.22.3 in earlier releases, an upgrade of a populated older schema, application startup and the database-backed workflow tests.
+- Verified: PostgreSQL 16 and 17. The backend tests cover both versions: fresh Flyway migrations, `validate`, compatibility with migration history and checksums written by Flyway 9.22.3 in earlier releases, an upgrade of a populated older schema, application startup and the database-backed workflow tests. Pull requests run the deployment default 16 only; 17 is verified on `main` by the push of the merged commit, so each pull request runs the suite once.
 - Not verified: PostgreSQL 15 and earlier, and PostgreSQL 18 and later.
 
 To use PostgreSQL 17, set `POSTGRES_IMAGE` (for example `postgres:17-alpine`) or connect to an external PostgreSQL 17 instance. An existing PostgreSQL 16 data directory cannot be reused by 17; a major-version move needs `pg_dump`/`pg_restore` or `pg_upgrade`, rehearsed on a copy first.
