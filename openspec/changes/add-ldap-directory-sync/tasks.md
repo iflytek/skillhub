@@ -55,8 +55,10 @@
 | P2、P3、D2、D3、B3 | 自定义模板（`inetOrgPerson`、`entryUUID`、`groupOfNames`）真实登录通过：Alice 首登建立会话，重复登录回到同一 `userId`，凭据轮换后只需重检、不要求重新核准未变范围。空搜索根返回 `EMPTY_SCOPE`，唯一员工 `UNVERIFIED`，启用被拒绝；有员工但留空返回 `LOGIN_REQUIRED`。 |
 | D5、B4、D6 | 新建 Engineering 和 Operations 两个团队及各自私有 Skill。映射确认前 Alice 只能读研发文件；确认后研发 403、运营 200，两节点一致。调岗应用后原研发文件仍可读，复核授权后两节点 403 且无正文，重新登录仍为同一用户。暂停登录连接后目录对账仍可读取和应用，说明登录与目录已解耦。 |
 | D2、D3、D7 | 故障路径均落审计：变更后旧预览提交 409 且记为 `STALE`，事务写入失败记为 `WRITE_FAILED` 且无残留成员，目录断连记为 `LDAP_TLS` 且未自动暂停任何人。恢复后重读为 `NO_CHANGES`，`LDAP_DIRECTORY_RUN_FAILED` 共 3 条。 |
+| 规模与堆 | 复查轮在最终候选上重放 1,000 人：预览 `READY`，990 新增 + 8 引用 + 2 冲突。只选 290 新增 + 8 引用应用成功（298 项，1.69 秒），重读剩 700 新增与 2 个 `WEAK_MATCH` 冲突；再应用 706 项后收敛为仅 2 冲突。JVM 堆实测（`jcmd GC.heap_info`，`-Xmx768m`）：应用 700 行后 used 268 MB，全部场景结束 used 303 MB。批量登记 3 人 `READY` 并确认成功。
 | 资源与窄屏 | 1,000 人、106 组首轮预览 1.6–2.1 秒，应用约 6.3 秒；两节点容器 cgroup 内存峰值约 1.0–1.1 GiB（`-Xmx768m`，含 JVM 与容器开销，不是堆峰值）。Windows Ego Lite 0.6.4.31 在 390×844 下完成空目录检查、手动对账和结果查看，`innerWidth` 与 `scrollWidth` 均为 390，无横向溢出。 |
 | 发布配置 | `make release-bundle-check` 通过；`scripts/validate-release-config.sh` 通过并保留 1 条本地存储警告；`SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED` 缺省渲染为 `false`，显式 `true` 时保持 `true`。 |
-| D2、D6 边界 | 真实 Samba AD 4.17.12 新建空组后整轮读取成功，`ADD_GROUP` 应用后重读 `NO_CHANGES`，落库 0 名成员。| D2、D6 边界 | AD 空组不返回 `member` 属性，按空组成员处理，不再让整轮失败；组后续分段页缺属性仍失败。人员缺少禁用属性按“读不到属性不构成明确禁用”处理，不失败也不自动暂停。组读取权限丢失与空组在 LDAP 协议上不可区分，OpenLDAP 缺成员属性仍按 D2 整轮失败。 |
+| authentik Outpost | 真实 authentik 2026.11.0 Outpost 暴露 20 个条目。修复前无邮箱用户返回空 `mail`，同步把可选属性空值当成无效身份（`LDAP_INVALID_USER`），而同一用户经登录连接可正常绑定，登录与同步不一致。修复后身份 `PASSED`，仅余 `PAGING`，来源保持 `DRAFT`，`ldap_sync_person` 为 0。 |
+| D2、D6 边界 | 真实 Samba AD 4.17.12 新建空组后整轮读取成功，`ADD_GROUP` 应用后重读 `NO_CHANGES`，落库 0 名成员。| AD 空组不返回 `member` 属性，按空组成员处理，不再让整轮失败；组后续分段页缺属性仍失败。人员缺少禁用属性按“读不到属性不构成明确禁用”处理，不失败也不自动暂停。组读取权限丢失与空组在 LDAP 协议上不可区分，OpenLDAP 缺成员属性仍按 D2 整轮失败。 |
 
-未跑全部前后端套件、Windows AD DS、真实企业租户或正式版本升级。服务端峰值只记录容器 cgroup，不是堆或 GC 峰值。authentik Outpost 分页仍不可证，来源按预期阻断。首轮 290 人导入与 8 条引用的截图来自首轮候选，复查轮未重放该规模导入。截图、网络摘要和运行脚本保留在本地私有验收目录；Ego 任务、两个节点、Web 与隔离容器在本轮结束后回收。
+未跑 Windows AD DS、真实企业租户或正式版本升级（完整前后端套件由 PR #1261 的 CI 覆盖）。服务端峰值只记录容器 cgroup，不是堆或 GC 峰值。authentik Outpost 分页仍不可证，来源按预期阻断。首轮 290 人导入与 8 条引用的截图来自首轮候选，复查轮未重放该规模导入。截图、网络摘要和运行脚本保留在本地私有验收目录；Ego 任务、两个节点、Web 与隔离容器在本轮结束后回收。

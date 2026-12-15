@@ -183,7 +183,15 @@ public class LdapSyncReader {
     }
 
     private static String field(SearchResultEntry entry, String attribute, int maxLength) {
-        return attribute == null || !entry.hasAttribute(attribute) ? null : required(entry, attribute, maxLength, "IDENTITY");
+        // An optional profile attribute that exists but is blank means "no value", as in login lookup.
+        // A malformed or ambiguous optional value is still a failed read.
+        if (attribute == null || !entry.hasAttribute(attribute)) return null;
+        var value = entry.getAttribute(attribute);
+        if (value == null || value.size() != 1) throw new ReadFailure("IDENTITY");
+        String text = LdapDirectoryClient.singleUtf8Value(entry, attribute, UNAVAILABLE, LDAP_INVALID_USER);
+        if (text.isBlank()) return null;
+        if (text.length() > maxLength || text.chars().anyMatch(Character::isISOControl)) throw new ReadFailure("IDENTITY");
+        return text;
     }
 
     private static String required(SearchResultEntry entry, String attribute, int maxLength, String code) {

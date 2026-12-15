@@ -594,6 +594,25 @@ class LdapDirectoryClientTest {
     }
 
     @Test
+    void blankOptionalProfileAttributeIsReadAsNoValue() throws Exception {
+        // authentik returns an empty mail value for a user without an address; that is not a bad identity.
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchResult(InMemoryInterceptedSearchResult search) {
+                search.setResult(new LDAPResult(search.getResult().getMessageID(), ResultCode.SUCCESS));
+            }
+        });
+        var entry = authentikUser("alice", AUTHENTIK_UID);
+        entry.setAttribute("mail", "");
+        directory.add(entry);
+        var profile = new LdapSyncProfile(configuration, "uid", "goauthentik.io/ldap/user", "displayName", "mail",
+                null, null, null, null, null, null, null, null, 1, 10, 10, 0, 0);
+        var identity = new LdapSyncReader(client).lookup(profile, SERVICE_PASSWORD, "alice");
+        assertThat(identity.subject()).isEqualTo(AUTHENTIK_UID);
+        assertThat(identity.email()).isNull();
+    }
+
+    @Test
     void authentikEmployeeLookupDoesNotProveCompleteDirectoryPaging() throws Exception {
         start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
             @Override
