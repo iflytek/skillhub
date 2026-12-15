@@ -2,10 +2,22 @@ name: backend-tests
 
 # Backend test suite for pull requests. Testcontainers-based tests need a
 # Docker daemon, which the GitHub-hosted runners provide.
+#
+# PostgreSQL 16 is the deployment default, so a pull request verifies the suite
+# once against it. PostgreSQL 17 compatibility is verified after merge, when the
+# same commit lands on main, instead of repeating the whole suite on every pull
+# request. See docs/skillhub/faq.md.
 on:
   pull_request:
   push:
-    branches: ["feat/authoring-*"]
+    branches: ["feat/authoring-*", "main"]
+
+concurrency:
+  # A pull request shares one group so a newer push cancels the superseded run.
+  # Pushes are grouped by commit so two merges in quick succession cannot
+  # replace each other and leave a merged commit unverified.
+  group: backend-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -15,8 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 16 is the deployment default; 17 is verified. See docs/skillhub/faq.md.
-        postgres: ["16", "17"]
+        # Pull requests run the deployment default only; pushes to a protected
+        # branch also verify the next supported major version.
+        postgres: ${{ github.event_name == 'pull_request' && fromJSON('["16"]') || fromJSON('["16", "17"]') }}
     steps:
       - uses: actions/checkout@v4
 
