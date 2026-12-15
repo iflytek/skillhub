@@ -1,5 +1,7 @@
 # 快速开始：安装并使用技能
 
+[English](en/quickstart.md) · [日本語](ja/quickstart.md)
+
 在 Codex 将要打开的项目根目录操作。准备好 Node.js 18 或更高版本和 npm，公共技能可直接从默认注册中心安装。
 
 1. 运行 `npm install -g @astron-team/skillhub` 安装 CLI，再用 `skillhub search pdf` 查找 PDF 技能。
