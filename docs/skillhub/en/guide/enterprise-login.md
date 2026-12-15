@@ -63,6 +63,8 @@ After a successful LDAP probe, enter one complete employee login name on that re
 
 authentik requires both checks before activation. Use the full user search base, for example `ou=users,dc=example,dc=org` with your provider’s Base DN as the suffix. Employees sign in with `cn` and the built-in `uid` identifies the account. Repeat the employee check after each new connection probe. Employee checks are optional for OpenLDAP and AD. To change directory types after activation, create a new connection and register or link each employee again.
 
+To resume a suspended authentik connection, open the revision that was in use before suspension. If both checks still pass, select **Resume**. If a result is missing or a check failed, test the connection and check an employee on that revision before resuming. If the directory target is no longer approved, ask the deployment administrator to verify the identity domain, directory type and address. Repeat both checks after approval.
+
 What to register on the other side:
 
 | Protocol | Register with the IdP / directory | Key checks |

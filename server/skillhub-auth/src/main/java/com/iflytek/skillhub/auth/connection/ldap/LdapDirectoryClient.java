@@ -94,6 +94,9 @@ public class LdapDirectoryClient {
                     throw new LdapDirectoryException(INVALID_CONFIGURATION);
                 }
             } catch (LdapDirectoryException failure) {
+                if (failure.reason() == UNAVAILABLE) {
+                    throw failure;
+                }
                 throw new LdapDirectoryException(failure.reason(), LDAP_BASE);
             }
             return null;

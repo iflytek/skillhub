@@ -29,6 +29,7 @@ interface LdapChecks {
   required: boolean
   passed: boolean
   canActivate: boolean
+  paused?: boolean
 }
 
 export function ldapChecks(revision: Revision, lastTestedRevisionId?: string): LdapChecks {
@@ -105,7 +106,9 @@ export function LdapRevisionChecks({ checks, testButton, testing, testError, act
   const subjectFailure = employee?.failureReason === 'LDAP_INVALID_SUBJECT'
   const result = (success?: boolean) => t(`organizationOnboardingOverview.probeStatus.${success ? 'SUCCEEDED' : 'FAILED'}`)
   const skipped = t(`${labels}.notRun`)
-  const guidance = !current && basic?.success ? 'retest' : required ? 'required' : 'optional'
+  const guidance = checks.paused && required
+    ? checks.passed ? undefined : current ? 'resumeEmployee' : 'resumeTest'
+    : !current && basic?.success ? 'retest' : required ? 'required' : 'optional'
   const time = (value: string) => <time dateTime={value}>{formatLocalDateTime(value, i18n.language)}</time>
   return (
     <div className="flex w-full min-w-0 flex-col gap-3 break-words text-sm">
@@ -128,10 +131,10 @@ export function LdapRevisionChecks({ checks, testButton, testing, testError, act
           <dd>{lastLogin ? time(lastLogin) : t(active ? 'organizationOnboardingOverview.awaitingTestLogin' : 'organizationOnboardingOverview.noRevisionLogin')}</dd>
         </dl>
         {!testing && !checking && employee?.success === false ? (
-          <p className="text-destructive">{t(failureKey(employee.failureReason))} {!required && !active && current && t(`${labels}.optionalWarning`)}</p>
+          <p className="text-destructive">{t(failureKey(employee.failureReason))} {!required && t(`${labels}.optionalWarning`)}</p>
         ) : null}
       </div>
-      {testButton && !testing ? (
+      {testButton && !testing && guidance ? (
         <p className="text-xs text-muted-foreground">{t(`${labels}.${guidance}`)}</p>
       ) : null}
       {onCheck && current && !testing ? (

@@ -70,6 +70,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class EnterpriseConnectionAppService {
+    private static final String LDAP_TARGET = "LDAP_TARGET";
+
     private final OrganizationAuthorizationService authorization;
     private final OrganizationRepository organizations;
     private final OrganizationMembershipRepository memberships;
@@ -266,10 +268,12 @@ public class EnterpriseConnectionAppService {
         var previous = requireLatestRevision(connectionId, request.expectedRevisionId());
         var configuration = ldapConfiguration(request.configuration());
         requireSameLdapIdentityDomain(connection, configuration);
-        if (configuration.equals(previous.getLdapConfiguration())) {
+        var priorConfiguration = previous.getLdapConfiguration();
+        if (configuration.equals(priorConfiguration)) {
             return response(connection, previous);
         }
-        Long credential = configuration.bindDn().equals(previous.getLdapConfiguration().bindDn())
+        Long credential = sameLdapIdentityDomain(configuration, priorConfiguration)
+                && configuration.bindDn().equals(priorConfiguration.bindDn())
                 ? previous.getSecretBindingVersion() : null;
         var revision = revisions.save(LoginConnectionRevision.createLdap(connectionId, previous.getRevision() + 1,
                 configuration, credential, actorId, clock.instant()));
@@ -412,19 +416,20 @@ public class EnterpriseConnectionAppService {
             var candidate = requireTestableRevision(connection, revisionId);
             String service = requireProbeConfiguration(connection, candidate);
             if (!connection.isLdap()) {
-                return new ProbeTarget(candidate, service, null, null);
+                return new ProbeTarget(candidate, service, null, null, false);
             }
-            if (employee) {
-                requireSuccessfulProbe(connection, revisionId);
-            } else {
+            boolean rejected = !isLdapApproved(candidate.getLdapConfiguration());
+            if (!employee) {
                 invalidateLdapTests(connection, revisionId);
+            } else if (!rejected) {
+                requireSuccessfulProbe(connection, revisionId);
             }
             var checks = ldapChecks(connection, revisionId);
             var previous = employee ? checks.employee() : checks.connection();
             long version = probes.beginLdapCheck(organizationId, connectionId, revisionId, requestIds.current(), started, employee);
-            return new ProbeTarget(candidate, null, version, previous == null ? "UNTESTED" : previous.status());
+            return new ProbeTarget(candidate, null, version, previous == null ? "UNTESTED" : previous.status(), rejected);
         });
-        String failure = remoteIo.execute(() -> {
+        String failure = target.rejected() ? LDAP_TARGET : remoteIo.execute(() -> {
             var revision = target.revision();
             try {
                 if (target.casService() != null) {
@@ -465,13 +470,17 @@ public class EnterpriseConnectionAppService {
                 return "LDAP_UNAVAILABLE";
             }
         });
-        return transactions.execute(transaction -> {
+        var response = transactions.execute(transaction -> {
             LoginConnection connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
             requireEditable(connection);
-            requireProbeConfiguration(connection, requireTestableRevision(connection, revisionId));
+            var revision = requireTestableRevision(connection, revisionId);
+            requireProbeConfiguration(connection, revision);
+            boolean withdrawn = connection.isLdap() && !target.rejected()
+                    && !isLdapApproved(revision.getLdapConfiguration());
+            String reason = withdrawn ? LDAP_TARGET : failure;
             String before = target.previousStatus();
             Instant checkedAt = clock.instant();
-            boolean success = failure == null;
+            boolean success = reason == null;
             if (!employee) {
                 if (success) {
                     connection.recordSuccessfulTest(revisionId, checkedAt);
@@ -480,10 +489,15 @@ public class EnterpriseConnectionAppService {
                 }
             }
             String result = success ? "SUCCEEDED" : "FAILED";
-            var outcome = new ProbeOutcome(result, failure, checkedAt);
+            var outcome = new ProbeOutcome(result, reason, checkedAt);
             if (target.ldapVersion() != null) {
                 if (!probes.completeLdapCheck(organizationId, connectionId, revisionId, employee, target.ldapVersion(), outcome)) {
                     throw new DomainConflictException("error.loginConnection.revision.changed");
+                }
+                // Only the current employee attempt may invalidate the base result it depended on.
+                if (employee && LDAP_TARGET.equals(reason)) {
+                    connection.recordFailedTest(revisionId, checkedAt);
+                    probes.record(organizationId, connectionId, revisionId, requestIds.current(), started, outcome);
                 }
             } else {
                 before = probes.find(organizationId, connectionId, revisionId).map(ProbeOutcome::status).orElse("UNTESTED");
@@ -491,8 +505,13 @@ public class EnterpriseConnectionAppService {
             }
             recordAudit(connection, actorId, employee ? "LDAP_EMPLOYEE_CHECKED" : "LOGIN_CONNECTION_TESTED",
                     revisionId, before, result, success);
-            return new LoginConnectionTestResponse(success, revisionId, failure, checkedAt);
+            // Commit the failed check before rejecting a result obtained under withdrawn approval.
+            return withdrawn ? null : new LoginConnectionTestResponse(success, revisionId, reason, checkedAt);
         });
+        if (response == null) {
+            throw new DomainBadRequestException("error.loginConnection.ldap.invalidConfiguration");
+        }
+        return response;
     }
 
     private LdapChecks ldapChecks(LoginConnection connection, String revisionId) {
@@ -522,6 +541,9 @@ public class EnterpriseConnectionAppService {
         LoginConnection connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
         requireEditable(connection);
         LoginConnectionRevision revision = requireTestableRevision(connection, revisionId);
+        if (connection.isLdap()) {
+            requireLdapApproval(revision.getLdapConfiguration());
+        }
         if (connection.isSaml()) {
             if (connection.getStatus() == LoginConnectionStatus.ACTIVE && revisionId.equals(connection.getActiveRevisionId())) {
                 throw new DomainConflictException("error.loginConnection.revision.changed");
@@ -703,17 +725,28 @@ public class EnterpriseConnectionAppService {
     }
 
     private void requireLdapApproval(LdapConnectionConfiguration configuration) {
-        try {
-            ldapSettings.validateApproval(configuration);
-        } catch (LdapDirectoryException invalid) {
+        if (!isLdapApproved(configuration)) {
             throw new DomainBadRequestException("error.loginConnection.ldap.invalidConfiguration");
         }
+    }
+
+    private boolean isLdapApproved(LdapConnectionConfiguration configuration) {
+        try {
+            ldapSettings.validateApproval(configuration);
+            return true;
+        } catch (LdapDirectoryException invalid) {
+            return false;
+        }
+    }
+
+    private static boolean sameLdapIdentityDomain(LdapConnectionConfiguration first, LdapConnectionConfiguration second) {
+        return first.authority().equals(second.authority()) && first.directoryType() == second.directoryType();
     }
 
     private void requireSameLdapIdentityDomain(LoginConnection connection, LdapConnectionConfiguration candidate) {
         if (connection.getActiveRevisionId() != null) {
             var active = requireRevision(connection.getId(), connection.getActiveRevisionId()).getLdapConfiguration();
-            if (!active.authority().equals(candidate.authority()) || active.directoryType() != candidate.directoryType()) {
+            if (!sameLdapIdentityDomain(active, candidate)) {
                 throw new DomainConflictException("error.loginConnection.ldap.identityDomainChanged");
             }
         }
@@ -757,7 +790,6 @@ public class EnterpriseConnectionAppService {
             return requireLatestRevision(connection.getId(), revisionId);
         }
         var revision = requireRevision(connection.getId(), revisionId);
-        requireLdapApproval(revision.getLdapConfiguration());
         requireSameLdapIdentityDomain(connection, revision.getLdapConfiguration());
         return revision;
     }
@@ -790,7 +822,8 @@ public class EnterpriseConnectionAppService {
         return null;
     }
 
-    private record ProbeTarget(LoginConnectionRevision revision, String casService, Long ldapVersion, String previousStatus) {
+    private record ProbeTarget(LoginConnectionRevision revision, String casService, Long ldapVersion,
+                               String previousStatus, boolean rejected) {
     }
 
     private static DomainNotFoundException notFound() {

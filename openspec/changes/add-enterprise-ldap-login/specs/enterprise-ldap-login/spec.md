@@ -154,6 +154,11 @@
 - **WHEN** 管理员对曾激活的连接变更身份域、目录类型或标识含义，包括暂停后编辑或激活历史修订
 - **THEN** 拒绝原地切换并引导新建连接。相同身份域及标识语义下允许经批准的端点或密钥轮换，重测后才可激活，既有绑定保持不变。
 
+#### Scenario: A historical revision is activated first
+
+- **WHEN** 首次启用历史修订后，最新草稿的目录类型或身份域与生效版本不同
+- **THEN** 编辑器以生效版本的配置为起点并锁定其类型与身份域。保存仍以最新草稿编号检查并发更新，不继承异域或不同类型的服务账号密钥。
+
 ### Requirement: Administrators can verify employee resolution before activation
 
 系统 SHALL 在选定修订上分别展示基础连接、员工查询与标识检查、实际登录证据。authentik 修订 SHALL 通过基础及员工检查才可激活。既有 OpenLDAP 和 AD 的员工检查可选，保留原基础探测激活条件。
@@ -172,6 +177,16 @@
 
 - **WHEN** 切换修订或密钥、重新测试基础连接、较新的员工检查失败，或旧请求在权限或许可失效后返回
 - **THEN** 不得用陈旧结果解锁激活或覆盖较新结论。系统在写回和激活时重新核验，直接调用激活接口也受相同约束。仅在目标修订按其类型重测成功后允许回退。
+
+#### Scenario: A directory target loses approval before a repeat check
+
+- **WHEN** 两项检查通过后，部署方撤回该目标的许可，管理员再次执行检查
+- **THEN** 系统不访问目录，显示目标未获核准及修正建议，原检查结果不能继续用于启用。重新核准后，按该类型重新检查。
+
+#### Scenario: A suspended authentik connection resumes
+
+- **WHEN** 管理员准备恢复暂停的 authentik 连接
+- **THEN** 仅以暂停前使用的修订判断。两项检查仍通过时可恢复。若检查缺失或失败，页面说明如何在该修订补齐检查，其他草稿的结果不能代替。
 
 #### Scenario: Diagnostics remain restricted to the selected organization
 

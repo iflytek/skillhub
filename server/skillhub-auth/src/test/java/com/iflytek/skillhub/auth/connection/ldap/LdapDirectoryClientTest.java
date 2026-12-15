@@ -136,6 +136,18 @@ class LdapDirectoryClientTest {
     }
 
     @Test
+    void distinguishesTemporarySearchFailureFromMissingBase() throws Exception {
+        start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchRequest(InMemoryInterceptedSearchRequest request) throws LDAPException {
+                throw new LDAPException(ResultCode.BUSY);
+            }
+        });
+
+        assertFailure(UNAVAILABLE, "LDAP_UNAVAILABLE", () -> client.probe(configuration, SERVICE_PASSWORD));
+    }
+
+    @Test
     void authentikSearchesOnlyUsersWithOneLiteralCnAndPreservesTheBuiltInUid() throws Exception {
         start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
             @Override

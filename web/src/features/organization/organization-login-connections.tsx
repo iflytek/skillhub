@@ -29,7 +29,7 @@ type Draft = NonNullable<OrganizationLoginConnection['latestRevision']>
 type Protocol = 'OIDC' | 'LDAP' | 'CAS' | 'FEISHU'
 const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS', feishu: 'FEISHU' }
 type ConnectionEditor = { protocol: Protocol } & (
-  { kind: 'create' } | { kind: 'revise' | 'secret'; connectionId: string; draft: Draft }
+  { kind: 'create' } | { kind: 'revise' | 'secret'; connectionId: string; draft: Draft; activeLdap?: Draft }
 )
 type LifecycleAction = {
   connectionId: string
@@ -40,6 +40,12 @@ type Scope = Pick<OrganizationDetailSearch, 'samlPage' | 'samlConnection' | 'sam
   organizationId: string
   canManage: boolean
   canWriteSecret: boolean
+}
+
+function conflictsWithLdapIdentity(revision: Draft, active?: Draft) {
+  const locked = active?.ldapConfiguration
+  return !!locked && (revision.ldapConfiguration?.directoryType !== locked.directoryType
+    || revision.ldapConfiguration?.authority !== locked.authority)
 }
 
 export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, samlPage, samlConnection, samlTrial }: Scope) {
@@ -103,6 +109,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   })
   const draft = connection?.latestRevision
   const active = connection?.activeRevision ?? (draft?.id && draft.id === connection?.activeRevisionId ? draft : undefined)
+  const activeLdap = protocol === 'LDAP' ? active : undefined
   const activeIsLatest = !!active?.id && active.id === draft?.id
   const failedProbe = connection?.health?.status === 'FAILED'
   const passedProbe = !!draft?.id && connection?.lastTestedRevisionId === draft.id && !failedProbe
@@ -110,7 +117,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     : editor.kind === 'secret' ? (canWriteSecret ? editor : null)
       : (canManage ? editor : null)
   const staleEditor = visibleEditor && visibleEditor.kind !== 'create'
-    && (selected !== visibleEditor.connectionId || draft?.id !== visibleEditor.draft.id)
+    && (selected !== visibleEditor.connectionId || draft?.id !== visibleEditor.draft.id || activeLdap?.id !== visibleEditor.activeLdap?.id)
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey }),
@@ -159,7 +166,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     if (confirmation?.kind === 'resume') return canResume && confirmation.revisionId === activeId && connection.status === 'SUSPENDED'
     if (confirmation?.kind !== 'activate') return true
     const target = confirmation.revisionId === draftId ? draft : historic
-    return target?.id === confirmation.revisionId && target.id !== activeId && ldapChecks(target, connection.lastTestedRevisionId).canActivate
+    return target?.id === confirmation.revisionId && target.id !== activeId && !conflictsWithLdapIdentity(target, activeLdap)
+      && ldapChecks(target, connection.lastTestedRevisionId).canActivate
   }
   const visibleConfirmation = canOpen && canManage && confirmation?.connectionId === selected && confirmationAllowed() ? confirmation : null
   const lifecycleFeedback = canManage && lifecycle.variables?.connectionId === selected
@@ -194,7 +202,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   }
   const revisionControls = (revision: Draft, passed: boolean) => {
     const revisionId = revision.id
-    const editable = canManage && selected && revisionId && connection && connection.status !== 'DISABLED'
+    const incompatible = conflictsWithLdapIdentity(revision, activeLdap)
+    const editable = canManage && selected && revisionId && connection && connection.status !== 'DISABLED' && !incompatible
     if (!editable && protocol !== 'LDAP') return null
     const running = probe.variables?.connectionId === selected && probe.variables?.revisionId === revisionId
     const testButton = editable ? (
@@ -207,6 +216,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       </Button>
     ) : null
     const checks = protocol === 'LDAP' ? ldapChecks(revision, connection?.lastTestedRevisionId) : undefined
+    if (checks) checks.paused = activeId === revisionId && connection?.status === 'SUSPENDED'
     return (
       <>
         {checks && revision.ldapConfiguration ? (
@@ -227,6 +237,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
               }
             } : undefined} />
         ) : testButton}
+        {incompatible ? (
+          <p className="w-full break-words text-sm text-muted-foreground">
+            {t(canManage && revisionId === draftId && connection?.status !== 'DISABLED'
+              ? 'organizationLdapConnection.incompatible' : 'organizationLdapConnection.locked')}
+          </p>
+        ) : null}
         {editable && (checks ? checks.canActivate : passed) && activeId !== revisionId ? (
           <Button size="sm" className={touchAction} aria-haspopup="dialog" disabled={actionPending || refreshingChecks}
             onClick={(event) => openConfirmation({ kind: 'activate', connectionId: selected, name: connectionName,
@@ -253,13 +269,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         </Button>
       ) : null}
       {canManage ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
-        onClick={(event) => openEditor({ kind: 'revise', protocol, connectionId: selected, draft }, event.currentTarget)}>
+        onClick={(event) => openEditor({ kind: 'revise', protocol, connectionId: selected, draft, activeLdap }, event.currentTarget)}>
         {t('organizationConnections.edit')}
       </Button> : null}
-      {canWriteSecret && protocol !== 'CAS' ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
-        onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft }, event.currentTarget)}>
-        {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret' : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
-      </Button> : null}
+      {canWriteSecret && protocol !== 'CAS' && !conflictsWithLdapIdentity(draft, activeLdap) ? (
+        <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
+          onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft, activeLdap }, event.currentTarget)}>
+          {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret' : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
+        </Button>
+      ) : null}
     </>
   ) : protocol === 'LDAP' && draft ? revisionControls(draft, false) : null
   const suspend = canManage && selected && activeId && connection?.status === 'ACTIVE' ? (
@@ -514,7 +532,6 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         <ConnectionEditorDialog
           organizationId={organizationId}
           editor={visibleEditor}
-          ldapIdentityLocked={!!activeId}
           stale={!!staleEditor}
           onClose={() => setEditor(null)}
           restoreFocus={restoreFocus}
@@ -737,10 +754,9 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
   )
 }
 
-function ConnectionEditorDialog({ organizationId, editor, ldapIdentityLocked, stale, onClose, restoreFocus, onSaved, onFailed }: {
+function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restoreFocus, onSaved, onFailed }: {
   organizationId: string
   editor: ConnectionEditor
-  ldapIdentityLocked: boolean
   stale: boolean
   onClose: () => void
   restoreFocus: (event: Event) => void
@@ -756,9 +772,15 @@ function ConnectionEditorDialog({ organizationId, editor, ldapIdentityLocked, st
   const feishuDraft = editor.kind === 'revise' ? editor.draft.feishuConfiguration : undefined
   const [cas, setCas] = useState<CasConnectionConfiguration>(() => casDraft
     ?? { authority: '', serverUrl: '', version: 'CAS_3_0' })
-  const [ldap, setLdap] = useState<LdapConnectionConfiguration>(() => editor.kind !== 'create' && editor.draft.ldapConfiguration
-    ? editor.draft.ldapConfiguration : { authority: '', url: '', directoryType: 'OPENLDAP', baseDn: '', loginAttribute: '', bindDn: '' })
-  const lockedDirectory = editor.kind === 'revise' && ldapIdentityLocked
+  const [ldap, setLdap] = useState<LdapConnectionConfiguration>(() => {
+    if (editor.kind === 'revise') {
+      // Keep the latest draft ID for concurrency even when the active configuration must seed the form.
+      const source = conflictsWithLdapIdentity(editor.draft, editor.activeLdap) ? editor.activeLdap : editor.draft
+      if (source?.ldapConfiguration) return source.ldapConfiguration
+    }
+    return { authority: '', url: '', directoryType: 'OPENLDAP', baseDn: '', loginAttribute: '', bindDn: '' }
+  })
+  const lockedDirectory = editor.kind === 'revise' && !!editor.activeLdap
   const authentik = ldap.directoryType === 'AUTHENTIK'
   const mapping = ldapMapping(ldap)
   const [feishu, setFeishu] = useState<FeishuConnectionConfiguration>(() => feishuDraft

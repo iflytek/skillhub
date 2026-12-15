@@ -63,6 +63,8 @@ Web 侧另需 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_WEB_AUTH_E
 
 authentik 必须通过两项检查才能激活。搜索根填完整的 `ou=users,dc=example,dc=org`（将后缀替换为 Provider 的 Base DN），登录名用 `cn`，身份标识用内置 `uid`。重新探测连接后要再次检查员工。OpenLDAP 和 AD 的员工检查可选。已激活的连接如需改变目录类型，请新建连接并重新登记或绑定。
 
+恢复暂停的 authentik 连接时，查看暂停前使用的版本。两项检查仍通过时可直接恢复。缺少检查结果或检查失败时，在该版本上重新测试连接并检查员工，再选择「恢复」。如果提示目录目标未获核准，请部署管理员核对身份域、目录类型和地址，重新核准后再做两项检查。
+
 各协议的对方侧登记项：
 
 | 协议 | 在 IdP / 目录侧登记 | 关键校验 |

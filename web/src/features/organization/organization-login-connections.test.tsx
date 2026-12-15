@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   create: vi.fn(),
   createLdap: vi.fn(),
+  reviseLdap: vi.fn(),
   createFeishu: vi.fn(),
   reviseFeishu: vi.fn(),
   ldapRevisions: vi.fn(),
@@ -452,6 +453,31 @@ describe('OrganizationLoginConnections', () => {
     expect(queryClient.getMutationCache().getAll()).toEqual([])
   })
 
+  it.each(['connection', 'employee'])('clears activation and employee evidence when approval is withdrawn before a %s recheck', async (stage) => {
+    const failed = { revisionId: authentik.id, success: false, failureReason: 'LDAP_TARGET' }
+    api.get.mockResolvedValue({ ...testedLdap, latestRevision: { ...authentik, ldapEmployeeCheck: authentik.ldapConnectionCheck } })
+    const recheck = stage === 'connection' ? api.test : api.checkLdapEmployee
+    recheck.mockImplementation(async () => {
+      api.get.mockResolvedValue({ ...ldapConnection, latestRevision: { ...authentik, ldapConnectionCheck: failed } })
+      return failed
+    })
+    await showLdapDetails()
+    const draft = within(screen.getByRole('region', { name: 'organizationConnections.draftRevision' }))
+    expect(draft.getByRole('button', { name: 'organizationConnections.action.activate' })).toBeTruthy()
+    if (stage === 'employee') {
+      fireEvent.change(draft.getByLabelText('organizationLdapConnection.sampleLogin'), { target: { value: 'sample' } })
+      fireEvent.click(draft.getByRole('button', { name: 'organizationLdapConnection.checkEmployee' }))
+    } else {
+      fireEvent.click(draft.getByRole('button', { name: 'organizationConnections.test' }))
+    }
+    expect((await draft.findByRole('alert')).textContent).toBe('organizationLdapConnection.failure.LDAP_TARGET')
+    expect(draft.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
+    expect(draft.queryByLabelText('organizationLdapConnection.sampleLogin')).toBeNull()
+    for (const step of ['lookup', 'subjectCheck']) {
+      expect(draft.getByText(`organizationLdapConnection.${step}`).nextElementSibling?.textContent).toBe('organizationLdapConnection.notRun')
+    }
+  })
+
   it('shows a failed basic stage with no employee checks and keeps the live revision independent', async () => {
     const live = { ...authentik, id: 'live', revision: 1, lastSuccessfulLoginAt: '2026-11-30T11:00:00Z',
       ldapConnectionCheck: { revisionId: 'live', success: true }, ldapEmployeeCheck: { revisionId: 'live', success: true } }
@@ -479,6 +505,22 @@ describe('OrganizationLoginConnections', () => {
     expect(screen.getByRole('button', { name: 'organizationConnections.action.activate' })).toBeTruthy()
   })
 
+  it.each(['OPENLDAP', 'ACTIVE_DIRECTORY'])('keeps the optional warning on active %s and allows resume after a failed employee check', async (directoryType) => {
+    const live = { ...ldapRevision, id: 'live', revision: 2, ldapConfiguration: { ...ldapRevision.ldapConfiguration, directoryType },
+      ldapConnectionCheck: { revisionId: 'live', success: true }, ldapEmployeeCheck: { revisionId: 'live', success: false, failureReason: 'LDAP_NOT_FOUND' } }
+    const connection = { ...ldapConnection, status: 'ACTIVE', activeRevision: live, activeRevisionId: live.id,
+      latestRevision: { ...ldapRevision, ldapConfiguration: live.ldapConfiguration }, lastTestedRevisionId: ldapRevision.id }
+    api.get.mockResolvedValue(connection)
+    await showLdapDetails()
+    const active = within(screen.getByRole('region', { name: 'organizationConnections.activeRevision' }))
+    expect(active.getByText(/organizationLdapConnection.optionalWarning/)).toBeTruthy()
+    api.get.mockResolvedValue({ ...connection, status: 'SUSPENDED' })
+    fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.refresh' }))
+    const paused = within(await screen.findByRole('region', { name: 'organizationConnections.previousRevision' }))
+    expect(paused.getByRole('button', { name: 'organizationConnections.action.resume' })).toBeTruthy()
+    expect(paused.queryByText(/organizationLdapConnection.resume/)).toBeNull()
+  })
+
   it('shows saved checks to a secret writer without offering directory queries or activation', async () => {
     api.get.mockResolvedValue(testedLdap)
     await showLdapDetails(false)
@@ -496,6 +538,8 @@ describe('OrganizationLoginConnections', () => {
     await showLdapDetails()
     const paused = within(screen.getByRole('region', { name: 'organizationConnections.previousRevision' }))
     expect(!!paused.queryByRole('button', { name: 'organizationConnections.action.resume' })).toBe(success)
+    expect(!!paused.queryByText('organizationLdapConnection.resumeTest')).toBe(!success)
+    expect(paused.queryByText('organizationLdapConnection.retest')).toBeNull()
     expect(paused.queryByLabelText('organizationLdapConnection.sampleLogin')).toBeNull()
     expect(paused.getByRole('button', { name: 'organizationConnections.test' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.edit' }))
@@ -503,6 +547,43 @@ describe('OrganizationLoginConnections', () => {
     expect(dialog.getByRole<HTMLButtonElement>('combobox').disabled).toBe(true)
     expect(dialog.getByLabelText<HTMLInputElement>('organizationLdapConnection.fields.authority').readOnly).toBe(true)
     expect(dialog.getByLabelText<HTMLInputElement>('organizationLdapConnection.fields.url').readOnly).toBe(false)
+  })
+
+  it('guides a paused authentik revision from missing checks to resume even when a newer draft passed', async () => {
+    const previous = { ...ldapRevision, id: 'paused', revision: 2, ldapConfiguration: authentik.ldapConfiguration }
+    const paused = { ...testedLdap, status: 'SUSPENDED', activeRevisionId: previous.id, activeRevision: previous,
+      latestRevision: { ...authentik, ldapEmployeeCheck: authentik.ldapConnectionCheck } }
+    const result = { revisionId: previous.id, success: true }
+    const tested = { ...paused, lastTestedRevisionId: previous.id, activeRevision: { ...previous, ldapConnectionCheck: result } }
+    api.get.mockResolvedValue(paused)
+    api.test.mockImplementation(async () => {
+      api.get.mockResolvedValue(tested)
+      return result
+    })
+    api.checkLdapEmployee.mockImplementation(async () => {
+      api.get.mockResolvedValue({ ...tested, activeRevision: { ...tested.activeRevision, ldapEmployeeCheck: result } })
+      return result
+    })
+    await showLdapDetails()
+    const section = within(screen.getByRole('region', { name: 'organizationConnections.previousRevision' }))
+    expect(section.getByText('organizationLdapConnection.resumeTest')).toBeTruthy()
+    expect(section.queryByRole('button', { name: 'organizationConnections.action.resume' })).toBeNull()
+    fireEvent.click(section.getByRole('button', { name: 'organizationConnections.test' }))
+    const sample = await section.findByLabelText<HTMLInputElement>('organizationLdapConnection.sampleLogin')
+    await waitFor(() => expect(sample.disabled).toBe(false))
+    expect(api.test).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id)
+    expect(section.getByText('organizationLdapConnection.resumeEmployee')).toBeTruthy()
+    expect(section.queryByRole('button', { name: 'organizationConnections.action.resume' })).toBeNull()
+    fireEvent.change(sample, { target: { value: 'sample' } })
+    fireEvent.click(section.getByRole('button', { name: 'organizationLdapConnection.checkEmployee' }))
+    const resume = await section.findByRole<HTMLButtonElement>('button', { name: 'organizationConnections.action.resume' })
+    await waitFor(() => expect(resume.disabled).toBe(false))
+    expect(api.checkLdapEmployee).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id, { username: 'sample' })
+    expect(section.queryByText(/organizationLdapConnection.resume/)).toBeNull()
+    fireEvent.click(resume)
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.action.resume' }))
+    await waitFor(() => expect(api.resume).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id))
   })
 
   it('requires fresh checks on the selected historical authentik revision and never uses a draft’s success', async () => {
@@ -541,20 +622,30 @@ describe('OrganizationLoginConnections', () => {
     await waitFor(() => expect(api.activate).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, old.id))
   })
 
-  it('tests and activates the chosen historical LDAP version', async () => {
-    const previous = { ...ldapRevision, id: 'ldap-previous', revision: 1,
-      ldapConfiguration: { ...ldapRevision.ldapConfiguration, url: 'ldaps://previous.example.org' } }
+  it.each([
+    { change: 'type', directoryType: 'ACTIVE_DIRECTORY', authority: 'staff', compatible: false },
+    { change: 'realm', directoryType: 'OPENLDAP', authority: 'former', compatible: false },
+    { change: 'endpoint', directoryType: 'OPENLDAP', authority: 'staff', compatible: true },
+  ])('edits the correct LDAP configuration after first activating a historical version with a different $change', async ({ directoryType, authority, compatible }) => {
+    const previous = { ...ldapRevision, id: 'ldap-previous', revision: 2,
+      ldapConfiguration: { directoryType, authority, url: 'ldaps://previous.example.org', baseDn: 'ou=staff,dc=example,dc=org',
+        bindDn: 'cn=previous,dc=example,dc=org', loginAttribute: 'employeeNumber' } }
+    const tested = { ...previous, ldapConnectionCheck: { success: true, revisionId: previous.id } }
     api.management.mockResolvedValue({ enabled: false, ldapEnabled: true })
     api.list.mockResolvedValue({ items: [{ ...ldapConnection, adapterKey: 'ldap' }], total: 1 })
     api.get.mockResolvedValue(ldapConnection)
     api.ldapRevisions.mockResolvedValue({ items: [ldapRevision, previous], total: 2 })
-    api.activate.mockResolvedValue(ldapConnection)
+    api.activate.mockImplementation(async () => {
+      const activated = { ...ldapConnection, status: 'ACTIVE', activeRevisionId: previous.id, activeRevision: tested, lastTestedRevisionId: previous.id }
+      api.get.mockResolvedValue(activated)
+      return activated
+    })
     api.test.mockImplementation(async () => {
       api.get.mockResolvedValue({ ...ldapConnection, lastTestedRevisionId: previous.id })
-      api.ldapRevisions.mockResolvedValue({ items: [ldapRevision, { ...previous, ldapConnectionCheck: { success: true, revisionId: previous.id } }], total: 2 })
-      return { success: true, revisionId: previous.id }
+      api.ldapRevisions.mockResolvedValue({ items: [ldapRevision, tested], total: 2 })
+      return tested.ldapConnectionCheck
     })
-    renderConnections(true, false)
+    renderConnections(true, true)
     fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
     fireEvent.click(await screen.findByRole('button', { name: 'organizationLdapConnection.history' }))
     fireEvent.keyDown(await screen.findByRole('combobox', { name: 'organizationLdapConnection.historyVersion' }), { key: 'ArrowDown' })
@@ -567,10 +658,54 @@ describe('OrganizationLoginConnections', () => {
     expect(historical.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
     fireEvent.click(historical.getByRole('button', { name: 'organizationConnections.test' }))
     await waitFor(() => expect(api.test).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id))
-    fireEvent.click(await historical.findByRole('button', { name: 'organizationConnections.action.activate' }))
+    const activate = await historical.findByRole<HTMLButtonElement>('button', { name: 'organizationConnections.action.activate' })
+    await waitFor(() => expect(activate.disabled).toBe(false))
+    fireEvent.click(activate)
     const dialog = within(await screen.findByRole('dialog'))
     fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.action.activate' }))
     await waitFor(() => expect(api.activate).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, previous.id))
+    await screen.findByText('organizationConnections.feedback.activate')
+    const draft = within(screen.getByRole('region', { name: 'organizationConnections.draftRevision' }))
+    expect(!!draft.queryByRole('button', { name: 'organizationLdapConnection.writeSecret' })).toBe(compatible)
+    expect(!!draft.queryByRole('button', { name: 'organizationConnections.test' })).toBe(compatible)
+    expect(!!draft.queryByText('organizationLdapConnection.incompatible')).toBe(!compatible)
+    fireEvent.click(draft.getByRole('button', { name: 'organizationConnections.edit' }))
+    const editor = within(await screen.findByRole('dialog'))
+    const source = compatible ? ldapRevision.ldapConfiguration : previous.ldapConfiguration
+    expect(editor.getByRole<HTMLButtonElement>('combobox').disabled).toBe(true)
+    expect(editor.getByText(`organizationLdapConnection.mapping.${source.directoryType}`)).toBeTruthy()
+    const realm = editor.getByLabelText<HTMLInputElement>('organizationLdapConnection.fields.authority')
+    expect(realm.readOnly).toBe(true)
+    expect(realm.value).toBe(source.authority)
+    expect(editor.getByLabelText<HTMLInputElement>('organizationLdapConnection.fields.url').value).toBe(source.url)
+    const url = 'ldaps://rotated.example.org'
+    fireEvent.change(editor.getByLabelText('organizationLdapConnection.fields.url'), { target: { value: url } })
+    fireEvent.click(editor.getByRole('button', { name: 'organizationConnections.saveDraft' }))
+    await waitFor(() => expect(api.reviseLdap).toHaveBeenCalledExactlyOnceWith('org-a', ldapConnection.id, {
+      expectedRevisionId: ldapRevision.id, configuration: { ...source, url },
+    }))
+  })
+
+  it.each(['edit', 'secret'])('blocks an open LDAP %s when first activation changes the locked identity without changing the draft', async (kind) => {
+    api.get.mockResolvedValue(ldapConnection)
+    await showLdapDetails()
+    const secret = kind === 'secret'
+    const writeSecret = 'organizationLdapConnection.writeSecret'
+    fireEvent.click(screen.getByRole('button', { name: secret ? writeSecret : 'organizationConnections.edit' }))
+    const editor = within(await screen.findByRole('dialog'))
+    const field = editor.getByLabelText(secret ? 'organizationLdapConnection.secret' : 'organizationLdapConnection.fields.authority')
+    fireEvent.change(field, { target: { value: secret ? 'fake-password' : 'edited' } })
+    const active = { ...authentik, id: 'previous', revision: 2 }
+    act(() => {
+      queryClient.setQueryData(['organizations', 'viewer-a', 'detail', 'org-a', 'login-connections', 'connection', ldapConnection.id],
+        { ...ldapConnection, status: 'ACTIVE', activeRevisionId: active.id, activeRevision: active })
+    })
+    expect((await editor.findByRole('alert')).textContent).toBe('organizationConnections.staleDraft')
+    const submit = editor.getByRole<HTMLButtonElement>('button', { name: secret ? writeSecret : 'organizationConnections.saveDraft' })
+    expect(submit.disabled).toBe(true)
+    fireEvent.submit(submit.form!)
+    expect(api.reviseLdap).not.toHaveBeenCalled()
+    expect(api.writeSecret).not.toHaveBeenCalled()
   })
 
   it('confirms a registration for the chosen pending membership and revokes it separately', async () => {
