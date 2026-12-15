@@ -50,6 +50,16 @@ public class PreProvisionedLoginSubject {
     @Column(name = "first_login_only", nullable = false, updatable = false)
     private boolean firstLoginOnly;
 
+    // Batch writes use the same coordinate row. Only the batch transaction may advance its generation.
+    @Column(name = "batch_id", insertable = false, updatable = false)
+    private String batchId;
+
+    @Column(name = "batch_source_id", insertable = false, updatable = false)
+    private String batchSourceId;
+
+    @Column(name = "admission_generation", nullable = false, updatable = false)
+    private long admissionGeneration;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -116,6 +126,18 @@ public class PreProvisionedLoginSubject {
         var subject = claim(organizationId, membershipId, coordinate, now);
         subject.firstLoginOnly = true;
         return subject;
+    }
+
+    public String getBatchId() {
+        return batchId;
+    }
+
+    public String getBatchSourceId() {
+        return batchSourceId;
+    }
+
+    public long getAdmissionGeneration() {
+        return admissionGeneration;
     }
 
     public boolean isFirstLoginOnly() {

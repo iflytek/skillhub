@@ -724,7 +724,7 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
   }
 
   if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg, json.errorCode, json.data)
+    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg, json.errorCode, json.data, json.requestId)
   }
 
   return json.data
@@ -1951,6 +1951,65 @@ export const organizationDirectoryConnectionApi = {
     return postConnection<OrganizationDirectoryConnection>(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections/${encodeURIComponent(connectionId)}/rotate-secret`,
     )
+  },
+}
+
+export type LdapSyncIndex = components['schemas']['LdapSyncIndex']
+export type LdapSyncTemplate = components['schemas']['LdapSyncTemplate']
+export type LdapSyncConfig = components['schemas']['LdapSyncConfig']
+export type LdapSyncSource = components['schemas']['LdapSyncSource']
+export type LdapSyncRun = components['schemas']['LdapSyncRun']
+export type LdapSyncChange = components['schemas']['LdapSyncChange']
+export type LdapSyncBatch = components['schemas']['LdapSyncBatch']
+export type LdapSyncEmployee = components['schemas']['LdapSyncEmployee']
+export type LdapSyncCandidate = components['schemas']['LdapSyncCandidate']
+
+type LdapSourceAction =
+  | { action: 'configure'; body: LdapSyncConfig }
+  | { action: 'secret'; body: { password: string } }
+  | { action: 'check'; body: { loginName: string } }
+  | { action: 'activate' | 'suspend'; body?: never }
+  | { action: 'schedule'; body: { intervalMinutes: number; autoSuspend: boolean } }
+  | { action: 'approve-scope'; body: { runId: string } }
+
+function ldapDirectoryPath(organizationId: string, connectionId?: string) {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/ldap-directory`
+  return connectionId ? `${base}/${encodeURIComponent(connectionId)}` : base
+}
+
+export const organizationLdapDirectoryApi = {
+  list(org: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncIndex>(ldapDirectoryPath(org), { signal, cache: 'no-store' })
+  },
+  create(org: string, config: LdapSyncConfig) {
+    return postConnection<LdapSyncSource>(ldapDirectoryPath(org), config)
+  },
+  update(org: string, id: string, version: number, change: LdapSourceAction) {
+    return postConnection<LdapSyncSource>(`${ldapDirectoryPath(org, id)}/${change.action}?version=${version}`, change.body)
+  },
+  runs(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncRun[]>(`${ldapDirectoryPath(org, id)}/runs`, { signal, cache: 'no-store' })
+  },
+  preview(org: string, id: string) {
+    return postConnection<LdapSyncRun>(`${ldapDirectoryPath(org, id)}/preview`)
+  },
+  apply(org: string, id: string, runId: string, selected: string[]) {
+    return postConnection<LdapSyncRun>(`${ldapDirectoryPath(org, id)}/runs/${encodeURIComponent(runId)}/apply`, { selected })
+  },
+  employees(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncEmployee[]>(`${ldapDirectoryPath(org, id)}/employees`, { signal, cache: 'no-store' })
+  },
+  unlink(org: string, id: string, version: number, membershipId: string, referenceVersion: string) {
+    return postConnection<LdapSyncEmployee[]>(`${ldapDirectoryPath(org, id)}/unlink?version=${version}`, { membershipId, referenceVersion })
+  },
+  candidates(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncCandidate[]>(`${ldapDirectoryPath(org, id)}/candidates`, { signal, cache: 'no-store' })
+  },
+  checkBatch(org: string, id: string, membershipIds: string[]) {
+    return postConnection<LdapSyncBatch>(`${ldapDirectoryPath(org, id)}/batch`, { membershipIds })
+  },
+  confirmBatch(org: string, id: string, batchId: string) {
+    return postConnection<LdapSyncBatch>(`${ldapDirectoryPath(org, id)}/batch/${encodeURIComponent(batchId)}/confirm`)
   },
 }
 

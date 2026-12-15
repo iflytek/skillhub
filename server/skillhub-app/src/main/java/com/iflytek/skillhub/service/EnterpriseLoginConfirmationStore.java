@@ -25,6 +25,7 @@ public class EnterpriseLoginConfirmationStore {
     public static final Duration LIFETIME = Duration.ofMinutes(5);
     private static final String KEY_PREFIX = "skillhub:enterprise:oidc:confirmation:";
     private static final String SELF_LINK_KEY_PREFIX = "skillhub:enterprise:oidc:self-link:confirmation:";
+    private static final String LDAP_CONFIRMATION_PREFIX = "skillhub:enterprise:ldap:confirmation:";
     private static final String CAS_TRANSACTION_PREFIX = "skillhub:enterprise:cas:tx:";
     private static final String CAS_CONFIRMATION_PREFIX = "skillhub:enterprise:cas:confirmation:";
     private static final int TOKEN_LENGTH = 43;
@@ -66,6 +67,42 @@ public class EnterpriseLoginConfirmationStore {
     public PendingLogin consume(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
         return decode(attempt, redis.execute(CONSUME_SCRIPT, List.of(attemptKey(attempt)), proofPrefix(binding)));
+    }
+
+    String saveLdap(PendingLdap pending, String sessionId) {
+        String attempt = "d" + token();
+        try {
+            if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(ldapKey(attempt, sessionId),
+                    mapper.writeValueAsString(pending), LIFETIME))) throw unavailable();
+            return attempt;
+        } catch (JsonProcessingException | DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    PendingLdap ldap(String attempt, String sessionId, boolean consume) {
+        String key = ldapKey(attempt, sessionId);
+        try {
+            String value = consume ? redis.opsForValue().getAndDelete(key) : redis.opsForValue().get(key);
+            if (value == null) throw unavailable();
+            return mapper.readValue(value, PendingLdap.class);
+        } catch (JsonProcessingException | DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    public static boolean isLdapToken(String attempt) {
+        return attempt != null && attempt.startsWith("d") && opaqueToken(attempt.substring(1));
+    }
+
+    private static String ldapKey(String attempt, String sessionId) {
+        if (!isLdapToken(attempt) || sessionId == null || sessionId.isBlank()) throw unavailable();
+        return LDAP_CONFIRMATION_PREFIX + digestToken(sessionId) + ":" + digestToken(attempt);
+    }
+
+    record PendingLdap(String publicHandle, String revisionId, long secretVersion, String registrationId,
+                       long generation, String returnTo, IdentityAssertion assertion, String email) {
+        @Override public String toString() { return "PendingLdap[redacted]"; }
     }
 
     Ticket newCasTicket(boolean linking) {

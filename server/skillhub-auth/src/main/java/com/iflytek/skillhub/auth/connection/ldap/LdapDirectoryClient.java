@@ -110,6 +110,16 @@ public class LdapDirectoryClient {
                 service -> findIdentity(service, configuration, loginName).identity());
     }
 
+    /** Reuse one approved login bind for a batch of independent, size-limited employee checks. */
+    public <T> T withLoginLookup(LdapConnectionConfiguration configuration, String servicePassword,
+                                 Function<Function<String, LdapDirectoryIdentity>, T> operation) {
+        return withServiceConnection(configuration, servicePassword, service -> operation.apply(loginName -> {
+            requireLoginName(loginName);
+            accessProperties.validateApproval(configuration);
+            return findIdentity(service, configuration, loginName).identity();
+        }));
+    }
+
     public LdapDirectoryIdentity authenticate(
             LdapConnectionConfiguration configuration, String servicePassword, String loginName, String password) {
         requireLoginName(loginName);
@@ -134,6 +144,12 @@ public class LdapDirectoryClient {
     private <T> T withServiceConnection(
             LdapConnectionConfiguration configuration, String password, Function<LDAPConnection, T> operation) {
         accessProperties.validateApproval(configuration);
+        return withDirectoryConnection(configuration, password, operation);
+    }
+
+    // Directory sync has its own deployment approval and credentials, independent of login enablement.
+    <T> T withDirectoryConnection(LdapConnectionConfiguration configuration, String password,
+                                  Function<LDAPConnection, T> operation) {
         if (!validPassword(password)) {
             throw new LdapDirectoryException(INVALID_CONFIGURATION, LDAP_SERVICE_BIND);
         }
@@ -199,6 +215,9 @@ public class LdapDirectoryClient {
                     "objectGUID", "displayName", "mail");
             case AUTHENTIK -> search(service, base, SearchScope.SUB, login,
                     "objectClass", "cn", "uid", "displayName", "mail");
+            case CUSTOM -> search(service, base, SearchScope.SUB,
+                    Filter.createANDFilter(userFilter(configuration.directoryType(), configuration.userClass()), login),
+                    "objectClass", configuration.stableAttribute(), "displayName", "mail");
         };
         if (entry == null) {
             throw new LdapDirectoryException(INVALID_CREDENTIALS, LDAP_NOT_FOUND);
@@ -212,12 +231,34 @@ public class LdapDirectoryClient {
             case OPENLDAP -> entryUuid(entry);
             case ACTIVE_DIRECTORY -> objectGuid(entry);
             case AUTHENTIK -> authentikUid(entry, loginName);
+            case CUSTOM -> {
+                requireCustomUser(entry, configuration.userClass());
+                yield stableId(entry, configuration.stableAttribute());
+            }
         };
         return new DirectoryMatch(dn, new LdapDirectoryIdentity(subject, loginName,
                 optionalProfileValue(entry, "displayName", 512), optionalProfileValue(entry, "mail", 320)));
     }
 
-    private static SearchResultEntry search(LDAPConnection connection, String baseDn, SearchScope scope,
+    static Filter userFilter(LdapDirectoryType type, String userClass) {
+        if (type == LdapDirectoryType.ACTIVE_DIRECTORY) {
+            return AD_USERS;
+        }
+        Filter people = Filter.createEqualityFilter("objectClass", userClass);
+        return type == LdapDirectoryType.AUTHENTIK ? people : Filter.createANDFilter(OPENLDAP_ENTRIES, people);
+    }
+
+    static void requireCustomUser(SearchResultEntry entry, String userClass) {
+        if (!entry.hasObjectClass(userClass) || entry.hasObjectClass("goauthentik.io/ldap/user")
+                || entry.hasObjectClass("goauthentik.io/ldap/group") || entry.hasObjectClass("computer")
+                || entry.hasObjectClass("group") || entry.hasObjectClass("groupOfNames")
+                || entry.hasObjectClass("groupOfUniqueNames") || entry.hasObjectClass("posixGroup")
+                || entry.hasObjectClass("alias") || entry.hasObjectClass("referral")) {
+            throw new LdapDirectoryException(INVALID_CREDENTIALS, LDAP_INVALID_USER);
+        }
+    }
+
+    static SearchResultEntry search(LDAPConnection connection, String baseDn, SearchScope scope,
                                            Filter filter, String... attributes) {
         UniqueEntry result = new UniqueEntry();
         SearchRequest request = new SearchRequest(result, baseDn, scope, DereferencePolicy.NEVER,
@@ -246,26 +287,40 @@ public class LdapDirectoryClient {
         }
     }
 
-    private static String authentikUid(SearchResultEntry entry, String loginName) {
+    static String authentikUid(SearchResultEntry entry, String loginName) {
         if (!entry.hasObjectClass("goauthentik.io/ldap/user") || entry.hasObjectClass("group")
                 || entry.hasObjectClass("goauthentik.io/ldap/group")
                 || entry.hasObjectClass("goauthentik.io/ldap/virtual-group")
                 || !loginName.equals(singleUtf8Value(entry, "cn", INVALID_CREDENTIALS, LDAP_INVALID_USER))) {
             throw new LdapDirectoryException(INVALID_CREDENTIALS);
         }
-        String uid = singleUtf8Value(entry, "uid", UNAVAILABLE, LDAP_INVALID_SUBJECT);
+        return opaqueId(entry, "uid", LdapDirectoryType.AUTHENTIK);
+    }
+
+    static String stableId(SearchResultEntry entry, String attribute) {
+        if ("objectGUID".equalsIgnoreCase(attribute)) {
+            return objectGuid(entry);
+        }
+        if ("entryUUID".equalsIgnoreCase(attribute)) {
+            return entryUuid(entry);
+        }
+        return opaqueId(entry, attribute, LdapDirectoryType.CUSTOM);
+    }
+
+    private static String opaqueId(SearchResultEntry entry, String attribute, LdapDirectoryType type) {
+        String uid = singleUtf8Value(entry, attribute, UNAVAILABLE, LDAP_INVALID_SUBJECT);
         if (uid.isEmpty() || !uid.equals(uid.strip()) || Character.isSpaceChar(uid.codePointAt(0))
                 || Character.isSpaceChar(uid.codePointBefore(uid.length()))) {
             throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
         }
         try {
-            return new SubjectRef(LdapDirectoryType.AUTHENTIK.subjectType(), uid).value();
+            return new SubjectRef(type.subjectType(), uid).value();
         } catch (IllegalArgumentException invalid) {
             throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
         }
     }
 
-    private static String singleUtf8Value(SearchResultEntry entry, String attribute,
+    static String singleUtf8Value(SearchResultEntry entry, String attribute,
                                           LdapDirectoryException.Reason reason,
                                           LdapDirectoryException.Diagnostic diagnostic) {
         byte[][] values = entry.getAttributeValueByteArrays(attribute);
@@ -326,7 +381,7 @@ public class LdapDirectoryClient {
         return UNAVAILABLE;
     }
 
-    private static void requireLoginName(String loginName) {
+    static void requireLoginName(String loginName) {
         if (loginName == null || loginName.length() > MAX_LOGIN_LENGTH || loginName.isBlank()
                 || loginName.codePoints().anyMatch(c -> Character.isISOControl(c) || isUnpairedSurrogate(c))) {
             throw new LdapDirectoryException(INVALID_CREDENTIALS);

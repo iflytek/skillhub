@@ -12,6 +12,7 @@ const mappings = {
   OPENLDAP: { login: 'uid', subject: 'entryUUID' },
   ACTIVE_DIRECTORY: { login: 'sAMAccountName', subject: 'objectGUID' },
   AUTHENTIK: { login: 'cn', subject: 'uid' },
+  CUSTOM: { login: '', subject: '' },
 } satisfies Record<LdapConnectionConfiguration['directoryType'], { login: string; subject: string }>
 
 export function ldapMapping(configuration: LdapConnectionConfiguration) {
@@ -37,7 +38,7 @@ export function ldapChecks(revision: Revision, lastTestedRevisionId?: string): L
   const employee = basic?.success && revision.ldapEmployeeCheck?.revisionId === revision.id ? revision.ldapEmployeeCheck : undefined
   const current = !!revision.id && revision.id === lastTestedRevisionId && basic?.success === true && !!revision.secretConfigured
   const type = revision.ldapConfiguration?.directoryType
-  const required = type === 'AUTHENTIK'
+  const required = type === 'AUTHENTIK' || type === 'CUSTOM'
   const passed = basic?.success === true && employee?.success === true
   return { basic, employee, current, required, passed, canActivate: current && (type === 'OPENLDAP' || type === 'ACTIVE_DIRECTORY' || (required && passed)) }
 }

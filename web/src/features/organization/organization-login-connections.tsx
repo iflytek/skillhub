@@ -21,6 +21,8 @@ import { SamlConnectionCreate, SamlConnectionDetails } from './organization-saml
 import { OrganizationLoginBindings } from './organization-login-bindings'
 import { OrganizationLdapRegistrations } from './organization-ldap-registrations'
 import { ldapChecks, ldapMapping, LdapRevisionChecks } from './organization-ldap-checks'
+import { LdapFromLogin } from './organization-ldap-settings'
+import { ldapKey } from './organization-ldap-queries'
 
 const PAGE_SIZE = 20
 const touchAction = 'min-h-11 sm:min-h-0'
@@ -40,6 +42,7 @@ type Scope = Pick<OrganizationDetailSearch, 'samlPage' | 'samlConnection' | 'sam
   organizationId: string
   canManage: boolean
   canWriteSecret: boolean
+  canConfigureDirectory?: boolean
 }
 
 function conflictsWithLdapIdentity(revision: Draft, active?: Draft) {
@@ -48,7 +51,7 @@ function conflictsWithLdapIdentity(revision: Draft, active?: Draft) {
     || revision.ldapConfiguration?.authority !== locked.authority)
 }
 
-export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, samlPage, samlConnection, samlTrial }: Scope) {
+export function OrganizationLoginConnections({ viewerId, organizationId, canManage, canWriteSecret, canConfigureDirectory, samlPage, samlConnection, samlTrial }: Scope) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [trialFeedback] = useState(() => {
@@ -123,6 +126,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       queryClient.invalidateQueries({ queryKey }),
       queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'ldapLinkOptions', organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ldapKey({ viewerId, organizationId }) }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'casLinkOptions', organizationId] }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'samlLinkOptions', organizationId] }),
     ])
@@ -159,7 +163,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const historic = historyItems.find((revision) => revision.id === historyRevisionId)
   const activeType = active?.ldapConfiguration?.directoryType
   const canResume = protocol !== 'LDAP' || (active?.secretConfigured && (activeType === 'OPENLDAP' || activeType === 'ACTIVE_DIRECTORY'
-    || (activeType === 'AUTHENTIK' && ldapChecks(active).passed)))
+    || ((activeType === 'AUTHENTIK' || activeType === 'CUSTOM') && ldapChecks(active).passed)))
   const confirmationAllowed = () => {
     if (protocol !== 'LDAP') return true
     if (!connection || connection.status === 'DISABLED') return false
@@ -450,6 +454,9 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                             </Button>
                           ) : null}
                         </div>
+                        {protocol === 'LDAP' && canConfigureDirectory ? (
+                          <LdapFromLogin key={selected} viewerId={viewerId} organizationId={organizationId} connectionId={selected} name={connectionName} />
+                        ) : null}
                         {protocol === 'LDAP' && canManage ? (
                           <OrganizationLdapRegistrations key={selected} organizationId={organizationId} connectionId={selected}
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
@@ -672,7 +679,7 @@ function DirectoryConfigurationDetails({ configuration }: { configuration: LdapC
       <dt className="text-muted-foreground">{t('organizationLdapConnection.directoryType')}</dt>
       <dd>{t(`organizationLdapConnection.types.${configuration.directoryType}`)}</dd>
       <dt className="text-muted-foreground">{t('organizationLdapConnection.subject')}</dt>
-      <dd>{mapping.subject}</dd>
+      <dd>{mapping.subject || t('ldapSync.approvedSubject')}</dd>
       {ldapTextFields.map(({ name }) => (
         <Fragment key={name}>
           <dt className="text-muted-foreground">{t(`organizationLdapConnection.fields.${name}`)}</dt>
@@ -802,6 +809,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
     : isFeishu ? !!feishu.appId.trim() && tenantKeys.split(/[,\s]+/).filter(Boolean).length <= 20
     : isLdap
     ? ldapTextFields.every(({ name, required }) => !required || ldap[name]?.trim()) && !!ldap.directoryType
+      && (ldap.directoryType !== 'CUSTOM' || !!ldap.loginAttribute?.trim())
     : !!issuer.trim() && !!clientId.trim()
   const blocked = stale || pending
 
@@ -948,7 +956,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${id}-type`}>{t('organizationLdapConnection.directoryType')}</Label>
                     <Select value={ldap.directoryType} disabled={blocked || lockedDirectory} onValueChange={(directoryType) => {
-                      if (directoryType === 'OPENLDAP' || directoryType === 'ACTIVE_DIRECTORY' || directoryType === 'AUTHENTIK') {
+                      if (directoryType === 'OPENLDAP' || directoryType === 'ACTIVE_DIRECTORY' || directoryType === 'AUTHENTIK' || directoryType === 'CUSTOM') {
                         setLdap((current) => ({ ...current, directoryType, loginAttribute: directoryType === 'AUTHENTIK' ? 'cn' : '' }))
                       }
                     }}>
@@ -957,6 +965,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                         <SelectItem value="OPENLDAP">{t('organizationLdapConnection.types.OPENLDAP')}</SelectItem>
                         <SelectItem value="ACTIVE_DIRECTORY">{t('organizationLdapConnection.types.ACTIVE_DIRECTORY')}</SelectItem>
                         <SelectItem value="AUTHENTIK">{t('organizationLdapConnection.types.AUTHENTIK')}</SelectItem>
+                        <SelectItem value="CUSTOM">{t('organizationLdapConnection.types.CUSTOM')}</SelectItem>
                       </SelectGroup></SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">{t(`organizationLdapConnection.mapping.${ldap.directoryType}`)}</p>
@@ -965,7 +974,8 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                   {ldapTextFields.map(({ name, maxLength, required }) => (
                     <div className="flex flex-col gap-1.5" key={name}>
                       <Label htmlFor={`${id}-${name}`}>{t(`organizationLdapConnection.fields.${name}`)}</Label>
-                      <Input id={`${id}-${name}`} type={name === 'url' ? 'url' : 'text'} value={name === 'loginAttribute' && authentik ? mapping.login : ldap[name] ?? ''} required={required}
+                      <Input id={`${id}-${name}`} type={name === 'url' ? 'url' : 'text'} value={name === 'loginAttribute' && authentik ? mapping.login : ldap[name] ?? ''}
+                        required={required || (ldap.directoryType === 'CUSTOM' && name === 'loginAttribute')}
                         readOnly={(lockedDirectory && name === 'authority') || (authentik && name === 'loginAttribute')}
                         aria-describedby={authentik && name === 'baseDn' ? `${id}-baseHint` : undefined}
                         autoComplete="off" maxLength={maxLength} disabled={blocked} onChange={(event) => setLdap({ ...ldap, [name]: event.target.value })}

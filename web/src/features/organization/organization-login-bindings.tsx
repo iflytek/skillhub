@@ -94,6 +94,8 @@ export function OrganizationLoginBindings({ organizationId, connectionId, viewer
             await Promise.all([
               queryClient.invalidateQueries({ queryKey }),
               queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, isCas ? 'casLinkOptions' : 'ldapLinkOptions', organizationId] }),
+              ...isCas ? [] : ['ldap-directory', 'namespace-entitlements', 'directory-employees'].map((key) =>
+                queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'detail', organizationId, key] })),
             ])
           }} />
       ) : null}

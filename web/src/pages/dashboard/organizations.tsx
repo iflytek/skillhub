@@ -337,6 +337,7 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           ) : null}
           {canViewSection && section === 'employees' ? (
             <OrganizationDirectoryEmployees viewerId={viewerId} organizationId={organizationId}
+              organizationName={organization.displayName || organization.slug}
               search={{ membershipId, page, q, fromMembers, memberPage, fromList }} canPreauthorize={canPreauthorize} canViewDirectory={canViewDirectory} />
           ) : null}
           {canViewSection && section === 'identity' && mappingId ? (
@@ -366,12 +367,14 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
                   <OrganizationLoginConnections key={JSON.stringify([search.samlConnection, search.samlPage])} viewerId={viewerId} organizationId={organizationId}
                     samlConnection={search.samlConnection} samlPage={search.samlPage} samlTrial={search.samlTrial}
                     canManage={permissions?.canManageLoginConnections === true}
+                    canConfigureDirectory={canViewDirectory && permissions?.canManageDirectoryConnections === true}
                     canWriteSecret={permissions?.canRotateLoginSecrets === true} />
                 </div>
               ) : null}
               {canViewDirectory ? (
                 <div ref={directorySources} className="scroll-mt-24">
                   <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
+                    organizationName={organization.displayName || organization.slug}
                     canManage={permissions?.canManageDirectoryConnections === true}
                     canPreauthorize={canPreauthorize}
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}

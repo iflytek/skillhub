@@ -78,7 +78,7 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                                     AND starts_with(employee.source_id, a.directory_connection_id || ':')
                                     AND employee.authority_version = a.membership_authority_version
                                JOIN directory_connection c ON c.organization_id = a.organization_id
-                                    AND c.id = a.directory_connection_id AND c.protocol = 'SCIM_2_0'
+                                    AND c.id = a.directory_connection_id AND c.protocol IN ('SCIM_2_0', 'LDAP')
                                     AND c.status = 'ACTIVE' AND c.authority_version = a.connection_authority_version
                                JOIN organization_namespace_entitlement_run r ON r.organization_id = a.organization_id
                                     AND r.id = a.run_id AND r.mapping_id = a.mapping_id AND r.status = 'APPLIED'
@@ -93,7 +93,9 @@ public class OrganizationDirectoryEmployeeAccessQueryRepository {
                            AND g.external_id = m.external_group_id
                       LEFT JOIN directory_group_member gm ON gm.organization_id = :organizationId
                            AND gm.directory_connection_id = g.directory_connection_id AND gm.group_id = g.id
-                           AND gm.directory_connection_id = :connectionId AND gm.membership_id = :membershipId
+                           AND gm.membership_id = :membershipId AND (gm.directory_connection_id = :connectionId OR EXISTS (
+                               SELECT 1 FROM ldap_sync_effective_person p WHERE p.organization_id = gm.organization_id
+                                AND p.connection_id = gm.directory_connection_id AND p.membership_id = gm.membership_id))
                            AND g.deleted_at IS NULL
                       LEFT JOIN organization_namespace_entitlement_grant grant_row
                            ON grant_row.organization_id = :organizationId AND grant_row.mapping_id = m.id

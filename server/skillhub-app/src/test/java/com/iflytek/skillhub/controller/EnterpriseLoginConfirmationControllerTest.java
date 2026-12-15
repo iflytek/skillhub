@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.iflytek.skillhub.dto.OrganizationOidcLinkOptionsResponse;
 import com.iflytek.skillhub.service.EnterpriseCasAuthService;
+import com.iflytek.skillhub.service.EnterpriseLdapAuthService;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.Ticket;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
@@ -65,10 +66,37 @@ class EnterpriseLoginConfirmationControllerTest {
     private EnterpriseCasAuthService cas;
 
     @MockitoBean
+    private EnterpriseLdapAuthService ldap;
+
+    @MockitoBean
     private SamlOriginalAccountProofService originalProofs;
 
     @MockitoBean
     private EnterpriseSamlFlowService saml;
+
+    @Test
+    void ldapBatchLoginRequiresCsrfAndShowsOnlyPublicConfirmationDetails() throws Exception {
+        String attempt = "d" + "r".repeat(43);
+        String path = AUTH + "/confirmation/" + attempt;
+        mockMvc.perform(post(path + "/continue")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(path + "/cancel")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(ldap);
+        when(ldap.confirmation(eq(attempt), any())).thenReturn(new EnterpriseLdapAuthService.Confirmation("Acme", "staff"));
+        when(ldap.confirm(eq(attempt), any())).thenReturn("/dashboard");
+        when(ldap.cancel(eq(attempt), any())).thenReturn("/login");
+        mockMvc.perform(get(path)).andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.data.protocol").value("LDAP"))
+                .andExpect(jsonPath("$.data.accountName").value("staff"))
+                .andExpect(jsonPath("$.data.linking").value(false))
+                .andExpect(jsonPath("$.data.subject").doesNotExist());
+        mockMvc.perform(post(path + "/continue").with(csrf().asHeader())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.redirectTo").value("/dashboard"));
+        for (String action : List.of("cancel", "switch-account")) {
+            mockMvc.perform(post(path + "/" + action).with(csrf().asHeader())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.redirectTo").value("/login"));
+        }
+        verifyNoInteractions(cas, callback);
+    }
 
     @Test
     void authenticatedSelfLinkEndpointsUseCsrfAndTheExistingCallbackCookiePath() throws Exception {

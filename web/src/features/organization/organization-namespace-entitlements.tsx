@@ -35,10 +35,12 @@ type Props = {
   targetMappingId?: string
   employeeMembershipId?: string
   targetRunId?: string
+  sourceFilter?: string
+  onClearSource?: () => void
 }
 
 type Editor =
-  | { mode: 'create' }
+  | { mode: 'create'; connectionId?: string }
   | { mode: 'edit'; mapping: MappingView }
 
 type NamespaceRole = 'OWNER' | 'ADMIN' | 'MEMBER'
@@ -167,7 +169,7 @@ export function entitlementKey(viewerId: string, organizationId: string) {
   return ['organizations', viewerId, 'detail', organizationId, 'namespace-entitlements'] as const
 }
 
-export function OrganizationNamespaceEntitlements({ viewerId, organizationId, targetMappingId, employeeMembershipId, targetRunId }: Props) {
+export function OrganizationNamespaceEntitlements({ viewerId, organizationId, targetMappingId, employeeMembershipId, targetRunId, sourceFilter, onClearSource }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [editor, setEditor] = useState<Editor>()
@@ -218,7 +220,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId, ta
   })
   const data = index.error || (targetMappingId && !index.isFetchedAfterMount) ? undefined : index.data
   const mappings = targetMappingId ? data?.mappings.filter((mapping) => mapping.id === targetMappingId
-    && (!employeeMembershipId || employeeProjection)) : data?.mappings
+    && (!employeeMembershipId || employeeProjection)) : sourceFilter ? data?.mappings.filter((mapping) => mapping.connectionId === sourceFilter) : data?.mappings
   const currentPreviewMapping = preview && mappings?.find((mapping) => mapping.id === preview.mapping.id)
   const historyMapping = mappings?.find((mapping) => mapping.id === historyMappingId)
   const currentArchiveMapping = archiveTarget && mappings?.find((mapping) => mapping.id === archiveTarget.id)
@@ -259,7 +261,7 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId, ta
           <p className="max-w-2xl text-xs text-muted-foreground">{t('namespaceEntitlements.suspensionBoundary')}</p>
         </div>
         {data?.manageable && !targetMappingId && data.connections.length > 0 && data.namespaces.length > 0 ? (
-          <Button type="button" size="sm" onClick={() => setEditor({ mode: 'create' })}>
+          <Button type="button" size="sm" onClick={() => setEditor({ mode: 'create', connectionId: sourceFilter })}>
             <Plus className="size-4" aria-hidden="true" />
             {t('namespaceEntitlements.add')}
           </Button>
@@ -295,7 +297,11 @@ export function OrganizationNamespaceEntitlements({ viewerId, organizationId, ta
       {data && targetMappingId && !mappings?.length && !employeeLoading && !employeeReadFailed ? (
         <p role="status" className="text-sm text-muted-foreground">{t('organizationDirectoryEmployees.mappingUnavailable')}</p>
       ) : null}
-      {data && !targetMappingId && data.mappings.length === 0 ? (
+      {sourceFilter && <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="break-all">{t('ldapSync.mappingFilter', { source: sourceFilter })}</span>
+        <Button size="sm" variant="outline" onClick={onClearSource}>{t('ldapSync.reset')}</Button>
+      </div>}
+      {data && !targetMappingId && !mappings?.length ? (
         <div className="rounded-lg border border-dashed px-4 py-6 text-center">
           <p className="text-sm font-medium">{t('namespaceEntitlements.empty')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('namespaceEntitlements.emptyHint')}</p>
@@ -511,7 +517,7 @@ function MappingEditor({ editor, data, organizationId, pending, onClose, onSaved
 }) {
   const { t } = useTranslation()
   const formId = useId()
-  const [connectionId, setConnectionId] = useState(editor.mode === 'edit' ? editor.mapping.connectionId : '')
+  const [connectionId, setConnectionId] = useState(editor.mode === 'edit' ? editor.mapping.connectionId : editor.connectionId ?? '')
   const [group, setGroup] = useState(editor.mode === 'edit' ? editor.mapping.externalGroupId : '')
   const [namespaceId, setNamespaceId] = useState(editor.mode === 'edit' ? String(editor.mapping.namespaceId) : '')
   const [role, setRole] = useState<NamespaceRole>(
@@ -569,7 +575,7 @@ function MappingEditor({ editor, data, organizationId, pending, onClose, onSaved
                   </SelectTrigger>
                   <SelectContent>
                     {data.connections.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>{item.protocol}</SelectItem>
+                      <SelectItem key={item.id} value={item.id}>{item.protocol}{item.protocol === 'LDAP' && ` · ${item.id}`}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

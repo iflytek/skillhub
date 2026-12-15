@@ -235,6 +235,9 @@ public class LdapRegistrationService {
     private void recordAudit(String actorId, String action, PreProvisionedLoginSubject claim) {
         var detail = JsonNodeFactory.instance.objectNode().put("membershipId", claim.getMembershipId())
                 .put("registrationId", claim.getId());
+        if (claim.getBatchId() != null) {
+            detail.put("batchId", claim.getBatchId()).put("generation", claim.getAdmissionGeneration());
+        }
         audit.recordOrganizationLoginConnection(actorId, action, claim.getOrganizationId(), claim.getLoginConnectionId(),
                 requestIds.current(), true, detail.toString());
     }

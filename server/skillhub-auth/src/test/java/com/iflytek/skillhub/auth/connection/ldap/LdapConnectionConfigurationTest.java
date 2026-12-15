@@ -177,6 +177,62 @@ class LdapConnectionConfigurationTest {
         assertEndpointRejected(configured, "company.global", "ldaps://directory.example");
     }
 
+    @Test
+    void customLoginPinsTheDeployedRuleAndRejectsTenantEndpointAndSubtreeChanges() {
+        String prefix = "skillhub.auth.enterprise.ldap";
+        String profile = prefix + ".approved-custom-profiles[company.global].";
+        String url = "ldaps://directory.example";
+        var configured = new Binder(new MapConfigurationPropertySource(Map.of(
+                prefix + ".enabled", "true", prefix + ".allowed-organizations[0]", "corp",
+                prefix + ".allowed-organizations[1]", "other", prefix + ".approved-endpoints[company.global][0]", url,
+                profile + "organization", "corp", profile + "url", url, profile + "base-dn", BASE_DN,
+                profile + "login-attributes[0]", "staffLogin", profile + "user-class", "employee",
+                profile + "stable-attribute", "personKey")))
+                .bind(prefix, Bindable.of(LdapAccessProperties.class)).get();
+        var approved = configured.loginConfiguration("company.global", url, LdapDirectoryType.CUSTOM,
+                "ou=west," + BASE_DN, "staffLogin", BIND_DN);
+        configured.validateApproval(approved, "corp");
+        assertThat(approved.stableAttribute()).isEqualTo("personKey");
+        assertThat(approved.userClass()).isEqualTo("employee");
+        assertThatThrownBy(() -> configured.validateApproval(approved, "other")).isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> configured.validateApproval(new LdapConnectionConfiguration("company.global", url,
+                LdapDirectoryType.CUSTOM, USERS_DN, "staffLogin", BIND_DN, "personKey", "employee")))
+                .isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> configured.validateApproval(new LdapConnectionConfiguration("company.global", url,
+                LdapDirectoryType.CUSTOM, BASE_DN, "mail", BIND_DN, "personKey", "employee")))
+                .isInstanceOf(LdapDirectoryException.class);
+        assertEndpointRejected(configured, "company.global", url);
+        configured.setApprovedCustomProfiles(Map.of("company.global", new LdapAccessProperties.CustomProfile(
+                "corp", url, BASE_DN, List.of("staffLogin"), "employee", "otherKey")));
+        assertThatThrownBy(() -> configured.validateApproval(approved)).isInstanceOf(LdapDirectoryException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"mail", "uid", "CN", "distinguishedName", "staffLogin", "userPassword", "uid)(cn=*"})
+    void customStableAttributeCannotBeMutableOrAnExpression(String stable) {
+        assertThatThrownBy(() -> new LdapAccessProperties.CustomProfile("corp", "ldaps://directory.example", BASE_DN,
+                List.of("staffLogin"), "employee", stable)).isInstanceOf(LdapDirectoryException.class);
+    }
+
+    @Test
+    void rejectsProfilesThatChangeBuiltInIdentityAndDisableRules() {
+        var ad = configuration("company", "ldap://ad.example", LdapDirectoryType.ACTIVE_DIRECTORY, null);
+        assertThatThrownBy(() -> new LdapSyncProfile(ad, "employeeId", "user", null, null, null, null,
+                null, null, null, null, null, null, 5, 1, 5, 0, 0)).isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> new LdapSyncProfile(ad, "objectGUID", "user", null, null, null, null,
+                null, null, null, null, "lockoutTime", "1", 5, 1, 5, 0, 0)).isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> new LdapSyncProfile(ad, "objectGUID", "user", null, null, null, null,
+                BASE_DN, "group", "objectGUID", "memberUid", null, null, 5, 2, 5, 3, 10))
+                .isInstanceOf(LdapDirectoryException.class);
+        var custom = configuration("company", "ldap://staff.example", LdapDirectoryType.CUSTOM, "staffLogin");
+        assertThatThrownBy(() -> new LdapSyncProfile(custom, "staffKey", "employee", "staffKey", null, null, null,
+                null, null, null, null, null, null, 5, 1, 5, 0, 0)).isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> new LdapSyncProfile(custom, "staffKey", "employee", null, null, null, null,
+                BASE_DN, "group", "cn", "member", null, null, 5, 2, 5, 3, 10)).isInstanceOf(LdapDirectoryException.class);
+        assertThatThrownBy(() -> new LdapSyncProfile(custom, "staffKey", "employee", null, null, null, null,
+                null, null, null, null, "staffLogin", "off", 5, 1, 5, 0, 0)).isInstanceOf(LdapDirectoryException.class);
+    }
+
     private static void assertEndpointRejected(LdapAccessProperties properties, String authority, String endpoint) {
         LdapConnectionConfiguration configuration = configuration(authority, endpoint, LdapDirectoryType.OPENLDAP, null);
         assertThatThrownBy(() -> properties.validateApproval(configuration))

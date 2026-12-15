@@ -27,6 +27,7 @@ const feishuRegistrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn
 const bindings = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn() }))
 vi.mock('@/api/client', () => ({
   organizationConnectionApi: api,
+  organizationLdapDirectoryApi: { list: async () => ({ enabled: false, sources: [] }) },
   organizationLdapRegistrationApi: registrations,
   organizationFeishuRegistrationApi: feishuRegistrations,
   organizationLdapBindingApi: bindings,
@@ -381,6 +382,34 @@ describe('OrganizationLoginConnections', () => {
     await waitFor(() => expect(api.createLdap).toHaveBeenCalledExactlyOnceWith('org-a', {
       displayName: 'Staff directory', configuration: { ...fields, directoryType },
     }))
+  })
+
+  it('requires a custom login attribute and separate employee evidence before activation', async () => {
+    api.management.mockResolvedValue({ ldapEnabled: true })
+    api.createLdap.mockResolvedValue(ldapConnection)
+    renderConnections(true, true)
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationLdapConnection.create' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.keyDown(dialog.getByRole('combobox'), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'organizationLdapConnection.types.CUSTOM' }))
+    fireEvent.change(dialog.getByLabelText('organizationConnections.name'), { target: { value: 'Staff' } })
+    for (const name of ['authority', 'url', 'baseDn', 'bindDn'] as const) {
+      fireEvent.change(dialog.getByLabelText(`organizationLdapConnection.fields.${name}`), { target: { value: ldapRevision.ldapConfiguration[name] } })
+    }
+    const save = dialog.getByRole<HTMLButtonElement>('button', { name: 'organizationConnections.saveDraft' })
+    expect(save.disabled).toBe(true)
+    fireEvent.change(dialog.getByLabelText('organizationLdapConnection.fields.loginAttribute'), { target: { value: 'staffLogin' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(api.createLdap).toHaveBeenCalledWith('org-a', { displayName: 'Staff',
+      configuration: { ...ldapRevision.ldapConfiguration, directoryType: 'CUSTOM', loginAttribute: 'staffLogin' } }))
+  })
+
+  it('blocks a custom version with a passing connection test but no unique employee check', async () => {
+    api.get.mockResolvedValue({ ...testedLdap, latestRevision: { ...authentik,
+      ldapConfiguration: { ...authentik.ldapConfiguration, directoryType: 'CUSTOM', loginAttribute: 'staffLogin' } } })
+    await showLdapDetails()
+    expect(screen.getByLabelText('organizationLdapConnection.sampleLogin')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
   })
 
   it('uses the authentik user subtree verbatim, fixes the login attribute and explains the stable identifier', async () => {

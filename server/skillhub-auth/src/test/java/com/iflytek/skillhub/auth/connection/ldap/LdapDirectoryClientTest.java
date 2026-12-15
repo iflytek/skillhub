@@ -60,6 +60,7 @@ class LdapDirectoryClientTest {
     private static final String ROOT_DN = "dc=example,dc=org";
     private static final String BASE_DN = "ou=people," + ROOT_DN;
     private static final String USERS_DN = "ou=users," + ROOT_DN;
+    private static final String GROUPS_DN = "ou=groups," + ROOT_DN;
     private static final String ALICE_DN = "cn=alice," + USERS_DN;
     private static final String AUTHENTIK_UID = "CaseSensitive-员工-42";
     private static final String BIND_DN = "cn=reader," + ROOT_DN;
@@ -483,6 +484,278 @@ class LdapDirectoryClientTest {
         assertFailure(UNAVAILABLE, "LDAP_TLS", () -> jvmTrustClient.probe(configuration, SERVICE_PASSWORD));
         assertFailure(UNAVAILABLE, "LDAP_TLS", () -> trustedWrongHostname.probe(mismatch, SERVICE_PASSWORD));
         assertThat(binds.get()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"member", "uniqueMember", "memberUid"})
+    void readsSeparateUserAndGroupPagesWithoutLoginApproval(String member) throws Exception {
+        start("ldap", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() { });
+        var reader = new LdapSyncReader(trustedClient(new LdapAccessProperties()));
+        var profile = openProfile(member, 12, 10, 10, 10);
+        String bob = "uid=bob," + BASE_DN;
+        directory.add(user(bob, "bob", new Attribute("entryUUID", SECOND_SUBJECT)));
+        directory.add(user(USER_DN, "alice", new Attribute("entryUUID", SUBJECT.toUpperCase(java.util.Locale.ROOT))));
+        addGroupBase();
+        boolean uid = member.equals("memberUid");
+        String nested = "cn=team," + GROUPS_DN;
+        directory.add(new Entry(nested, new Attribute("objectClass", "groupOfNames"), new Attribute("cn", "team"),
+                new Attribute("entryUUID", SECOND_SUBJECT), new Attribute(member, uid ? "bob" : bob)));
+        var references = uid ? new String[]{"alice"}
+                : new String[]{"UID=Alice," + BASE_DN, nested, "uid=external,ou=elsewhere," + ROOT_DN};
+        directory.add(new Entry("cn=engineering," + GROUPS_DN, new Attribute("objectClass", "groupOfNames"),
+                new Attribute("cn", "engineering"), new Attribute("entryUUID", SUBJECT), new Attribute(member, references)));
+        assertThat(reader.lookup(profile, SERVICE_PASSWORD, "alice").subject()).isEqualTo(SUBJECT);
+        var snapshot = reader.read(profile, SERVICE_PASSWORD);
+        assertThat(snapshot.people()).extracting(LdapSyncReader.Person::id).containsExactly(SUBJECT, SECOND_SUBJECT);
+        assertThat(snapshot.groups()).containsExactly(new LdapSyncReader.Group(SUBJECT, "engineering", List.of(SUBJECT)),
+                new LdapSyncReader.Group(SECOND_SUBJECT, "team", List.of(SECOND_SUBJECT)));
+        assertThat(snapshot.skippedNested()).isEqualTo(uid ? 0 : 1);
+        assertThat(snapshot.excluded()).isEqualTo(uid ? 0 : 1);
+        assertThat(reader.read(profile, SERVICE_PASSWORD)).isEqualTo(snapshot);
+        assertReadFailure(reader, openProfile(member, 1, 10, 10, 10), "LIMIT");
+        assertReadFailure(reader, openProfile(member, 12, 1, 10, 10), "LIMIT");
+        assertReadFailure(reader, openProfile(member, 12, 10, 1, 10), "LIMIT");
+        assertReadFailure(reader, openProfile(member, 12, 10, 10, 1), "LIMIT");
+        directory.modify(nested, new Modification(ModificationType.REPLACE, member,
+                uid ? "missing" : "uid=missing," + BASE_DN));
+        assertReadFailure(reader, profile, "GROUPS");
+        directory.modify(nested, new Modification(ModificationType.DELETE, member));
+        assertReadFailure(reader, profile, "GROUPS");
+        assertThat(reader.read(openProfile(null, 12, 10, 0, 0), SERVICE_PASSWORD).people()).hasSize(2);
+    }
+
+    @Test
+    void batchLookupUsesOneLoginServiceBindAndDoesNotWeakenLookupOrApproval() throws Exception {
+        start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() { });
+        directory.add(user(USER_DN, "alice", new Attribute("entryUUID", SUBJECT)));
+        directory.add(user("uid=bob," + BASE_DN, "bob", new Attribute("entryUUID", SECOND_SUBJECT)));
+        var settings = approval(configuration.url());
+        var login = trustedClient(settings);
+        var checked = login.withLoginLookup(configuration, SERVICE_PASSWORD, lookup -> {
+            var first = lookup.apply("alice");
+            assertFailure(INVALID_CREDENTIALS, "LDAP_NOT_FOUND", () -> lookup.apply("*"));
+            var second = lookup.apply("bob");
+            settings.setEnabled(false);
+            assertFailure(INVALID_CONFIGURATION, () -> lookup.apply("alice"));
+            return List.of(first.subject(), second.subject());
+        });
+        assertThat(checked).containsExactly(SUBJECT, SECOND_SUBJECT);
+        assertThat(binds.get()).isOne();
+    }
+
+    @Test
+    void rejectsDuplicateStableIdentitiesAcrossPagesAndDoesNotInferAnEmptyScope() throws Exception {
+        start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() { });
+        var reader = new LdapSyncReader(client);
+        var profile = openProfile(null, 10, 10, 0, 0);
+        assertThat(reader.read(profile, SERVICE_PASSWORD).people()).isEmpty();
+        directory.add(user(USER_DN, "alice", new Attribute("entryUUID", SUBJECT)));
+        directory.add(user("uid=other," + BASE_DN, "other", new Attribute("entryUUID", SUBJECT)));
+        assertReadFailure(reader, profile, "IDENTITY");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "repeated", "timeout", "denied", "reference"})
+    void discardsPartialReadsAndRejectsBrokenPaging(String failure) throws Exception {
+        var pages = new AtomicInteger();
+        start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() {
+            private Control[] previous;
+
+            @Override
+            public void processSearchResult(InMemoryInterceptedSearchResult search) {
+                LDAPResult result = search.getResult();
+                if (pages.incrementAndGet() == 1) {
+                    previous = result.getResponseControls();
+                    return;
+                }
+                int id = result.getMessageID();
+                switch (failure) {
+                    case "missing" -> search.setResult(new LDAPResult(id, ResultCode.SUCCESS));
+                    case "repeated" -> search.setResult(new LDAPResult(id, ResultCode.SUCCESS, null, null,
+                            (String[]) null, previous));
+                    case "timeout" -> search.setResult(new LDAPResult(id, ResultCode.TIME_LIMIT_EXCEEDED));
+                    case "denied" -> search.setResult(new LDAPResult(id, ResultCode.INSUFFICIENT_ACCESS_RIGHTS));
+                    case "reference" -> {
+                        try {
+                            search.sendSearchReference(new SearchResultReference(new String[]{"ldap://localhost:1/"},
+                                    new Control[0]));
+                        } catch (LDAPException invalid) {
+                            throw new AssertionError(invalid);
+                        }
+                    }
+                }
+            }
+        });
+        directory.add(user(USER_DN, "alice", new Attribute("entryUUID", SUBJECT)));
+        directory.add(user("uid=bob," + BASE_DN, "bob", new Attribute("entryUUID", SECOND_SUBJECT)));
+        assertReadFailure(new LdapSyncReader(client), openProfile(null, 10, 10, 0, 0),
+                failure.equals("denied") ? "ACCESS" : "PAGING");
+        assertThat(pages.get()).isEqualTo(2);
+    }
+
+    @Test
+    void blankOptionalProfileAttributeIsReadAsNoValue() throws Exception {
+        // authentik returns an empty mail value for a user without an address; that is not a bad identity.
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchResult(InMemoryInterceptedSearchResult search) {
+                search.setResult(new LDAPResult(search.getResult().getMessageID(), ResultCode.SUCCESS));
+            }
+        });
+        var entry = authentikUser("alice", AUTHENTIK_UID);
+        entry.setAttribute("mail", "");
+        directory.add(entry);
+        var profile = new LdapSyncProfile(configuration, "uid", "goauthentik.io/ldap/user", "displayName", "mail",
+                null, null, null, null, null, null, null, null, 1, 10, 10, 0, 0);
+        var identity = new LdapSyncReader(client).lookup(profile, SERVICE_PASSWORD, "alice");
+        assertThat(identity.subject()).isEqualTo(AUTHENTIK_UID);
+        assertThat(identity.email()).isNull();
+    }
+
+    @Test
+    void authentikEmployeeLookupDoesNotProveCompleteDirectoryPaging() throws Exception {
+        start("ldaps", true, LdapDirectoryType.AUTHENTIK, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchResult(InMemoryInterceptedSearchResult search) {
+                search.setResult(new LDAPResult(search.getResult().getMessageID(), ResultCode.SUCCESS));
+            }
+        });
+        directory.add(authentikUser("alice", AUTHENTIK_UID));
+        var reader = new LdapSyncReader(client);
+        var profile = new LdapSyncProfile(configuration, "uid", "goauthentik.io/ldap/user", "displayName", "mail",
+                null, null, null, null, null, null, null, null, 1, 10, 10, 0, 0);
+        assertThat(reader.lookup(profile, SERVICE_PASSWORD, "alice").subject()).isEqualTo(AUTHENTIK_UID);
+        assertReadFailure(reader, profile, "PAGING");
+        assertThat(client.authenticate(configuration, SERVICE_PASSWORD, "alice", USER_PASSWORD).subject())
+                .isEqualTo(AUTHENTIK_UID);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"complete", "gap", "missing", "wrongId", "wrongCount", "interrupted"})
+    void adRequiresContiguousRangesFromTheSameGroupAndOnlyUsesAccountDisableBit(String outcome) throws Exception {
+        String bob = "cn=bob," + BASE_DN;
+        String groupDn = "cn=west," + GROUPS_DN;
+        var ranges = new AtomicInteger();
+        start("ldaps", true, LdapDirectoryType.ACTIVE_DIRECTORY, new InMemoryOperationInterceptor() {
+            @Override
+            public void processSearchRequest(InMemoryInterceptedSearchRequest search) throws LDAPException {
+                var request = search.getRequest();
+                if (request.getScope() == SearchScope.BASE && request.getBaseDN().equalsIgnoreCase(groupDn)) {
+                    if (!request.getAttributeList().contains("member;range=1-*") || outcome.equals("interrupted")) {
+                        throw new LDAPException(ResultCode.TIME_LIMIT_EXCEEDED);
+                    }
+                    ranges.incrementAndGet();
+                }
+            }
+
+            @Override
+            public void processSearchEntry(InMemoryInterceptedSearchEntry search) {
+                var entry = search.getSearchEntry().duplicate();
+                if (!entry.getDN().equalsIgnoreCase(groupDn)) {
+                    return;
+                }
+                entry.removeAttribute("member");
+                if (ranges.get() == 0) {
+                    entry.setAttribute(outcome.equals("wrongCount") ? "member;range=0-1" : "member;range=0-0", USER_DN);
+                } else if (!outcome.equals("missing")) {
+                    entry.setAttribute(outcome.equals("gap") ? "member;range=2-*" : "member;range=1-*", bob);
+                    if (outcome.equals("wrongId")) {
+                        entry.setAttribute("objectGUID", new byte[16]);
+                    }
+                }
+                search.setSearchEntry(entry);
+            }
+        });
+        directory.add(adUser(USER_DN, "alice", AD_GUID, "514"));
+        directory.add(adUser(bob, "bob", new byte[16], "528"));
+        addGroupBase();
+        directory.add(new Entry(groupDn, new Attribute("objectClass", "group"), new Attribute("cn", "west"),
+                new Attribute("objectGUID", AD_GUID), new Attribute("member", USER_DN, bob)));
+        var reader = new LdapSyncReader(client);
+        var profile = new LdapSyncProfile(configuration, "objectGUID", "user", null, null, null, null, GROUPS_DN,
+                "group", "objectGUID", "member", "userAccountControl", "ACCOUNTDISABLE", 2, 10, 10, 2, 10);
+        if (!outcome.equals("complete")) {
+            assertReadFailure(reader, profile, "GROUPS");
+            return;
+        }
+        var snapshot = reader.read(profile, SERVICE_PASSWORD);
+        assertThat(snapshot.people()).extracting(LdapSyncReader.Person::disabled).containsExactly(false, true);
+        assertThat(snapshot.groups()).containsExactly(new LdapSyncReader.Group(SUBJECT, "west",
+                List.of("00000000-0000-0000-0000-000000000000", SUBJECT)));
+        assertThat(ranges.get()).isOne();
+        // D6: a missing disable signal is not an explicit disable and must not abort the round.
+        directory.modify(USER_DN, new Modification(ModificationType.DELETE, "userAccountControl"));
+        var peopleOnly = new LdapSyncProfile(configuration, "objectGUID", "user", null, null, null, null, null,
+                null, null, null, "userAccountControl", "ACCOUNTDISABLE", 2, 10, 10, 0, 0);
+        assertThat(reader.read(peopleOnly, SERVICE_PASSWORD).people())
+                .extracting(LdapSyncReader.Person::disabled).containsExactly(false, false);
+    }
+
+    @Test
+    void adGroupWithoutMemberAttributeReadsAsAnEmptyGroup() throws Exception {
+        start("ldaps", true, LdapDirectoryType.ACTIVE_DIRECTORY, new InMemoryOperationInterceptor() { });
+        addGroupBase();
+        directory.add(adUser(USER_DN, "alice", AD_GUID, "512"));
+        directory.add(new Entry("cn=empty," + GROUPS_DN, new Attribute("objectClass", "group"),
+                new Attribute("cn", "empty"), new Attribute("objectGUID", AD_GUID)));
+        var profile = new LdapSyncProfile(configuration, "objectGUID", "user", null, null, null, null, GROUPS_DN,
+                "group", "objectGUID", "member", "userAccountControl", "ACCOUNTDISABLE", 2, 10, 10, 2, 10);
+        assertThat(new LdapSyncReader(client).read(profile, SERVICE_PASSWORD).groups())
+                .containsExactly(new LdapSyncReader.Group(SUBJECT, "empty", List.of()));
+    }
+
+    @Test
+    void customLoginAndSyncUseTheSameExactSingleValuedIdentityRule() throws Exception {
+        start("ldaps", true, LdapDirectoryType.OPENLDAP, new InMemoryOperationInterceptor() { });
+        String url = configuration.url();
+        var settings = approval(url);
+        settings.setAllowedOrganizations(Set.of("corp"));
+        settings.setApprovedCustomProfiles(Map.of(AUTHORITY, new LdapAccessProperties.CustomProfile(
+                "corp", url, BASE_DN, List.of("uid"), "inetOrgPerson", "staffKey")));
+        var login = settings.loginConfiguration(AUTHORITY, url, LdapDirectoryType.CUSTOM, BASE_DN, "uid", BIND_DN);
+        var profile = new LdapSyncProfile(login, "staffKey", "inetOrgPerson", "displayName", "mail", "department",
+                "employeeNumber", null, null, null, null, "status", "off", 1, 10, 10, 0, 0);
+        var employee = user(USER_DN, "alice", new Attribute("staffKey", "Case-Exact"));
+        employee.setAttribute("department", "Sales");
+        employee.setAttribute("employeeNumber", "415");
+        employee.setAttribute("status", "off");
+        directory.add(employee);
+        var custom = trustedClient(settings);
+        assertThat(custom.authenticate(login, SERVICE_PASSWORD, "alice", USER_PASSWORD).subject()).isEqualTo("Case-Exact");
+        var reader = new LdapSyncReader(custom);
+        assertThat(reader.read(profile, SERVICE_PASSWORD).people()).containsExactly(new LdapSyncReader.Person(
+                "Case-Exact", "alice", "Alice Example", "alice@example.org", "Sales", "415", true));
+        directory.modify(USER_DN, new Modification(ModificationType.REPLACE, "staffKey", "one", "two"));
+        assertFailure(UNAVAILABLE, "LDAP_INVALID_SUBJECT", () -> custom.lookup(login, SERVICE_PASSWORD, "alice"));
+        settings.setApprovedCustomProfiles(Map.of());
+        assertFailure(INVALID_CONFIGURATION, () -> custom.lookup(login, SERVICE_PASSWORD, "alice"));
+    }
+
+    private static Entry adUser(String dn, String login, byte[] guid, String status) {
+        var user = user(dn, login, new Attribute("objectGUID", guid));
+        user.setAttribute("objectClass", "person", "user");
+        user.setAttribute("sAMAccountName", login);
+        user.setAttribute("userAccountControl", status);
+        return user;
+    }
+
+    private void addGroupBase() throws LDAPException {
+        directory.add(new Entry(GROUPS_DN, new Attribute("objectClass", "organizationalUnit"),
+                new Attribute("ou", "groups")));
+    }
+
+    private LdapSyncProfile openProfile(String member, int pages, int users, int groups, int edges) {
+        return new LdapSyncProfile(configuration, "entryUUID", "inetOrgPerson", "displayName", "mail", null, null,
+                member == null ? null : GROUPS_DN, "groupOfNames", "entryUUID", member, null, null,
+                1, pages, users, groups, edges);
+    }
+
+    private static void assertReadFailure(LdapSyncReader reader, LdapSyncProfile profile, String code) {
+        assertThatThrownBy(() -> reader.read(profile, SERVICE_PASSWORD))
+                .isInstanceOfSatisfying(LdapSyncReader.ReadFailure.class, failure -> {
+                    assertThat(failure.code()).isEqualTo(code);
+                    assertThat(failure.getCause()).isNull();
+                });
     }
 
     private void start(String scheme, boolean startTls, LdapDirectoryType type,

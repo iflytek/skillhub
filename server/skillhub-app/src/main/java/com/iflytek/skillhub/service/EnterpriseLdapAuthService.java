@@ -15,6 +15,8 @@ import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssoci
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationFailure;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentityRepository;
+import com.iflytek.skillhub.auth.federation.association.PreProvisionedLoginSubject;
+import com.iflytek.skillhub.auth.federation.association.PreProvisionedLoginSubjectRepository;
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
@@ -29,11 +31,14 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.security.AuthFailureThrottleService;
 import com.iflytek.skillhub.service.EnterpriseLdapConnectionService.ActiveConnection;
+import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore.PendingLdap;
+import com.iflytek.skillhub.service.directory.LdapBatchRegistration;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.BrowserActor;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
@@ -81,6 +86,9 @@ public class EnterpriseLdapAuthService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final SkillWebUrls webUrls;
+    private final PreProvisionedLoginSubjectRepository claims;
+    private final LdapBatchRegistration batches;
+    private final EnterpriseLoginConfirmationStore confirmations;
 
     public EnterpriseLdapAuthService(EnterpriseLdapConnectionService connections, LoginConnectionRepository connectionRows,
                                      LdapAccessProperties ldapAccess, LdapDirectoryClient directory,
@@ -91,7 +99,8 @@ public class EnterpriseLdapAuthService {
                                      IdentitySessionOriginService sessionOrigins, LocalAuthService localAuth,
                                      AuthFailureThrottleService throttle, StringRedisTemplate redis,
                                      ObjectMapper mapper, PlatformTransactionManager transactionManager, Clock clock,
-                                     SkillWebUrls webUrls) {
+                                     SkillWebUrls webUrls, PreProvisionedLoginSubjectRepository claims,
+                                     LdapBatchRegistration batches, EnterpriseLoginConfirmationStore confirmations) {
         this.connections = connections;
         this.connectionRows = connectionRows;
         this.ldapAccess = ldapAccess;
@@ -111,6 +120,9 @@ public class EnterpriseLdapAuthService {
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.webUrls = webUrls;
+        this.claims = claims;
+        this.batches = batches;
+        this.confirmations = confirmations;
     }
 
     public String login(String handle, String username, String password, String returnTo, String clientIp,
@@ -123,9 +135,23 @@ public class EnterpriseLdapAuthService {
         }
         try {
             var active = connections.requireActive(handle);
+            var started = clock.instant();
             var identity = authenticate(active, username, password);
             var assertion = assertion(active, identity.subject(), identity.loginName(), identity.displayName(),
                     clock.instant());
+            var admission = claims.findByCoordinate(connections.coordinate(active, identity.subject()))
+                    .filter(claim -> claim.isActive() && claim.getAdmissionGeneration() > 0);
+            if (admission.isPresent()) {
+                var claim = admission.get();
+                if (claim.getUpdatedAt().isAfter(started)) throw loginUnavailable();
+                batches.requireAdmission(active, claim, identity.email(), false);
+                var pending = new PendingLdap(active.publicHandle(), active.revisionId(), active.secretVersion(),
+                        claim.getId(), claim.getAdmissionGeneration(), EnterpriseLoginReturnTarget.resolve(returnTo,
+                        webUrls.basePathOr(request.getContextPath())), assertion, identity.email());
+                var attempt = confirmations.saveLdap(pending, request.getSession().getId());
+                throttle.resetIdentifier(THROTTLE_CATEGORY, identifier);
+                return "/login/organization-confirmation?attempt=" + attempt;
+            }
             var association = associationService.associateLdapWithAuthorityCheck(
                     assertion, identity.email(), () -> connections.lockCurrent(active));
             throttle.resetIdentifier(THROTTLE_CATEGORY, identifier);
@@ -136,11 +162,86 @@ public class EnterpriseLdapAuthService {
             }
             throttle.recordFailure(THROTTLE_CATEGORY, identifier, clientIp);
             throw loginUnavailable();
-        } catch (DomainNotFoundException | LdapDirectoryException unavailable) {
+        } catch (DomainNotFoundException | DomainConflictException | LdapDirectoryException unavailable) {
             throttle.recordFailure(THROTTLE_CATEGORY, identifier, clientIp);
             throw loginUnavailable();
         }
         return EnterpriseLoginReturnTarget.resolve(returnTo, webUrls.basePathOr(request.getContextPath()));
+    }
+
+    public record Confirmation(String organizationName, String accountName) {}
+
+    public Confirmation confirmation(String attempt, HttpServletRequest request) {
+        var pending = pending(attempt, request, false);
+        try {
+            var active = current(pending);
+            batches.requireAdmission(active, admission(pending, active), pending.email(), false);
+            return new Confirmation(organizations.findById(active.organizationId())
+                    .orElseThrow(EnterpriseLoginConfirmationStore::unavailable).getDisplayName(),
+                    pending.assertion().loginName().orElse(null));
+        } catch (DomainNotFoundException | DomainConflictException | EnterpriseIdentityAssociationException failure) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+    }
+
+    public String cancel(String attempt, HttpServletRequest request) {
+        pending(attempt, request, true);
+        return "/login";
+    }
+
+    public String confirm(String attempt, HttpServletRequest request) {
+        var pending = pending(attempt, request, true);
+        var service = associations.getIfAvailable();
+        if (service == null) throw EnterpriseLoginConfirmationStore.unavailable();
+        try {
+            var active = current(pending);
+            var result = service.confirmLdapAdmission(pending.assertion(), pending.email(), pending.registrationId(),
+                    pending.generation(), () -> {
+                        connections.lockCurrent(active);
+                        requireFresh(pending);
+                        batches.requireAdmission(active, admission(pending, active), pending.email(), true);
+                    });
+            issueSession(active, result, request);
+            return pending.returnTo();
+        } catch (EnterpriseIdentityAssociationException rejected) {
+            if (rejected.getFailure() == EnterpriseIdentityAssociationFailure.EXPLICIT_LINK_REQUIRED) {
+                throw new AuthFlowException(HttpStatus.CONFLICT, "error.auth.enterprise.ldapLinkRequired");
+            }
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        } catch (DomainNotFoundException | DomainConflictException unavailable) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+    }
+
+    private PendingLdap pending(String attempt, HttpServletRequest request, boolean consume) {
+        var session = request.getSession(false);
+        if (session == null) throw EnterpriseLoginConfirmationStore.unavailable();
+        var pending = confirmations.ldap(attempt, session.getId(), consume);
+        requireFresh(pending);
+        return pending;
+    }
+
+    private void requireFresh(PendingLdap pending) {
+        if (!clock.instant().isBefore(pending.assertion().authenticatedAt().plus(EnterpriseLoginConfirmationStore.LIFETIME))) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+    }
+
+    private ActiveConnection current(PendingLdap pending) {
+        var active = connections.requireActive(pending.publicHandle());
+        if (!active.revisionId().equals(pending.revisionId()) || active.secretVersion() != pending.secretVersion()
+                || !active.connectionId().equals(pending.assertion().connectionId())
+                || !pending.assertion().organizationId().equals(Optional.of(active.organizationId()))) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+        return active;
+    }
+
+    private PreProvisionedLoginSubject admission(PendingLdap pending, ActiveConnection active) {
+        var coordinate = connections.coordinate(active, pending.assertion().subject().value());
+        return claims.findByCoordinate(coordinate).filter(claim -> claim.isActive() && claim.isFirstLoginOnly()
+                && claim.getId().equals(pending.registrationId()) && claim.getAdmissionGeneration() == pending.generation())
+                .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
     }
 
     private void issueSession(ActiveConnection active, EnterpriseIdentityAssociation association,

@@ -94,6 +94,18 @@ public class JdbcDirectoryGroupRepository implements DirectoryGroupRepository {
     }
 
     @Override
+    public List<String> ldapProjectionMembers(Scope scope, String groupId, boolean lock) {
+        return jdbc.queryForList("""
+                SELECT m.id FROM directory_group_member e
+                  JOIN organization_membership m ON m.organization_id = e.organization_id AND m.id = e.membership_id
+                  JOIN ldap_sync_effective_person p ON p.organization_id = e.organization_id
+                       AND p.connection_id = e.directory_connection_id AND p.membership_id = m.id
+                 WHERE e.organization_id = :organization AND e.directory_connection_id = :connection AND e.group_id = :group
+                 ORDER BY m.id
+                """ + (lock ? " FOR SHARE OF m" : ""), params(scope).addValue("group", groupId), String.class);
+    }
+
+    @Override
     public DirectoryGroup insert(Scope scope, String id, String externalId, String displayName) {
         return jdbc.queryForObject("""
                 INSERT INTO directory_group

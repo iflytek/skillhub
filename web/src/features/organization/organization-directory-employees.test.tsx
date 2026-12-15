@@ -7,7 +7,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  ApiError, organizationConnectionApi, organizationDirectoryEmployeeApi, organizationOidcPreauthorizationApi,
+  ApiError, organizationConnectionApi, organizationDirectoryEmployeeApi, organizationOidcPreauthorizationApi, organizationLdapDirectoryApi,
   type OrganizationDirectoryEmployee, type OrganizationDirectoryEmployeeAccess,
 } from '@/api/client'
 import type { OrganizationDetailSearch } from '@/app/router'
@@ -35,6 +35,7 @@ const access = {
   }],
 } satisfies OrganizationDirectoryEmployeeAccess
 const list = vi.spyOn(organizationDirectoryEmployeeApi, 'list')
+const ldap = vi.spyOn(organizationLdapDirectoryApi, 'list')
 const readIdentity = vi.spyOn(organizationDirectoryEmployeeApi, 'get')
 const readAccess = vi.spyOn(organizationDirectoryEmployeeApi, 'access')
 const withdraw = vi.spyOn(organizationOidcPreauthorizationApi, 'withdraw')
@@ -80,6 +81,7 @@ afterAll(() => {
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   list.mockReset().mockResolvedValue({ items: [alice], total: 61, page: 0, size: 20 })
+  ldap.mockReset().mockResolvedValue({ enabled: false, sources: [] })
   readIdentity.mockReset().mockResolvedValue(alice)
   readAccess.mockReset().mockResolvedValue(access)
   withdraw.mockReset().mockResolvedValue(undefined)
@@ -94,6 +96,13 @@ afterEach(() => {
 })
 
 describe('directory employee workspace', () => {
+  it('offers batch registration from the list only for a paired active source', async () => {
+    ldap.mockResolvedValue({ enabled: true, canRegister: true, sources: [{ id: 'directory', version: 1, status: 'ACTIVE', loginConnectionId: 'login' }] })
+    list.mockResolvedValue({ items: [{ ...alice, source: 'LDAP' }], total: 1 })
+    await openWorkspace('org-a?section=employees')
+    expect(await screen.findByRole('button', { name: en.ldapSync.register })).toBeTruthy()
+    expect(await screen.findByText(en.ldapSync.managed)).toBeTruthy()
+  })
   it('keeps a search and page in the same-organization deep link and on return', async () => {
     const history = await openWorkspace('org-a?section=employees&q=Alice&page=2&fromMembers=true&memberPage=3')
     const row = await screen.findByRole('link', { name: /Alice Directory/ })

@@ -329,6 +329,57 @@ class EnterpriseConnectionControllerIntegrationTest {
     }
 
     @Test
+    void customDirectoryRequiresApprovedFieldsAndEmployeeEvidenceAndCannotChangeSubjectRules() throws Exception {
+        var tenant = tenant();
+        var other = tenant();
+        String slug = organizations.findById(tenant.id()).orElseThrow().getSlug();
+        String endpoint = "ldaps://custom.example.test:636";
+        String base = "ou=staff,dc=example,dc=test";
+        var config = mapper.createObjectNode().put("authority", "custom").put("url", endpoint)
+                .put("directoryType", "CUSTOM").put("baseDn", base).put("loginAttribute", "staffLogin")
+                .put("bindDn", "cn=reader,dc=example,dc=test");
+        var body = mapper.createObjectNode().put("displayName", "Custom staff");
+        body.set("configuration", config);
+        ldapSettings.setEnabled(true);
+        ldapSettings.setAllowedOrganizations(Set.of(slug, organizations.findById(other.id()).orElseThrow().getSlug()));
+        ldapSettings.setApprovedEndpoints(Map.of("custom", Set.of(endpoint)));
+        try {
+            submit(tenant.identity(), tenant.base() + "/ldap", body.toString()).andExpect(status().isBadRequest());
+            ldapSettings.setApprovedCustomProfiles(Map.of("custom", new LdapAccessProperties.CustomProfile(
+                    slug, endpoint, base, List.of("staffLogin"), "employee", "staffKey")));
+            submit(other.identity(), other.base() + "/ldap", body.toString()).andExpect(status().isBadRequest());
+            config.put("stableAttribute", "mail");
+            submit(tenant.identity(), tenant.base() + "/ldap", body.toString()).andExpect(status().isBadRequest());
+            config.remove("stableAttribute");
+            verifyNoInteractions(ldapClient);
+            var draft = data(submit(tenant.identity(), tenant.base() + "/ldap", body.toString()));
+            String path = tenant.base() + "/" + draft.path("id").asText();
+            String id = latestId(data(submit(tenant.secrets(), revision(path, latestId(draft)) + "/secret", secretBody())));
+            String rev = revision(path, id);
+            String confirmed = "{\"confirmed\":true}";
+            submit(tenant.identity(), rev + "/test", null).andExpect(status().isOk());
+            submit(tenant.identity(), rev + "/activate", confirmed).andExpect(status().isConflict());
+            when(ldapClient.lookup(any(), eq(FAKE_CREDENTIAL), eq("sample"))).thenReturn(
+                    new LdapDirectoryIdentity("staff-01", "sample", "Employee", null));
+            submit(tenant.identity(), rev + "/ldap-employee-check", "{\"username\":\"sample\"}")
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.success").value(true));
+            submit(tenant.identity(), rev + "/activate", confirmed).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.activeRevision.ldapConfiguration.directoryType").value("CUSTOM"));
+            ldapSettings.setApprovedCustomProfiles(Map.of("custom", new LdapAccessProperties.CustomProfile(
+                    slug, endpoint, base, List.of("staffLogin"), "employee", "replacementKey")));
+            var change = mapper.createObjectNode().put("expectedRevisionId", id);
+            change.set("configuration", config);
+            submit(tenant.identity(), path + "/ldap-revisions", change.toString()).andExpect(status().isConflict());
+            submit(tenant.identity(), rev + "/activate", confirmed).andExpect(status().isBadRequest());
+        } finally {
+            ldapSettings.setApprovedCustomProfiles(Map.of());
+            ldapSettings.setApprovedEndpoints(Map.of());
+            ldapSettings.setAllowedOrganizations(Set.of());
+            ldapSettings.setEnabled(false);
+        }
+    }
+
+    @Test
     void authentikRequiresFreshEmployeeEvidenceAndDiscardsLateChecks() throws Exception {
         var tenant = tenant();
         var outsider = tenant();

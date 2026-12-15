@@ -269,8 +269,13 @@ function LdapSignIn({ organization, publicHandle, returnTo }: { organization: st
     try {
       const response = await authApi.loginEnterpriseLdap(publicHandle, { username, password, returnTo }, controller.signal)
       if (!controller.signal.aborted) {
+        const destination = response.returnTo
+        if (destination && /^\/login\/organization-confirmation\?attempt=d[A-Za-z0-9_-]{43}$/.test(destination)) {
+          window.location.assign(withBasePath(destination))
+          return
+        }
         clearEnterpriseLoginRecovery()
-        window.location.assign(withBasePath(validateEnterpriseReturnTo(response.returnTo) ?? '/'))
+        window.location.assign(withBasePath(validateEnterpriseReturnTo(destination) ?? '/'))
       }
     } catch {
       if (!controller.signal.aborted) {

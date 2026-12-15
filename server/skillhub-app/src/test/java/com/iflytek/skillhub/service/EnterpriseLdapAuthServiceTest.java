@@ -25,6 +25,8 @@ import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssoci
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentity;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentityRepository;
+import com.iflytek.skillhub.auth.federation.association.PreProvisionedLoginSubject;
+import com.iflytek.skillhub.auth.federation.association.PreProvisionedLoginSubjectRepository;
 import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
@@ -46,6 +48,7 @@ import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.security.AuthFailureThrottleService;
 import com.iflytek.skillhub.service.EnterpriseLdapConnectionService.ActiveConnection;
+import com.iflytek.skillhub.service.directory.LdapBatchRegistration;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -92,6 +95,9 @@ class EnterpriseLdapAuthServiceTest {
     private final IdentitySessionOriginService origins = mock(IdentitySessionOriginService.class);
     private final LocalAuthService localAuth = mock(LocalAuthService.class);
     private final Map<String, String> pending = new HashMap<>();
+    private final PreProvisionedLoginSubjectRepository claims = mock(PreProvisionedLoginSubjectRepository.class);
+    private final LdapBatchRegistration batches = mock(LdapBatchRegistration.class);
+    private final EnterpriseLoginConfirmationStore confirmations = mock(EnterpriseLoginConfirmationStore.class);
     private EnterpriseLdapAuthService service;
 
     @BeforeEach
@@ -118,7 +124,7 @@ class EnterpriseLdapAuthServiceTest {
                 sessions, origins, localAuth,
                 mock(AuthFailureThrottleService.class), redis, new ObjectMapper().registerModule(new JavaTimeModule()),
                 mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC),
-                new SkillWebUrls("https://skills.example/portal/"));
+                new SkillWebUrls("https://skills.example/portal/"), claims, batches, confirmations);
         var organization = mock(Organization.class);
         when(organization.getSlug()).thenReturn("acme");
         when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
@@ -190,6 +196,42 @@ class EnterpriseLdapAuthServiceTest {
         order.verify(sessions).establishSession(any(PlatformPrincipal.class), eq(request));
         order.verify(origins).recordLdap(request.getSession().getId(), USER, organization, member, CONNECTION,
                 "revision-1", result);
+    }
+
+    @Test
+    void batchBindCreatesOnlyAnAttemptAndCannotClaimAReplacementGeneration() {
+        when(connections.requireActive(SNAPSHOT.publicHandle())).thenReturn(SNAPSHOT);
+        when(connections.secret(SNAPSHOT)).thenReturn(SERVICE_PASSWORD);
+        when(directory.authenticate(null, SERVICE_PASSWORD, "employee", LDAP_PASSWORD)).thenReturn(
+                new LdapDirectoryIdentity(SUBJECT, "employee", "Employee", null));
+        var coordinate = new ExternalIdentityCoordinate(Optional.of(ORG), CONNECTION,
+                URI.create("urn:skillhub:ldap:directory"), new SubjectRef(new SubjectType("ldap_entry_uuid"), SUBJECT));
+        when(connections.coordinate(SNAPSHOT, SUBJECT)).thenReturn(coordinate);
+        var claim = mock(PreProvisionedLoginSubject.class);
+        when(claim.getId()).thenReturn("registration");
+        when(claim.isActive()).thenReturn(true);
+        when(claim.isFirstLoginOnly()).thenReturn(true);
+        when(claim.getUpdatedAt()).thenReturn(NOW.minusSeconds(10));
+        when(claim.getAdmissionGeneration()).thenReturn(1L);
+        when(claims.findByCoordinate(coordinate)).thenReturn(Optional.of(claim));
+        var request = new MockHttpServletRequest();
+        var session = request.getSession().getId();
+        String token = "d" + "x".repeat(43);
+        var pending = ArgumentCaptor.forClass(EnterpriseLoginConfirmationStore.PendingLdap.class);
+        when(confirmations.saveLdap(pending.capture(), eq(session))).thenReturn(token);
+        assertThat(service.login(SNAPSHOT.publicHandle(), "employee", LDAP_PASSWORD, "/login", "127.0.0.1", request))
+                .isEqualTo("/login/organization-confirmation?attempt=" + token);
+        verifyNoInteractions(associations, sessions, origins);
+        assertThat(pending.getValue().returnTo()).isEqualTo("/");
+        when(confirmations.ldap(token, session, true)).thenReturn(pending.getValue());
+        when(claim.getAdmissionGeneration()).thenReturn(2L);
+        when(associations.confirmLdapAdmission(any(), eq(null), eq("registration"), eq(1L), any()))
+                .thenAnswer(call -> {
+                    call.getArgument(4, Runnable.class).run();
+                    throw new AssertionError("Old proof reached association");
+                });
+        assertThatThrownBy(() -> service.confirm(token, request)).isInstanceOf(DomainBadRequestException.class);
+        verifyNoInteractions(sessions, origins);
     }
 
     @Test

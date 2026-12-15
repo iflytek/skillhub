@@ -96,6 +96,10 @@ public class DirectoryConnection {
         return new DirectoryConnection(organizationId, createdBy, DirectoryConnectionProtocol.FEISHU, createdAt);
     }
 
+    public static DirectoryConnection createLdap(String organizationId, String createdBy, Instant createdAt) {
+        return new DirectoryConnection(organizationId, createdBy, DirectoryConnectionProtocol.LDAP, createdAt);
+    }
+
     public void activate(Instant occurredAt) {
         transition(DirectoryConnectionStatus.ACTIVE, occurredAt);
     }

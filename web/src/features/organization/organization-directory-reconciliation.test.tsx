@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/client', () => ({
   organizationDirectoryReconciliationApi: api,
   organizationDirectoryConnectionApi: { list: api.scimList },
+  organizationLdapDirectoryApi: { list: async () => ({ enabled: false, sources: [] }) },
 }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),

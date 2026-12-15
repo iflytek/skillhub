@@ -24,6 +24,9 @@ public interface DirectoryGroupRepository {
 
     Set<String> eligibleMembers(Scope scope, Set<String> membershipIds);
 
+    /** Check live ownership or binding evidence and serialize grant writes with member transitions. */
+    List<String> ldapProjectionMembers(Scope scope, String groupId, boolean lock);
+
     DirectoryGroup insert(Scope scope, String id, String externalId, String displayName);
 
     DirectoryGroup update(Scope scope, String id, String displayName, boolean delete);

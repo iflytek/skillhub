@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ list: vi.fn(), activate: vi.fn(), suspend: vi.fn
 vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   organizationDirectoryConnectionApi: api,
+  organizationLdapDirectoryApi: { list: async () => ({ enabled: false, sources: [] }) },
   organizationDirectoryReconciliationApi: { list: async () => ({ enabled: false, sources: [] }) },
 }))
 vi.mock('@/shared/lib/clipboard', () => ({ useCopyToClipboard: () => [false, copy] }))
