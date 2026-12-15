@@ -237,6 +237,24 @@ describe('Enterprise onboarding overview', () => {
     expect(overview().getAllByRole('link', { name: openEmployeeSignIn })).toHaveLength(1)
   })
 
+  it('waits for an independent LDAP sign-in on the current version even after a check, account link or previous login', async () => {
+    const ldap = { ...connection, protocol: 'LDAP' as const, lastSuccessfulLoginAt: date }
+    readOverview.mockResolvedValueOnce({ login: { ...login, connections: [ldap] } })
+      .mockResolvedValueOnce({ login: { ...login, connections: [ldap] } })
+      .mockResolvedValue({ login: { ...login, connections: [{ ...ldap, activeRevisionLastSuccessfulLoginAt: date }] } })
+    await setup()
+    expect(await screen.findByText(en.organizationOnboardingOverview.ldapTrialHelp)).toBeTruthy()
+    const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh overview' })
+    fireEvent.click(refresh)
+    await waitFor(() => expect(readOverview).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(refresh.disabled).toBe(false))
+    expect(screen.getByText('Awaiting an employee test sign-in')).toBeTruthy()
+    fireEvent.click(refresh)
+    await waitFor(() => expect(screen.queryByText('Awaiting an employee test sign-in')).toBeNull())
+    expect(screen.queryByText(en.organizationOnboardingOverview.ldapTrialHelp)).toBeNull()
+    expect(connectionRow('Work accounts').getByText('Last successful sign-in on this version').nextElementSibling?.querySelector('time')?.dateTime).toBe(date)
+  })
+
   it('guides a manager to review an untested active connection that employees cannot use', async () => {
     readOverview.mockResolvedValue({ login: { ...login, shareableOrganizationSlug: undefined, connections: [
       { ...connection, publiclyAvailable: false, activeRevisionTested: false, activeProbeStatus: 'UNTESTED' },

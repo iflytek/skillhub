@@ -3,6 +3,7 @@ package com.iflytek.skillhub.auth.connection.ldap;
 import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.INVALID_CONFIGURATION;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -17,6 +18,7 @@ public class LdapAccessProperties {
     private boolean selfLinkEnabled;
     private Set<String> allowedOrganizations = Set.of();
     private Map<String, Set<String>> approvedEndpoints = Map.of();
+    private Map<String, List<String>> approvedAuthentikEndpoints = Map.of();
 
     public boolean isEnabled() {
         return enabled;
@@ -56,13 +58,28 @@ public class LdapAccessProperties {
         this.approvedEndpoints = Map.copyOf(normalized);
     }
 
+    public Map<String, List<String>> getApprovedAuthentikEndpoints() {
+        return approvedAuthentikEndpoints;
+    }
+
+    public void setApprovedAuthentikEndpoints(Map<String, List<String>> approvedAuthentikEndpoints) {
+        Map<String, List<String>> normalized = new HashMap<>();
+        approvedAuthentikEndpoints.forEach((authority, endpoints) -> normalized.put(
+                LdapConnectionConfiguration.validateAuthority(authority),
+                endpoints.stream().map(LdapConnectionConfiguration::normalizeEndpoint).toList()));
+        this.approvedAuthentikEndpoints = Map.copyOf(normalized);
+    }
+
     public boolean allowsOrganization(String slug) {
         return enabled && slug != null && allowedOrganizations.contains(slug);
     }
 
     public void validateApproval(LdapConnectionConfiguration configuration) {
-        if (!enabled || !approvedEndpoints.getOrDefault(configuration.authority(), Set.of())
-                .contains(configuration.url())) {
+        String authority = configuration.authority();
+        String endpoint = configuration.url();
+        if (!enabled || !approvedEndpoints.getOrDefault(authority, Set.of()).contains(endpoint)
+                || (configuration.directoryType() == LdapDirectoryType.AUTHENTIK
+                && !approvedAuthentikEndpoints.getOrDefault(authority, List.of()).contains(endpoint))) {
             throw new LdapDirectoryException(INVALID_CONFIGURATION);
         }
     }

@@ -25,6 +25,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class IdentitySessionOriginGuardTest {
     @Test
@@ -97,9 +99,11 @@ class IdentitySessionOriginGuardTest {
         assertThat(fixture.guard.isAllowed(fixture.session, fixture.principal)).isFalse();
     }
 
-    @Test
-    void ldapSessionNeedsItsOwnOriginAndCurrentOrganizationRollout() {
+    @ParameterizedTest
+    @ValueSource(strings = {"ldap_entry_uuid", "ad_object_guid", "ldap_authentik_uid"})
+    void ldapSessionNeedsItsOwnOriginAndCurrentOrganizationRollout(String subjectType) {
         var fixture = fixture("ldap");
+        when(fixture.externalIdentity().getSubjectType()).thenReturn(subjectType);
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
         assertThat(fixture.guard().isAllowed(null, fixture.principal())).isFalse();
         var wrongConnection = new PlatformPrincipal("user-1", "User", null, null,
@@ -108,6 +112,18 @@ class IdentitySessionOriginGuardTest {
         var oidcOrigin = fixture();
         assertThat(oidcOrigin.guard().isAllowed(oidcOrigin.session(), fixture.principal())).isFalse();
         fixture.ldapAccess().setAllowedOrganizations(Set.of("another-org"));
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+    }
+
+    @Test
+    void ldapRejectsUnknownSubjectsAndRevokedAuthentikBindings() {
+        var fixture = fixture("ldap");
+        var identity = fixture.externalIdentity();
+        when(identity.getSubjectType()).thenReturn("ldap_unknown");
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
+        when(identity.getSubjectType()).thenReturn("ldap_authentik_uid");
+        assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isTrue();
+        when(identity.isActive()).thenReturn(false);
         assertThat(fixture.guard().isAllowed(fixture.session(), fixture.principal())).isFalse();
     }
 
@@ -216,7 +232,7 @@ class IdentitySessionOriginGuardTest {
             when(connection.getAdapterKey()).thenReturn(protocol);
             when(externalIdentity.getUserId()).thenReturn("user-1");
             when(externalIdentity.getConnectionId()).thenReturn("connection-1");
-            when(externalIdentity.getSubjectType()).thenReturn("ldap".equals(protocol) ? "ldap_entry_uuid" : protocol);
+            when(externalIdentity.getSubjectType()).thenReturn(protocol);
         }
         when(externalIdentities.findByOrganizationIdAndId("org-1", "external-1"))
                 .thenReturn(Optional.of(externalIdentity));

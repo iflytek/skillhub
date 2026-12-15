@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryIdentity;
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.exception.AuthFlowException;
@@ -175,7 +176,7 @@ public class LdapRegistrationService {
         lockActorAuthority(organizationId, actorId);
         var claim = claims.findByOrganizationIdAndId(organizationId, registrationId)
                 .filter(item -> connectionId.equals(item.getLoginConnectionId()) && item.isFirstLoginOnly())
-                .filter(item -> "ldap_entry_uuid".equals(item.getSubjectType()) || "ad_object_guid".equals(item.getSubjectType()))
+                .filter(item -> LdapDirectoryType.SUBJECT_TYPES.contains(item.getSubjectType()))
                 .orElseThrow(() -> new DomainNotFoundException("error.ldapRegistration.notFound"));
         // The organization and connection locks also serialize first-login claim consumption.
         if (!claim.isActive() || identities.findByCoordinate(claim.coordinate()).isPresent()) {

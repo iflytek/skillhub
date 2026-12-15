@@ -216,6 +216,10 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                         <dt>{t(`${labels}.lastLogin`)}</dt>
                         <dd>{connection.lastSuccessfulLoginAt ? timestamp(connection.lastSuccessfulLoginAt) : t(`${labels}.noLogin`)}</dd>
                       </dl>
+                      {connection.protocol === 'LDAP' && connection.publiclyAvailable && connection.activeRevisionNumber != null
+                        && !connection.activeRevisionLastSuccessfulLoginAt && canManageLogin ? (
+                        <p>{t(`${labels}.ldapTrialHelp`)}</p>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

@@ -1,10 +1,17 @@
 package com.iflytek.skillhub.auth.connection.ldap;
 
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_BASE;
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_INVALID_SUBJECT;
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_INVALID_USER;
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_NOT_FOUND;
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_SERVICE_BIND;
+import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Diagnostic.LDAP_TLS;
 import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.AMBIGUOUS_IDENTITY;
 import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.INVALID_CONFIGURATION;
 import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.INVALID_CREDENTIALS;
 import static com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryException.Reason.UNAVAILABLE;
 
+import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.unboundid.ldap.sdk.DN;
 import com.unboundid.ldap.sdk.DereferencePolicy;
 import com.unboundid.ldap.sdk.Filter;
@@ -27,6 +34,8 @@ import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
@@ -78,10 +87,17 @@ public class LdapDirectoryClient {
 
     public void probe(LdapConnectionConfiguration configuration, String servicePassword) {
         withServiceConnection(configuration, servicePassword, service -> {
-            SearchResultEntry root = search(service, configuration.baseDn(), SearchScope.BASE,
-                    Filter.createPresenceFilter("objectClass"), "1.1");
-            if (root == null || !parsedDn(root.getDN()).equals(parsedDn(configuration.baseDn()))) {
-                throw new LdapDirectoryException(INVALID_CONFIGURATION);
+            try {
+                SearchResultEntry root = search(service, configuration.baseDn(), SearchScope.BASE,
+                        Filter.createPresenceFilter("objectClass"), "1.1");
+                if (root == null || !parsedDn(root.getDN()).equals(parsedDn(configuration.baseDn()))) {
+                    throw new LdapDirectoryException(INVALID_CONFIGURATION);
+                }
+            } catch (LdapDirectoryException failure) {
+                if (failure.reason() == UNAVAILABLE) {
+                    throw failure;
+                }
+                throw new LdapDirectoryException(failure.reason(), LDAP_BASE);
             }
             return null;
         });
@@ -119,7 +135,7 @@ public class LdapDirectoryClient {
             LdapConnectionConfiguration configuration, String password, Function<LDAPConnection, T> operation) {
         accessProperties.validateApproval(configuration);
         if (!validPassword(password)) {
-            throw new LdapDirectoryException(INVALID_CONFIGURATION);
+            throw new LdapDirectoryException(INVALID_CONFIGURATION, LDAP_SERVICE_BIND);
         }
         String authority = configuration.authority();
         acquireSlot(authority);
@@ -154,7 +170,7 @@ public class LdapDirectoryClient {
             return connection;
         } catch (LDAPException exception) {
             connection.close();
-            throw new LdapDirectoryException(UNAVAILABLE);
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_TLS);
         }
     }
 
@@ -163,29 +179,40 @@ public class LdapDirectoryClient {
             connection.bind(new SimpleBindRequest(dn, password));
         } catch (LDAPException exception) {
             ResultCode code = exception.getResultCode();
-            if (code == ResultCode.INVALID_CREDENTIALS || code == ResultCode.NO_SUCH_OBJECT) {
-                throw new LdapDirectoryException(userBind ? INVALID_CREDENTIALS : INVALID_CONFIGURATION);
+            boolean rejected = code == ResultCode.INVALID_CREDENTIALS || code == ResultCode.NO_SUCH_OBJECT;
+            var reason = directoryFailureReason(code);
+            if (userBind || (!rejected && reason == UNAVAILABLE)) {
+                throw new LdapDirectoryException(rejected ? INVALID_CREDENTIALS : reason);
             }
-            throw classifyDirectoryFailure(code);
+            throw new LdapDirectoryException(INVALID_CONFIGURATION, LDAP_SERVICE_BIND);
         }
     }
 
     private static DirectoryMatch findIdentity(
             LDAPConnection service, LdapConnectionConfiguration configuration, String loginName) {
-        boolean openLdap = configuration.directoryType() == LdapDirectoryType.OPENLDAP;
-        Filter filter = Filter.createANDFilter(openLdap ? OPENLDAP_ENTRIES : AD_USERS,
-                Filter.createEqualityFilter(configuration.loginAttribute(), loginName));
-        String subjectAttribute = openLdap ? "entryUUID" : "objectGUID";
-        SearchResultEntry entry = search(service, configuration.baseDn(), SearchScope.SUB, filter,
-                subjectAttribute, "displayName", "mail");
+        Filter login = Filter.createEqualityFilter(configuration.loginAttribute(), loginName);
+        String base = configuration.baseDn();
+        SearchResultEntry entry = switch (configuration.directoryType()) {
+            case OPENLDAP -> search(service, base, SearchScope.SUB, Filter.createANDFilter(OPENLDAP_ENTRIES, login),
+                    "entryUUID", "displayName", "mail");
+            case ACTIVE_DIRECTORY -> search(service, base, SearchScope.SUB, Filter.createANDFilter(AD_USERS, login),
+                    "objectGUID", "displayName", "mail");
+            case AUTHENTIK -> search(service, base, SearchScope.SUB, login,
+                    "objectClass", "cn", "uid", "displayName", "mail");
+        };
         if (entry == null) {
-            throw new LdapDirectoryException(INVALID_CREDENTIALS);
+            throw new LdapDirectoryException(INVALID_CREDENTIALS, LDAP_NOT_FOUND);
         }
         DN dn = parsedDn(entry.getDN());
-        if (!dn.isDescendantOf(parsedDn(configuration.baseDn()), true) || dn.equals(parsedDn(configuration.bindDn()))) {
+        boolean includeBase = configuration.directoryType() != LdapDirectoryType.AUTHENTIK;
+        if (!dn.isDescendantOf(parsedDn(base), includeBase) || dn.equals(parsedDn(configuration.bindDn()))) {
             throw new LdapDirectoryException(INVALID_CREDENTIALS);
         }
-        String subject = openLdap ? entryUuid(entry) : objectGuid(entry);
+        String subject = switch (configuration.directoryType()) {
+            case OPENLDAP -> entryUuid(entry);
+            case ACTIVE_DIRECTORY -> objectGuid(entry);
+            case AUTHENTIK -> authentikUid(entry, loginName);
+        };
         return new DirectoryMatch(dn, new LdapDirectoryIdentity(subject, loginName,
                 optionalProfileValue(entry, "displayName", 512), optionalProfileValue(entry, "mail", 320)));
     }
@@ -203,7 +230,11 @@ public class LdapDirectoryClient {
             if (code == ResultCode.SIZE_LIMIT_EXCEEDED) {
                 throw new LdapDirectoryException(AMBIGUOUS_IDENTITY);
             }
-            throw classifyDirectoryFailure(code);
+            var reason = directoryFailureReason(code);
+            if (reason == INVALID_CONFIGURATION) {
+                throw new LdapDirectoryException(reason, LDAP_BASE);
+            }
+            throw new LdapDirectoryException(reason);
         }
     }
 
@@ -211,7 +242,40 @@ public class LdapDirectoryClient {
         try {
             return new DN(value);
         } catch (LDAPException exception) {
-            throw new LdapDirectoryException(UNAVAILABLE);
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_USER);
+        }
+    }
+
+    private static String authentikUid(SearchResultEntry entry, String loginName) {
+        if (!entry.hasObjectClass("goauthentik.io/ldap/user") || entry.hasObjectClass("group")
+                || entry.hasObjectClass("goauthentik.io/ldap/group")
+                || entry.hasObjectClass("goauthentik.io/ldap/virtual-group")
+                || !loginName.equals(singleUtf8Value(entry, "cn", INVALID_CREDENTIALS, LDAP_INVALID_USER))) {
+            throw new LdapDirectoryException(INVALID_CREDENTIALS);
+        }
+        String uid = singleUtf8Value(entry, "uid", UNAVAILABLE, LDAP_INVALID_SUBJECT);
+        if (uid.isEmpty() || !uid.equals(uid.strip()) || Character.isSpaceChar(uid.codePointAt(0))
+                || Character.isSpaceChar(uid.codePointBefore(uid.length()))) {
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
+        }
+        try {
+            return new SubjectRef(LdapDirectoryType.AUTHENTIK.subjectType(), uid).value();
+        } catch (IllegalArgumentException invalid) {
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
+        }
+    }
+
+    private static String singleUtf8Value(SearchResultEntry entry, String attribute,
+                                          LdapDirectoryException.Reason reason,
+                                          LdapDirectoryException.Diagnostic diagnostic) {
+        byte[][] values = entry.getAttributeValueByteArrays(attribute);
+        if (values == null || values.length != 1) {
+            throw new LdapDirectoryException(reason, diagnostic);
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(values[0])).toString();
+        } catch (CharacterCodingException invalid) {
+            throw new LdapDirectoryException(reason, diagnostic);
         }
     }
 
@@ -224,16 +288,16 @@ public class LdapDirectoryClient {
                     return canonical;
                 }
             } catch (IllegalArgumentException exception) {
-                throw new LdapDirectoryException(UNAVAILABLE);
+                throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
             }
         }
-        throw new LdapDirectoryException(UNAVAILABLE);
+        throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
     }
 
     private static String objectGuid(SearchResultEntry entry) {
         byte[][] values = entry.getAttributeValueByteArrays("objectGUID");
         if (values == null || values.length != 1 || values[0].length != 16) {
-            throw new LdapDirectoryException(UNAVAILABLE);
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_INVALID_SUBJECT);
         }
         // Active Directory stores the first three UUID fields little-endian and the last two in network order.
         ByteBuffer bytes = ByteBuffer.wrap(values[0]).order(ByteOrder.LITTLE_ENDIAN);
@@ -253,13 +317,13 @@ public class LdapDirectoryClient {
         return values[0];
     }
 
-    private static LdapDirectoryException classifyDirectoryFailure(ResultCode code) {
+    private static LdapDirectoryException.Reason directoryFailureReason(ResultCode code) {
         if (code == ResultCode.NO_SUCH_OBJECT || code == ResultCode.INSUFFICIENT_ACCESS_RIGHTS
                 || code == ResultCode.INVALID_DN_SYNTAX || code == ResultCode.INAPPROPRIATE_MATCHING
                 || code == ResultCode.UNDEFINED_ATTRIBUTE_TYPE || code == ResultCode.FILTER_ERROR) {
-            return new LdapDirectoryException(INVALID_CONFIGURATION);
+            return INVALID_CONFIGURATION;
         }
-        return new LdapDirectoryException(UNAVAILABLE);
+        return UNAVAILABLE;
     }
 
     private static void requireLoginName(String loginName) {
@@ -344,7 +408,7 @@ public class LdapDirectoryClient {
         try {
             return SSLContext.getDefault().getSocketFactory();
         } catch (NoSuchAlgorithmException exception) {
-            throw new LdapDirectoryException(UNAVAILABLE);
+            throw new LdapDirectoryException(UNAVAILABLE, LDAP_TLS);
         }
     }
 

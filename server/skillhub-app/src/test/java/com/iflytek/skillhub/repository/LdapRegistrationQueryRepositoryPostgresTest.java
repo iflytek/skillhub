@@ -44,6 +44,8 @@ class LdapRegistrationQueryRepositoryPostgresTest {
                 VALUES ('manual', 'ldap-org', 'PROVISIONED', 'MANUAL', 'Alice', null),
                        ('directory', 'ldap-org', 'PROVISIONED', 'DIRECTORY', 'Bob', null),
                        ('pending', 'ldap-org', 'PROVISIONED', 'MANUAL', 'Pending', null),
+                       ('authentik', 'ldap-org', 'PROVISIONED', 'MANUAL', 'Authentik', null),
+                       ('unsupported', 'ldap-org', 'PROVISIONED', 'MANUAL', 'Unsupported', null),
                        ('other-ldap', 'ldap-org', 'PROVISIONED', 'MANUAL', 'Other LDAP', null),
                        ('oidc-claimed', 'ldap-org', 'PROVISIONED', 'DIRECTORY', 'OIDC', null),
                        ('consumed', 'ldap-org', 'ACTIVE', 'MANUAL', 'Active', 'employee-user'),
@@ -56,6 +58,10 @@ class LdapRegistrationQueryRepositoryPostgresTest {
                      first_login_only, status, revoked_at)
                 VALUES ('selected-pending', 'ldap-org', 'pending', 'ldap-selected', 'urn:skillhub:ldap:test',
                         'ldap_entry_uuid', '00000000-0000-0000-0000-000000000001', true, 'ACTIVE', null),
+                       ('authentik-pending', 'ldap-org', 'authentik', 'ldap-selected', 'urn:skillhub:ldap:test',
+                        'ldap_authentik_uid', 'Employee-ABC', true, 'ACTIVE', null),
+                       ('unsupported-pending', 'ldap-org', 'unsupported', 'ldap-selected', 'urn:skillhub:ldap:test',
+                        'ldap_unknown', 'Employee-ABC', true, 'ACTIVE', null),
                        ('selected-consumed', 'ldap-org', 'consumed', 'ldap-selected', 'urn:skillhub:ldap:test',
                         'ldap_entry_uuid', '00000000-0000-0000-0000-000000000002', true, 'CONSUMED', null),
                        ('selected-revoked', 'ldap-org', 'revoked', 'ldap-selected', 'urn:skillhub:ldap:test',
@@ -69,11 +75,15 @@ class LdapRegistrationQueryRepositoryPostgresTest {
                 """);
         var repository = new LdapRegistrationQueryRepository(jdbc);
         var registrations = repository.list("ldap-org", "ldap-selected", 0, 20);
-        assertThat(registrations.total()).isEqualTo(3);
+        assertThat(registrations.total()).isEqualTo(4);
         assertThat(registrations.items()).containsExactlyInAnyOrder(
                 new LdapRegistrationListItem("selected-pending", "pending", "Pending", Status.PENDING),
+                new LdapRegistrationListItem("authentik-pending", "authentik", "Authentik", Status.PENDING),
                 new LdapRegistrationListItem("selected-consumed", "consumed", "Active", Status.CONSUMED),
                 new LdapRegistrationListItem("selected-revoked", "revoked", "Suspended", Status.REVOKED));
+        assertThat(repository.list("ldap-org", "ldap-other", 0, 1).items()).containsExactly(
+                new LdapRegistrationListItem("other-connection", "other-ldap", "Other LDAP", Status.PENDING));
+        assertThat(repository.list("ldap-org", "ldap-selected", 0, 1).total()).isEqualTo(4);
         assertThat(repository.list("other-org", "ldap-selected", 0, 20).items()).isEmpty();
         assertThat(repository.list("ldap-org", "oidc", 0, 20).items()).isEmpty();
 

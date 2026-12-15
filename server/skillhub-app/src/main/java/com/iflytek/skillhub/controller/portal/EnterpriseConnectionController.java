@@ -17,6 +17,7 @@ import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
 import com.iflytek.skillhub.dto.PageResponse;
+import com.iflytek.skillhub.ratelimit.RateLimit;
 import com.iflytek.skillhub.service.EnterpriseConnectionAppService;
 import com.iflytek.skillhub.service.FeishuLoginStartService;
 import org.springframework.http.HttpHeaders;
@@ -194,6 +195,17 @@ public class EnterpriseConnectionController extends BaseApiController {
     ) {
         return ok("response.success.updated",
                 connections.testRevision(organizationId, connectionId, revisionId, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/revisions/{revisionId}/ldap-employee-check")
+    @RateLimit(category = "ldap-employee-check", authenticated = 20)
+    public ApiResponse<LoginConnectionTestResponse> checkLdapEmployee(
+            @PathVariable String organizationId, @PathVariable String connectionId, @PathVariable String revisionId,
+            @Valid @RequestBody LdapLoginConnectionRequest.LdapEmployeeCheckRequest request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.updated", connections.checkLdapEmployee(
+                organizationId, connectionId, revisionId, principal.userId(), request.username()));
     }
 
     @PostMapping("/{connectionId}/revisions/{revisionId}/activate")

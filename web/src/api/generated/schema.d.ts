@@ -4126,6 +4126,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/ldap-employee-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkLdapEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/activate": {
         parameters: {
             query?: never;
@@ -13462,6 +13478,17 @@ export interface components {
             casConfiguration?: components["schemas"]["CasLoginConnectionSettings"];
             samlConfiguration?: components["schemas"]["SamlLoginConnectionSettings"];
             feishuConfiguration?: components["schemas"]["FeishuLoginConnectionSettings"];
+            ldapConnectionCheck?: components["schemas"]["LoginConnectionTestResponse"];
+            ldapEmployeeCheck?: components["schemas"]["LoginConnectionTestResponse"];
+            /** Format: date-time */
+            lastSuccessfulLoginAt?: string;
+        };
+        LoginConnectionTestResponse: {
+            success?: boolean;
+            revisionId?: string;
+            failureReason?: string;
+            /** Format: date-time */
+            checkedAt?: string;
         };
         SamlCertificateSummary: {
             fingerprint?: string;
@@ -13482,7 +13509,7 @@ export interface components {
             authority: string;
             url: string;
             /** @enum {string} */
-            directoryType: "OPENLDAP" | "ACTIVE_DIRECTORY";
+            directoryType: "OPENLDAP" | "ACTIVE_DIRECTORY" | "AUTHENTIK";
             baseDn: string;
             loginAttribute?: string;
             bindDn: string;
@@ -13566,15 +13593,11 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
-        LoginConnectionTestResponse: {
-            success?: boolean;
-            revisionId?: string;
-            failureReason?: string;
-            /** Format: date-time */
-            checkedAt?: string;
-        };
         LoginConnectionSecretRequest: {
             clientSecret: string;
+        };
+        LdapEmployeeCheckRequest: {
+            username: string;
         };
         Revision: {
             expectedRevisionId: string;
@@ -14134,29 +14157,29 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            number?: boolean;
-            valueNode?: boolean;
-            containerNode?: boolean;
-            missingNode?: boolean;
-            binary?: boolean;
-            pojo?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            short?: boolean;
-            int?: boolean;
-            long?: boolean;
-            double?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            textual?: boolean;
-            boolean?: boolean;
-            floatingPointNumber?: boolean;
-            array?: boolean;
             empty?: boolean;
+            array?: boolean;
             null?: boolean;
             object?: boolean;
             float?: boolean;
+            number?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            int?: boolean;
+            long?: boolean;
+            short?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            containerNode?: boolean;
+            pojo?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -26850,6 +26873,34 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    checkLdapEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LdapEmployeeCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionTestResponse"];
                 };
             };
         };

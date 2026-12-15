@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.federation.association;
 
+import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.federation.core.ExternalIdentityCoordinate;
 import com.iflytek.skillhub.auth.federation.core.ExternalIdentityLoginModule;
 import com.iflytek.skillhub.auth.federation.core.EnterpriseIdentitySecurityEventRecorder;
@@ -132,7 +133,7 @@ public class EnterpriseIdentityAssociationService {
             Runnable checkAuthority
     ) {
         Objects.requireNonNull(policySettings, "policySettings must not be null");
-        if (SubjectType.SAML.equals(assertion.subject().type())) {
+        if (SubjectType.SAML.equals(assertion.subject().type()) || isLdapSubject(assertion.subject().type().value())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         return Objects.requireNonNull(withAssociationRetry(assertion, checkAuthority,
@@ -143,7 +144,7 @@ public class EnterpriseIdentityAssociationService {
     public EnterpriseIdentityAssociation associateLdapWithAuthorityCheck(
             IdentityAssertion assertion, String directoryEmail, Runnable checkAuthority
     ) {
-        if (!isLdapSubject(assertion.subject().type().value())) {
+        if (!isLdapSubject(assertion.subject().type().value()) || assertion.email().isPresent()) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
@@ -622,7 +623,7 @@ public class EnterpriseIdentityAssociationService {
     }
 
     private static boolean isLdapSubject(String type) {
-        return "ldap_entry_uuid".equals(type) || "ad_object_guid".equals(type);
+        return LdapDirectoryType.SUBJECT_TYPES.contains(type);
     }
 
     private static boolean usesFirstLoginRegistration(String type) {

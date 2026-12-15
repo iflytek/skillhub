@@ -1924,6 +1924,7 @@
     },
     "activeRevisionLogin": "此版本最近成功登录",
     "awaitingTestLogin": "等待员工试登",
+    "ldapTrialHelp": "请在此连接上为新员工登记首登，或让已有成员自行绑定账号。之后请员工从员工登录页单独登录。检查员工和自助绑定都不计为登录。",
     "noRevisionLogin": "此版本暂无成功登录",
     "lastLogin": "此连接最近成功登录",
     "noLogin": "暂无成功的企业登录记录。",
@@ -1993,7 +1994,7 @@
     "saveDraft": "保存草稿",
     "draftHint": "保存草稿不会影响当前生效的配置。",
     "secretHint": "请先核对这个版本的 Issuer 和 Client ID，再录入密钥。",
-    "staleDraft": "草稿已更新。请关闭窗口后重新打开。",
+    "staleDraft": "连接已更新。请关闭窗口后重新打开。",
     "saved": "已保存连接",
     "managementUnavailable": "暂时无法获取连接管理状态。",
     "secretError": "密钥保存失败。请重新录入后重试。",
@@ -2028,17 +2029,52 @@
     }
   },
   "organizationLdapConnection": {
-    "create": "新增 LDAP / Active Directory 连接",
+    "create": "新增 LDAP 连接",
     "directoryType": "目录类型",
     "types": {
       "OPENLDAP": "OpenLDAP",
-      "ACTIVE_DIRECTORY": "Active Directory"
+      "ACTIVE_DIRECTORY": "Active Directory",
+      "AUTHENTIK": "authentik LDAP Outpost"
+    },
+    "subject": "稳定标识属性",
+    "mapping": {
+      "OPENLDAP": "在用户子树中按 uid 或自定义登录属性查找员工。SkillHub 用 entryUUID 识别同一人。",
+      "ACTIVE_DIRECTORY": "按 sAMAccountName 或自定义登录属性查找用户账号。SkillHub 用 objectGUID 识别同一人。",
+      "AUTHENTIK": "员工输入完整的 cn。SkillHub 使用区分大小写的内置 uid 识别员工。部署管理员须确认该值唯一、不可覆盖且不可复用。"
+    },
+    "baseHint": "请填写完整的用户子树，例如 ou=users,dc=example,dc=org。需在 Provider 的 Base DN 前手动加上 ou=users。",
+    "locked": "连接启用后，如需更改目录类型或身份域，请新建连接。",
+    "incompatible": "此版本的目录类型或身份域与上次生效的版本不同，无法启用。选择「编辑配置」将从上次生效的配置开始。如需使用其他目录类型或身份域，请新建连接。",
+    "basicCheck": "基础连接",
+    "lookup": "唯一员工查询",
+    "subjectCheck": "稳定标识检查",
+    "notRun": "未执行",
+    "sampleLogin": "员工完整登录名（{{attribute}}）",
+    "sampleHint": "仅读取目录，无需员工密码。检查不会登记、绑定或登录员工账号。",
+    "checkEmployee": "检查员工",
+    "required": "先测试连接，再检查员工。两项均通过后方可启用。重新测试连接会清除员工检查结果。",
+    "optional": "连接测试通过后，可选择检查员工。重新测试连接会清除员工检查结果。",
+    "optionalWarning": "此项检查不影响版本启用，但员工可能无法登录。",
+    "resumeTest": "要恢复连接，请在此版本选择「测试连接」。通过后，输入员工完整登录名并选择「检查员工」。此版本的两项检查均通过后方可恢复。",
+    "resumeEmployee": "要恢复连接，请在此版本输入员工完整登录名并选择「检查员工」。检查通过后，选择「恢复连接」。",
+    "retest": "最近测试的是其他版本。请重新测试此版本，再检查员工或启用。",
+    "requestFailed": "未能完成检查。请刷新状态，确认操作权限后重试。",
+    "failure": {
+      "LDAP_TARGET": "目录目标未获核准。请联系部署管理员核对身份域、目录类型和地址。网络、服务账号和搜索基准检查未执行。",
+      "LDAP_TLS": "网络或 TLS 连接失败。请核对网络连通性、证书链和主机名。服务账号和搜索基准检查未执行。",
+      "LDAP_SERVICE_BIND": "服务账号验证失败。请核对此版本的账号 DN 和密码。搜索基准检查未执行。",
+      "LDAP_BASE": "无法读取搜索基准。请核对完整的用户子树 DN 和服务账号的读取权限。",
+      "LDAP_NOT_FOUND": "未找到员工。请核对完整登录名、用户子树、登录属性及服务账号的可见范围后重试。",
+      "LDAP_MULTIPLE": "匹配到多条记录。请缩小用户子树范围，并确认登录属性值唯一。",
+      "LDAP_INVALID_USER": "条目不符合员工条件。请核对用户子树，使用员工账号，避免输入组名或服务账号。",
+      "LDAP_INVALID_SUBJECT": "稳定标识缺失或无效。请核对目录映射，确保能读取唯一且可信的标识值。",
+      "LDAP_UNAVAILABLE": "目录暂不可用。请检查网络和目录服务状态后重试。"
     },
     "fields": {
       "authority": "已核准的目录身份域",
       "url": "目录地址",
       "baseDn": "搜索基准 DN",
-      "loginAttribute": "登录属性（可选）",
+      "loginAttribute": "登录属性",
       "bindDn": "服务账号 DN"
     },
     "secret": "服务账号密码",
