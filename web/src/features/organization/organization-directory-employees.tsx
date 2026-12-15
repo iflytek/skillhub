@@ -11,13 +11,14 @@ import { Card } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { OrganizationDirectoryEmployeeAccess } from './organization-directory-employee-access'
+import { EmployeeBatchEntry } from './organization-ldap-batch'
 import { useDirectoryEmployee, useDirectoryEmployees } from './organization-directory-employee-queries'
 import { DirectoryReadFailure } from './organization-directory-reconciliation'
 import { OrganizationOidcRegistrationDialog } from './organization-oidc-preauthorizations'
 
 const route = '/dashboard/organizations/$organizationId' as const
 const labels = 'organizationDirectoryEmployees'
-type Scope = { viewerId: string; organizationId: string }
+type Scope = { viewerId: string; organizationId: string; organizationName?: string }
 type WorkspaceSearch = Pick<OrganizationDetailSearch, 'membershipId' | 'q' | 'page' | 'fromMembers' | 'memberPage' | 'fromList'>
 type Props = Scope & {
   search: WorkspaceSearch
@@ -52,6 +53,7 @@ export function OrganizationDirectoryEmployees({ search, ...scope }: Props) {
           {t(`${labels}.${membershipId ? 'employee' : 'title'}`)}
         </h2>
       </div>
+      {!membershipId && scope.canPreauthorize && scope.canViewDirectory && <EmployeeBatchEntry {...scope} />}
       {membershipId ? (
         <DirectoryEmployee key={membershipId} {...scope} membershipId={membershipId} listSearch={{ ...listSearch, fromList }} />
       ) : <DirectoryEmployeeList {...scope} search={listSearch} />}
@@ -116,7 +118,7 @@ function DirectoryEmployeeList({ viewerId, organizationId, search, canPreauthori
                     <span className="rounded-md border border-border px-2 py-0.5 text-foreground">
                       {t(`organizations.memberStatus.${employee.membershipStatus}`, { defaultValue: t(`${labels}.unknown`) })}
                     </span>
-                    <span>{t(`${labels}.${identityStatus(employee, canPreauthorize)}`)}</span>
+                    <span>{employee.source === 'LDAP' ? t('ldapSync.managed') : t(`${labels}.${identityStatus(employee, canPreauthorize)}`)}</span>
                   </span>
                   <ArrowRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden="true" />
                 </Link>
@@ -174,7 +176,7 @@ function DirectoryEmployee({ viewerId, organizationId, membershipId, canPreautho
               <dd className="break-words">{t(`${labels}.sources.${employee.source}`, { defaultValue: t(`${labels}.unknown`) })}</dd>
               <dt className="text-muted-foreground">{t(`${labels}.membership`)}</dt>
               <dd>{t(`organizations.memberStatus.${employee.membershipStatus}`, { defaultValue: t(`${labels}.unknown`) })}</dd>
-              <dt className="text-muted-foreground">{t(`${labels}.account`)}</dt>
+              <dt className="text-muted-foreground">{t(employee.source === 'LDAP' ? 'ldapSync.oidcAccount' : `${labels}.account`)}</dt>
               <dd>{t(`${labels}.${employee.oidcLinked === true ? 'linked' : employee.oidcLinked === false ? 'unlinked' : 'unknown'}`)}</dd>
               {canPreauthorize ? <>
                 <dt className="text-muted-foreground">{t(`${labels}.firstSignIn`)}</dt>

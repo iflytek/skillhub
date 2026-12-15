@@ -861,6 +861,43 @@ skillhub:
 
 详细行为见 [LDAP / AD 登录规范](../openspec/changes/add-enterprise-ldap-login/specs/enterprise-ldap-login/spec.md)。
 
+#### LDAP 只读目录同步
+
+先备份数据库，在全部节点应用 V147–V149 及相应程序后再开启。保持同一份只读挂载的 Spring 配置、密钥环和 TLS 信任库。通过前述配置挂载方式设置以下示例，替换组织 ID、服务地址和搜索根。Compose 默认关闭 `SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED`。目录读取与登录分别核准，组织 ID 使用数据库主键。目录服务账号仅授予所选范围读取权限，绑定密码由密钥管理员在控制台录入。
+
+```yaml
+skillhub:
+  identity:
+    ldap-sync:
+      enabled: true
+      min-interval-minutes: 15
+      lease-seconds: 300
+      page-size: 200
+      max-pages: 100
+      max-users: 10000
+      max-groups: 2000
+      max-edges: 50000
+      profiles:
+        staff:
+          organization-id: replace-with-organization-id
+          authority: corporate-directory
+          type: OPENLDAP
+          url: ldaps://directory.example.org:636
+          base-dn: ou=people,dc=example,dc=org
+          group-base-dn: ou=groups,dc=example,dc=org
+          login-attributes: [uid]
+          profile-attributes: [cn, displayName, mail, departmentNumber, employeeNumber]
+          member-attributes: [member]
+          revision: "1"
+          # login-connection-id: replace-with-approved-ldap-login-id
+```
+
+一个组织的同一身份域只配置一次。确认用户和组标识不可改写、改名保持、重建不复用。OpenLDAP 使用 entryUUID，ACTIVE_DIRECTORY 使用 objectGUID。AD 仅在确认禁用人员仍可见时配置 `disable-attribute: userAccountControl`。AUTHENTIK 只认内置 uid，分页或组标识不可证明时保留独立登录。CUSTOM 由部署方指定 `user-class` 和 `stable-attribute`，读取组还需 `group-class` 与 `group-id-attribute`。可选的 `disable-attribute` 和 `disable-value` 必须明确表示禁用。仅在已核实同域和相同标识解释时指定登录连接 ID。登录侧 CUSTOM 另在 `skillhub.auth.enterprise.ldap.approved-custom-profiles.<authority>` 核准组织短名 organization、url、base-dn、login-attributes、user-class、stable-attribute 和原有端点许可。
+
+用实际只读服务账号验证人员和组都能翻到最后一页。`page-size` 只控制每页条数，目录服务还可能限制一次查询的累计条数。若 OpenLDAP 在固定条数后返回 `sizeLimitExceeded`，请目录管理员核对该账号的 `size.prtotal` 和查询上限。按批准的目录规模设置有限额度，保留只读权限。SkillHub 会将未读完的对账标记为失败，不应用部分结果，也不会因此自动暂停成员。
+
+先小范围人工对账。周期由管理员单独开启，默认每 30 秒检查到期来源，所有节点由数据库租期去重。读取权限调整时递增 revision，暂停、复查并重新启用，单独批准范围后再对账。回退时先关周期与自动暂停，暂停来源，核对已写入成员、引用、未使用登记和团队授权。关闭读取不撤权。需要撤销配对时在全部节点撤下对应审批并核对未消费登记。已有 LDAP 目录记录时不得直接降级至不识别此协议的版本。
+
 ### 8.6 组织 CAS 登录
 
 组织 CAS 默认关闭。所有服务端实例都支持 V143 和 CAS 会话来源后，再为指定组织启用。若从更早的内部试点版本升级，曾暂停过的连接上的旧会话需重新登录。开启前确认公共 HTTPS 地址和子路径、CAS 服务端信任证书及出站网络策略。

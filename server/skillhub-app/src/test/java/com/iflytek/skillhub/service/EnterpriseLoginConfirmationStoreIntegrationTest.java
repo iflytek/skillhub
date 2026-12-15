@@ -120,6 +120,19 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
     }
 
     @Test
+    void ldapConfirmationIsSingleUseAndOnlyTheOriginalBrowserCanConsumeIt() {
+        var pending = new EnterpriseLoginConfirmationStore.PendingLdap("staff", "revision", 2L, "registration",
+                3L, "/dashboard", PENDING.assertion(), "employee@example.test");
+        String attempt = store.saveLdap(pending, "browser-one");
+        assertThat(EnterpriseLoginConfirmationStore.isLdapToken(attempt)).isTrue();
+        assertThatThrownBy(() -> store.ldap(attempt, "browser-two", true)).isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> store.read(attempt, "browser-one")).isInstanceOf(DomainBadRequestException.class);
+        assertThat(store.ldap(attempt, "browser-one", false)).isEqualTo(pending);
+        assertThat(store.ldap(attempt, "browser-one", true)).isEqualTo(pending);
+        assertThatThrownBy(() -> store.ldap(attempt, "browser-one", true)).isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
     void originalOidcReauthenticationRequiresTheSameBrowserActorAndCanOnlyResumeOneSamlFlow() {
         var now = Instant.parse("2026-12-09T10:00:00Z");
         var organization = Organization.create("org", "Organization", "owner", now);

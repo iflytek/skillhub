@@ -147,8 +147,31 @@ public class EnterpriseIdentityAssociationService {
         if (!isLdapSubject(assertion.subject().type().value()) || assertion.email().isPresent()) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
-        return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
-                assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail));
+        return withAssociationRetry(assertion, checkAuthority, () -> {
+            var claim = preProvisionedSubjects.findByCoordinate(ExternalIdentityCoordinate.from(assertion));
+            if (claim.filter(subject -> subject.isActive() && subject.getAdmissionGeneration() > 0).isPresent()) {
+                throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+            }
+            return associateInTransaction(assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail);
+        });
+    }
+
+    /** A confirmation cannot fall back to an existing binding or redeem a later admission on retry. */
+    public EnterpriseIdentityAssociation confirmLdapAdmission(IdentityAssertion assertion, String directoryEmail,
+            String registrationId, long generation, Runnable checkAuthority) {
+        if (generation <= 0 || !isLdapSubject(assertion.subject().type().value()) || assertion.email().isPresent()) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> {
+            var coordinate = ExternalIdentityCoordinate.from(assertion);
+            if (preProvisionedSubjects.findByCoordinate(coordinate)
+                    .filter(claim -> claim.isActive() && claim.isFirstLoginOnly()
+                            && claim.getId().equals(registrationId) && claim.getAdmissionGeneration() == generation)
+                    .isEmpty() || externalIdentities.findByCoordinate(coordinate).isPresent()) {
+                throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+            }
+            return associateInTransaction(assertion, IdentityCorrelationPolicySettings.disabled(), directoryEmail);
+        });
     }
 
     /** The CAS email assertion can block duplicate account creation only. */
@@ -462,7 +485,7 @@ public class EnterpriseIdentityAssociationService {
             }
             account = createAccount(assertion, membership);
             if (membership.getSourceType() == MembershipSourceType.DIRECTORY
-                    && SubjectType.OIDC.equals(coordinate.subject().type())) {
+                    && (SubjectType.OIDC.equals(coordinate.subject().type()) || claim.getAdmissionGeneration() > 0)) {
                 // Directory writers lock the source before the membership. An exact subject claim
                 // authorizes this binding; a verified email or JIT account cannot redeem an approval.
                 events.publishEvent(new DirectoryMembershipBindingEvent(

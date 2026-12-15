@@ -101,6 +101,22 @@ describe('organization login confirmation', () => {
     expect(effects.submit).toHaveBeenCalledExactlyOnceWith(effects.attempt, 'accept')
   })
 
+  it.each([
+    ['continue', en.login.organizationConfirmation.continue, '/dashboard', '/dashboard'],
+    ['cancel', en.login.organizationConfirmation.cancel, '/login', '/login?enterpriseResume=cancelled'],
+    ['switch-account', en.login.organizationConfirmation.switchAccount, '/login', '/login?enterpriseResume=cancelled'],
+  ])('waits for an explicit LDAP %s and returns to the checked destination', async (action, label, redirectTo, destination) => {
+    effects.attempt = `d${'a'.repeat(43)}`
+    effects.load.mockResolvedValue({ ...confirmation, protocol: 'LDAP' })
+    effects.submit.mockResolvedValue({ redirectTo })
+    renderConfirmation()
+    expect(await screen.findByText(en.ldapSync.confirmLoginHint)).toBeTruthy()
+    expect(effects.submit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${destination}`))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(effects.attempt, action)
+  })
+
   it('shows the verified identity as text and waits for a choice', async () => {
     const accountName = '<Alice>'
     effects.load.mockResolvedValue({ ...confirmation, accountName })

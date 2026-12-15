@@ -1,4 +1,8 @@
-import { KeyRound, Plus, UsersRound } from 'lucide-react'
+import { KeyRound, Network, Plus, UsersRound } from 'lucide-react'
+import { hasSourceId, useLdapIndex } from './organization-ldap-queries'
+import { LdapEditor } from './organization-ldap-settings'
+import { LdapDirectorySource } from './organization-ldap-directory'
+import { LdapError } from './organization-ldap-selection'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,6 +33,7 @@ import { OrganizationOidcPreauthorizations } from './organization-oidc-preauthor
 type Props = {
   viewerId: string
   organizationId: string
+  organizationName?: string
   canManage: boolean
   canPreauthorize: boolean
   canRotateSecret: boolean
@@ -38,7 +43,7 @@ type Props = {
   backToSourcesLink: ReactNode
 }
 
-type AddStep = 'choose' | 'feishu' | 'scim'
+type AddStep = 'choose' | 'feishu' | 'scim' | 'ldap'
 
 const labels = 'organizationDirectoryWorkspace'
 const feishuLabels = 'organizationDirectoryReconciliation'
@@ -50,7 +55,7 @@ export function OrganizationDirectoryWorkspace(props: Props) {
   ])} {...props} />
 }
 
-function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthorize, canRotateSecret, view, targetSourceId, historyLink, backToSourcesLink }: Props) {
+function DirectoryWorkspace({ viewerId, organizationId, organizationName, canManage, canPreauthorize, canRotateSecret, view, targetSourceId, historyLink, backToSourcesLink }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -61,6 +66,15 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
   const [groupId, setGroupId] = useState('')
   const [credentials, setCredentials] = useState<ScimCredentials>()
   const [scimCreated, setScimCreated] = useState(false)
+  const [ldapBusy, setLdapBusy] = useState(false)
+  const [created, setCreated] = useState<string>()
+  const [mappingSource, setMappingSource] = useState<string>()
+  const scope = { viewerId, organizationId, organizationName }
+  const ldap = useLdapIndex(scope, view === 'sources')
+  const directory = ldap.index
+  const ldapSources = directory?.sources?.filter(hasSourceId) ?? []
+  const templates = ldap.index?.templates ?? []
+  const canAddLdap = canManage && ldap.index?.enabled && ldap.index.canManage && templates.length > 0
   const feishuKey = feishuDirectoryKey(viewerId, organizationId)
   const feishu = useQuery({
     queryKey: feishuKey,
@@ -84,8 +98,9 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
   const scimConnections = scim.error ? [] : scim.data ?? []
   const canAddFeishu = canManage && enabled && !feishuSource
   const canAddScim = canManage && !scim.isPending && !scim.error
-  const targetReady = !!targetSourceId && (feishuSource?.id === targetSourceId || scimConnections.some((source) => source.id === targetSourceId))
-  const waitingForSource = feishu.isPending || (view === 'sources' && scim.isPending)
+  const targetReady = !!targetSourceId && (feishuSource?.id === targetSourceId || scimConnections.some((source) => source.id === targetSourceId)
+    || ldapSources.some((source) => source.id === targetSourceId))
+  const waitingForSource = feishu.isPending || (view === 'sources' && (scim.isPending || ldap.isPending))
 
   useEffect(() => {
     if (!targetSourceId || waitingForSource) return
@@ -169,8 +184,8 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
     )
   }
 
-  const hasRows = !!feishuSource?.id || scimConnections.length > 0
-  const busy = createFeishu.isPending || createScim.isPending
+  const hasRows = !!feishuSource?.id || scimConnections.length > 0 || ldapSources.length > 0
+  const busy = createFeishu.isPending || createScim.isPending || ldapBusy
   const createError = step === 'feishu' ? createFeishu.error : createScim.error
   const scimRows = scimConnections.length ? <OrganizationDirectoryConnections
     viewerId={viewerId} organizationId={organizationId} canManage={canManage} canRotateSecret={canRotateSecret}
@@ -178,11 +193,11 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
   const isFeishuStep = step === 'feishu'
   const setupOpen = canManage && (step === 'choose'
     || (isFeishuStep && (canAddFeishu || createFeishu.isPending))
-    || step === 'scim')
-  const title = step === 'choose' ? t(`${labels}.addSource`)
+    || (step === 'ldap' && !!canAddLdap) || step === 'scim')
+  const title = step === 'ldap' ? t('ldapSync.configure') : step === 'choose' ? t(`${labels}.addSource`)
     : isFeishuStep ? t(`${feishuLabels}.create`)
       : t(scimCreated && credentials ? `${scimLabels}.tokenTitle` : `${scimLabels}.create`)
-  const description = step === 'choose' ? t(`${labels}.chooseSource`)
+  const description = step === 'ldap' ? t('ldapSync.purpose') : step === 'choose' ? t(`${labels}.chooseSource`)
     : isFeishuStep ? t(`${feishuLabels}.createHint`)
       : t(`${labels}.scimMode`)
 
@@ -194,14 +209,15 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
           <p className="text-sm text-muted-foreground">{t(`${labels}.purpose`)}</p>
           {!canManage && !canRotateSecret ? <p className="text-sm text-muted-foreground">{t(`${labels}.readOnly`)}</p> : null}
         </div>
-        {canAddScim || canAddFeishu ? (
-          <Button ref={trigger} aria-haspopup="dialog" onClick={() => setStep('choose')}>
+        {canAddScim || canAddFeishu || canAddLdap ? (
+          <Button ref={trigger} aria-haspopup="dialog" onClick={() => { setCreated(undefined); setStep('choose') }}>
             <Plus className="size-4" aria-hidden="true" />
             {t(`${labels}.addSource`)}
           </Button>
         ) : null}
       </div>
-      {feishu.isPending || scim.isPending ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+      {waitingForSource ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
+      <LdapError error={ldap.error} retry={() => void ldap.refetch()} />
       {feishuFailure}
       {scim.error ? <DirectoryReadFailure label={safeDirectoryMessage(scim.error, t('organizations.failed'))}
         retry={() => void scim.refetch()} /> : null}
@@ -214,19 +230,29 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
           {scimRows}
         </OrganizationDirectoryReconciliation>
       ) : scimRows ? <Card className="divide-y divide-border">{scimRows}</Card> : null}
-      {!feishu.isPending && !scim.isPending && !feishu.error && !scim.error && !hasRows ? (
+      {directory && ldapSources.length > 0 ? <Card className="min-w-0 divide-y divide-border">
+        {ldapSources.map((source) => <LdapDirectorySource key={source.id} scope={scope} source={source} index={directory}
+          targeted={source.id === created || source.id === targetSourceId}
+          onMappings={() => {
+            setMappingSource(source.id)
+            requestAnimationFrame(() => document.getElementById('namespace-entitlements-heading')?.focus())
+          }} />)}
+      </Card> : null}
+      {!waitingForSource && !feishu.error && !scim.error && !ldap.error && !hasRows ? (
         <Card className="space-y-2 p-5 text-sm text-muted-foreground">
           <p>{t(`${labels}.empty`)}</p>
           {!enabled ? <p>{t(`${labels}.feishuUnavailable`)}</p> : null}
         </Card>
       ) : null}
       {canPreauthorize ? <OrganizationOidcPreauthorizations viewerId={viewerId} organizationId={organizationId} /> : null}
-      <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} />
+      <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} sourceFilter={mappingSource}
+        onClearSource={() => setMappingSource(undefined)} />
 
       <Dialog open={setupOpen} onOpenChange={(open) => { if (!open && !busy) closeSetup() }}>
-        <DialogContent hideClose={busy} onCloseAutoFocus={(event) => {
+        <DialogContent hideClose={busy} className={step === 'ldap' ? 'w-[min(calc(100vw-2rem),42rem)] grid-cols-1' : undefined} onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (trigger.current?.isConnected && !trigger.current.disabled) trigger.current.focus()
+          if (created) document.getElementById(`organization-directory-source-${created}`)?.focus()
+          else if (trigger.current?.isConnected && !trigger.current.disabled) trigger.current.focus()
           else heading.current?.focus()
         }}>
           <DialogHeader>
@@ -235,6 +261,12 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
           </DialogHeader>
           {step === 'choose' ? (
             <div className="grid gap-2">
+              {canAddLdap ? <Button variant="outline" className="h-auto min-h-12 justify-start whitespace-normal py-2 text-left"
+                onClick={() => setStep('ldap')}>
+                <Network data-icon="inline-start" aria-hidden="true" />
+                <span className="min-w-0"><span className="block">{t('ldapSync.title')}</span>
+                  <span className="block text-xs text-muted-foreground">{t('ldapSync.purpose')}</span></span>
+              </Button> : null}
               {canAddFeishu ? <Button variant="outline" className="h-auto min-h-12 justify-start whitespace-normal py-2 text-left"
                 onClick={() => setStep('feishu')}>
                 <UsersRound className="size-4 shrink-0" aria-hidden="true" />
@@ -250,6 +282,9 @@ function DirectoryWorkspace({ viewerId, organizationId, canManage, canPreauthori
               {!feishu.isPending && !feishu.error && !enabled
                 ? <p className="text-xs text-muted-foreground">{t(`${labels}.feishuUnavailable`)}</p> : null}
             </div>
+          ) : step === 'ldap' ? (
+            <LdapEditor scope={scope} templates={templates} onCancel={() => setStep('choose')} onBusy={setLdapBusy}
+              onSaved={(id) => { setCreated(id); closeSetup() }} />
           ) : scimCreated ? (
             <>
               {credentials ? <ScimCredentialFields endpoint={credentials.endpoint} token={credentials.token} /> : null}

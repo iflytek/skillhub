@@ -73,10 +73,14 @@ describe('EnterpriseLoginEntry', () => {
     expect(screen.queryByText('internal detail')).toBeNull()
   })
 
-  it('submits credentials only to the selected LDAP connection and follows the server destination', async () => {
+  it.each([
+    ['/dashboard/organizations', '/dashboard/organizations', false],
+    [`/login/organization-confirmation?attempt=d${'a'.repeat(43)}`, `/login/organization-confirmation?attempt=d${'a'.repeat(43)}`, true],
+    [`/login/organization-confirmation?attempt=d${'a'.repeat(43)}&next=bad`, '/', false],
+  ] as const)('submits credentials only to the chosen LDAP connection and checks destination %s', async (returnTo, expected, pending) => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
-    loginEnterpriseLdap.mockResolvedValue({ returnTo: '/dashboard/organizations' })
+    loginEnterpriseLdap.mockResolvedValue({ returnTo })
     discoverEnterprise.mockResolvedValue({ organizations: [{
       slug: 'acme', displayName: 'Acme', loginOptions: [
         { displayName: 'Acme SSO', actionUrl: '/api/v1/auth/enterprise/sso/start' },
@@ -103,8 +107,8 @@ describe('EnterpriseLoginEntry', () => {
       username: 'employee', password: 'other-directory-password', returnTo: '/dashboard',
     }, expect.any(AbortSignal))
     expect(password.value).toBe('')
-    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/dashboard/organizations'))
-    expect(getEnterpriseLoginRecovery()).toBeUndefined()
+    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(expected))
+    expect(!!getEnterpriseLoginRecovery()).toBe(pending)
   })
 
   it.each([['CAS', true], ['CAS', false], ['SAML', true], ['SAML', false]] as const)('filters %s starts by runtime policy (%s)', async (protocol, enabled) => {

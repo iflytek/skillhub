@@ -62,6 +62,7 @@ import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementMapping
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementNamespace;
 import com.iflytek.skillhub.dto.NamespaceEntitlementResponses.EntitlementRun;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
+import com.iflytek.skillhub.service.directory.LdapSyncService;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -80,6 +81,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -112,6 +114,7 @@ public class NamespaceEntitlementAppService {
     private final DirectoryReconciliationRepository reconciliationSources;
     private final DirectoryProvisioningProperties directorySettings;
     private final FeishuDirectoryProperties feishuSettings;
+    private final ObjectProvider<LdapSyncService> ldapSync;
     private final OrganizationMembershipRepository memberships;
     private final NamespaceRepository namespaces;
     private final NamespaceAccessService namespaceAccess;
@@ -134,6 +137,7 @@ public class NamespaceEntitlementAppService {
             DirectoryReconciliationRepository reconciliationSources,
             DirectoryProvisioningProperties directorySettings,
             FeishuDirectoryProperties feishuSettings,
+            ObjectProvider<LdapSyncService> ldapSync,
             OrganizationMembershipRepository memberships,
             NamespaceRepository namespaces,
             NamespaceAccessService namespaceAccess,
@@ -155,6 +159,7 @@ public class NamespaceEntitlementAppService {
         this.reconciliationSources = reconciliationSources;
         this.directorySettings = directorySettings;
         this.feishuSettings = feishuSettings;
+        this.ldapSync = ldapSync;
         this.memberships = memberships;
         this.namespaces = namespaces;
         this.namespaceAccess = namespaceAccess;
@@ -538,7 +543,7 @@ public class NamespaceEntitlementAppService {
         try {
             requireActiveMapping(mapping);
             DirectoryConnection connection = requireActiveConnection(organizationId, mapping.connectionId());
-            changes = requireCurrentPreview(mapping, run, () -> snapshot(mapping, connection)).changes();
+            changes = requireCurrentPreview(mapping, run, () -> snapshot(mapping, connection, false)).changes();
         } catch (StaleRunException | DomainConflictException | DomainNotFoundException rejected) {
             return new EmployeePreview(null, true);
         }
@@ -551,19 +556,17 @@ public class NamespaceEntitlementAppService {
 
     @EventListener
     public void lockApprovalSource(DirectoryMembershipBindingEvent event) {
-        if (directorySettings.isGroupsEnabled() && directorySettings.allows(event.organizationId())) {
-            entitlements.lockApprovalSource(event.organizationId(), event.membershipId());
-        }
+        entitlements.lockApprovalSource(event.organizationId(), event.membershipId());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void materializeApprovedMembership(DirectoryMembershipBindingEvent event) {
-        if (!directorySettings.isGroupsEnabled() || !directorySettings.allows(event.organizationId())) {
-            return;
-        }
         entityManager.flush();
         for (BoundApproval approval : entitlements.findClaimableApprovals(
                 event.organizationId(), event.membershipId(), event.userId())) {
+            if (!canProjectFrom(event.organizationId(), approval.connectionId())) {
+                continue;
+            }
             entitlements.upsertGrant(UUID.randomUUID().toString(), event.organizationId(), approval.mappingId(),
                     approval.connectionId(), approval.externalGroupId(), approval.namespaceId(), event.userId(),
                     approval.role(), clock.instant());
@@ -718,10 +721,10 @@ public class NamespaceEntitlementAppService {
     }
 
     private Snapshot snapshot(Mapping mapping) {
-        return snapshot(mapping, lockActiveConnection(mapping.organizationId(), mapping.connectionId()));
+        return snapshot(mapping, lockActiveConnection(mapping.organizationId(), mapping.connectionId()), true);
     }
 
-    private Snapshot snapshot(Mapping mapping, DirectoryConnection connection) {
+    private Snapshot snapshot(Mapping mapping, DirectoryConnection connection, boolean lock) {
         DirectoryGroup group = groups.findByExternalId(
                         new Scope(mapping.organizationId(), connection.getId()), mapping.externalGroupId())
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.entitlement.group.not-found"));
@@ -732,9 +735,10 @@ public class NamespaceEntitlementAppService {
                     group.id(), sourceRevision, connection.getAuthorityVersion(),
                     entitlements.namespaceRevision(mapping.namespaceId()), Map.of(), Map.of());
         }
-        List<String> membershipIds = groups.members(
-                new Scope(mapping.organizationId(), connection.getId()), List.of(group.id()))
-                .getOrDefault(group.id(), List.of()).stream().distinct().toList();
+        Scope scope = new Scope(mapping.organizationId(), connection.getId());
+        List<String> membershipIds = connection.getProtocol() == DirectoryConnectionProtocol.LDAP
+                ? groups.ldapProjectionMembers(scope, group.id(), lock)
+                : groups.members(scope, List.of(group.id())).getOrDefault(group.id(), List.of());
         Map<String, OrganizationMembership> membershipsById = membershipIds.isEmpty()
                 ? Map.of()
                 : memberships.findByOrganizationIdAndIdIn(mapping.organizationId(), membershipIds)
@@ -749,7 +753,8 @@ public class NamespaceEntitlementAppService {
             }
             if (membership.getStatus() == OrganizationMembershipStatus.ACTIVE && membership.getUserId() != null) {
                 desired.put(membership.getUserId(), displayName(membership));
-            } else if (connection.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0
+            } else if ((connection.getProtocol() == DirectoryConnectionProtocol.SCIM_2_0
+                    || connection.getProtocol() == DirectoryConnectionProtocol.LDAP)
                     && membership.getStatus() == OrganizationMembershipStatus.PROVISIONED && membership.getUserId() == null
                     && membership.getSourceType() == MembershipSourceType.DIRECTORY && membership.getSourceId() != null
                     && membership.getSourceId().startsWith(connection.getId() + ":")) {
@@ -1134,6 +1139,7 @@ public class NamespaceEntitlementAppService {
 
     private boolean supportsGroupProjection(DirectoryConnection connection) {
         return switch (connection.getProtocol()) {
+            case LDAP -> ldapSync.getObject().groupsEnabled(connection.getOrganizationId(), connection.getId());
             case SCIM_2_0 -> directorySettings.isGroupsEnabled()
                     && directorySettings.allows(connection.getOrganizationId());
             case FEISHU -> feishuSettings.allows(connection.getOrganizationId())

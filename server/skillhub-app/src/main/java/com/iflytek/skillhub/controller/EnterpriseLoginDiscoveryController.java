@@ -12,6 +12,7 @@ import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryRequest;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
 import com.iflytek.skillhub.ratelimit.EnterpriseDiscoveryRateLimit;
 import com.iflytek.skillhub.service.EnterpriseCasAuthService;
+import com.iflytek.skillhub.service.EnterpriseLdapAuthService;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
@@ -54,6 +55,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private final EnterpriseLoginCallbackService callback;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final EnterpriseCasAuthService cas;
+    private final EnterpriseLdapAuthService ldap;
     private final CasAccessProperties casAccess;
     private final SamlOriginalAccountProofService originalProofs;
     private final EnterpriseSamlFlowService saml;
@@ -69,6 +71,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             EnterpriseLoginCallbackService callback,
             EnterpriseIdentityRolloutProperties rollout,
             EnterpriseCasAuthService cas,
+            EnterpriseLdapAuthService ldap,
             CasAccessProperties casAccess,
             SamlOriginalAccountProofService originalProofs,
             EnterpriseSamlFlowService saml,
@@ -83,6 +86,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         this.callback = callback;
         this.rollout = rollout;
         this.cas = cas;
+        this.ldap = ldap;
         this.casAccess = casAccess;
         this.originalProofs = originalProofs;
         this.saml = saml;
@@ -229,7 +233,11 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             HttpServletRequest request
     ) {
         EnterpriseLoginConfirmationResponse response;
-        if (EnterpriseLoginConfirmationStore.isCasToken(attempt)) {
+        if (EnterpriseLoginConfirmationStore.isLdapToken(attempt)) {
+            var confirmation = ldap.confirmation(attempt, request);
+            response = new EnterpriseLoginConfirmationResponse(confirmation.organizationName(),
+                    confirmation.accountName(), false, Protocol.LDAP, null);
+        } else if (EnterpriseLoginConfirmationStore.isCasToken(attempt)) {
             var confirmation = cas.confirmation(attempt, casBinding(request), request);
             response = new EnterpriseLoginConfirmationResponse(confirmation.organizationName(),
                     confirmation.accountName(), confirmation.linking(), Protocol.CAS, confirmation.platformAccountName());
@@ -248,6 +256,9 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
             HttpServletRequest request
     ) {
+        if (EnterpriseLoginConfirmationStore.isLdapToken(attempt)) {
+            return ldapActionResponse(ldap.confirm(attempt, request));
+        }
         if (EnterpriseLoginConfirmationStore.isCasToken(attempt)) {
             return casActionResponse(attempt, cas.confirm(attempt, casBinding(request), request));
         }
@@ -261,6 +272,9 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
             HttpServletRequest request
     ) {
+        if (EnterpriseLoginConfirmationStore.isLdapToken(attempt)) {
+            return ldapActionResponse(ldap.cancel(attempt, request));
+        }
         if (EnterpriseLoginConfirmationStore.isCasToken(attempt)) {
             return casActionResponse(attempt, cas.cancel(attempt, casBinding(request), request));
         }
@@ -274,11 +288,19 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             @CookieValue(name = CONFIRMATION_BINDING, required = false) String binding,
             HttpServletRequest request
     ) {
+        if (EnterpriseLoginConfirmationStore.isLdapToken(attempt)) {
+            return ldapActionResponse(ldap.cancel(attempt, request));
+        }
         if (EnterpriseLoginConfirmationStore.isCasToken(attempt)) {
             return casActionResponse(attempt, cas.cancel(attempt, casBinding(request), request));
         }
         String cookiePath = confirmationPath(rollout.callbackBasePath(), attempt);
         return actionResponse(cookiePath, callback.cancel(attempt, binding, request));
+    }
+
+    private ResponseEntity<ApiResponse<EnterpriseLoginConfirmationActionResponse>> ldapActionResponse(String redirectTo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer")
+                .body(ok("response.success", new EnterpriseLoginConfirmationActionResponse(redirectTo)));
     }
 
     private static String casBinding(HttpServletRequest request) {

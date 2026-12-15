@@ -39,6 +39,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
     meta: { skipGlobalErrorHandler: true },
   })
   const linking = confirmation.data?.linking === true
+  const isLdap = confirmation.data?.protocol === 'LDAP' || attempt?.startsWith('d')
   const action = useMutation({
     mutationFn: async (choice: EnterpriseLoginConfirmationAction) => {
       const result = await authApi.completeEnterpriseLoginConfirmation(attempt ?? '', choice)
@@ -47,6 +48,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
       if (!isSafeAuthReturnTo(destination)) throw new Error('Invalid organization login destination')
       if (linking) return destination
       if (choice === 'cancel') return '/login?enterpriseResume=cancelled'
+      if (isLdap && choice === 'switch-account' && destination === '/login') return '/login?enterpriseResume=cancelled'
       if (choice === 'switch-account' && OIDC_REAUTHENTICATION.test(destination)) return destination
       const returnTo = validateEnterpriseReturnTo(destination)
       if (choice === 'continue' && returnTo) return returnTo
@@ -99,7 +101,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        {t(isCas ? (linkMode ? 'organizationCas.linkTitle' : 'organizationCas.signInTitle')
+        {t(isLdap ? 'ldapSync.confirmLogin' : isCas ? (linkMode ? 'organizationCas.linkTitle' : 'organizationCas.signInTitle')
           : isFeishu ? (linkMode ? 'organizationFeishu.linkTitle' : 'organizationFeishu.signInTitle')
             : linkMode ? 'organizationOidcLink.confirmTitle' : 'login.organizationConfirmation.title')}
       </h1>
@@ -136,7 +138,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {t(isCas ? (linking ? 'organizationCas.linkDescription' : 'organizationCas.signInDescription')
+            {t(isLdap ? 'ldapSync.confirmLoginHint' : isCas ? (linking ? 'organizationCas.linkDescription' : 'organizationCas.signInDescription')
               : isFeishu ? (linking ? 'organizationFeishu.linkDescription' : 'organizationFeishu.signInDescription')
                 : linking ? 'organizationOidcLink.confirmDescription' : 'login.organizationConfirmation.description')}
           </p>
@@ -146,7 +148,7 @@ function OrganizationLoginConfirmation({ attempt }: { attempt?: string }) {
               <dd dir="auto" className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{confirmation.data?.organizationName}</dd>
             </div>
             <div className="space-y-1 py-3">
-              <dt className="text-xs text-muted-foreground">{t(isCas ? 'organizationCas.account'
+              <dt className="text-xs text-muted-foreground">{t(isLdap ? 'login.ldapUsername' : isCas ? 'organizationCas.account'
                 : isFeishu ? 'organizationFeishu.account' : 'login.organizationConfirmation.account')}</dt>
               <dd dir="auto" className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                 {confirmation.data?.accountName || t('login.organizationConfirmation.unknownAccount')}

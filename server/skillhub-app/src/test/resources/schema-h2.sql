@@ -1,5 +1,14 @@
 -- Hibernate creates JPA-backed tables in lightweight H2 tests. The entitlement
 -- projection uses JDBC, so create its tables explicitly.
+CREATE TABLE IF NOT EXISTS ldap_sync_effective_person (
+    organization_id VARCHAR(64) NOT NULL,
+    connection_id VARCHAR(64) NOT NULL,
+    membership_id VARCHAR(64) NOT NULL,
+    managed BOOLEAN NOT NULL,
+    user_id VARCHAR(128),
+    PRIMARY KEY (organization_id, connection_id, membership_id)
+);
+
 CREATE TABLE IF NOT EXISTS organization_namespace_entitlement_mapping (
     id VARCHAR(64) PRIMARY KEY,
     organization_id VARCHAR(64) NOT NULL,

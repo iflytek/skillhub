@@ -8,7 +8,8 @@ import java.util.stream.Collectors;
 public enum LdapDirectoryType {
     OPENLDAP("uid", "ldap_entry_uuid"),
     ACTIVE_DIRECTORY("sAMAccountName", "ad_object_guid"),
-    AUTHENTIK("cn", "ldap_authentik_uid");
+    AUTHENTIK("cn", "ldap_authentik_uid"),
+    CUSTOM(null, "ldap_custom_id");
 
     public static final Set<String> SUBJECT_TYPES = Arrays.stream(values())
             .map(type -> type.subjectType().value())

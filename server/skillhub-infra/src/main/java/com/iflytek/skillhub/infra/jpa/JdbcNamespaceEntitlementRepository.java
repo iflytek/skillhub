@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
 public class JdbcNamespaceEntitlementRepository
         implements NamespaceEntitlementRepository, NamespaceAccessGrantRepository {
 
-    private static final String EFFECTIVE_SOURCE_GRANTS = """
+    private static final String EFFECTIVE_DIRECTORY_GRANTS = """
             SELECT g.namespace_id, g.user_id, g.namespace_role
               FROM organization_namespace_entitlement_grant g
               JOIN organization_membership membership
@@ -34,7 +34,12 @@ public class JdbcNamespaceEntitlementRepository
               JOIN organization organization ON organization.id = g.organization_id AND organization.status = 'ACTIVE'
               JOIN user_account account ON account.id = g.user_id
                AND account.status = 'ACTIVE' AND account.merged_to_user_id IS NULL
-             WHERE g.status = 'ACTIVE'
+              JOIN directory_connection c ON c.organization_id = g.organization_id AND c.id = g.directory_connection_id
+             WHERE g.status = 'ACTIVE' AND (c.protocol <> 'LDAP' OR EXISTS (
+                 SELECT 1 FROM ldap_sync_effective_person p WHERE p.organization_id = g.organization_id
+                  AND p.connection_id = g.directory_connection_id AND p.membership_id = membership.id))
+            """;
+    private static final String EFFECTIVE_SOURCE_GRANTS = EFFECTIVE_DIRECTORY_GRANTS + """
             UNION ALL
             SELECT namespace_id, user_id, namespace_role FROM namespace_enrollment_effective_grant
             """;
@@ -291,7 +296,10 @@ public class JdbcNamespaceEntitlementRepository
                   JOIN organization_namespace_entitlement_run r ON r.id = a.run_id AND r.mapping_id = a.mapping_id
                        AND r.status = 'APPLIED' AND r.mapping_revision = a.mapping_revision
                   JOIN directory_connection c ON c.id = a.directory_connection_id AND c.status = 'ACTIVE'
-                       AND c.protocol = 'SCIM_2_0' AND c.authority_version = a.connection_authority_version
+                       AND c.authority_version = a.connection_authority_version
+                       AND (c.protocol = 'SCIM_2_0' OR (c.protocol = 'LDAP' AND EXISTS (
+                            SELECT 1 FROM ldap_sync_effective_person p WHERE p.organization_id = a.organization_id
+                              AND p.connection_id = c.id AND p.membership_id = member.id AND p.managed)))
                   JOIN directory_group g ON g.id = a.group_id AND g.external_id = a.external_group_id AND g.deleted_at IS NULL
                   JOIN namespace n ON n.id = a.namespace_id AND n.status = 'ACTIVE' AND n.type = 'TEAM'
                  WHERE a.organization_id = :organization AND a.membership_id = :membership
@@ -314,22 +322,8 @@ public class JdbcNamespaceEntitlementRepository
 
     @Override
     public List<UserGrant> findActiveUserGrants(String userId) {
-        return jdbc.query("""
-                SELECT g.namespace_id, g.namespace_role
-                  FROM organization_namespace_entitlement_grant g
-                  JOIN organization_membership membership
-                    ON membership.organization_id = g.organization_id
-                   AND membership.user_id = g.user_id
-                   AND membership.status = 'ACTIVE'
-                  JOIN organization organization
-                    ON organization.id = g.organization_id
-                   AND organization.status = 'ACTIVE'
-                  JOIN user_account account
-                    ON account.id = g.user_id
-                   AND account.status = 'ACTIVE'
-                   AND account.merged_to_user_id IS NULL
-                 WHERE g.user_id = :user AND g.status = 'ACTIVE'
-                """, params().addValue("user", userId), (row, index) ->
+        return jdbc.query(EFFECTIVE_DIRECTORY_GRANTS + " AND g.user_id = :user",
+                params().addValue("user", userId), (row, index) ->
                 new UserGrant(row.getLong("namespace_id"), NamespaceRole.valueOf(row.getString("namespace_role"))));
     }
 
@@ -596,7 +590,13 @@ public class JdbcNamespaceEntitlementRepository
         return jdbc.query("""
                 SELECT CASE
                            WHEN mapping_revision = :mappingRevision
-                                AND (status <> 'PREVIEWED' OR expires_at > now()) THEN status
+                                AND (status <> 'PREVIEWED' OR expires_at > now())
+                                AND NOT EXISTS (
+                                    SELECT 1 FROM organization_namespace_entitlement_mapping m
+                                    JOIN directory_connection c ON c.id = m.directory_connection_id AND c.protocol = 'LDAP'
+                                    JOIN directory_group g ON g.directory_connection_id = c.id AND g.external_id = m.external_group_id
+                                    WHERE m.id = :mapping AND split_part(source_revision, ':', 3) <> g.revision::text
+                                ) THEN status
                            ELSE 'PENDING_APPLY'
                        END AS effective_status
                   FROM organization_namespace_entitlement_run

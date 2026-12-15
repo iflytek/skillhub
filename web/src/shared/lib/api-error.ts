@@ -22,6 +22,7 @@ export class ApiError extends Error {
     public errorCode?: string,
     /** Error data the server sends alongside some errors, for example selection candidates. */
     public data?: unknown,
+    public requestId?: string,
   ) {
     super(resolveLocalizedMessage(message) || message)
     this.name = 'ApiError'

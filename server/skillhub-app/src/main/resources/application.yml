@@ -158,6 +158,8 @@ skillhub:
     interval-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS:60000}
     initial-delay-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS:30000}
   identity:
+    ldap-sync:
+      enabled: ${SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED:false}
     feishu-directory:
       enabled: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:false}
       organization-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID:}

@@ -77,6 +77,16 @@ What to register on the other side:
 
 SAML specifics: SkillHub generates the SP signing certificate (RSA 3072, 730 days); the IdP must sign with at least 2048-bit RSA. When the IdP rotates certificates, first publish metadata carrying both old and new certificates, approve both fingerprints, run a trial, then narrow to the new one. Protocol validation allows a 5-minute maximum age and 60-second clock skew, so keep the IdP, Redis, and every application node in sync.
 
+## LDAP and AD directory sync
+
+Open the organization’s identity settings and choose a directory source. An organization can keep OIDC for sign-in while using LDAP for its roster. Enabling reads does not publish an LDAP sign-in option.
+
+1. The identity administrator selects an approved profile, people base, read account DN and fields. Add a group base and direct membership attribute only when needed. A secret administrator enters the independent read password.
+2. Enter a complete employee login name to check connectivity, stable identity and paging. For an empty directory, leave the name blank to check the search scope. Verify an employee before activation. If the directory omits the membership attribute, SkillHub cannot distinguish an empty group from restricted access and stops the scan. New sources can explicitly omit groups. Repair group reads before resuming an existing group source.
+3. Activate and preview. Confirm only the intended rows and their dependencies within 15 minutes. If a scope changes or becomes empty, check visibility, approve the scope separately and scan again. Missing people are never automatically suspended.
+4. New members await first sign-in. An exact existing binding can supply group membership without transferring ownership. Batch registration requires an approved active LDAP sign-in connection in the same identity domain. Review and confirm the roster separately. Employees authenticate and confirm personally. Existing users link their own accounts without email-based merging.
+5. Review and apply team mappings separately, including after a transfer. Verify actual file access. Pausing a source stops reconciliation. For urgent departures suspend the member and check independent grants, tokens and other sources. Optional automatic suspension applies only to managed members whose explicit disable signal survives a second full read. After manual restoration review registration and grants again.
+
 ## Employee: how sign-in actually works
 
 1. **Open the organization link.** It contains only the public organization slug and re-reads the available options on each visit, so switching protocols or pausing a connection needs no new link.

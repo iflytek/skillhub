@@ -98,7 +98,7 @@ public class EnterpriseLdapConnectionService {
                 .filter(value -> value.getLdapConfiguration() != null && value.getSecretBindingVersion() != null)
                 .orElseThrow(EnterpriseLdapConnectionService::unavailable);
         try {
-            settings.validateApproval(revision.getLdapConfiguration());
+            settings.validateApproval(revision.getLdapConfiguration(), organization.orElseThrow().getSlug());
         } catch (LdapDirectoryException rejected) {
             throw unavailable();
         }

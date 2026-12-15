@@ -39,6 +39,7 @@ export function OrganizationLdapRegistrations({ organizationId, connectionId, vi
     queryClient.invalidateQueries({ queryKey }),
     queryClient.invalidateQueries({ queryKey: [...organizationKey, 'members'] }),
     queryClient.invalidateQueries({ queryKey: [...organizationKey, 'directory-employees'] }),
+    queryClient.invalidateQueries({ queryKey: [...organizationKey, 'ldap-directory'] }),
     queryClient.invalidateQueries({ queryKey: [...organizationKey, 'oidc-preauthorizations'] }),
     queryClient.invalidateQueries({ queryKey: onboardingOverviewKey(viewerId, organizationId) }),
   ])
