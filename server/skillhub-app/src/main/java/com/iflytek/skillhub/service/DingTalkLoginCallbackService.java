@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -286,7 +287,7 @@ public class DingTalkLoginCallbackService {
     }
 
     private static String failureCode(RuntimeException failed) {
-        return DingTalkLoginAudit.failureCategory(failed).toUpperCase();
+        return DingTalkLoginAudit.failureCategory(failed).toUpperCase(Locale.ROOT);
     }
 
     private static String mask(String subject) {

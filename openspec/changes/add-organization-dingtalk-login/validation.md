@@ -35,8 +35,8 @@ Ego 浏览器实际观察：
 
 - **登录成功/绑定/拒绝审计与请求 ID**：新增 `DingTalkLoginAudit`，记录 `DINGTALK_FIRST_LOGIN_BOUND`、`DINGTALK_LOGIN_SUCCEEDED`、`DINGTALK_IDENTITY_LINKED`、`DINGTALK_LOGIN_REJECTED`、`DINGTALK_IDENTITY_LINK_REJECTED` 与 `DINGTALK_TRIAL_COMPLETED`，detail 仅包含结果分类、修订、脱敏主体预览和请求 ID。登录失败重定向携带 `enterpriseRequestId`，登录页显示本地化提示与请求标识。Ego 验证无效 `state`、非企业成员、缺失 `unionId`、超时和超大响应均显示请求标识且不建立会话；数据库审计记录包含全部拒绝分类、试登成功和首登成功记录，且不含密钥、授权码或访问令牌。
 - **激活门禁**：钉钉连接启用前要求同一修订存在带脱敏主体的真实试登成功记录；实测仅完成 AppKey/AppSecret 探测后启用返回 409（`live DingTalk trial` 提示），完成 Ego 真实试登后管理页启用成功。
-- **私网出站与回环**：将 OIDC 出站 DNS 策略提取为共享 `SkillHubOutboundDnsResolver`，钉钉协议客户端通过 Apache HttpClient 使用该解析器；未列入 `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 的私网地址被拒绝，钉钉允许回环测试地址并支持 `[::1]`。
-- **输入与错误边界**：钉钉昵称限制 128 个码点并去掉控制/格式字符，头像仅保留 HTTPS 且不超过 512 字符；试登失败码白名单规范为 `DINGTALK_*` 或 `UNAVAILABLE`；成员查询被拒绝时淘汰企业访问令牌缓存。
+- **私网出站与回环**：将 OIDC 出站 DNS 策略提取为共享 `SkillHubOutboundDnsResolver`，钉钉协议客户端通过 Apache HttpClient 使用该解析器；未列入 `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 的私网地址被拒绝，回环地址也必须显式列入该名单后才允许本地验证，并支持 `[::1]`。连接池增加 5 秒连接请求超时；企业令牌仅在钉钉返回令牌失效类错误码时淘汰，用户级成员拒绝不再触发缓存淘汰；凭据探测保留同一修订已记录的试登脱敏主体，避免覆盖真实试登结果。
+- **输入与错误边界**：钉钉昵称限制 128 个码点并去掉控制/格式字符，头像仅保留 HTTPS 且不超过 512 字符；试登失败码白名单规范为 `DINGTALK_*` 或 `UNAVAILABLE`；企业访问令牌仅在令牌失效类错误码时淘汰缓存，用户级成员拒绝不会放大令牌请求。
 - **自动化验证**：钉钉连接配置、协议客户端、共享 DNS 解析器、试登门禁、审计、登录起始/回调/自绑定、发现服务与飞书回归目标测试全部通过；前端类型检查、lint、路由与登录请求 ID 测试通过。Ego 截图保存在私有目录 `/home/ylhu16/skillhub-local-reports/dingtalk-followup-evidence-20261216/`。
 
 ## 仍需保留的限制

@@ -1,9 +1,9 @@
 package com.iflytek.skillhub.auth.connection.dingtalk;
 
- import com.fasterxml.jackson.databind.JsonNode;
- import com.fasterxml.jackson.databind.ObjectMapper;
- import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
- import com.iflytek.skillhub.auth.connection.transport.SkillHubOutboundDnsResolver;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
+import com.iflytek.skillhub.auth.connection.transport.SkillHubOutboundDnsResolver;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -16,8 +16,10 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.ManagedHttpClientConnectionFactory;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
@@ -49,6 +51,7 @@ public class DingTalkProtocolClient {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int ENTERPRISE_MEMBER_NOT_IN_CORP = 60121;
+    private static final Set<Integer> TOKEN_INVALID_ERRCODES = Set.of(400002, 40014, 42001, 42007);
 
     private final RestClient restClient;
     private final Clock clock;
@@ -81,6 +84,9 @@ public class DingTalkProtocolClient {
                                 .setConnectTimeout(Timeout.ofSeconds(CONNECT_TIMEOUT.toSeconds()))
                                 .setSocketTimeout(Timeout.ofSeconds(READ_TIMEOUT.toSeconds()))
                                 .build())
+                        .build())
+                .setDefaultRequestConfig(RequestConfig.custom()
+                        .setConnectionRequestTimeout(Timeout.ofSeconds(5))
                         .build())
                 .setConnectionReuseStrategy((request, response, context) -> false)
                 .disableRedirectHandling()
@@ -187,23 +193,22 @@ public class DingTalkProtocolClient {
         JsonNode response = postJson(endpoint, Map.of("unionid", unionId), "member");
         int errcode = response.path("errcode").asInt(Integer.MIN_VALUE);
         if (errcode == ENTERPRISE_MEMBER_NOT_IN_CORP) {
-            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_not_enterprise_member");
         }
         if (errcode != 0) {
-            evictEnterpriseToken(cacheScope, appSecret);
+            if (TOKEN_INVALID_ERRCODES.contains(errcode)) {
+                evictEnterpriseToken(cacheScope, appSecret);
+            }
             throw new DingTalkProtocolException("dingtalk_member_lookup_rejected");
         }
         JsonNode result = response.path("result");
         // Official getbyunionid semantics: contact_type 0 is an internal employee,
         // 1 is an external contact. Only employees of this enterprise may sign in.
         if (result.path("contact_type").asInt(Integer.MIN_VALUE) != 0) {
-            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_not_enterprise_member");
         }
         String userId = text(result, "userid");
         if (userId == null) {
-            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_member_missing");
         }
     }

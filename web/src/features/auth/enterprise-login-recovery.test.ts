@@ -38,6 +38,8 @@ describe('enterprise login recovery', () => {
 
   it('accepts safe correlation request identifiers and rejects unsafe values', () => {
     expect(parseEnterpriseRequestId('req-1.2:3')).toBe('req-1.2:3')
+    expect(parseEnterpriseRequestId(12345)).toBe('12345')
+    expect(parseEnterpriseRequestId(1.5)).toBeUndefined()
     expect(parseEnterpriseRequestId('../private')).toBeUndefined()
     expect(parseEnterpriseRequestId('a'.repeat(129))).toBeUndefined()
   })

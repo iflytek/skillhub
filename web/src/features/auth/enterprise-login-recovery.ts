@@ -22,7 +22,8 @@ export function parseOrganizationSlug(value: unknown): string | undefined {
 }
 
 export function parseEnterpriseRequestId(value: unknown): string | undefined {
-  return typeof value === 'string' && ENTERPRISE_REQUEST_ID.test(value) ? value : undefined
+  const normalized = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value
+  return typeof normalized === 'string' && ENTERPRISE_REQUEST_ID.test(normalized) ? normalized : undefined
 }
 
 export function validateEnterpriseReturnTo(value: unknown): string | undefined {

@@ -173,11 +173,13 @@ class DingTalkProtocolClientTest {
                 "org-1:connection-1:revision-1:1"))
                 .isInstanceOf(DingTalkProtocolException.class).hasMessage("dingtalk_not_enterprise_member");
         client.verifyEnterpriseMember(configuration(), "secret-ok", "union-1", "org-1:connection-1:revision-1:1");
-        assertThat(corpTokenCalls.get()).isEqualTo(beforeRejection + 1);
+        assertThat(corpTokenCalls.get()).isEqualTo(beforeRejection);
     }
 
     private DingTalkProtocolClient client() {
-        return new DingTalkProtocolClient(new EnterpriseOidcProperties());
+        EnterpriseOidcProperties properties = new EnterpriseOidcProperties();
+        properties.setPrivateHostAllowlist(java.util.Set.of("127.0.0.1"));
+        return new DingTalkProtocolClient(properties);
     }
 
     private static String body(HttpExchange exchange) throws IOException {

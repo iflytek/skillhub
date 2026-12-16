@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.auth.connection.transport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.InetAddress;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,16 @@ class SkillHubOutboundDnsResolverTest {
         assertThat(new SkillHubOutboundDnsResolver(java.util.Set.of(), false)
                 .isAllowed(InetAddress.getByName("127.0.0.1"), false)).isFalse();
         assertThat(new SkillHubOutboundDnsResolver(java.util.Set.of(), true)
-                .isAllowed(InetAddress.getByName("127.0.0.1"), false)).isTrue();
+                .isAllowed(InetAddress.getByName("127.0.0.1"), false)).isFalse();
+        assertThat(new SkillHubOutboundDnsResolver(java.util.Set.of(), true)
+                .isAllowed(InetAddress.getByName("127.0.0.1"), true)).isTrue();
+    }
+
+    @Test
+    void resolveRequiresLoopbackHostToBeAllowlisted() throws Exception {
+        assertThatThrownBy(() -> new SkillHubOutboundDnsResolver(java.util.Set.of(), true).resolve("localhost"))
+                .isInstanceOf(SkillHubOutboundDnsResolver.BlockedAddressException.class);
+        assertThat(new SkillHubOutboundDnsResolver(java.util.Set.of("localhost"), true)
+                .resolve("localhost")).isNotEmpty();
     }
 }

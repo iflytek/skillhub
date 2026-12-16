@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkProtocolException;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Records redacted DingTalk login, binding, rejection and live-trial audit events. */
 @Component
 public class DingTalkLoginAudit {
+    private static final Logger log = LoggerFactory.getLogger(DingTalkLoginAudit.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final AuditLogService audit;
@@ -62,8 +65,12 @@ public class DingTalkLoginAudit {
         if (accountCreated != null) {
             detail.put("accountCreated", accountCreated);
         }
-        audit.recordOrganizationLoginConnection(actorUserId, action, organizationId, connectionId,
-                requestIds.current(), success, detail.toString());
+        try {
+            audit.recordOrganizationLoginConnection(actorUserId, action, organizationId, connectionId,
+                    requestIds.current(), success, detail.toString());
+        } catch (RuntimeException auditFailure) {
+            log.warn("Failed to record DingTalk audit action {}", action, auditFailure);
+        }
     }
 
     static String failureCategory(RuntimeException failure) {

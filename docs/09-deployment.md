@@ -797,7 +797,7 @@ V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认
 | 企业访问令牌 | `https://api.dingtalk.com/v1.0/oauth2/accessToken` |
 | 企业成员查询 | `https://oapi.dingtalk.com/topapi/user/getbyunionid` |
 
-私有网关或本地参考服务可在连接里覆盖上述端点；覆盖值必须为 HTTPS，仅回环测试地址允许 HTTP，且不允许用户信息、查询串或 fragment。自定义端点解析到私网地址时，主机名必须显式列在 `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 中，否则连接探测和登录会被拒绝；回环地址仅用于本地验证。端点覆盖不改变以 `appKey` 绑定的身份域；已激活连接不能修改 `appKey`，需要更换应用时创建新连接并重新登记/绑定员工。钉钉连接启用前必须先在待启用修订上完成一次成功的真实试登；仅 AppKey/AppSecret 探测通过不能解锁启用。
+私有网关或本地参考服务可在连接里覆盖上述端点；覆盖值必须为 HTTPS，仅回环测试地址允许 HTTP，且不允许用户信息、查询串或 fragment。自定义端点解析到私网地址或回环地址时，主机名必须显式列在 `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 中，否则连接探测和登录会被拒绝；回环地址仅用于本地验证。端点覆盖不改变以 `appKey` 绑定的身份域；已激活连接不能修改 `appKey`，需要更换应用时创建新连接并重新登记/绑定员工。钉钉连接启用前必须先在待启用修订上完成一次成功的真实试登；仅 AppKey/AppSecret 探测通过不能解锁启用。
 
 钉钉应用需在开发者后台安全设置中登记与公开回调基址一致的 `/api/v1/auth/enterprise/{publicHandle}/callback`（含子路径），并申请成员信息读权限和 `Contact.User.Read` 通讯录个人信息读权限。SkillHub 发起浏览器授权时使用 `scope=openid` 和 `prompt=consent`；回调后使用授权码请求 `userAccessToken`，再以 `x-acs-dingtalk-access-token` 读取用户信息中的 `unionId`，最后以应用凭据请求企业内部应用访问令牌，并调用 `topapi/user/getbyunionid` 校验 `result.contact_type` 为 `0`（企业内部员工）。错误码 `60121`、外部联系人、缺失 `unionId`、非预期企业成员或上游失败均拒绝登录；`openId` 和 `userId` 不作为回退主体。
 

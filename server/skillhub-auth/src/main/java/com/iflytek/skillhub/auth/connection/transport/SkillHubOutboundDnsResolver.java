@@ -40,7 +40,7 @@ public final class SkillHubOutboundDnsResolver implements DnsResolver {
 
     boolean isAllowed(InetAddress address, boolean permitPrivate) {
         if (address.isLoopbackAddress()) {
-            return allowLoopback;
+            return allowLoopback && permitPrivate;
         }
         if (address.isAnyLocalAddress() || address.isLinkLocalAddress() || address.isMulticastAddress()) {
             return false;

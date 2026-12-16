@@ -559,7 +559,10 @@ public class EnterpriseConnectionAppService {
                 }
             }
             String result = success ? "SUCCEEDED" : "FAILED";
-            var outcome = new ProbeOutcome(result, reason, checkedAt);
+            var previousProbe = probes.find(organizationId, connectionId, revisionId).orElse(null);
+            String maskedSubject = connection.isDingtalk() && !employee && previousProbe != null
+                    ? previousProbe.maskedSubject() : null;
+            var outcome = new ProbeOutcome(result, reason, checkedAt, maskedSubject, requestIds.current());
             if (target.ldapVersion() != null) {
                 if (!probes.completeLdapCheck(organizationId, connectionId, revisionId, employee, target.ldapVersion(), outcome)) {
                     throw new DomainConflictException("error.loginConnection.revision.changed");
