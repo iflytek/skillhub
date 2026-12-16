@@ -39,6 +39,14 @@ Ego 浏览器实际观察：
 - **输入与错误边界**：钉钉昵称限制 128 个码点并去掉控制/格式字符，头像仅保留 HTTPS 且不超过 512 字符；试登失败码白名单规范为 `DINGTALK_*` 或 `UNAVAILABLE`；企业访问令牌仅在令牌失效类错误码时淘汰缓存，用户级成员拒绝不会放大令牌请求。
 - **自动化验证**：钉钉连接配置、协议客户端、共享 DNS 解析器、试登门禁、审计、登录起始/回调/自绑定、发现服务与飞书回归目标测试全部通过；前端类型检查、lint、路由与登录请求 ID 测试通过。Ego 截图保存在私有目录 `/home/ylhu16/skillhub-local-reports/dingtalk-followup-evidence-20261216/`。
 
+## V150 约束简化与迁移兼容（2026-12-16）
+
+V150 的 `ck_login_connection_revision_protocol_config` 仅保留结构性互斥约束 `num_nonnulls(...) = 1`，JSON object 类型、CAS/SAML 密钥绑定规则改为应用层 `LoginConnectionRevision` 校验。验证结果：
+
+- `OrganizationDingTalkMigrationCompatibilityTest`：从 V149 携带 OIDC/LDAP/CAS/SAML/飞书代表数据升级到 V150 成功，已有数据与活跃修订保留；DingTalk 单配置可写入，空配置和多配置被拒绝；Flyway validate 通过。
+- `LoginConnectionRevisionTest`：应用层拒绝空/多协议配置、CAS 带密钥绑定版本、SAML 缺少密钥绑定版本及非 JSON object 配置。
+- `EnterpriseIdentityUpgradeTest`、`FlywayMigrationGuardrailTest` 与连接管理/登录回归目标测试通过。
+
 ## 仍需保留的限制
 
 - OpenSpec 4.5 真实企业内部应用验收仍未完成：当前仅有个人钉钉账号，无企业内部应用凭据和真实企业成员范围。

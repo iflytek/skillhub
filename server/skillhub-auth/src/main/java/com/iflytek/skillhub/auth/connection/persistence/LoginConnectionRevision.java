@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
@@ -7,9 +8,11 @@ import com.iflytek.skillhub.auth.connection.feishu.FeishuConnectionConfiguration
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.saml.SamlConnectionConfiguration;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +27,7 @@ import org.hibernate.type.SqlTypes;
 @Immutable
 @Table(name = "login_connection_revision")
 public class LoginConnectionRevision {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Id
     @Column(length = 64)
@@ -86,6 +90,7 @@ public class LoginConnectionRevision {
                                                  Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.configuration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -94,6 +99,7 @@ public class LoginConnectionRevision {
                                                      Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.ldapConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -101,6 +107,7 @@ public class LoginConnectionRevision {
                                                     CasConnectionConfiguration configuration, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, null, actorId, now);
         result.casConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -108,6 +115,7 @@ public class LoginConnectionRevision {
             SamlConnectionConfiguration configuration, long signingKeyVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, signingKeyVersion, actorId, now);
         result.samlConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -115,6 +123,7 @@ public class LoginConnectionRevision {
             FeishuConnectionConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.feishuConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -122,6 +131,7 @@ public class LoginConnectionRevision {
             DingTalkConnectionConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
         result.dingtalkConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
         return result;
     }
 
@@ -150,6 +160,34 @@ public class LoginConnectionRevision {
         result.createdBy = Objects.requireNonNull(actorId);
         result.createdAt = Objects.requireNonNull(now);
         return result;
+    }
+
+    @PrePersist
+    void validateBeforePersist() {
+        validateProtocolConfiguration();
+    }
+
+    void validateProtocolConfiguration() {
+        validateProtocolConfiguration(configuration, ldapConfiguration, casConfiguration,
+                samlConfiguration, feishuConfiguration, dingtalkConfiguration, secretBindingVersion);
+    }
+
+    static void validateProtocolConfiguration(Object oidc, Object ldap, Object cas, Object saml,
+                                              Object feishu, Object dingtalk, Long secretBindingVersion) {
+        int configurations = (oidc != null ? 1 : 0) + (ldap != null ? 1 : 0) + (cas != null ? 1 : 0)
+                + (saml != null ? 1 : 0) + (feishu != null ? 1 : 0) + (dingtalk != null ? 1 : 0);
+        if (configurations != 1) {
+            throw new DomainConflictException("error.loginConnection.revision.invalidProtocolConfiguration");
+        }
+        if (cas != null && secretBindingVersion != null
+                || saml != null && secretBindingVersion == null) {
+            throw new DomainConflictException("error.loginConnection.revision.invalidSecretBinding");
+        }
+        for (Object configuration : new Object[]{oidc, ldap, cas, saml, feishu, dingtalk}) {
+            if (configuration != null && !MAPPER.valueToTree(configuration).isObject()) {
+                throw new DomainConflictException("error.loginConnection.revision.invalidProtocolConfiguration");
+            }
+        }
     }
 
     public String getId() {
