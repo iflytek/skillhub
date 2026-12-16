@@ -215,6 +215,9 @@ const MySubscriptionsPage = createLazyRouteComponent(() => import('@/pages/dashb
 const NotificationsPage = createLazyRouteComponent(() => import('@/pages/notifications'), 'NotificationsPage')
 const TokensPage = createLazyRouteComponent(() => import('@/pages/dashboard/tokens'), 'TokensPage', dashboardRouteOptions)
 const CliAuthPage = createLazyRouteComponent(() => import('@/pages/cli-auth'), 'CliAuthPage')
+const AccountSettingsPage = createLazyRouteComponent(
+  () => import('@/pages/settings/accounts'), 'AccountSettingsPage', dashboardRouteOptions,
+)
 const SecuritySettingsPage = createLazyRouteComponent(
   () => import('@/pages/settings/security'),
   'SecuritySettingsPage',
@@ -313,7 +316,7 @@ const organizationLoginConfirmationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login/organization-confirmation',
   validateSearch: (search: Record<string, unknown>) => ({
-    attempt: typeof search.attempt === 'string' && /^(?:[abcdl]|saml_)[A-Za-z0-9_-]{43}$/.test(search.attempt)
+    attempt: typeof search.attempt === 'string' && /^(?:[abcdl]|saml_|gateway_)[A-Za-z0-9_-]{43}$/.test(search.attempt)
       ? search.attempt
       : undefined,
   }),
@@ -600,8 +603,10 @@ type OrganizationListSearch = {
   oidcLink?: OrganizationLinkStatus
   casLink?: OrganizationLinkStatus
   samlLink?: OrganizationLinkStatus
+  gatewayLink?: OrganizationLinkStatus
   feishuLink?: OrganizationLinkStatus
   dingtalkLink?: OrganizationLinkStatus
+  wecomLink?: OrganizationLinkStatus
   dingtalkTrial?: 'passed' | 'unavailable'
 }
 
@@ -613,8 +618,10 @@ const dashboardOrganizationsRoute = createRoute({
     oidcLink: parseOrganizationLinkStatus(search.oidcLink),
     casLink: parseOrganizationLinkStatus(search.casLink),
     samlLink: parseOrganizationLinkStatus(search.samlLink),
+    gatewayLink: parseOrganizationLinkStatus(search.gatewayLink),
     feishuLink: parseOrganizationLinkStatus(search.feishuLink),
     dingtalkLink: parseOrganizationLinkStatus(search.dingtalkLink),
+    wecomLink: parseOrganizationLinkStatus(search.wecomLink),
     dingtalkTrial: allowedSearchValue(search.dingtalkTrial, ['passed', 'unavailable']),
   }),
   component: OrganizationsPage,
@@ -635,6 +642,9 @@ export type OrganizationDetailSearch = {
   samlConnection?: string
   samlPage?: number
   samlTrial?: 'passed' | 'cancelled' | 'failed'
+  gatewayConnection?: string
+  gatewayPage?: number
+  gatewayTrial?: 'passed' | 'cancelled' | 'failed'
 }
 
 function organizationListPage(value: unknown): number | undefined {
@@ -676,9 +686,13 @@ const dashboardOrganizationMembersRoute = createRoute({
         const samlConnection = organizationResourceId(search.samlConnection)
         const samlTrial = allowedSearchValue(search.samlTrial, ['passed', 'cancelled', 'failed'])
         const samlPage = search.samlPage === 0 ? 0 : organizationListPage(search.samlPage)
-        return { section, view, ...(samlConnection && { samlConnection, samlPage, samlTrial }) }
+        const gatewayConnection = organizationResourceId(search.gatewayConnection)
+        const gatewayTrial = allowedSearchValue(search.gatewayTrial, ['passed', 'cancelled', 'failed'])
+        const gatewayPage = search.gatewayPage === 0 ? 0 : organizationListPage(search.gatewayPage)
+        return { section, view, ...(samlConnection && { samlConnection, samlPage, samlTrial }),
+          ...(gatewayConnection && { gatewayConnection, gatewayPage, gatewayTrial }) }
       }
-      const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
+      const sourceId = view === 'directory' || view === 'feishu-history' ? organizationResourceId(search.sourceId) : undefined
       return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
     }
     return {}
@@ -916,10 +930,8 @@ const settingsNotificationsRoute = createRoute({
 const settingsAccountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings/accounts',
-  beforeLoad: async (ctx) => {
-    await requireAuth(ctx)
-    throw redirect({ to: '/settings/security' })
-  },
+  beforeLoad: requireAuth,
+  component: AccountSettingsPage,
 })
 
 const adminUsersRoute = createRoute({

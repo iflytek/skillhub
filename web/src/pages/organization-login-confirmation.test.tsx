@@ -27,6 +27,7 @@ vi.mock('@/api/client', () => ({
     constructor(message: string, public status: number) { super(message) }
   },
   employeeSamlApi: { confirmation: effects.load, complete: effects.submit },
+  employeeGatewayApi: { confirmation: effects.load, complete: effects.submit },
   authApi: {
     getEnterpriseLoginConfirmation: effects.load,
     completeEnterpriseLoginConfirmation: effects.submit,
@@ -82,12 +83,45 @@ function renderConfirmation() {
 }
 
 describe('organization login confirmation', () => {
+  it.each([['WECOM', 'WeCom']])('confirms the %s identity and protected destination before sign-in', async (protocol, name) => {
+    const destination = '/space/team/private-skill'
+    effects.load.mockResolvedValue({ ...confirmation, protocol, destination, accountName: 'a***9' })
+    effects.submit.mockResolvedValue({ redirectTo: destination })
+    renderConfirmation()
+    expect(await screen.findByText(destination)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: `Sign in with ${name}` })).toBeTruthy()
+    expect(screen.getByText('a***9')).toBeTruthy()
+    expect(effects.submit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${destination}`))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(attempt, 'continue')
+  })
+
   it.each([
     ['LOGIN', 'Sign in', '/space/team/private-skill'],
     ['TRIAL', 'Confirm trial', '/dashboard/organizations/org?section=identity&view=login&samlTrial=passed'],
     ['SELF_LINK', 'Link to my account', '/dashboard/organizations?samlLink=linked'],
   ])('confirms a SAML %s only after the employee chooses the action', async (purpose, label, returnTo) => {
     effects.attempt = `saml_${'a'.repeat(43)}`
+    effects.load.mockResolvedValue({ purpose, organizationName: 'Nebula', connectionName: 'Staff IdP',
+      subjectSummary: 'a***9', currentUserId: 'user-a', currentAccountName: 'Alice' })
+    effects.submit.mockResolvedValue({ returnTo })
+    renderConfirmation()
+    const button = await screen.findByRole('button', { name: label })
+    expect(screen.getByText('a***9')).toBeTruthy()
+    if (purpose === 'SELF_LINK') expect(screen.getByText('Alice')).toBeTruthy()
+    expect(effects.submit).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledWith(`/skillhub${returnTo}`))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(effects.attempt, 'accept')
+  })
+
+  it.each([
+    ['LOGIN', 'Sign in', '/space/team/private-skill'],
+    ['TRIAL', 'Confirm trial', '/dashboard/organizations/org?section=identity&view=login&gatewayTrial=passed'],
+    ['SELF_LINK', 'Link to my account', '/dashboard/organizations?gatewayLink=linked'],
+  ])('confirms a gateway %s only after the employee chooses the action', async (purpose, label, returnTo) => {
+    effects.attempt = `gateway_${'a'.repeat(43)}`
     effects.load.mockResolvedValue({ purpose, organizationName: 'Nebula', connectionName: 'Staff IdP',
       subjectSummary: 'a***9', currentUserId: 'user-a', currentAccountName: 'Alice' })
     effects.submit.mockResolvedValue({ returnTo })

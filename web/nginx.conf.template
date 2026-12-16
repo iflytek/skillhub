@@ -4,6 +4,7 @@ server_tokens off;
 map $uri $skillhub_access_path {
     ~^/api/v1/auth/enterprise/confirmation/ /api/v1/auth/enterprise/confirmation/[redacted];
     ~^/api/v1/auth/enterprise/saml/ /api/v1/auth/enterprise/saml/[redacted];
+    ~^/api/v1/auth/enterprise/gateway/ /api/v1/auth/enterprise/gateway/[redacted];
     default $uri;
 }
 log_format skillhub_access '$remote_addr - [$time_local] "$request_method $skillhub_access_path $server_protocol" '
@@ -81,7 +82,7 @@ server {
         proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix;
 
         # Nginx request errors include the original URI and Referer.
-        location ~ ^/api/v1/auth/enterprise/(saml/.*|confirmation/.*|cas/[^/]+/callback|[^/]+/callback)$ {
+        location ~ ^/api/v1/auth/enterprise/(gateway/.*|saml/.*|confirmation/.*|cas/[^/]+/callback|[^/]+/callback)$ {
             error_log /dev/null;
             proxy_pass $skillhub_api_upstream;
         }

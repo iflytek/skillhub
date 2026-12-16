@@ -2,6 +2,7 @@ package com.iflytek.skillhub.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.iflytek.skillhub.auth.connection.gateway.GatewayAccessProperties;
 import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,6 +60,13 @@ class SamlSessionConfigurationTest {
                 });
     }
 
+    @Test
+    void gatewayAlsoRequiresSecureSessionCookiesWhenSamlIsDisabled() {
+        context(Map.of("SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED", "true"))
+                .run(result -> assertThat(result.getStartupFailure()).hasRootCauseMessage(
+                        "Organization gateway requires SESSION_COOKIE_SECURE=true"));
+    }
+
     private WebApplicationContextRunner context(Map<String, Object> variables) {
         return new WebApplicationContextRunner()
                 .withInitializer(context -> {
@@ -68,7 +76,7 @@ class SamlSessionConfigurationTest {
                     sources.addFirst(new SystemEnvironmentPropertySource("test-systemEnvironment", variables));
                     new ConfigDataApplicationContextInitializer().initialize(context);
                 })
-                .withUserConfiguration(SamlSessionConfiguration.class, SamlAccessProperties.class)
+                .withUserConfiguration(SamlSessionConfiguration.class, SamlAccessProperties.class, GatewayAccessProperties.class)
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
                 .withBean(MapSessionRepository.class, () -> new MapSessionRepository(new ConcurrentHashMap<>()));
     }

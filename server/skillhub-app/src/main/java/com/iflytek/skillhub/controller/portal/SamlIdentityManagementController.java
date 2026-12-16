@@ -73,8 +73,8 @@ public class SamlIdentityManagementController extends BaseApiController {
         return ok("response.success.deleted", null);
     }
     @GetMapping("/audit")
-    @Operation(summary = "List SAML connection audit events",
-            description = "Returns an organization- and SAML-connection-scoped audit projection without raw detail JSON.")
+    @Operation(summary = "List SAML, DingTalk, WeCom or gateway connection audit events",
+            description = "Returns an organization- and connection-scoped audit projection without raw detail JSON.")
     public ResponseEntity<ApiResponse<PageResponse<SamlConnectionAuditItemResponse>>> listSamlAudit(
             @PathVariable String organizationId, @PathVariable String connectionId,
             @AuthenticationPrincipal PlatformPrincipal principal,

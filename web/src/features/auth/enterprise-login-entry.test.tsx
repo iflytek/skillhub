@@ -32,6 +32,21 @@ describe('EnterpriseLoginEntry', () => {
     window.sessionStorage.clear()
   })
 
+  it.each(['WECOM', 'DINGTALK'])('shows only local organization %s actions', async protocol => {
+    discoverEnterprise.mockResolvedValueOnce({ publicMethods: [], organizations: [{
+      slug: 'acme', displayName: 'Acme', loginOptions: [
+        { protocol, displayName: 'Employees', actionUrl: '/api/v1/auth/enterprise/opaque/start' },
+        { protocol, displayName: 'External', actionUrl: 'https://other.example/start' },
+        { protocol, displayName: 'Public', actionUrl: '/oauth2/authorization/dingtalk' },
+      ],
+    }] })
+    renderEntry({ organization: 'acme' })
+    const button = await screen.findByRole('button', { name: 'Employees' })
+    const label = protocol === 'DINGTALK' ? 'organizationDingtalk.protocol' : `organizationOnboardingOverview.protocol.${protocol}`
+    expect(button.getAttribute('aria-describedby')).toEqual(screen.getByText(label).id)
+    expect(screen.queryByRole('button', { name: /External|Public/ })).toBeNull()
+  })
+
   it('submits only the normalized domain and focuses the differently named organization before its actions', async () => {
     discoverEnterprise.mockResolvedValueOnce({
       publicMethods: [],
@@ -111,7 +126,7 @@ describe('EnterpriseLoginEntry', () => {
     expect(!!getEnterpriseLoginRecovery()).toBe(pending)
   })
 
-  it.each([['CAS', true], ['CAS', false], ['SAML', true], ['SAML', false]] as const)('filters %s starts by runtime policy (%s)', async (protocol, enabled) => {
+  it.each([['CAS', true], ['CAS', false], ['SAML', true], ['SAML', false], ['GATEWAY', true], ['GATEWAY', false]] as const)('filters %s starts by runtime policy (%s)', async (protocol, enabled) => {
     const location = { href: '' }
     vi.stubGlobal('location', location)
     const actionUrl = `/api/v1/auth/enterprise/${protocol.toLowerCase()}/opaque/start?returnTo=%2Fdashboard`
@@ -121,13 +136,14 @@ describe('EnterpriseLoginEntry', () => {
         { displayName: 'Unexpected redirect', protocol, actionUrl: 'https://external.example/start' },
       ],
     }] })
-    renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled: protocol === 'CAS' && enabled, samlEnabled: protocol === 'SAML' && enabled, returnTo: '/dashboard' })
+    renderEntry({ oidcEnabled: false, ldapEnabled: false, casEnabled: protocol === 'CAS' && enabled, samlEnabled: protocol === 'SAML' && enabled,
+      gatewayEnabled: protocol === 'GATEWAY' && enabled, returnTo: '/dashboard' })
     fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
 
     if (enabled) {
       fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Acme ${protocol}`) }))
-      expect(screen.getByText(protocol === 'CAS' ? 'organizationCas.protocol' : 'organizationOnboardingOverview.protocol.SAML')).toBeTruthy()
+      expect(screen.getByText(protocol === 'CAS' ? 'organizationCas.protocol' : `organizationOnboardingOverview.protocol.${protocol}`)).toBeTruthy()
       expect(location.href).toBe(actionUrl)
     } else {
       expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()

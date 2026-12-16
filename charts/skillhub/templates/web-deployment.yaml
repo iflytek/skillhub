@@ -42,8 +42,10 @@ spec:
               value: {{ .Values.server.enterpriseCas.enabled | quote }}
             - name: SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
               value: {{ .Values.server.enterpriseSaml.enabled | quote }}
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+              value: {{ .Values.server.enterpriseGateway.enabled | quote }}
             - name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED
-              value: {{ .Values.server.enterpriseOidc.loginEnabled | quote }}
+              value: {{ or .Values.server.enterpriseOidc.loginEnabled .Values.server.enterpriseOidc.dingtalkLoginEnabled .Values.server.enterpriseOidc.wecomLoginEnabled | quote }}
             - name: SKILLHUB_WEB_AUTH_DIRECT_ENABLED
               valueFrom:
                 configMapKeyRef:

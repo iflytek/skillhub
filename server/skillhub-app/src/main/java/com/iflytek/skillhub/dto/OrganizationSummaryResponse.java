@@ -20,6 +20,8 @@ public record OrganizationSummaryResponse(
         boolean canSelfLinkFeishu,
         boolean hasLinkedFeishu,
         boolean canSelfLinkDingtalk,
-        boolean hasLinkedDingtalk
+        boolean hasLinkedDingtalk,
+        boolean canSelfLinkWecom,
+        boolean hasLinkedWecom
 ) {
 }

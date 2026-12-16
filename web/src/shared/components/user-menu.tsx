@@ -26,6 +26,7 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
   const { t } = useTranslation()
   const logoutHintId = useId()
   const logoutHint = user.oauthProvider?.startsWith('enterprise-cas:') ? 'organizationCas.logoutHint'
+    : user.oauthProvider?.startsWith('enterprise-gateway:') ? 'employeeGateway.logoutHint'
     : user.oauthProvider?.startsWith('enterprise-saml:') ? 'employeeSaml.logoutHint' : undefined
   const queryClient = useQueryClient()
   const rootRef = useRef<HTMLDivElement | null>(null)

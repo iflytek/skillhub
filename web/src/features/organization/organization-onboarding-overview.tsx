@@ -34,9 +34,9 @@ function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOn
   if (directory && !directory.unavailable && directory.canManage) {
     const sources = directory.sources ?? []
     const enabledSources = sources.filter((source) => source.protocol === 'SCIM_2_0'
-      ? directory.scimEnabled : source.protocol === 'FEISHU' && directory.feishuEnabled)
+      ? directory.scimEnabled : source.protocol === 'FEISHU' ? directory.feishuEnabled : source.pullEnabled)
     const active = enabledSources.filter((source) => source.status === 'ACTIVE')
-    if ((directory.scimEnabled || directory.feishuEnabled) && !active.length) {
+    if ((directory.scimEnabled || directory.feishuEnabled || enabledSources.length) && !active.length) {
       return { view: 'directory', label: enabledSources.length ? 'reviewDirectory' : 'setUpDirectory' }
     }
     if (active.some((source) => source.protocol === 'SCIM_2_0' ? !source.hasReceivedMembers
@@ -231,11 +231,13 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               <p>{t('organizationDomains.enabledCount', { count: domains.enabledCount ?? 0 })}</p>,
               overviewLink('domains', t('organizationDomains.manage'))) : null}
             {directory ? row(t('organizationDirectoryWorkspace.sourcesTitle'), directory.unavailable, <>
-              {(['SCIM_2_0', 'FEISHU'] as const).map((protocol) => {
+              {(['SCIM_2_0', 'FEISHU', 'LDAP', 'AD', 'DINGTALK', 'WECOM'] as const).map((protocol) => {
                 const scim = protocol === 'SCIM_2_0'
-                const name = t(scim ? 'organizationDirectoryConnections.scim' : 'organizationDirectoryWorkspace.feishu')
-                const enabled = scim ? directory.scimEnabled : directory.feishuEnabled
+                const name = t(scim ? 'organizationDirectoryConnections.scim' : protocol === 'FEISHU'
+                  ? 'organizationDirectoryWorkspace.feishu' : `organizationDirectoryEmployees.sources.${protocol}`)
                 const sources = directory.sources?.filter((source) => source.protocol === protocol) ?? []
+                if (!scim && protocol !== 'FEISHU' && !sources.length) return null
+                const enabled = scim ? directory.scimEnabled : protocol === 'FEISHU' ? directory.feishuEnabled : sources.some((source) => source.pullEnabled)
                 return (
                   <div key={protocol} className="space-y-1">
                     <p><span className="font-medium text-foreground">{name}</span>
@@ -244,10 +246,19 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                     {sources.map((source) => (
                       <p key={source.id}>
                         {status('organizationDirectoryConnections.status', source.status)} {' · '}
-                        {scim ? t(`${labels}.${source.hasReceivedMembers ? 'scimReceived' : 'scimNoMembers'}`)
+                        {scim && source.receivedAt ? t('organizationDirectoryWorkspace.received', {
+                          date: formatLocalDateTime(source.receivedAt, i18n.language), http: source.httpStatus,
+                        }) : scim ? t(`${labels}.${source.hasReceivedMembers ? 'scimReceived' : 'scimNoMembers'}`)
                           : source.latestRunStatus ? status('organizationDirectoryReconciliation.runStatus', source.latestRunStatus)
                             : t('organizationDirectoryReconciliation.noRuns')}
                         {!scim && source.latestRunAt ? <> {' · '}{timestamp(source.latestRunAt)}</> : null}
+                        {source.lastAppliedAt ? <> {' · '}{t('organizationDirectoryWorkspace.lastAppliedAt')} {timestamp(source.lastAppliedAt)}</> : null}
+                        {source.latestRunStatus === 'READY' || source.latestRunStatus === 'FAILED' ? <>
+                          {' · '}<Link to="/dashboard/organizations/$organizationId" params={{ organizationId }}
+                            search={{ section: 'identity', view: 'directory', sourceId: source.id }} className="underline underline-offset-2">
+                            {name} · {t(`${labels}.viewDirectory`)}
+                          </Link>
+                        </> : null}
                       </p>
                     ))}
                   </div>
@@ -257,7 +268,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               {overviewLink('directory', t(directory.scimEnabled && directory.canRotateSecrets && permissions?.canRotateDirectorySecrets
                 && directory.sources?.some((source) => source.protocol === 'SCIM_2_0' && source.status !== 'DISABLED')
                 ? `${labels}.directorySecrets` : `${labels}.viewDirectory`))}
-              {directory.feishuEnabled && directory.sources?.some((source) => source.protocol === 'FEISHU')
+              {directory.sources?.some((source) => source.protocol !== 'SCIM_2_0')
                 ? overviewLink('feishu-history', t('organizations.directoryRuns')) : null}
             </>) : null}
             {firstLogin ? row(t('oidcPreauthorizations.title'), firstLogin.unavailable, <>

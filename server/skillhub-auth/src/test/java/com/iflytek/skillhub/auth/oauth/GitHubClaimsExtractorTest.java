@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -16,11 +17,22 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class GitHubClaimsExtractorTest {
+
+    @Test
+    void loginNameCannotReplaceMissingStableId() {
+        GitHubClaimsExtractor extractor = new GitHubClaimsExtractor(RestClient.builder());
+        DefaultOAuth2User user = new DefaultOAuth2User(List.of(), Map.of("login", "alice"), "login");
+
+        assertThatThrownBy(() -> extractor.extract(userRequest(), user))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        failure -> assertThat(failure.getError().getErrorCode()).isEqualTo("missing_subject"));
+    }
 
     @Test
     void extract_doesNotTrustProfileEmailWhenEmailsApiHasNoVerifiedEmail() {

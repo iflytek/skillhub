@@ -8,7 +8,8 @@ public record EnterpriseLoginConfirmationResponse(
         @Schema(nullable = true) String accountName,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean linking,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Protocol protocol,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String platformAccountName
+        @JsonInclude(JsonInclude.Include.NON_NULL) String platformAccountName,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String destination
 ) {
-    public enum Protocol { OIDC, CAS, FEISHU, DINGTALK, LDAP }
+    public enum Protocol { OIDC, CAS, FEISHU, DINGTALK, WECOM, LDAP }
 }

@@ -15,6 +15,7 @@ const OIDC_ACTION = /^\/api\/v1\/auth\/enterprise\/[A-Za-z0-9_-]+\/start(?:\?[^#
 const LDAP_ACTION = /^\/api\/v1\/auth\/enterprise\/ldap\/([A-Za-z0-9_-]+)\/login$/
 const CAS_ACTION = /^\/api\/v1\/auth\/enterprise\/cas\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 const SAML_ACTION = /^\/api\/v1\/auth\/enterprise\/saml\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
+const GATEWAY_ACTION = /^\/api\/v1\/auth\/enterprise\/gateway\/[A-Za-z0-9_-]+\/start(?:\?[^#]*)?$/
 
 function domainFromWorkEmail(input: string): string | undefined {
   const parts = input.trim().split('@')
@@ -33,6 +34,7 @@ interface EnterpriseLoginEntryProps {
   ldapEnabled?: boolean
   casEnabled?: boolean
   samlEnabled?: boolean
+  gatewayEnabled?: boolean
   active?: boolean
   organization?: string
   requiresSignOut?: boolean
@@ -44,7 +46,7 @@ export function EnterpriseLoginEntry(props: EnterpriseLoginEntryProps) {
 }
 
 function EnterpriseLookup({
-  returnTo: destination, oidcEnabled = true, ldapEnabled = true, casEnabled = false, samlEnabled = false, organization,
+  returnTo: destination, oidcEnabled = true, ldapEnabled = true, casEnabled = false, samlEnabled = false, gatewayEnabled = false, organization,
   requiresSignOut = false, reauthenticateOidc = false,
 }: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
@@ -81,9 +83,12 @@ function EnterpriseLookup({
         const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
         return handle ? [{ ...option, handle }] : []
       }
-      if (option.protocol === 'FEISHU' || option.protocol === 'DINGTALK') return oidcEnabled && OIDC_ACTION.test(option.actionUrl) ? [option] : []
+      if (option.protocol === 'FEISHU' || option.protocol === 'DINGTALK' || option.protocol === 'WECOM') {
+        return oidcEnabled && OIDC_ACTION.test(option.actionUrl) ? [option] : []
+      }
       if (option.protocol === 'CAS') return casEnabled && CAS_ACTION.test(option.actionUrl) ? [option] : []
       if (option.protocol === 'SAML') return samlEnabled && SAML_ACTION.test(option.actionUrl) ? [option] : []
+      if (option.protocol === 'GATEWAY') return gatewayEnabled && GATEWAY_ACTION.test(option.actionUrl) ? [option] : []
       return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined)
         && OIDC_ACTION.test(option.actionUrl) ? [option] : []
     })

@@ -255,9 +255,15 @@ public class FeishuDirectoryClient {
                     return response.bodyToMono(byte[].class);
                 }
                 int status = response.statusCode().value();
+                if (status == 429 || status >= 500) {
+                    return Mono.error(DirectoryReadFailure.temporary(status,
+                            response.headers().asHttpHeaders().getFirst("Retry-After")));
+                }
                 return Mono.error(new Failure(status == 401 || status == 403 ? "SCOPE" : "UPSTREAM_HTTP"));
             }).block(Duration.ofNanos(Math.min(remaining, REQUEST_TIMEOUT.toNanos())));
         } catch (Failure failure) {
+            throw failure;
+        } catch (DirectoryReadFailure failure) {
             throw failure;
         } catch (DataBufferLimitException failure) {
             throw new Failure("INCOMPLETE");
@@ -271,6 +277,9 @@ public class FeishuDirectoryClient {
             JsonNode response = json.readTree(body);
             int code = requiredInt(response, "code");
             if (code != 0) {
+                if (code == 99991400 || code == 99991401) {
+                    throw new DirectoryReadFailure("RATE_LIMITED");
+                }
                 throw new Failure(code == 42009 ? "SCOPE" : "UPSTREAM_BUSINESS");
             }
             return response;
@@ -337,16 +346,9 @@ public class FeishuDirectoryClient {
         }
     }
 
-    public static final class Failure extends RuntimeException {
-        private final String code;
-
+    public static final class Failure extends DirectoryReadFailure {
         Failure(String code) {
             super(code);
-            this.code = code;
-        }
-
-        public String code() {
-            return code;
         }
     }
 }

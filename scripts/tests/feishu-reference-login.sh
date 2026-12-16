@@ -2,6 +2,7 @@
 # Exercises the public Feishu adapter twice against a running SkillHub and the
 # reference service in feishu-reference-service.py. No real Feishu credentials are
 # used or required. Fails unless both rounds resolve to the same provider user.
+# For all four public providers and rejection cases see docs/e2e.md, section 10.
 #
 # Required: a SkillHub instance configured with
 #   OAUTH2_FEISHU_CLIENT_ID=feishu-mock-client
@@ -29,7 +30,7 @@ data = payload.get("data") or {}
 user = data.get("userId") or ""
 provider = data.get("oauthProvider") or ""
 if not user or provider != "feishu":
-    raise SystemExit("round %s: unexpected identity userId=%r oauthProvider=%r" % (sys.argv[1], user, provider))
+    raise SystemExit("round %s: missing user or unexpected provider" % sys.argv[1])
 print(user)
 ' "$round"
 }
@@ -37,7 +38,7 @@ print(user)
 first="$(login_round 1)"
 second="$(login_round 2)"
 if [ "$first" != "$second" ]; then
-  echo "FAIL: repeated Feishu login resolved to different users ($first vs $second)" >&2
+  echo "FAIL: repeated Feishu login resolved to different users" >&2
   exit 1
 fi
-echo "feishu reference login ok: provider=feishu repeated_user=$first"
+echo "feishu reference login ok: provider=feishu same_user=true"

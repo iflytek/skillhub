@@ -61,6 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
         NamespaceInvitationService.class, NamespaceMemberService.class, NamespaceService.class,
         AccountMergeService.class,
+        com.iflytek.skillhub.auth.merge.MergeIdentityRepository.class,
         NamespaceAccessPolicy.class, NamespaceGovernanceService.class, AuditLogService.class,
         ReviewAutoPublicationHandoff.class, NamespaceInvitationPostgresTest.ClockConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

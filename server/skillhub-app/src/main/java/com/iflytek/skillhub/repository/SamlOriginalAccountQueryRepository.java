@@ -14,6 +14,11 @@ public class SamlOriginalAccountQueryRepository {
         this.jdbc = jdbc;
     }
 
+    public Optional<String> targetAdapter(String organizationId, String targetId) {
+        return jdbc.query("SELECT adapter_key FROM login_connection WHERE organization_id = ? AND id = ?",
+                (rs, index) -> rs.getString(1), organizationId, targetId).stream().findFirst();
+    }
+
     public Optional<Member> activeMember(String organizationId, String userId) {
         return jdbc.query("""
                 SELECT m.id, m.authority_version, o.authority_version

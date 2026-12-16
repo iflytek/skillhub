@@ -6,6 +6,7 @@ import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.dto.CasLoginConnectionRequest;
 import com.iflytek.skillhub.dto.ConfirmedConnectionActionRequest;
+import com.iflytek.skillhub.dto.GatewayLoginConnection;
 import com.iflytek.skillhub.dto.LdapLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionManagementResponse;
@@ -108,6 +109,26 @@ public class EnterpriseConnectionController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal
     ) {
         return ok("response.success.read", connections.get(organizationId, connectionId, principal.userId()));
+    }
+
+    @PostMapping("/gateway")
+    public ApiResponse<LoginConnectionResponse> createGatewayConnection(@PathVariable String organizationId,
+            @AuthenticationPrincipal PlatformPrincipal principal, @Valid @RequestBody GatewayLoginConnection.CreateGatewayConnection input) {
+        return ok("response.success.created", connections.createGateway(organizationId, input, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/gateway-revisions")
+    public ApiResponse<LoginConnectionResponse> reviseGatewayConnection(@PathVariable String organizationId,
+            @PathVariable String connectionId, @AuthenticationPrincipal PlatformPrincipal principal,
+            @Valid @RequestBody GatewayLoginConnection.ReviseGatewayConnection input) {
+        return ok("response.success.created", connections.reviseGateway(organizationId, connectionId, input, principal.userId()));
+    }
+
+    @GetMapping("/{connectionId}/gateway-revisions")
+    public ApiResponse<PageResponse<LoginConnectionResponse.LoginConnectionRevisionResponse>> listGatewayRevisions(
+            @PathVariable String organizationId, @PathVariable String connectionId, @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ok("response.success.read", connections.gatewayRevisions(organizationId, connectionId, principal.userId(), page, size));
     }
 
     @PostMapping

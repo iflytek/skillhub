@@ -158,6 +158,8 @@ skillhub:
     interval-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS:60000}
     initial-delay-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS:30000}
   identity:
+    directory-pull:
+      scheduling-enabled: ${SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED:false}
     ldap-sync:
       enabled: ${SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED:false}
     feishu-directory:
@@ -254,6 +256,8 @@ skillhub:
       check-sentinels-list: ${SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST:true}
   enterprise:
     oidc-login-enabled: ${SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED:false}
+    dingtalk-login-enabled: ${SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED:false}
+    wecom-login-enabled: ${SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED:false}
     oidc-self-link-enabled: ${SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED:false}
     oidc-callback-base-uri: ${SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI:}
     organization-allowlist: ${SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST:}
@@ -276,6 +280,11 @@ skillhub:
         approved-endpoint-entries: ${SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES:}
         public-base-url: ${SKILLHUB_PUBLIC_BASE_URL:}
         allow-insecure-loopback: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOW_INSECURE_LOOPBACK:false}
+      gateway:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS:}
+        public-base-url: ${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL:}
+        approved-endpoints: ${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS:}
       saml:
         enabled: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:false}
         allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS:}

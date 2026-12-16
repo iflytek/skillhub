@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.federation.association.OrganizationWorkplaceIdentityLinkedEvent;
 import com.iflytek.skillhub.auth.federation.association.OrganizationSamlIdentityLinkedEvent;
 import com.iflytek.skillhub.auth.federation.association.OrganizationCasIdentityLinkedEvent;
 import com.iflytek.skillhub.auth.federation.association.OrganizationOidcIdentityLinkedEvent;
@@ -40,6 +41,18 @@ public class OrganizationOidcSelfLinkAuditListener {
                 event.firstLogin() ? "CAS_FIRST_LOGIN_BOUND" : "CAS_IDENTITY_LINKED",
                 event.organizationId(), event.connectionId(), requestIds.current(), true, detail);
     }
+
+    @EventListener
+    public void record(OrganizationWorkplaceIdentityLinkedEvent event) {
+        var connection = connections.findByOrganizationIdAndId(event.organizationId(), event.connectionId()).orElseThrow();
+        var detail = mapper.createObjectNode().put("bindingId", event.bindingId())
+                .put("revisionId", connection.getActiveRevisionId());
+        String action = event.type().value().toUpperCase(java.util.Locale.ROOT)
+                + (event.firstLogin() ? "_FIRST_LOGIN_BOUND" : "_IDENTITY_LINKED");
+        audit.recordOrganizationLoginConnection(event.actorUserId(), action, event.organizationId(), event.connectionId(),
+                requestIds.current(), true, detail.toString());
+    }
+
     @EventListener
     public void record(OrganizationSamlIdentityLinkedEvent event) {
         String revisionId = connections.findByOrganizationIdAndId(event.organizationId(), event.connectionId())

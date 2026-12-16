@@ -73,9 +73,18 @@ describe('SAML connection administration', () => {
     expect(connections.get).not.toHaveBeenCalled()
     expect(registrations.list).not.toHaveBeenCalled()
   })
+  it('keeps audit events private when a connection manager has no audit permission', async () => {
+    mount(); await open()
+    expect(screen.queryByRole('button', { name: 'organizationSamlAdmin.auditShow' })).toBeNull()
+    expect(admin.audit).not.toHaveBeenCalled()
+  })
   it('loads compact connection audit diagnostics on demand without raw detail', async () => {
     admin.audit.mockResolvedValue({ items: [{ id: 7, action: 'SAML_TRIAL_COMPLETED', category: 'TRIAL', result: 'SUCCESS', revisionId: 'draft', requestId: 'req-7', timestamp: '2026-12-09T10:00:00Z', detailJson: '{"secret":"no"}' }], total: 1, page: 0, size: 10 })
-    mount(); await open()
+    render(<QueryClientProvider client={client}><OrganizationLoginConnections viewerId="auditor" organizationId="org"
+      canManage={false} canWriteSecret={false} canViewAudit /></QueryClientProvider>)
+    await screen.findByRole('button', { name: 'organizationSamlAdmin.auditShow' })
+    expect(screen.queryByRole('button', { name: 'organizationConnections.details' })).toBeNull()
+    expect(connections.get).not.toHaveBeenCalled()
     expect(admin.audit).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'organizationSamlAdmin.auditShow' }))
     expect(await screen.findByText('SAML_TRIAL_COMPLETED')).toBeTruthy()

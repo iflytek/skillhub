@@ -4,5 +4,8 @@ package com.iflytek.skillhub.domain.organization;
 public enum DirectoryConnectionProtocol {
     SCIM_2_0,
     FEISHU,
-    LDAP
+    LDAP,
+    AD,
+    DINGTALK,
+    WECOM
 }

@@ -89,6 +89,7 @@ type RuntimeConfig = {
   authEnterpriseLdapEnabled?: string
   authEnterpriseCasEnabled?: string
   authEnterpriseSamlEnabled?: string
+  authEnterpriseGatewayEnabled?: string
   analytics?: unknown
 }
 
@@ -653,6 +654,12 @@ export function getEnterpriseSamlRuntimeConfig(): { enabled: boolean } {
   return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
 }
 
+export function getEnterpriseGatewayRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseGatewayEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_GATEWAY_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
 type ApiEnvelope<T> = {
   code: number
   msg: string
@@ -1064,6 +1071,10 @@ export const skillAvatarApi = {
 }
 
 export const accountApi = {
+  async getMergeOverview(signal?: AbortSignal) {
+    return fetchJson<components['schemas']['AccountMergeOverviewResponse']>('/api/v1/account/merge/overview', { signal })
+  },
+
   async initiateMerge(request: MergeInitiateRequest): Promise<MergeInitiateResponse> {
     return fetchJson<MergeInitiateResponse>('/api/v1/account/merge/initiate', {
       method: 'POST',
@@ -1427,10 +1438,23 @@ type CasRevisions = paths['/api/v1/organizations/{organizationId}/login-connecti
 export type CasConnectionConfiguration = NonNullable<JsonRequest<CasCreate>['configuration']>
 type CasRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations']
 type CasRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates']['get']
+type GatewayCreate = paths['/api/v1/organizations/{organizationId}/login-connections/gateway']['post']
+type GatewayRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-revisions']
+export type GatewayConnectionConfiguration = NonNullable<JsonRequest<GatewayCreate>['configuration']>
+type GatewayRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations']
+type GatewayRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations/candidates']['get']
+type GatewayTrial = paths['/api/v1/organizations/{organizationId}/gateway-connections/{connectionId}/trial']['post']
 type FeishuCreate = paths['/api/v1/organizations/{organizationId}/login-connections/feishu']['post']
 type FeishuRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-revisions']
 type FeishuRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations']
 type FeishuRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/candidates']['get']
+export type WorkplaceProvider = 'wecom'
+type CorporateProvider = WorkplaceProvider
+type WorkplaceCreate = paths['/api/v1/organizations/{organizationId}/login-connections/{provider}']['post']
+type WorkplaceRevision = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-revisions']['post']
+type RegistrationRoute = 'feishu' | '{provider}'
+type WorkplaceRegistrations = paths[`/api/v1/organizations/{organizationId}/login-connections/{connectionId}/${RegistrationRoute}-registrations`]
+type WorkplaceCandidates = paths[`/api/v1/organizations/{organizationId}/login-connections/{connectionId}/${RegistrationRoute}-registrations/candidates`]['get']
 export type FeishuConnectionConfiguration = components['schemas']['FeishuLoginConnectionSettings']
 type DingtalkCreate = paths['/api/v1/organizations/{organizationId}/login-connections/dingtalk']['post']
 type DingtalkRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-revisions']
@@ -1502,6 +1526,39 @@ export const organizationFeishuLinkApi = {
       },
     )
   },
+}
+
+export function workplaceLinkApi(provider: WorkplaceProvider) {
+  return {
+    options(organizationId: string, signal?: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/options`,
+        { cache: 'no-store', signal },
+      )
+    },
+    async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/oidc/start`, {
+          method: 'POST',
+          headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationFeishuOidcLinkStartRequest']),
+          cache: 'no-store',
+          signal,
+        },
+      )
+    },
+    async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/start`, {
+          method: 'POST',
+          headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+          cache: 'no-store',
+          signal,
+        },
+      )
+    },
+  }
 }
 
 export const organizationDingtalkLinkApi = {
@@ -1771,6 +1828,12 @@ export const organizationConnectionApi = {
   reviseDingtalk(organizationId: string, connectionId: string, body: JsonRequest<DingtalkRevisions['post']>) {
     return postConnection<EnvelopeData<DingtalkRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/dingtalk-revisions`, body)
   },
+  createWorkplace(organizationId: string, provider: CorporateProvider, body: JsonRequest<WorkplaceCreate>) {
+    return postConnection<EnvelopeData<WorkplaceCreate>>(`${connectionPath(organizationId)}/${provider}`, body)
+  },
+  reviseWorkplace(organizationId: string, connectionId: string, provider: CorporateProvider, body: JsonRequest<WorkplaceRevision>) {
+    return postConnection<EnvelopeData<WorkplaceRevision>>(`${connectionPath(organizationId, connectionId)}/${provider}-revisions`, body)
+  },
   createCas(organizationId: string, body: JsonRequest<CasCreate>) {
     return postConnection<EnvelopeData<CasCreate>>(`${connectionPath(organizationId)}/cas`, body)
   },
@@ -1781,6 +1844,21 @@ export const organizationConnectionApi = {
     return fetchJson<EnvelopeData<CasRevisions['get']>>(
       `${connectionPath(organizationId, connectionId)}/cas-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
     )
+  },
+  createGateway(organizationId: string, body: JsonRequest<GatewayCreate>) {
+    return postConnection<EnvelopeData<GatewayCreate>>(`${connectionPath(organizationId)}/gateway`, body)
+  },
+  reviseGateway(organizationId: string, connectionId: string, body: JsonRequest<GatewayRevisions['post']>) {
+    return postConnection<EnvelopeData<GatewayRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/gateway-revisions`, body)
+  },
+  gatewayRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/gateway-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  gatewayTrial(organizationId: string, connectionId: string, body: JsonRequest<GatewayTrial>) {
+    return postConnection<EnvelopeData<GatewayTrial>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-connections/${encodeURIComponent(connectionId)}/trial`, body)
   },
   writeSecret(organizationId: string, connectionId: string, revisionId: string, body: ConnectionCredential) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/secret`, body)
@@ -1861,6 +1939,31 @@ export const organizationCasRegistrationApi = {
   },
 }
 
+function gatewayRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/gateway-registrations`
+}
+
+export const organizationGatewayRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRegistrations['get']>>(
+      `${gatewayRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRegistrationCandidates>>(
+      `${gatewayRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<GatewayRegistrations['post']>) {
+    return postConnection<EnvelopeData<GatewayRegistrations['post']>>(gatewayRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${gatewayRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
 function feishuRegistrationPath(organizationId: string, connectionId: string) {
   return `${connectionPath(organizationId, connectionId)}/feishu-registrations`
 }
@@ -1911,6 +2014,32 @@ export const organizationDingtalkRegistrationApi = {
   },
 }
 
+export function workplaceRegistrationApi(provider: WorkplaceProvider) {
+  function path(organizationId: string, connectionId: string) {
+    return `${connectionPath(organizationId, connectionId)}/${provider}-registrations`
+  }
+  return {
+    list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+      return fetchJson<EnvelopeData<WorkplaceRegistrations['get']>>(
+        `${path(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+      )
+    },
+    candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+      return fetchJson<EnvelopeData<WorkplaceCandidates>>(
+        `${path(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+      )
+    },
+    register(organizationId: string, connectionId: string, body: JsonRequest<WorkplaceRegistrations['post']>) {
+      return postConnection<EnvelopeData<WorkplaceRegistrations['post']>>(path(organizationId, connectionId), body)
+    },
+    async revoke(organizationId: string, connectionId: string, registrationId: string) {
+      return fetchJson<void>(`${path(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+        method: 'DELETE', headers: await ensureCsrfHeaders(),
+      })
+    },
+  }
+}
+
 export const organizationCasBindingApi = {
   list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
     return fetchJson<EnvelopeData<CasBindings>>(`${connectionPath(organizationId, connectionId)}/cas-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
@@ -1942,6 +2071,30 @@ export const employeeSamlApi = {
   },
   async complete(attempt: string, action: 'accept' | 'cancel') {
     return fetchJson<EnvelopeData<SamlAccept>>(`/api/v1/auth/enterprise/saml/confirmations/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store', mode: 'same-origin' })
+  },
+}
+
+type GatewayOptions = paths['/api/v1/organizations/{organizationId}/gateway-self-link/options']['get']
+type GatewayPrepare = paths['/api/v1/organizations/{organizationId}/gateway-self-link/{connectionId}/prepare']['post']
+type GatewayConfirmation = paths['/api/v1/auth/enterprise/gateway/confirmations/{attempt}']['get']
+type GatewayAccept = paths['/api/v1/auth/enterprise/gateway/confirmations/{attempt}/accept']['post']
+
+export const employeeGatewayApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayOptions>>(`/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-self-link/options`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<GatewayPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<GatewayPrepare>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-self-link/${encodeURIComponent(connectionId)}/prepare`, body, signal)
+  },
+  confirmation(attempt: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayConfirmation>>(`/api/v1/auth/enterprise/gateway/confirmations/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  async complete(attempt: string, action: 'accept' | 'cancel') {
+    return fetchJson<EnvelopeData<GatewayAccept>>(`/api/v1/auth/enterprise/gateway/confirmations/${encodeURIComponent(attempt)}/${action}`,
       { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store', mode: 'same-origin' })
   },
 }
@@ -2080,7 +2233,7 @@ export const organizationLdapDirectoryApi = {
   },
 }
 
-type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
+export type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
 export type FeishuDirectorySource = components['schemas']['FeishuDirectorySource']
 export type FeishuDirectoryRun = components['schemas']['FeishuDirectoryRun']
 type FeishuDirectorySourceRequest = components['schemas']['FeishuDirectorySourceRequest']
@@ -2099,6 +2252,13 @@ export const organizationDirectoryReconciliationApi = {
       groupId,
     } satisfies FeishuDirectorySourceRequest)
   },
+  createProfile(organizationId: string, key: string) {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId)}/profiles/${encodeURIComponent(key)}`)
+  },
+  schedule(organizationId: string, connectionId: string, minutes?: number) {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/schedule`,
+      { minutes } satisfies components['schemas']['DirectoryScheduleRequest'])
+  },
   changeSource(organizationId: string, connectionId: string, action: 'test' | 'activate' | 'suspend') {
     return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/${action}`)
   },
@@ -2108,9 +2268,10 @@ export const organizationDirectoryReconciliationApi = {
   preview(organizationId: string, connectionId: string) {
     return postConnection<FeishuDirectoryRun>(`${directoryReconciliationPath(organizationId, connectionId)}/preview`)
   },
-  apply(organizationId: string, connectionId: string, runId: string) {
+  apply(organizationId: string, connectionId: string, runId: string, review?: components['schemas']['DirectoryRemovalReview']) {
     return postConnection<FeishuDirectoryRun>(
       `${directoryReconciliationPath(organizationId, connectionId)}/runs/${encodeURIComponent(runId)}/apply`,
+      review,
     )
   },
 }

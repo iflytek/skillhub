@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationCasRegistrationApi, organizationDingtalkRegistrationApi, organizationFeishuRegistrationApi } from '@/api/client'
+import { organizationCasRegistrationApi, organizationDingtalkRegistrationApi, organizationFeishuRegistrationApi, organizationGatewayRegistrationApi, workplaceRegistrationApi, type WorkplaceProvider } from '@/api/client'
 import { samlRegistrationApi } from '@/api/organization-saml'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
@@ -20,13 +20,19 @@ const INVALID_SUBJECT = /^[\p{Z}\p{Cf}]|[\p{Z}\p{Cf}]$|[\p{Cc}\p{Cs}]/u
 
 type Scope = { organizationId: string; connectionId: string; viewerId: string }
 
-export function OrganizationSubjectRegistrations({ organizationId, connectionId, viewerId, activeRevisionId, protocol }: Scope & { activeRevisionId?: string; protocol: 'cas' | 'saml' | 'feishu' | 'dingtalk' }) {
-  const api = protocol === 'saml' ? samlRegistrationApi
-    : protocol === 'feishu' ? organizationFeishuRegistrationApi
-      : protocol === 'dingtalk' ? organizationDingtalkRegistrationApi : organizationCasRegistrationApi
-  const labels = protocol === 'saml' ? 'organizationSamlAdmin.registration'
-    : protocol === 'feishu' ? 'organizationFeishuRegistration'
-      : protocol === 'dingtalk' ? 'organizationDingtalkRegistration' : 'organizationCasRegistration'
+export function OrganizationSubjectRegistrations({ organizationId, connectionId, viewerId, activeRevisionId, protocol }: Scope & { activeRevisionId?: string; protocol: 'gateway' | 'cas' | 'saml' | 'feishu' | 'dingtalk' | WorkplaceProvider }) {
+  const api = protocol === 'gateway' ? organizationGatewayRegistrationApi
+    : protocol === 'saml' ? samlRegistrationApi
+      : protocol === 'cas' ? organizationCasRegistrationApi
+        : protocol === 'feishu' ? organizationFeishuRegistrationApi
+          : protocol === 'dingtalk' ? organizationDingtalkRegistrationApi
+            : workplaceRegistrationApi(protocol)
+  const labels = protocol === 'gateway' ? 'organizationGatewayRegistration'
+    : protocol === 'saml' ? 'organizationSamlAdmin.registration'
+      : protocol === 'cas' ? 'organizationCasRegistration'
+        : protocol === 'feishu' ? 'organizationFeishuRegistration'
+          : protocol === 'dingtalk' ? 'organizationDingtalkRegistration'
+            : `organizationWorkplace.${protocol}.registration`
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const headingId = useId()

@@ -4,6 +4,8 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { buildApiUrl, organizationDirectoryConnectionApi as api, type OrganizationDirectoryConnection } from '@/api/client'
+import type { FeishuDirectoryIndex } from '@/api/client'
+import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { CopyButton } from '@/shared/components/copy-button'
 import { toast } from '@/shared/lib/toast'
@@ -75,10 +77,11 @@ export function updateScimConnection(queryClient: ReturnType<typeof useQueryClie
   ])
 }
 
-export function OrganizationDirectoryConnections({ viewerId, organizationId, canManage, canRotateSecret, items }: Scope & {
+export function OrganizationDirectoryConnections({ viewerId, organizationId, canManage, canRotateSecret, items, receipts }: Scope & {
+  receipts?: FeishuDirectoryIndex['receipts']
   items: ScimConnection[]
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [selectedId, setSelectedId] = useState<string>()
   const [disableId, setDisableId] = useState<string>()
@@ -121,6 +124,7 @@ export function OrganizationDirectoryConnections({ viewerId, organizationId, can
   return (
     <>
       {items.map((item, index) => {
+        const receipt = receipts?.find((entry) => entry.connectionId === item.id)
         const activateLabel = item.status === 'SUSPENDED' ? 'resume' : 'activate'
         return (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
@@ -134,6 +138,9 @@ export function OrganizationDirectoryConnections({ viewerId, organizationId, can
                   {items.length > 1 ? <span className="ml-1 text-muted-foreground">{index + 1}</span> : null}
                 </h3>
                 <p className="text-xs text-muted-foreground">{t(`${workspace}.scimMode`)}</p>
+                {receipts ? <p className="text-xs text-muted-foreground">{receipt?.receivedAt
+                  ? t(`${workspace}.received`, { date: formatLocalDateTime(receipt.receivedAt, i18n.language), http: receipt.httpStatus })
+                  : t(`${workspace}.noReceipt`)}</p> : null}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

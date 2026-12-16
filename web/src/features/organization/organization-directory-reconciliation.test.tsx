@@ -9,6 +9,8 @@ import { OrganizationDirectoryWorkspace } from './organization-directory-workspa
 const api = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
+  schedule: vi.fn(),
+  createProfile: vi.fn(),
   changeSource: vi.fn(),
   runs: vi.fn(),
   preview: vi.fn(),
@@ -298,5 +300,56 @@ describe('Feishu directory workspace', () => {
       ['org-a', source.id, 'activate'],
     ])
     expect(api.apply).not.toHaveBeenCalled()
+  })
+
+  it('requires explicit confirmation of the scope and original population for complete removals', async () => {
+    const empty = { ...ready, requiresRemovalReview: true, originalMembers: 3, removedRelationships: 4 }
+    api.runs.mockResolvedValue([empty])
+    api.apply.mockResolvedValueOnce({ ...empty, status: 'APPLIED' })
+    renderDirectory()
+    let dialog = await openApply()
+    const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: prefix + 'apply' })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.click(dialog.getByRole('checkbox'))
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(dialog.getByRole('button', { name: 'dialog.cancel' }))
+    expect(api.apply).not.toHaveBeenCalled()
+    dialog = await openApply()
+    expect(dialog.getByRole<HTMLInputElement>('checkbox').checked).toBe(false)
+    fireEvent.click(dialog.getByRole('checkbox'))
+    fireEvent.click(dialog.getByRole('button', { name: prefix + 'apply' }))
+    await waitFor(() => expect(api.apply).toHaveBeenCalledExactlyOnceWith('org-a', source.id, ready.id, {
+      groupId: source.groupId, originalMembers: 3, removedRelationships: 4,
+    }))
+  })
+
+  it('starts and pauses only the selected source schedule with the Feishu pilot disabled', async () => {
+    const ldap = { ...source, protocol: 'LDAP' }
+    const other = { ...source, id: 'wecom-source', protocol: 'WECOM' }
+    const index = { enabled: false, schedulingEnabled: true, sources: [ldap, other] }
+    api.list.mockResolvedValue(index)
+    api.schedule.mockImplementationOnce(async () => {
+      api.list.mockResolvedValue({ ...index, sources: [{ ...ldap, intervalMinutes: 45 }, other] })
+      return { ...ldap, intervalMinutes: 45 }
+    }).mockResolvedValueOnce(ldap)
+    renderDirectory()
+    fireEvent.click((await screen.findAllByRole('button', { name: workspace + 'sourceSettings' }))[0])
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '45' } })
+    fireEvent.click(await action(workspace + 'startSchedule'))
+    const pause = await action(workspace + 'pauseSchedule')
+    await waitFor(() => expect(pause.disabled).toBe(false))
+    fireEvent.click(pause)
+    await waitFor(() => expect(api.schedule.mock.calls).toEqual([['org-a', source.id, 45], ['org-a', source.id, undefined]]))
+    expect(api.apply).not.toHaveBeenCalled()
+  })
+
+  it('offers no write actions to an observer of scheduled changes', async () => {
+    api.list.mockResolvedValue({ enabled: false, schedulingEnabled: true, sources: [{ ...source, protocol: 'DINGTALK' }] })
+    api.runs.mockResolvedValue([{ ...ready, scheduled: true }])
+    renderDirectory(false)
+    await screen.findByText(workspace + 'pendingTitle')
+    expect(screen.queryByRole('button', { name: workspace + 'sourceSettings' })).toBeNull()
+    expect(screen.queryByRole('button', { name: prefix + 'reviewApply' })).toBeNull()
+    expect(screen.queryByRole('button', { name: prefix + 'preview' })).toBeNull()
   })
 })

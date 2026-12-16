@@ -52,6 +52,11 @@ public class LoginConnectionSecretService {
         return write(organizationId, connectionId, actorId, secret, now, LoginConnectionSecretVersion.SAML_PURPOSE);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long writeWorkplace(String organizationId, String connectionId, String actorId, byte[] secret, Instant now) {
+        return write(organizationId, connectionId, actorId, secret, now, LoginConnectionSecretVersion.WORKPLACE_PURPOSE);
+    }
+
     private long write(String organizationId, String connectionId, String actorId, byte[] secret,
                        Instant now, String purpose) {
         if (secret == null || secret.length == 0 || secret.length > MAX_SECRET_BYTES) {

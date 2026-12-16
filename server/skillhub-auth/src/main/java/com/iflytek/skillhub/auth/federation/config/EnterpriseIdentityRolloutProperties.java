@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.federation.config;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -14,6 +15,20 @@ public class EnterpriseIdentityRolloutProperties {
     private boolean oidcLoginEnabled;
     private boolean oidcSelfLinkEnabled;
     private String oidcCallbackBaseUri = "";
+    private boolean dingtalkLoginEnabled;
+    private boolean wecomLoginEnabled;
+
+    public boolean isDingtalkLoginEnabled() { return dingtalkLoginEnabled; }
+    public void setDingtalkLoginEnabled(boolean enabled) { dingtalkLoginEnabled = enabled; }
+    public boolean isWecomLoginEnabled() { return wecomLoginEnabled; }
+    public void setWecomLoginEnabled(boolean enabled) { wecomLoginEnabled = enabled; }
+
+    public boolean allowsWorkplace(Workplace provider, String organizationId) {
+        return switch (provider) {
+            case DINGTALK -> allowsOidcLogin(organizationId);
+            case WECOM -> organizationAllowlist.contains(organizationId) && wecomLoginEnabled;
+        };
+    }
 
     public Set<String> getOrganizationAllowlist() {
         return organizationAllowlist;

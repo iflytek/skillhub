@@ -149,8 +149,8 @@ class EnterpriseLoginCallbackServiceTest {
         when(activation.modeFor(any())).thenReturn(IdentityCoreMode.ACTIVE);
         service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
                 memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks,
-                mock(FeishuSelfLinkService.class), mock(DingTalkSelfLinkService.class),
-                dingtalkAudit, activation,
+                mock(FeishuSelfLinkService.class), mock(WorkplaceLoginService.class),
+                mock(DingTalkSelfLinkService.class), dingtalkAudit, activation,
                 mock(PlatformTransactionManager.class));
     }
 

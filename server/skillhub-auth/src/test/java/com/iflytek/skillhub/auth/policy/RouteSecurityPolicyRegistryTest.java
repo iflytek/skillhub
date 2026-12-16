@@ -53,6 +53,21 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void onlyTheExactFormCallbackAcceptsCrossSiteGatewayPosts() {
+        String base = "/api/v1/auth/enterprise/gateway/";
+        String callback = base + "7a10f042-5348-4c77-8e5c-a6ec02b4083c/callback";
+        assertTrue(registry.shouldIgnoreCsrf("POST", callback, null, true));
+        assertFalse(registry.shouldIgnoreCsrf("PUT", callback, null));
+        for (String path : List.of(callback + "/", callback + "/other", base + "confirmations/attempt/accept",
+                base + "confirmations/attempt/cancel", "/api/v1/organizations/org/gateway-self-link/id/prepare",
+                "/api/v1/organizations/org/gateway-connections/id/trial")) {
+            assertFalse(registry.shouldIgnoreCsrf("POST", path, "Bearer fixture", false));
+            assertFalse(registry.authorizeApiToken("POST", path, ALL_SCOPES).allowed());
+        }
+        assertTrue(RouteSecurityPolicyRegistry.isEnterpriseConfirmationPath(base + "confirmations/attempt/accept"));
+    }
+
+    @Test
     void repositoryInstallPlansArePublicReadsButBearerTokensRequireReadCapability() {
         for (String prefix : List.of("/api/web", "/api/cli/v1")) {
             String route = prefix + "/github-repositories/42/install-plan";

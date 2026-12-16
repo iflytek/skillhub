@@ -3694,6 +3694,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/{provider}-link/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startWorkplaceLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/{provider}-link/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startWorkplaceOidcProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare": {
         parameters: {
             query?: never;
@@ -4052,6 +4084,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createWorkplaceLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createWorkplaceLoginRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkplaceRegistrations"];
+        put?: never;
+        post: operations["createWorkplaceRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/suspend": {
         parameters: {
             query?: never;
@@ -4388,6 +4468,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGatewayRevisions"];
+        put?: never;
+        post: operations["reviseGatewayConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGatewayRegistrations"];
+        put?: never;
+        post: operations["createGatewayRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-revisions": {
         parameters: {
             query?: never;
@@ -4542,6 +4654,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createLdapLoginConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createGatewayConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4804,6 +4932,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/gateway-self-link/{connectionId}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepareGatewaySelfLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/gateway-connections/{connectionId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startGatewayDraftTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/feishu-link/start": {
         parameters: {
             query?: never;
@@ -4953,6 +5113,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scheduleDirectoryPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs/{runId}/apply": {
         parameters: {
             query?: never;
@@ -4995,6 +5171,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["activateFeishuSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-reconciliation/profiles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDirectoryPullSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5331,6 +5523,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["loginWithLdap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/gateway/{publicHandle}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveEnterpriseGatewayResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/gateway/confirmations/{attempt}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelGatewayConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/gateway/confirmations/{attempt}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptGatewayConfirmation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9505,6 +9745,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/{provider}-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkplaceLinkOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/saml-self-link/options": {
         parameters: {
             query?: never;
@@ -9747,6 +10003,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startWorkplaceTrial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkplaceCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/candidates": {
         parameters: {
             query?: never;
@@ -9819,6 +10107,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listLdapBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGatewayRegistrationCandidates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9931,8 +10235,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List SAML connection audit events
-         * @description Returns an organization- and SAML-connection-scoped audit projection without raw detail JSON.
+         * List SAML, DingTalk, WeCom or gateway connection audit events
+         * @description Returns an organization- and connection-scoped audit projection without raw detail JSON.
          */
         get: operations["listSamlAudit"];
         put?: never;
@@ -10015,6 +10319,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["candidatesLdapDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/gateway-self-link/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGatewaySelfLinkOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10354,6 +10674,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["previewSamlConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/gateway/{publicHandle}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startEnterpriseGatewayLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enterprise/gateway/confirmations/{attempt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewGatewayConfirmation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11054,6 +11406,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/merge/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cli/v1/skills/{namespace}/{slug}/versions/{version}/download": {
         parameters: {
             query?: never;
@@ -11376,6 +11744,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeWorkplaceRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/saml-registrations/{registrationId}": {
         parameters: {
             query?: never;
@@ -11387,6 +11771,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["revokeSamlRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeGatewayRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13574,6 +13974,28 @@ export interface components {
             /** @description Present while candidates remain, even when the current page is empty */
             nextCursor?: string;
         };
+        OrganizationOidcLinkStartRequest: {
+            publicHandle: string;
+            /** Format: password */
+            password: string;
+        };
+        ApiResponseOrganizationOidcLinkStartResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationOidcLinkStartResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationOidcLinkStartResponse: {
+            authorizationUrl: string;
+        };
+        WorkplaceOidcLinkStartRequest: {
+            publicHandle: string;
+        };
         SamlPrepareRequest: {
             /** @enum {string} */
             method: "PASSWORD" | "OIDC";
@@ -13621,25 +14043,6 @@ export interface components {
             userName?: string;
             claimId?: string;
             loginConnectionId?: string;
-        };
-        OrganizationOidcLinkStartRequest: {
-            publicHandle: string;
-            /** Format: password */
-            password: string;
-        };
-        ApiResponseOrganizationOidcLinkStartResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationOidcLinkStartResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        OrganizationOidcLinkStartResponse: {
-            authorizationUrl: string;
         };
         EntitlementMappingRequest: {
             connectionId: string;
@@ -14010,6 +14413,18 @@ export interface components {
             tokenUri?: string;
             userInfoUri?: string;
         };
+        GatewayConnectionConfiguration: {
+            issuer?: string;
+            audience?: string;
+            loginUrl?: string;
+            keys?: components["schemas"]["Key"][];
+        };
+        Key: {
+            kid?: string;
+            publicKey?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
         LoginConnectionHealthResponse: {
             status?: string;
             failureReason?: string;
@@ -14036,6 +14451,8 @@ export interface components {
             dingtalkCallbackUrl?: string;
             samlSpEntityId?: string;
             samlAcsUrl?: string;
+            wecomCallbackUrl?: string;
+            gatewayCallbackUrl?: string;
         };
         LoginConnectionRevisionResponse: {
             id?: string;
@@ -14051,6 +14468,8 @@ export interface components {
             samlConfiguration?: components["schemas"]["SamlLoginConnectionSettings"];
             feishuConfiguration?: components["schemas"]["FeishuLoginConnectionSettings"];
             dingtalkConfiguration?: components["schemas"]["DingTalkLoginConnectionSettings"];
+            wecomConfiguration?: components["schemas"]["WorkplaceLoginConnectionSettings"];
+            gatewayConfiguration?: components["schemas"]["GatewayConnectionConfiguration"];
             ldapConnectionCheck?: components["schemas"]["LoginConnectionTestResponse"];
             ldapEmployeeCheck?: components["schemas"]["LoginConnectionTestResponse"];
             /** Format: date-time */
@@ -14087,26 +14506,17 @@ export interface components {
             loginAttribute?: string;
             bindDn: string;
         };
-        ConfirmedConnectionActionRequest: {
-            confirmed: boolean;
+        WorkplaceLoginConnectionSettings: {
+            corpId: string;
+            appId: string;
         };
-        SamlLoginConnectionRotate: {
+        WorkplaceLoginConnectionCreate: {
+            displayName: string;
+            configuration: components["schemas"]["WorkplaceLoginConnectionSettings"];
+        };
+        WorkplaceLoginConnectionRevision: {
             expectedRevisionId: string;
-        };
-        SamlLoginConnectionRollback: {
-            expectedRevisionId: string;
-            sourceRevisionId: string;
-        };
-        SamlCertificateRevoke: {
-            fingerprint: string;
-            confirmed?: boolean;
-        };
-        SamlLoginConnectionRevision: {
-            expectedRevisionId: string;
-            metadataXml: string;
-            subjectAttribute?: string;
-            approvedFingerprints: string[];
-            stableSubjectConfirmed?: boolean;
+            configuration: components["schemas"]["WorkplaceLoginConnectionSettings"];
         };
         CasRegistrationRequest: {
             expectedRevisionId: string;
@@ -14130,6 +14540,27 @@ export interface components {
             membershipId?: string;
             /** @enum {string} */
             status?: "PENDING" | "CONSUMED" | "REVOKED";
+        };
+        ConfirmedConnectionActionRequest: {
+            confirmed: boolean;
+        };
+        SamlLoginConnectionRotate: {
+            expectedRevisionId: string;
+        };
+        SamlLoginConnectionRollback: {
+            expectedRevisionId: string;
+            sourceRevisionId: string;
+        };
+        SamlCertificateRevoke: {
+            fingerprint: string;
+            confirmed?: boolean;
+        };
+        SamlLoginConnectionRevision: {
+            expectedRevisionId: string;
+            metadataXml: string;
+            subjectAttribute?: string;
+            approvedFingerprints: string[];
+            stableSubjectConfirmed?: boolean;
         };
         SamlMetadataImport: {
             metadataXml: string;
@@ -14224,6 +14655,10 @@ export interface components {
         LinkAttemptRequest: {
             attempt: string;
         };
+        ReviseGatewayConnection: {
+            expectedRevisionId: string;
+            configuration: components["schemas"]["GatewayConnectionConfiguration"];
+        };
         FeishuLoginConnectionRevision: {
             expectedRevisionId: string;
             configuration: components["schemas"]["FeishuLoginConnectionSettings"];
@@ -14242,6 +14677,10 @@ export interface components {
         Create: {
             displayName: string;
             configuration: components["schemas"]["Settings"];
+        };
+        CreateGatewayConnection: {
+            displayName: string;
+            configuration: components["schemas"]["GatewayConnectionConfiguration"];
         };
         FeishuLoginConnectionCreate: {
             displayName: string;
@@ -14420,6 +14859,30 @@ export interface components {
         LdapSyncApproval: {
             runId: string;
         };
+        GatewayPrepareRequest: {
+            /** @enum {string} */
+            method: "PASSWORD" | "OIDC";
+            /** Format: password */
+            currentPassword?: string;
+        };
+        ApiResponseGatewayAuthorizationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GatewayAuthorizationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GatewayAuthorizationResponse: {
+            authorizationUrl: string;
+        };
+        GatewayTrialRequest: {
+            revision: string;
+            returnTo?: string;
+        };
         OrganizationFeishuOidcLinkStartRequest: {
             publicHandle: string;
         };
@@ -14465,6 +14928,38 @@ export interface components {
             groupId?: string;
             /** @enum {string} */
             status?: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+            /** @enum {string} */
+            protocol?: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
+            available?: boolean;
+            /** Format: int32 */
+            intervalMinutes?: number;
+            /** Format: date-time */
+            nextAt?: string;
+            /** Format: date-time */
+            lastReadAt?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int32 */
+            failures?: number;
+            retryable?: boolean;
+            alert?: string;
+            /** Format: date-time */
+            alertSince?: string;
+            /** Format: int32 */
+            memberCount?: number;
+        };
+        DirectoryScheduleRequest: {
+            /** Format: int32 */
+            minutes?: number;
+        };
+        DirectoryRemovalReview: {
+            groupId?: string;
+            /** Format: int32 */
+            originalMembers?: number;
+            /** Format: int32 */
+            removedRelationships?: number;
         };
         ApiResponseFeishuDirectoryRun: {
             /** Format: int32 */
@@ -14493,6 +14988,14 @@ export interface components {
             groupName?: string;
             changes?: components["schemas"]["FeishuDirectoryChange"][];
             errorCode?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int32 */
+            originalMembers?: number;
+            /** Format: int32 */
+            removedRelationships?: number;
+            requiresRemovalReview?: boolean;
+            scheduled?: boolean;
         };
         ApiResponseDirectoryConnectionResponse: {
             /** Format: int32 */
@@ -14630,6 +15133,24 @@ export interface components {
         LoginResponse: {
             returnTo?: string;
         };
+        GatewayPostForm: {
+            assertion: string;
+            state: string;
+        };
+        ApiResponseGatewayCompletionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GatewayCompletionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GatewayCompletionResponse: {
+            returnTo: string;
+        };
         /** @description Provide exactly one selector: the organization short name or the domain from a work email address. */
         EnterpriseLoginDiscoveryRequest: {
             identifier?: string;
@@ -14662,7 +15183,7 @@ export interface components {
             displayName?: string;
             actionUrl?: string;
             /** @enum {string} */
-            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML" | "FEISHU" | "DINGTALK";
+            protocol?: "OIDC" | "LDAP" | "CAS" | "SAML" | "FEISHU" | "DINGTALK" | "WECOM" | "GATEWAY";
         };
         OrganizationLoginOptions: {
             slug?: string;
@@ -17436,6 +17957,8 @@ export interface components {
             hasLinkedFeishu?: boolean;
             canSelfLinkDingtalk?: boolean;
             hasLinkedDingtalk?: boolean;
+            canSelfLinkWecom?: boolean;
+            hasLinkedWecom?: boolean;
         };
         PageResponseOrganizationSummaryResponse: {
             items?: components["schemas"]["OrganizationSummaryResponse"][];
@@ -17476,6 +17999,24 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
         };
+        ApiResponseOrganizationOidcLinkOptionsResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationOidcLinkOptionsResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        Connection: {
+            publicHandle: string;
+            displayName: string;
+        };
+        OrganizationOidcLinkOptionsResponse: {
+            connections: components["schemas"]["Connection"][];
+        };
         ApiResponseListSamlSelfLinkOption: {
             /** Format: int32 */
             code?: number;
@@ -17511,7 +18052,7 @@ export interface components {
             status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
             activeRevisionTested: boolean;
             /** @enum {string} */
-            protocol: "OIDC" | "LDAP" | "CAS" | "SAML";
+            protocol: "OIDC" | "LDAP" | "CAS" | "SAML" | "DINGTALK" | "WECOM" | "GATEWAY";
             publiclyAvailable: boolean;
             /** Format: int64 */
             activeRevisionNumber?: number;
@@ -17578,7 +18119,7 @@ export interface components {
         OrganizationOnboardingOverviewSource: {
             id: string;
             /** @enum {string} */
-            protocol: "SCIM_2_0" | "FEISHU" | "LDAP";
+            protocol: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
             hasReceivedMembers?: boolean;
@@ -17586,6 +18127,17 @@ export interface components {
             latestRunStatus?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
             /** Format: date-time */
             latestRunAt?: string;
+            pullEnabled?: boolean;
+            /** Format: date-time */
+            lastReadAt?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            /** Format: date-time */
+            nextAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: int32 */
+            httpStatus?: number;
         };
         ApiResponsePageResponseOidcPreauthorizationCandidateResponse: {
             /** Format: int32 */
@@ -17606,24 +18158,6 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
-        };
-        ApiResponseOrganizationOidcLinkOptionsResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationOidcLinkOptionsResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        Connection: {
-            publicHandle: string;
-            displayName: string;
-        };
-        OrganizationOidcLinkOptionsResponse: {
-            connections: components["schemas"]["Connection"][];
         };
         ApiResponseEntitlementIndex: {
             /** Format: int32 */
@@ -17869,26 +18403,6 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        ApiResponsePageResponseLoginConnectionRevisionResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseLoginConnectionRevisionResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseLoginConnectionRevisionResponse: {
-            items?: components["schemas"]["LoginConnectionRevisionResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
         ApiResponsePageResponseCasRegistrationListItem: {
             /** Format: int32 */
             code?: number;
@@ -17934,6 +18448,26 @@ export interface components {
         };
         PageResponseLdapRegistrationCandidateResponse: {
             items?: components["schemas"]["LdapRegistrationCandidateResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponseLoginConnectionRevisionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponseLoginConnectionRevisionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponseLoginConnectionRevisionResponse: {
+            items?: components["schemas"]["LoginConnectionRevisionResponse"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -18042,6 +18576,9 @@ export interface components {
             ldapEnabled?: boolean;
             casEnabled?: boolean;
             samlEnabled?: boolean;
+            dingtalkEnabled?: boolean;
+            wecomEnabled?: boolean;
+            gatewayEnabled?: boolean;
         };
         ApiResponseListLinkOption: {
             /** Format: int32 */
@@ -18124,6 +18661,23 @@ export interface components {
             loginName?: string;
             groups?: string[];
         };
+        ApiResponseListGatewaySelfLinkOption: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GatewaySelfLinkOption"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GatewaySelfLinkOption: {
+            connectionId: string;
+            displayName: string;
+            passwordAvailable?: boolean;
+            oidcAvailable?: boolean;
+        };
         ApiResponseListOrganizationDomainResponse: {
             /** Format: int32 */
             code?: number;
@@ -18146,9 +18700,25 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        DirectoryPullProfile: {
+            key?: string;
+            /** @enum {string} */
+            protocol?: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
+            groupId?: string;
+        };
         FeishuDirectoryIndex: {
             enabled?: boolean;
             sources?: components["schemas"]["FeishuDirectorySource"][];
+            profiles?: components["schemas"]["DirectoryPullProfile"][];
+            schedulingEnabled?: boolean;
+            receipts?: components["schemas"]["Receipt"][];
+        };
+        Receipt: {
+            connectionId?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: int32 */
+            httpStatus?: number;
         };
         ApiResponseListFeishuDirectoryRun: {
             /** Format: int32 */
@@ -18180,7 +18750,7 @@ export interface components {
             membershipId: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
             /** @enum {string} */
             membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
             oidcLinked: boolean;
@@ -18211,7 +18781,7 @@ export interface components {
             membershipId: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
             /** @enum {string} */
             membershipStatus: "INVITED" | "PROVISIONED" | "ACTIVE" | "SUSPENDED" | "DEPROVISIONED";
             oidcLinked: boolean;
@@ -18262,7 +18832,7 @@ export interface components {
             id: string;
             displayName?: string;
             /** @enum {string} */
-            source: "SCIM_2_0" | "FEISHU" | "LDAP";
+            source: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
         };
         OrganizationDirectoryEmployeeNamespaceAccess: {
             namespaceSlug: string;
@@ -18383,6 +18953,27 @@ export interface components {
             currentUserId?: string;
             currentAccountName?: string;
         };
+        ApiResponseGatewayConfirmationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GatewayConfirmationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GatewayConfirmationResponse: {
+            /** @enum {string} */
+            purpose: "LOGIN" | "SELF_LINK" | "TRIAL";
+            organizationName: string;
+            connectionName: string;
+            subjectSummary: string;
+            currentUserId?: string;
+            currentAccountName?: string;
+            returnTo: string;
+        };
         ApiResponseEnterpriseLoginConfirmationResponse: {
             /** Format: int32 */
             code?: number;
@@ -18399,8 +18990,9 @@ export interface components {
             accountName?: string | null;
             linking: boolean;
             /** @enum {string} */
-            protocol: "OIDC" | "CAS" | "FEISHU" | "DINGTALK" | "LDAP";
+            protocol: "OIDC" | "CAS" | "FEISHU" | "DINGTALK" | "WECOM" | "LDAP";
             platformAccountName?: string;
+            destination?: string;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -19165,6 +19757,33 @@ export interface components {
             primaryUserId?: string;
             primaryDisplayName?: string;
             expiresAt?: string;
+        };
+        AccountMergeOverviewResponse: {
+            userId?: string;
+            displayName?: string;
+            identifiers?: string[];
+            restricted?: boolean;
+            requests?: components["schemas"]["OpenMergeRequest"][];
+        };
+        ApiResponseAccountMergeOverviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["AccountMergeOverviewResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OpenMergeRequest: {
+            /** Format: int64 */
+            mergeRequestId?: number;
+            primary?: boolean;
+            otherUserId?: string;
+            verified?: boolean;
+            expiresAt?: string;
+            restricted?: boolean;
         };
         ApiResponseCliResolveResponse: {
             /** Format: int32 */
@@ -26799,6 +27418,60 @@ export interface operations {
             };
         };
     };
+    startWorkplaceLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationOidcLinkStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
+    startWorkplaceOidcProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkplaceOidcLinkStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
+                };
+            };
+        };
+    };
     prepareSamlSelfLink: {
         parameters: {
             query?: never;
@@ -27462,6 +28135,116 @@ export interface operations {
             };
         };
     };
+    createWorkplaceLoginConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkplaceLoginConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createWorkplaceLoginRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkplaceLoginConnectionRevision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listWorkplaceRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createWorkplaceRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
     suspendLoginConnection: {
         parameters: {
             query?: never;
@@ -28106,6 +28889,112 @@ export interface operations {
             };
         };
     };
+    listGatewayRevisions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionRevisionResponse"];
+                };
+            };
+        };
+    };
+    reviseGatewayConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseGatewayConnection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    listGatewayRegistrations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseCasRegistrationListItem"];
+                };
+            };
+        };
+    };
+    createGatewayRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CasRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLdapRegistrationResponse"];
+                };
+            };
+        };
+    };
     createFeishuLoginConnectionRevision: {
         parameters: {
             query?: never;
@@ -28465,6 +29354,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createGatewayConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGatewayConnection"];
             };
         };
         responses: {
@@ -28931,6 +29846,60 @@ export interface operations {
             };
         };
     };
+    prepareGatewaySelfLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewayPrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGatewayAuthorizationResponse"];
+                };
+            };
+        };
+    };
+    startGatewayDraftTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewayTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGatewayAuthorizationResponse"];
+                };
+            };
+        };
+    };
     startFeishuLink: {
         parameters: {
             query?: never;
@@ -29198,6 +30167,33 @@ export interface operations {
             };
         };
     };
+    scheduleDirectoryPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
     applyFeishuReconciliation: {
         parameters: {
             query?: never;
@@ -29209,7 +30205,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DirectoryRemovalReview"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -29252,6 +30252,29 @@ export interface operations {
             path: {
                 organizationId: string;
                 connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
+                };
+            };
+        };
+    };
+    createDirectoryPullSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                key: string;
             };
             cookie?: never;
         };
@@ -29861,6 +30884,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginResponse"];
+                };
+            };
+        };
+    };
+    receiveEnterpriseGatewayResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["GatewayPostForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelGatewayConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGatewayCompletionResponse"];
+                };
+            };
+        };
+    };
+    acceptGatewayConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGatewayCompletionResponse"];
                 };
             };
         };
@@ -36312,6 +37403,29 @@ export interface operations {
             };
         };
     };
+    getWorkplaceLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkOptionsResponse"];
+                };
+            };
+        };
+    };
     getSamlSelfLinkOptions: {
         parameters: {
             query?: never;
@@ -36689,6 +37803,58 @@ export interface operations {
             };
         };
     };
+    startWorkplaceTrial: {
+        parameters: {
+            query: {
+                revisionId: string;
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listWorkplaceCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
+                };
+            };
+        };
+    };
     listSamlRegistrationCandidates: {
         parameters: {
             query?: {
@@ -36812,6 +37978,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseLdapBindingResponse"];
+                };
+            };
+        };
+    };
+    listGatewayRegistrationCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseLdapRegistrationCandidateResponse"];
                 };
             };
         };
@@ -37109,6 +38301,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListLdapSyncCandidate"];
+                };
+            };
+        };
+    };
+    getGatewaySelfLinkOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListGatewaySelfLinkOption"];
                 };
             };
         };
@@ -37581,6 +38795,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseSamlConfirmationResponse"];
+                };
+            };
+        };
+    };
+    startEnterpriseGatewayLogin: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path: {
+                publicHandle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewGatewayConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGatewayConfirmationResponse"];
                 };
             };
         };
@@ -38600,6 +39858,26 @@ export interface operations {
             };
         };
     };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAccountMergeOverviewResponse"];
+                };
+            };
+        };
+    };
     downloadVersion_2: {
         parameters: {
             query?: {
@@ -39055,7 +40333,56 @@ export interface operations {
             };
         };
     };
+    revokeWorkplaceRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                provider: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     revokeSamlRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                connectionId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    revokeGatewayRegistration: {
         parameters: {
             query?: never;
             header?: never;

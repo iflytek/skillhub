@@ -260,6 +260,26 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-saml-approved-endpoints
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-gateway-enabled
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-gateway-allowed-organizations
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-gateway-approved-endpoints
             - name: SKILLHUB_ENTERPRISE_OIDC_ENABLED
               valueFrom:
                 configMapKeyRef:
@@ -275,6 +295,21 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-oidc-self-link-enabled
+            - name: SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-dingtalk-login-enabled
+            - name: SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-wecom-login-enabled
+            - name: SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: identity-directory-pull-scheduling-enabled
             - name: SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI
               valueFrom:
                 configMapKeyRef:

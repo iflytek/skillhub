@@ -45,7 +45,7 @@ class SamlConnectionAuditQueryServiceTest {
     }
 
     @Test
-    void nonSamlConnectionIsNotAnAuditTarget() {
+    void unsupportedConnectionIsNotAnAuditTarget() {
         LoginConnection connection = mock(LoginConnection.class);
         when(connection.isSaml()).thenReturn(false);
         when(connections.findByOrganizationIdAndId("org", "connection")).thenReturn(Optional.of(connection));

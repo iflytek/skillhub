@@ -15,7 +15,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import static com.iflytek.skillhub.service.BrowserLoginScripts.CONSUME;
+import static com.iflytek.skillhub.service.BrowserLoginScripts.VALIDATE;
 import org.springframework.stereotype.Component;
 
 /** Redis owns the lifetime and both one-time transitions, including when different nodes handle each request. */
@@ -26,24 +27,6 @@ public class SamlBrowserTransactionStore {
     // The replay markers and both browser phases must share a Redis Cluster hash slot.
     private static final String KEY = "skillhub:{saml-browser}:";
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
-    private static final DefaultRedisScript<Long> VALIDATE = new DefaultRedisScript<>("""
-            local t = redis.call('GET', KEYS[1])
-            local ttl = redis.call('PTTL', KEYS[1])
-            if not t or ttl <= 0 or string.sub(t, 1, #ARGV[1]) ~= ARGV[1] then return 0 end
-            for i = 2, #KEYS do
-                if redis.call('EXISTS', KEYS[i]) ~= 0 then return 0 end
-            end
-            redis.call('SET', KEYS[2], ARGV[2], 'PX', ttl)
-            for i = 3, #KEYS do redis.call('SET', KEYS[i], '1', 'PX', ARGV[3]) end
-            redis.call('DEL', KEYS[1])
-            return 1
-            """, Long.class);
-    private static final DefaultRedisScript<Long> CONSUME = new DefaultRedisScript<>("""
-            local c = redis.call('GET', KEYS[1])
-            if not c or string.sub(c, 1, #ARGV[1]) ~= ARGV[1] then return 0 end
-            return redis.call('DEL', KEYS[1])
-            """, Long.class);
-
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper;
     private final SecureRandom random = new SecureRandom();

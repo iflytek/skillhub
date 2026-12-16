@@ -1,0 +1,113 @@
+# Disposable test network. No published ports, external services or credentials.
+x-server: &server
+  image: ${CANDIDATE:?Specify the local candidate image}
+  pull_policy: never
+  entrypoint: [java, -Xmx512m, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -Djavax.net.ssl.trustStore=/trust.p12, -Djavax.net.ssl.trustStorePassword=changeit, -jar, /app/app.jar]
+  volumes:
+    - ${FIXTURE_DIR}/trust.p12:/trust.p12:ro
+    - files:/files:ro
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    reference: {condition: service_started}
+  environment:
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillhub
+    SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    SPRING_DATA_REDIS_HOST: redis
+    SESSION_COOKIE_SECURE: 'true'
+    SESSION_REDIS_NAMESPACE: continuity:session
+    STORAGE_BASE_PATH: /files
+    BOOTSTRAP_ADMIN_ENABLED: 'true'
+    BOOTSTRAP_ADMIN_USER_ID: test-owner
+    BOOTSTRAP_ADMIN_USERNAME: owner
+    BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    SKILLHUB_BUILTIN_SKILLS_ENABLED: 'false'
+    SKILLHUB_SECURITY_SCANNER_ENABLED: 'false'
+    SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET: ${COOKIE_SECRET}
+    SKILLHUB_HANDOVER_ENABLED: 'true'
+    SKILLHUB_RATELIMIT_ENABLED: 'false'
+    SKILLHUB_AUTH_DIRECT_ENABLED: 'true'
+    SKILLHUB_PUBLIC_BASE_URL: https://hub.test
+    SKILLHUB_IDENTITY_CORE_MODE: ACTIVE
+    SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED: 'true'
+    SKILLHUB_IDENTITY_DIRECTORY_ENABLED: 'true'
+    SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED: 'true'
+    SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST: ${ORG_ID:-bootstrap}
+    SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST: ${ORG_ID:-bootstrap}
+    SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID: fixture
+    SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS: fixture:${ENVELOPE_KEY}
+    SKILLHUB_ENTERPRISE_OIDC_ENABLED: 'true'
+    SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED: 'true'
+    SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI: https://hub.test
+    SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST: idp.test,api.dingtalk.com,oapi.dingtalk.com,qyapi.weixin.qq.com
+    SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED: 'true'
+    SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS: fixture
+    SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES: school=https://idp.test/cas
+    SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED: 'true'
+    SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS: fixture
+    SPRING_APPLICATION_JSON: '{"skillhub.auth.enterprise.ldap.approved-endpoints":{"ldap":["ldaps://directory.test:1636"],"ad":["ldaps://directory.test:1636"]}}'
+    SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED: 'true'
+    SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS: fixture
+    SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL: https://hub.test
+    SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS: https://idp.test/saml
+    SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED: 'true'
+    SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED: 'true'
+    SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED: 'true'
+    SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS: fixture
+    SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL: https://hub.test
+    SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS: https://idp.test/gateway
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: skillhub
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: [CMD, pg_isready, -U, skillhub]
+      interval: 1s
+      retries: 40
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 1s
+      retries: 40
+  reference:
+    image: python:3.11-slim-bookworm
+    working_dir: /test
+    command: [python, -B, provider.py]
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CLIENT_SECRET: ${CLIENT_SECRET}
+    volumes:
+      - .:/test:ro
+      - ${FIXTURE_DIR}/idp.key:/idp.key:ro
+      - ${FIXTURE_DIR}/idp.crt:/idp.crt:ro
+      - files:/files
+    networks:
+      default:
+        aliases: [idp.test, api.dingtalk.com, oapi.dingtalk.com, qyapi.weixin.qq.com]
+  directory:
+    image: eclipse-temurin:21-jdk-alpine
+    command: [java, -Xmx128m, -XX:ActiveProcessorCount=1, -cp, /ldap.jar, /Directory.java]
+    environment:
+      CLIENT_SECRET: ${CLIENT_SECRET}
+    volumes:
+      - ./Directory.java:/Directory.java:ro
+      - ${FIXTURE_DIR}/ldap.jar:/ldap.jar:ro
+      - ${FIXTURE_DIR}/server.p12:/server.p12:ro
+    networks:
+      default:
+        aliases: [directory.test]
+  node-a: *server
+  node-b: *server
+
+volumes:
+  files:
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${IDENTITY_SUBNET}

@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { employeeSamlApi } from '@/api/client'
+import { employeeGatewayApi, employeeSamlApi } from '@/api/client'
 import { clearEnterpriseLoginRecovery, validateEnterpriseReturnTo } from './enterprise-login-recovery'
 import { isSafeAuthReturnTo } from '@/shared/lib/auth-route'
 import { withBasePath } from '@/shared/lib/base-path'
@@ -10,10 +10,12 @@ import { Button, buttonVariants } from '@/shared/ui/button'
 
 export function SamlConfirmation({ attempt }: { attempt: string }) {
   const { t } = useTranslation()
+  const gateway = attempt.startsWith('gateway_')
+  const api = gateway ? employeeGatewayApi : employeeSamlApi
   const submitted = useRef(false)
   const confirmation = useQuery({
-    queryKey: ['auth', 'samlConfirmation', attempt],
-    queryFn: ({ signal }) => employeeSamlApi.confirmation(attempt, signal),
+    queryKey: ['auth', gateway ? 'gatewayConfirmation' : 'samlConfirmation', attempt],
+    queryFn: ({ signal }) => api.confirmation(attempt, signal),
     retry: false, gcTime: 0, refetchOnWindowFocus: false,
     meta: { skipGlobalErrorHandler: true },
   })
@@ -21,8 +23,8 @@ export function SamlConfirmation({ attempt }: { attempt: string }) {
   const purpose = preview?.purpose
   const action = useMutation({
     mutationFn: async (choice: 'accept' | 'cancel') => {
-      const response = await employeeSamlApi.complete(attempt, choice)
-      if (!isSafeAuthReturnTo(response?.returnTo)) throw new Error('Invalid SAML return target')
+      const response = await api.complete(attempt, choice)
+      if (!isSafeAuthReturnTo(response?.returnTo)) throw new Error('Invalid enterprise return target')
       if (purpose === 'LOGIN' && choice === 'accept') {
         if (!validateEnterpriseReturnTo(response.returnTo)) throw new Error('Invalid login destination')
         clearEnterpriseLoginRecovery()

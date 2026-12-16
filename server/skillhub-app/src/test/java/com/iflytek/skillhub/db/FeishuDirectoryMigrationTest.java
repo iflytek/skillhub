@@ -70,19 +70,21 @@ class FeishuDirectoryMigrationTest {
                 WHERE id = 'feishu-a'
                 """)).isInstanceOf(DataIntegrityViolationException.class);
 
+        migrate(dataSource, "154");
         var repository = new JdbcDirectoryReconciliationRepository(new NamedParameterJdbcTemplate(dataSource));
         var sourceA = new Scope("org-a", "feishu-a");
         var sourceB = new Scope("org-b", "feishu-b");
         var wrongTenant = new Scope("org-b", "feishu-a");
-        assertThatThrownBy(() -> repository.insert(wrongTenant, "test-app", "test-group"))
+        assertThatThrownBy(() -> repository.insert(wrongTenant, "test-app", "test-group", "feishu", "scope-a", 2))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        repository.insert(sourceA, "test-app", "test-group");
-        repository.insert(sourceB, "test-app", "test-group");
-        assertThatThrownBy(() -> repository.insert(new Scope("org-a", "extra-a"), "another-app", "another-group"))
+        repository.insert(sourceA, "test-app", "test-group", "feishu", "scope-a", 2);
+        repository.insert(sourceB, "test-app", "test-group", "feishu", "scope-b", 1);
+        assertThatThrownBy(() -> repository.insert(new Scope("org-a", "extra-a"), "another-app", "another-group",
+                "feishu", "other-scope", 0))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(repository.find(wrongTenant)).isEmpty();
         assertThat(repository.list("org-a")).containsExactly(repository.find(sourceA).orElseThrow());
-        repository.advance(sourceA, "scope-a");
+        repository.advance(sourceA, Instant.parse("2026-11-26T00:00:00Z"));
         assertThat(repository.find(sourceA).orElseThrow().revision()).isEqualTo(1);
         assertThat(repository.find(sourceB).orElseThrow().revision()).isZero();
 
@@ -107,12 +109,36 @@ class FeishuDirectoryMigrationTest {
         assertThat(repository.listRuns(sourceA)).hasSize(20);
         assertThat(repository.listRuns(sourceA).getFirst().id()).isEqualTo("run-21");
         assertThat(repository.listRuns(sourceA).getLast().id()).isEqualTo("run-2");
+
+        var secondNode = new JdbcDirectoryReconciliationRepository(new NamedParameterJdbcTemplate(dataSource));
+        repository.schedule(sourceA, 30, Instant.EPOCH);
+        long abandoned = repository.claim(sourceA);
+        assertThat(secondNode.claim(sourceA)).isZero();
+        assertThat(secondNode.due()).isEmpty();
+        jdbc.update("UPDATE directory_reconciliation_source SET lease_until=now()-interval '1 second' WHERE organization_id='org-a'");
+        assertThat(secondNode.due()).containsExactly(sourceA);
+        long successor = secondNode.claim(sourceA);
+        assertThat(successor).isGreaterThan(abandoned);
+        repository.release(sourceA, abandoned);
+        assertThat(secondNode.ownsLease(sourceA, successor)).isTrue();
+        assertThat(repository.ownsLease(sourceA, abandoned)).isFalse();
+        repository.schedule(sourceA, null, null);
+        assertThat(secondNode.ownsLease(sourceA, successor)).isFalse();
+        assertThat(secondNode.due()).isEmpty();
+        var scim = new Scope("org-a", "scim-a");
+        repository.receive(scim, now, 204);
+        secondNode.receive(scim, now.minusSeconds(1), 400);
+        repository.receive(sourceA, now, 500);
+        assertThat(secondNode.receipts("org-a")).singleElement().satisfies(receipt -> {
+            assertThat(receipt.connectionId()).isEqualTo("scim-a");
+            assertThat(receipt.httpStatus()).isEqualTo(204);
+        });
     }
 
     private void insertFeishu(JdbcTemplate jdbc, String connectionId, String organizationId) {
         jdbc.update("""
-                INSERT INTO directory_connection (id, organization_id, protocol, secret_version, created_by)
-                VALUES (?, ?, 'FEISHU', 0, 'directory-admin')
+                INSERT INTO directory_connection (id, organization_id, protocol, secret_version, created_by, status)
+                VALUES (?, ?, 'FEISHU', 0, 'directory-admin', 'ACTIVE')
                 """, connectionId, organizationId);
     }
 

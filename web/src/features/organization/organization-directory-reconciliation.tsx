@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/lib/api-error'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
+import { Input } from '@/shared/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { directoryEmployeeAccessKey, invalidateDirectorySourceEmployees } from './organization-directory-employee-queries'
 
@@ -43,15 +44,16 @@ function useFeishuRuns(scope: Scope, connectionId: string, enabled: boolean) {
     queryFn: () => api.runs(scope.organizationId, connectionId),
     enabled,
     refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
     meta: { skipGlobalErrorHandler: true },
   })
 }
 
-export function OrganizationDirectoryReconciliation({ viewerId, organizationId, canManage, source, historyLink, children }: Scope & {
+export function OrganizationDirectoryReconciliation({ viewerId, organizationId, canManage, source, historyLink, schedulingEnabled }: Scope & {
   canManage: boolean
   source: FeishuDirectorySource & { id: string }
   historyLink: ReactNode
-  children: ReactNode
+  schedulingEnabled: boolean
 }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -61,6 +63,8 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   const applyLock = useRef(false)
   const [pendingRunId, setPendingRunId] = useState<string>()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [reviewedRemoval, setReviewedRemoval] = useState(false)
+  const name = t(source.protocol && source.protocol !== 'FEISHU' ? `organizationDirectoryEmployees.sources.${source.protocol}` : `${workspace}.feishu`)
   const queryKey = feishuDirectoryKey(viewerId, organizationId)
   const runs = useFeishuRuns({ viewerId, organizationId }, source.id, source.status !== 'DRAFT')
   const runsKey = feishuRunsKey({ viewerId, organizationId }, source.id)
@@ -70,8 +74,10 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   const rejectedPreview = queryClient.getQueryData<RejectedPreview>(rejectedKey)
   const rejectedReason = latest?.status === 'READY' && latest.id === rejectedPreview?.runId
     ? rejectedPreview?.reason : undefined
-  const canPreview = canManage && source.status === 'ACTIVE'
-  const ready = canPreview && latest?.status === 'READY' && !!latest.id && !!latest.changes?.length && !rejectedReason
+  const active = source.status === 'ACTIVE' && source.available !== false
+  const canPreview = canManage && active
+  const ready = active && latest?.status === 'READY' && !!latest.id && !!latest.changes?.length && !rejectedReason
+  const reviewRequired = latest?.requiresRemovalReview === true
   const currentRunId = ready && latest.id === pendingRunId ? pendingRunId : undefined
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey }),
@@ -80,13 +86,16 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   const cacheRun = (run: FeishuDirectoryRun) => queryClient.setQueryData<FeishuDirectoryRun[]>(runsKey,
     (current) => [run, ...(current ?? []).filter((entry) => entry.id !== run.id)])
 
+  const schedule = useMutation({
+    meta: { skipGlobalErrorHandler: true },
+    mutationFn: (minutes: number | undefined) => api.schedule(organizationId, source.id, minutes),
+    onSuccess: async () => { await refresh() },
+  })
   const sourceAction = useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: (action: SourceAction) => api.changeSource(organizationId, source.id, action),
-    onSuccess: async (result, action) => {
-      const updated = { ...result, id: source.id }
+    onSuccess: async (_, action) => {
       if (action !== 'test' && latest?.id) queryClient.setQueryData<RejectedPreview>(rejectedKey, { runId: latest.id, reason: 'stale' })
-      queryClient.setQueryData(queryKey, { enabled: true, sources: [updated] })
       await Promise.all([refresh(), ...(action !== 'test' ? [queryClient.invalidateQueries({
         queryKey: directoryEmployeeAccessKey({ viewerId, organizationId }),
       })] : [])])
@@ -101,7 +110,9 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
     },
   })
   const apply = useMutation({
-    mutationFn: (runId: string) => api.apply(organizationId, source.id, runId),
+    mutationFn: (runId: string) => reviewRequired ? api.apply(organizationId, source.id, runId, {
+      groupId: source.groupId, originalMembers: latest.originalMembers, removedRelationships: latest.removedRelationships,
+    }) : api.apply(organizationId, source.id, runId),
     onSuccess: async (run) => {
       cacheRun(run)
       setPendingRunId(undefined)
@@ -126,7 +137,7 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
       }
     },
   })
-  const busy = sourceAction.isPending || preview.isPending || apply.isPending
+  const busy = sourceAction.isPending || preview.isPending || apply.isPending || schedule.isPending
   const statusLabel = source.status
     ? t(`organizationDirectoryConnections.status.${source.status}`)
     : undefined
@@ -165,7 +176,7 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
   }
 
   async function applyPreview() {
-    if (!currentRunId || busy || runs.isFetching || applyLock.current) return
+    if (!currentRunId || !canManage || (reviewRequired && !reviewedRemoval) || busy || runs.isFetching || applyLock.current) return
     applyLock.current = true
     try {
       await apply.mutateAsync(currentRunId)
@@ -185,16 +196,24 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
             <div className="min-w-0 space-y-1">
               <h3 className="text-sm font-semibold">{t(`${workspace}.pendingTitle`)}</h3>
               <p className="break-words text-sm text-muted-foreground">
-                {latest.groupName || t(`${workspace}.feishu`)} · {t(`${labels}.showChanges`, { count: latest.changes?.length })}
+                {name} · {latest.groupName} · {t(`${labels}.showChanges`, { count: latest.changes?.length })}
               </p>
+              <p className="text-xs tabular-nums">{(['ADD', 'UPDATE', 'REMOVE'] as const).map((action) =>
+                `${t(`${labels}.changeAction.${action}`)} ${latest.changes?.filter((entry) => entry.action === action).length}`).join(' · ')}</p>
+              {latest.expiresAt ? <p className="text-xs">{t(`${workspace}.expires`, { date: formatLocalDateTime(latest.expiresAt, i18n.language) })}</p> : null}
+              {reviewRequired ? <p className="break-all text-sm font-semibold text-destructive">{t(`${workspace}.clearGroup`, {
+                scope: source.groupId, original: latest.originalMembers, removed: latest.removedRelationships,
+              })}</p> : null}
+              {!canManage ? <DirectoryRunDetails changes={latest.changes ?? []} /> : null}
             </div>
           </div>
-          <Button ref={reviewTrigger} size="sm" aria-haspopup="dialog" disabled={busy || runs.isFetching} onClick={() => {
+          {canManage ? <Button ref={reviewTrigger} size="sm" aria-haspopup="dialog" disabled={busy || runs.isFetching} onClick={() => {
             apply.reset()
+            setReviewedRemoval(false)
             setPendingRunId(latest.id)
           }}>
             {t(`${labels}.reviewApply`)}
-          </Button>
+          </Button> : null}
         </section>
       ) : null}
 
@@ -207,16 +226,18 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
               </span>
               <div className="min-w-0 space-y-1">
                 <h3 ref={heading} id={`organization-directory-source-${source.id}`} tabIndex={-1} className="scroll-mt-24 break-words text-sm font-semibold">
-                  {t(`${workspace}.feishu`)}
+                  {name}
                 </h3>
                 <p className="break-words text-xs text-muted-foreground">
-                  {t(`${workspace}.feishuMode`)}{latest?.groupName ? ` · ${latest.groupName}` : null}
+                  {source.intervalMinutes && schedulingEnabled ? t(`${workspace}.cadence`, { minutes: source.intervalMinutes })
+                    : t(`${workspace}.feishuMode`)}{latest?.groupName ? ` · ${latest.groupName}` : null}
                 </p>
+                <p className="break-all text-xs text-muted-foreground">{source.groupId}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {statusLabel ? <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{statusLabel}</span> : null}
-              {canManage && (source.status === 'DRAFT' || source.status === 'SUSPENDED') ? (
+              {canManage && source.available !== false && (source.status === 'DRAFT' || source.status === 'SUSPENDED') ? (
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => changeSource('activate')}>
                   {t(source.status === 'DRAFT' ? 'organizationDirectoryConnections.activate' : 'organizationDirectoryConnections.resume')}
                 </Button>
@@ -227,12 +248,24 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
                 </Button>
               ) : null}
               {historyLink}
-              <Button ref={settingsTrigger} size="sm" variant="ghost" aria-haspopup="dialog" disabled={busy}
-                onClick={() => { sourceAction.reset(); setSettingsOpen(true) }}>
+              {canManage ? <Button ref={settingsTrigger} size="sm" variant="ghost" aria-haspopup="dialog" disabled={busy}
+                onClick={() => { sourceAction.reset(); schedule.reset(); setSettingsOpen(true) }}>
                 {t(`${workspace}.sourceSettings`)}
-              </Button>
+              </Button> : null}
             </div>
           </div>
+          <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs tabular-nums">
+            {(['lastReadAt', 'lastAppliedAt', 'nextAt'] as const).map((field) => {
+              const value = field === 'nextAt' && !schedulingEnabled ? undefined : source[field]
+              return <div key={field}><dt className="text-muted-foreground">{t(`${workspace}.${field}`)}</dt>
+                <dd>{value ? <time dateTime={value}>{formatLocalDateTime(value, i18n.language)}</time> : '—'}</dd></div>
+            })}
+            {source.memberCount != null ? <div><dt className="text-muted-foreground">{t(`${workspace}.people`)}</dt><dd>{source.memberCount}</dd></div> : null}
+            {source.durationMs != null ? <div><dt className="text-muted-foreground">{t(`${workspace}.duration`)}</dt><dd>{source.durationMs} ms</dd></div> : null}
+          </dl>
+          {source.available === false ? <p role="alert" className="text-sm text-destructive">{t(`${labels}.error.CONFIGURATION`)}</p> : null}
+          {source.failures ? <p className="break-words text-xs">{t(`${workspace}.failures`, { failures: source.failures })}
+            {' · '}{t(`${workspace}.${source.retryable && source.nextAt && schedulingEnabled ? 'willRetry' : 'repair'}`)}</p> : null}
           {message && !settingsOpen ? <p role="alert" className="break-words text-sm text-destructive">{message}</p> : null}
           {sourceAction.isPending && !settingsOpen ? <p role="status" className="text-sm">{t('dialog.processing')}</p> : null}
           {runs.error ? <DirectoryReadFailure label={t(`${labels}.historyLoadFailed`)} retry={() => void runs.refetch()} /> : null}
@@ -244,21 +277,42 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
             </div>
           ) : null}
         </div>
-        {children}
       </Card>
 
       <Dialog open={settingsOpen} onOpenChange={(open) => { if (!busy) setSettingsOpen(open) }}>
         <DialogContent hideClose={busy} onCloseAutoFocus={(event) => focusAfterClose(event, settingsTrigger.current)}>
           <DialogHeader>
-            <DialogTitle>{t(`${workspace}.feishu`)}</DialogTitle>
+            <DialogTitle>{name}</DialogTitle>
             <DialogDescription>{t(`${labels}.description`)}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <p className="break-all font-mono text-sm">{t(`${labels}.group`, { groupId: source.groupId })}</p>
             {sourceAction.isSuccess && sourceAction.variables === 'test'
-              ? <p role="status" className="text-sm">{t(`${labels}.tested`)}</p> : null}
+              ? <p role="status" className="text-sm"><span>{t(`${labels}.tested`)}</span> {sourceAction.data?.memberCount}</p> : null}
             {message ? <p role="alert" className="break-words text-sm text-destructive">{message}</p> : null}
           </div>
+          {source.status === 'ACTIVE' && (schedulingEnabled || source.intervalMinutes) ? (
+            <form className="space-y-2 border-t border-border pt-4" onSubmit={(event) => {
+              event.preventDefault()
+              if (!busy && schedulingEnabled && active) schedule.mutate(Number(new FormData(event.currentTarget).get('minutes')))
+            }}>
+              <label className="flex flex-wrap items-center gap-2 text-sm font-medium">{t(`${workspace}.schedule`)}
+                <Input className="w-24" type="number" name="minutes" min={15} max={10080} required
+                  defaultValue={source.intervalMinutes ?? 60} disabled={busy || !schedulingEnabled || !active} />
+              </label>
+              <p className="text-xs text-muted-foreground">{t(`${workspace}.scheduleHint`)}</p>
+              <div className="flex flex-wrap gap-2">
+                {schedulingEnabled && active ? <Button type="submit" size="sm" variant="outline" disabled={busy}>
+                  {t(`${workspace}.startSchedule`)}
+                </Button> : null}
+                {source.intervalMinutes ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => schedule.mutate(undefined)}>
+                  {t(`${workspace}.pauseSchedule`)}
+                </Button> : null}
+              </div>
+              {schedule.isSuccess ? <p role="status" className="text-sm">{t('organizationDirectoryConnections.saved')}</p> : null}
+              {schedule.error ? <p role="alert" className="text-sm text-destructive">{safeDirectoryMessage(schedule.error, t('organizations.failed'))}</p> : null}
+            </form>
+          ) : null}
           <DialogFooter className="sm:justify-end">
             {canManage && source.status === 'ACTIVE' ? (
               <Button variant="ghost" disabled={busy} onClick={() => changeSource('suspend')}>
@@ -284,12 +338,17 @@ export function OrganizationDirectoryReconciliation({ viewerId, organizationId, 
           </DialogHeader>
           {latest?.groupName ? <p className="break-words text-sm font-medium">{latest.groupName}</p> : null}
           <DirectoryChangeGroups changes={latest?.changes ?? []} />
+          {reviewRequired ? <label className="flex items-start gap-2 break-all text-sm font-medium text-destructive">
+            <input type="checkbox" className="mt-1 shrink-0" checked={reviewedRemoval} disabled={busy}
+              onChange={(event) => setReviewedRemoval(event.target.checked)} />
+            {t(`${workspace}.clearGroup`, { scope: source.groupId, original: latest.originalMembers, removed: latest.removedRelationships })}
+          </label> : null}
           {apply.error ? <p role="alert" className="break-words text-sm text-destructive">
             {safeDirectoryMessage(apply.error, t(`${labels}.applyFailed`))}
           </p> : null}
           <DialogFooter className="sm:justify-end">
             <Button variant="outline" disabled={apply.isPending} onClick={closeReview}>{t('dialog.cancel')}</Button>
-            <Button disabled={busy || runs.isFetching} onClick={() => void applyPreview()}>
+            <Button variant={reviewRequired ? 'destructive' : 'default'} disabled={busy || runs.isFetching || (reviewRequired && !reviewedRemoval)} onClick={() => void applyPreview()}>
               {t(apply.isPending ? 'dialog.processing' : `${labels}.apply`)}
             </Button>
           </DialogFooter>
@@ -320,7 +379,8 @@ export function OrganizationDirectoryRunHistory({ viewerId, organizationId, sour
         {runs.data.map((run, index) => (
           <li key={run.id ?? index} className="space-y-2 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="min-w-0 break-words text-sm font-medium">{run.groupName || t(`${workspace}.feishu`)}</p>
+              <p className="min-w-0 break-words text-sm font-medium">{run.groupName || source.groupId}
+                {run.scheduled ? ` · ${t(`${workspace}.scheduled`)}` : null}</p>
               {run.createdAt ? <time className="text-xs text-muted-foreground" dateTime={run.createdAt}>
                 {formatLocalDateTime(run.createdAt, i18n.language)}
               </time> : null}
@@ -353,7 +413,8 @@ function DirectoryRunStatus({ run }: { run: FeishuDirectoryRun }) {
   return <>
     {run.status ? <span>{t(`${labels}.runStatus.${run.status}`)}</span> : null}
     {run.status === 'FAILED' ? <span className="block break-words text-sm text-destructive">
-      {t(`${labels}.error.${run.errorCode}`, { defaultValue: t(`${labels}.previewFailed`) })}
+      <span>{t(`${labels}.error.${run.errorCode}`, { defaultValue: t(`${labels}.previewFailed`) })}</span>
+      {run.id ? <span className="block text-xs">{t(`${workspace}.diagnostic`, { id: run.id })}</span> : null}
     </span> : null}
   </>
 }

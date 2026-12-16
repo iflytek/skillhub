@@ -55,6 +55,8 @@ public class EnterpriseIdentityCoreConfiguration {
 
     @Bean
     @ConditionalOnExpression("${skillhub.enterprise.oidc-login-enabled:false}"
+            + " || ${skillhub.enterprise.dingtalk-login-enabled:false}"
+            + " || ${skillhub.enterprise.wecom-login-enabled:false}"
             + " || ${skillhub.auth.enterprise.ldap.enabled:false}"
             + " || ${skillhub.auth.enterprise.cas.enabled:false}")
     EnterpriseIdentityAssociationService enterpriseIdentityAssociationService(

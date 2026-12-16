@@ -11,6 +11,7 @@
 | Keycloak、Casdoor、Okta、Azure AD 等标准 OIDC | 组织 OIDC | 登记回调地址，提供 client secret |
 | 飞书自建应用 | 组织飞书 | 登记回调地址，开启登录所需权限，提供 App ID / Secret |
 | 钉钉企业内部应用 | 组织钉钉 | 在钉钉开发者后台登记回调地址，开通通讯录个人信息读权限，提供 AppKey / AppSecret |
+| 企业微信自建应用 | 企业微信扫码 | 配置 CorpId、数字 AgentId、可信域名、可信 IP 和应用可见范围 |
 | OpenLDAP、Windows AD、authentik LDAP Outpost | 组织 LDAP / AD | 提供只读服务账号、用户搜索根和已核准的目录地址 |
 | Apereo CAS、Casdoor 的 CAS 模式 | 组织 CAS | 在 Service Registry 登记连接专用回调 |
 | 只支持 SAML 2.0 的 IdP | 组织 SAML | 交换元数据、审批签名证书、配合试登 |
@@ -45,6 +46,7 @@ SESSION_COOKIE_SECURE=true
 | OIDC | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | 飞书 | 同上，另加租户白名单在连接里配置 | 同上 |
 | 钉钉 | 同上，复用企业 OIDC 登录开关、组织白名单和回调地址 | 同上 |
+| 企业微信 | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | LDAP / AD | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS` |
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
@@ -74,6 +76,7 @@ authentik 必须通过两项检查才能激活。搜索根填完整的 `ou=users
 | OIDC | 回调 `/api/v1/auth/enterprise/{publicHandle}/callback`，开启 Authorization Code + PKCE | issuer、audience、JWKS、`sub` 稳定 |
 | 飞书 | 同一回调地址，开启 `contact:user.base:readonly` 等权限 | 租户 `tenant_key` 命中、`open_id` 存在 |
 | 钉钉 | 同一回调地址，申请成员信息读权限和通讯录个人信息读权限 | `unionId` 唯一，`getbyunionid` 返回本企业员工；邮箱和手机号不作为已验证身份 |
+| 企业微信 | 允许内部应用扫码登录和成员查询 | 按企业内部 `UserId` 预登记，访客 `OpenId` 无效 |
 | LDAP / AD | 只读绑定账号；LDAPS 或强制 StartTLS | 证书链、主机名、搜索根、唯一结果 |
 | CAS | Service Registry 登记连接专用回调，允许 SkillHub 追加 `state` | principal 或单一不可变属性稳定不复用 |
 | SAML | 用 SP 元数据登记 Entity ID、ACS、签名证书 | 精确 ACS、签名算法、NameID 持久不变 |
@@ -102,7 +105,7 @@ SAML 额外注意：SP 签名证书由 SkillHub 生成（RSA 3072，730 天）�
 
 1. **打开组织登录链接。** 链接只包含公开组织短名，打开时重新读取当前可用方式，因此切换协议或暂停连接后不需要重新发链接。
 2. **或在登录页输入工作邮箱。** 输入 `name@example.com` 后，页面只在组织已开启邮箱发现时列出匹配组织及其登录方式；邮箱发现只发送域名部分，不发送完整地址。
-3. **选择登录方式并认证。** 跳转到 IdP、飞书或目录登录页完成认证，再回到 SkillHub 的确认页。
+3. **选择登录方式并认证。** 使用企业钉钉时，从组织入口授权。登录页的公共钉钉按钮只登录平台账号。使用企业微信时，用本企业成员身份扫码。完成认证后回到 SkillHub。
 4. **点「继续登录」。** 即使 IdP 已有登录态，也必须在确认页确认一次才建立 SkillHub 会话；「换个账号」会要求 IdP 重新认证。
 5. **从私有技能发起也可以。** 在无权访问的私有 Skill 页面选择登录，完成后回到原页面，权限按该资源重新核验。
 6. **绑定已有账号。** 已有本地账号的员工在「我的组织」选择「绑定企业账号」，用本地密码或原有组织 OIDC 重新认证后完成绑定，不需要把目录密码交给管理员。

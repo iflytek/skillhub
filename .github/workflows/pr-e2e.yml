@@ -25,6 +25,28 @@ permissions:
   contents: read
 
 jobs:
+  enterprise-identity:
+    name: Enterprise identity (two real backends)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Build a single local server image
+        run: |
+          chmod +x server/mvnw
+          make build-backend-app
+          docker build -f server/Dockerfile.dev -t "identity-server:$GITHUB_SHA" server
+      - name: Verify SCIM, employee lifecycle and cross-node access
+        run: bash scripts/tests/enterprise-identity/run.sh "identity-server:$GITHUB_SHA"
+
   e2e-tests:
     name: E2E (Real Services)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}

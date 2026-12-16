@@ -61,11 +61,26 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-saml-enabled
+            - name: SKILLHUB_WEB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-gateway-enabled
             - name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED
               valueFrom:
                 configMapKeyRef:
                   name: skillhub-config
                   key: enterprise-oidc-login-enabled
+            - name: SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-dingtalk-login-enabled
+            - name: SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: enterprise-wecom-login-enabled
           ports:
             - containerPort: 80
               name: http

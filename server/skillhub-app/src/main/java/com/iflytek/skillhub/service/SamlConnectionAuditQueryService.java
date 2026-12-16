@@ -14,7 +14,7 @@ import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Read-only, tenant-scoped diagnostics for an organization's SAML connection. */
+/** Read-only, tenant-scoped diagnostics for supported organization connections. */
 @Service
 public class SamlConnectionAuditQueryService {
     private static final int MAX_PAGE_SIZE = 100;
@@ -51,7 +51,7 @@ public class SamlConnectionAuditQueryService {
         // Resolve the tenant-owned connection first. This prevents a platform role
         // or a cross-tenant connection id from reaching the authorization/query path.
         var connection = connections.findByOrganizationIdAndId(organizationId, connectionId)
-                .filter(item -> item.isSaml())
+                .filter(item -> item.isSaml() || item.workplace() != null || "gateway".equals(item.getAdapterKey()))
                 .orElseThrow(() -> new DomainNotFoundException(NOT_FOUND));
         authorization.requireAllowed(organizationId, actorUserId, VIEW_AUDIT);
         validatePage(page, size);

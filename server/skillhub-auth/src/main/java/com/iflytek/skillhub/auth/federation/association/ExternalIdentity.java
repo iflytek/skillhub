@@ -43,6 +43,9 @@ public class ExternalIdentity {
     @Column(name = "user_id", nullable = false, length = 128, updatable = false)
     private String userId;
 
+    @Column(name = "workplace_membership_id", length = 64, updatable = false)
+    private String workplaceMembershipId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private ExternalIdentityStatus status;
@@ -99,6 +102,17 @@ public class ExternalIdentity {
                 authenticatedAt
         );
     }
+
+    static ExternalIdentity bindMember(ExternalIdentityCoordinate coordinate, String userId,
+                                       String membershipId, Instant now) {
+        var identity = bind(coordinate, userId, now);
+        if (coordinate.subject().type().isWorkplace()) {
+            identity.workplaceMembershipId = Objects.requireNonNull(membershipId);
+        }
+        return identity;
+    }
+
+    public String getWorkplaceMembershipId() { return workplaceMembershipId; }
 
     public ExternalIdentityCoordinate coordinate() {
         return new ExternalIdentityCoordinate(

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { organizationDingtalkLinkApi, organizationFeishuLinkApi, organizationOidcLinkApi } from '@/api/client'
+import { organizationDingtalkLinkApi, organizationFeishuLinkApi, organizationOidcLinkApi, workplaceLinkApi, type WorkplaceProvider } from '@/api/client'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
@@ -13,7 +13,7 @@ interface OrganizationOidcLinkProps {
   hasLinkedOidc?: boolean
   organizationId: string
   organizationName: string
-  protocol?: 'oidc' | 'feishu' | 'dingtalk'
+  protocol?: 'oidc' | 'feishu' | 'dingtalk' | WorkplaceProvider
 }
 
 function readAuthorizationUrl(value: unknown): URL {
@@ -27,11 +27,18 @@ function readAuthorizationUrl(value: unknown): URL {
   return url
 }
 
+function linkLabels(protocol: 'oidc' | 'feishu' | 'dingtalk' | WorkplaceProvider) {
+  if (protocol === 'oidc') return 'organizationOidcLink'
+  if (protocol === 'feishu') return 'organizationFeishuLink'
+  if (protocol === 'dingtalk') return 'organizationDingtalkLink'
+  return `organizationWorkplace.${protocol}.link`
+}
+
 export function OrganizationOidcLink({ viewerId, organizationId, organizationName, hasLinkedOidc,
   protocol = 'oidc' }: OrganizationOidcLinkProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : protocol === 'dingtalk' ? 'organizationDingtalkLink' : 'organizationOidcLink'
+  const labels = linkLabels(protocol)
   const action = hasLinkedOidc ? `${labels}.openAnother` : `${labels}.open`
 
   return (
@@ -56,10 +63,14 @@ export function OrganizationOidcLink({ viewerId, organizationId, organizationNam
 
 function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' }: Pick<OrganizationOidcLinkProps, 'viewerId' | 'organizationId' | 'protocol'>) {
   const { t } = useTranslation()
-  const api = protocol === 'feishu' ? organizationFeishuLinkApi : protocol === 'dingtalk' ? organizationDingtalkLinkApi : organizationOidcLinkApi
+  const workplace = protocol === 'wecom' ? workplaceLinkApi('wecom') : undefined
+  const api = protocol === 'feishu' ? organizationFeishuLinkApi
+    : protocol === 'dingtalk' ? organizationDingtalkLinkApi
+      : workplace ?? organizationOidcLinkApi
   const oidcStart = protocol === 'feishu' ? organizationFeishuLinkApi.oidcStart
-    : protocol === 'dingtalk' ? organizationDingtalkLinkApi.oidcStart : undefined
-  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : protocol === 'dingtalk' ? 'organizationDingtalkLink' : 'organizationOidcLink'
+    : protocol === 'dingtalk' ? organizationDingtalkLinkApi.oidcStart
+      : workplace?.oidcStart
+  const labels = linkLabels(protocol)
   const passwordId = useId()
   const connectionId = useId()
   const errorId = useId()

@@ -9,10 +9,13 @@ const api = vi.hoisted(() => ({
   management: vi.fn(),
   get: vi.fn(),
   create: vi.fn(),
+  gatewayTrial: vi.fn(),
+  reviseGateway: vi.fn(),
   createLdap: vi.fn(),
   reviseLdap: vi.fn(),
   createFeishu: vi.fn(),
   reviseFeishu: vi.fn(),
+  createWorkplace: vi.fn(),
   createDingtalk: vi.fn(),
   reviseDingtalk: vi.fn(),
   ldapRevisions: vi.fn(),
@@ -34,6 +37,8 @@ vi.mock('@/api/client', () => ({
   organizationConnectionApi: api,
   organizationLdapDirectoryApi: { list: async () => ({ enabled: false, sources: [] }) },
   organizationLdapRegistrationApi: registrations,
+  workplaceRegistrationApi: () => feishuRegistrations,
+  organizationGatewayRegistrationApi: registrations,
   organizationFeishuRegistrationApi: feishuRegistrations,
   organizationDingtalkRegistrationApi: dingtalkRegistrations,
   organizationLdapBindingApi: bindings,
@@ -144,6 +149,72 @@ const dingtalkConnection = {
 }
 
 describe('OrganizationLoginConnections', () => {
+  it.each([['wecom', '100023']])('creates an organization-scoped %s draft without credentials', async (provider, appId) => {
+    api.management.mockResolvedValue({ enabled: false, [provider + 'Enabled']: true })
+    api.createWorkplace.mockResolvedValue({ id: 'new' })
+    renderConnections(true, true)
+    fireEvent.click(await screen.findByRole('button', { name: `organizationWorkplace.${provider}.create` }))
+    fireEvent.change(screen.getByLabelText('organizationConnections.name'), { target: { value: ' Work ' } })
+    fireEvent.change(screen.getByLabelText('organizationWorkplace.corpId'), { target: { value: ' corp ' } })
+    const app = screen.getByLabelText(`organizationWorkplace.${provider}.appId`)
+    const submit = screen.getByRole('button', { name: 'organizationConnections.saveDraft' })
+    if (provider === 'wecom') {
+      fireEvent.change(app, { target: { value: 'not-an-agent-id' } })
+      expect(submit.hasAttribute('disabled')).toBe(true)
+    }
+    fireEvent.change(app, { target: { value: appId } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(api.createWorkplace).toHaveBeenCalledWith('org-a', provider, {
+      displayName: 'Work', configuration: { corpId: 'corp', appId },
+    }))
+  })
+
+  it.each([false, true])('requires a live trial for the exact draft before activation (passed=%s)', async (passed) => {
+    api.management.mockResolvedValue({ wecomEnabled: true })
+    const item = { id: 'wx', adapterKey: 'wecom', displayName: 'WeCom', status: 'DRAFT' }
+    api.list.mockResolvedValue({ items: [item], total: 1 })
+    api.get.mockResolvedValue({ ...item, protocol: 'WECOM', health: { status: 'SUCCEEDED' }, lastTestedRevisionId: passed ? 'current' : 'old',
+      latestRevision: { id: 'current', revision: 2, secretConfigured: true, wecomConfiguration: { corpId: 'c', appId: '123' } } })
+    feishuRegistrations.list.mockResolvedValue({ items: [], total: 0 })
+    renderConnections(true, false)
+    await showDetails()
+    expect(screen.getByRole('button', { name: 'organizationWorkplace.trial' }).hasAttribute('disabled')).toBe(false)
+    expect(!!screen.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBe(passed)
+    expect(screen.queryByRole('button', { name: 'organizationFeishu.writeSecret' })).toBeNull()
+  })
+
+  it('requires a browser trial and retains the trusted issuer and audience when rotating gateway keys', async () => {
+    const trust = { issuer: 'https://gateway.example', loginUrl: 'https://gateway.example/start', audience: 'skillhub',
+      keys: [{ kid: 'current', publicKey: 'QUJD', expiresAt: '2099-02-03T04:05:06Z' }] }
+    api.management.mockResolvedValue({ gatewayEnabled: true })
+    api.list.mockResolvedValue({ items: [{ id: fixture.id, displayName: fixture.displayName, adapterKey: 'gateway', status: 'DRAFT' }], total: 1 })
+    api.get.mockResolvedValue({ ...fixture, protocol: 'GATEWAY', gatewayCallbackUrl: 'https://skills.example/callback',
+      latestRevision: { id: 'draft-a', revision: 2, gatewayConfiguration: trust } })
+    api.gatewayTrial.mockResolvedValue({ authorizationUrl: 'http://untrusted.example/' })
+    renderConnections(true, true)
+    await showDetails()
+    expect(screen.queryByRole('button', { name: 'organizationConnections.writeSecret' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'organizationConnections.action.activate' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'organizationGateway.trial' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('organizationSamlAdmin.trialError')
+    expect(api.gatewayTrial).toHaveBeenCalledWith('org-a', fixture.id, expect.objectContaining({ revision: 'draft-a' }))
+    expect(api.test).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.edit' }))
+    expect(screen.getByLabelText('organizationConnections.issuer').hasAttribute('readonly')).toBe(true)
+    expect(screen.getByLabelText('organizationGateway.audience').hasAttribute('readonly')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'organizationGateway.add' }))
+    fireEvent.change(screen.getAllByLabelText('organizationGateway.kid')[1], { target: { value: 'next' } })
+    fireEvent.change(screen.getAllByLabelText('organizationGateway.publicKey')[1], { target: { value: 'REVG' } })
+    fireEvent.change(screen.getAllByLabelText('organizationGateway.expires')[1], { target: { value: '2099-05-06T00:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'organizationConnections.saveDraft' }))
+    await waitFor(() => expect(api.reviseGateway).toHaveBeenCalledWith('org-a', fixture.id, {
+      expectedRevisionId: 'draft-a', configuration: { ...trust, keys: [
+        { ...trust.keys[0], expiresAt: '2099-02-03T04:05:06.000Z' },
+        { kid: 'next', publicKey: 'REVG', expiresAt: '2099-05-06T00:00:00.000Z' },
+      ] },
+    }))
+  })
+
   it('creates a Feishu connection with app id and tenant keys', async () => {
     api.list.mockResolvedValue({ items: [{ id: 'feishu-a', displayName: 'Feishu sign-in', adapterKey: 'feishu', status: 'DRAFT' }], total: 1 })
     api.get.mockResolvedValue(feishuConnection)

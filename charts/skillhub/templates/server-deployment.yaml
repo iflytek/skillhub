@@ -374,12 +374,32 @@ spec:
               value: {{ join "," .Values.server.enterpriseCas.approvedEndpoints | quote }}
             - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
               value: {{ .Values.server.enterpriseSaml.enabled | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+              value: {{ .Values.server.enterpriseGateway.enabled | quote }}
+            {{- if .Values.server.enterpriseGateway.enabled }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL
+              value: {{ .Values.publicBaseUrl | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS
+              value: {{ join "," .Values.server.enterpriseGateway.allowedOrganizations | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS
+              value: {{ join "," .Values.server.enterpriseGateway.approvedEndpoints | quote }}
+            {{- end }}
             - name: SKILLHUB_ENTERPRISE_OIDC_ENABLED
               value: {{ .Values.server.enterpriseOidc.enabled | quote }}
             - name: SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
               value: {{ .Values.server.enterpriseOidc.loginEnabled | quote }}
             - name: SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
               value: {{ .Values.server.enterpriseOidc.selfLinkEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED
+              value: {{ .Values.server.enterpriseOidc.dingtalkLoginEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED
+              value: {{ .Values.server.enterpriseOidc.wecomLoginEnabled | quote }}
+            - name: SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED
+              value: {{ .Values.server.directoryPull.schedulingEnabled | quote }}
+            {{- if .Values.server.directoryPull.profilesSecretName }}
+            - name: SPRING_CONFIG_IMPORT
+              value: file:/etc/skillhub/directory/directory.yml
+            {{- end }}
             - name: SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI
               value: {{ .Values.server.enterpriseOidc.callbackBaseUrl | quote }}
             - name: SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST
@@ -557,10 +577,17 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
 
-          {{- if and .Values.server.enabled (not .Values.s3.enabled) }}
+          {{- if or (not .Values.s3.enabled) .Values.server.directoryPull.profilesSecretName }}
           volumeMounts:
+            {{- if .Values.server.directoryPull.profilesSecretName }}
+            - name: directory-profiles
+              mountPath: /etc/skillhub/directory
+              readOnly: true
+            {{- end }}
+            {{- if not .Values.s3.enabled }}
             - name: skillhub-storage
               mountPath: /var/lib/skillhub/storage
+            {{- end }}
           {{- end }}
 
           resources:
@@ -573,11 +600,21 @@ spec:
           livenessProbe:
             {{- toYaml .Values.server.probes.liveness | nindent 12 }}
 
-      {{- if and .Values.server.enabled (not .Values.s3.enabled) }}
+      {{- if or (not .Values.s3.enabled) .Values.server.directoryPull.profilesSecretName }}
       volumes:
+        {{- with .Values.server.directoryPull.profilesSecretName }}
+        - name: directory-profiles
+          secret:
+            secretName: {{ . | quote }}
+            items:
+              - key: directory.yml
+                path: directory.yml
+        {{- end }}
+        {{- if not .Values.s3.enabled }}
         - name: skillhub-storage
           persistentVolumeClaim:
             claimName: {{ include "skillhub.fullname" . }}-server-data
+        {{- end }}
       {{- end }}
       {{- with .Values.server.nodeSelector }}
       nodeSelector:

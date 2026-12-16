@@ -1,5 +1,9 @@
 package com.iflytek.skillhub.service;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
+import com.iflytek.skillhub.auth.connection.workplace.WorkplaceConfiguration;
+import com.iflytek.skillhub.auth.connection.workplace.WorkplaceProtocolClient;
+import com.iflytek.skillhub.dto.WorkplaceLoginConnectionRequest;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.ROTATE_LOGIN_SECRETS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_LOGIN_CONNECTIONS;
@@ -33,6 +37,7 @@ import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretService;
 import com.iflytek.skillhub.auth.federation.adapter.RemoteIdentityIoExecutor;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.session.IdentitySessionOriginRepository;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
@@ -44,6 +49,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.CasLoginConnectionRequest;
+import com.iflytek.skillhub.dto.GatewayLoginConnection;
 import com.iflytek.skillhub.dto.LdapLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionManagementResponse;
@@ -81,6 +87,7 @@ public class EnterpriseConnectionAppService {
     private final OrganizationRepository organizations;
     private final OrganizationMembershipRepository memberships;
     private final LoginConnectionRepository connections;
+    private final IdentitySessionOriginRepository sessionOrigins;
     private final LoginConnectionRevisionRepository revisions;
     private final LoginConnectionSecretService secrets;
     private final LoginConnectionProbeRepository probes;
@@ -93,8 +100,11 @@ public class EnterpriseConnectionAppService {
     private final SamlAccessProperties samlSettings;
     private final EnterpriseSamlConnectionService saml;
     private final EnterpriseSamlTrust samlTrust;
+    private final EnterpriseGatewayConnectionService gateway;
     private final LoginConnectionSecretReader secretReader;
     private final FeishuProtocolClient feishuProtocol;
+    private final WorkplaceConnections workplace;
+    private final WorkplaceProtocolClient workplaceClient;
     private final DingTalkProtocolClient dingtalkProtocol;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final RemoteIdentityIoExecutor remoteIo;
@@ -108,6 +118,7 @@ public class EnterpriseConnectionAppService {
             OrganizationAuthorizationService authorization, OrganizationRepository organizations,
             OrganizationMembershipRepository memberships,
             LoginConnectionRepository connections, LoginConnectionRevisionRepository revisions,
+            IdentitySessionOriginRepository sessionOrigins,
             LoginConnectionSecretService secrets, LoginConnectionProbeRepository probes,
             OidcConnectionProbe oidcProbe, EnterpriseOidcProperties settings, RemoteIdentityIoExecutor remoteIo,
             AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper, Clock clock,
@@ -115,13 +126,15 @@ public class EnterpriseConnectionAppService {
             LdapAccessProperties ldapSettings, LoginConnectionSecretReader secretReader,
             CasProtocolClient cas, CasAccessProperties casSettings, SamlAccessProperties samlSettings,
             EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust,
-            FeishuProtocolClient feishuProtocol, DingTalkProtocolClient dingtalkProtocol,
-            EnterpriseIdentityRolloutProperties rollout
+            EnterpriseGatewayConnectionService gateway,
+            FeishuProtocolClient feishuProtocol, WorkplaceConnections workplace, WorkplaceProtocolClient workplaceClient,
+            DingTalkProtocolClient dingtalkProtocol, EnterpriseIdentityRolloutProperties rollout
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
         this.memberships = memberships;
         this.connections = connections;
+        this.sessionOrigins = sessionOrigins;
         this.revisions = revisions;
         this.secrets = secrets;
         this.probes = probes;
@@ -134,8 +147,11 @@ public class EnterpriseConnectionAppService {
         this.samlSettings = samlSettings;
         this.saml = saml;
         this.samlTrust = samlTrust;
+        this.gateway = gateway;
         this.secretReader = secretReader;
         this.feishuProtocol = feishuProtocol;
+        this.workplace = workplace;
+        this.workplaceClient = workplaceClient;
         this.dingtalkProtocol = dingtalkProtocol;
         this.rollout = rollout;
         this.remoteIo = remoteIo;
@@ -150,7 +166,9 @@ public class EnterpriseConnectionAppService {
     public LoginConnectionManagementResponse management(String organizationId, String actorId) {
         authorization.requireAllowed(organizationId, actorId, VIEW_LOGIN_CONNECTIONS);
         return new LoginConnectionManagementResponse(settings.isEnabled(), allowsLdap(organizationId),
-                allowsCas(organizationId), saml.allowsOrganization(organizationId));
+                allowsCas(organizationId), saml.allowsOrganization(organizationId),
+                workplace.enabled(Workplace.DINGTALK, organizationId), workplace.enabled(Workplace.WECOM, organizationId),
+                gateway.allowsOrganization(organizationId));
     }
 
     @Transactional(readOnly = true)
@@ -203,6 +221,85 @@ public class EnterpriseConnectionAppService {
                 connection.getId(), 1, configuration, actorId, now));
         recordAudit(connection, actorId, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
         return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createWorkplace(String organizationId, Workplace provider,
+            WorkplaceLoginConnectionRequest.Create request, String actorId) {
+        requireMutationAuthority(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        workplace.requireEnabled(provider, organizationId);
+        var now = clock.instant();
+        var connection = LoginConnection.createOrganizationWorkplace(organizationId, request.displayName(), actorId, now, provider);
+        var configuration = workplace.configuration(connection, request.configuration());
+        connections.save(connection);
+        var revision = revisions.save(LoginConnectionRevision.createWorkplace(
+                connection.getId(), 1, configuration, null, actorId, now));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
+        return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createWorkplaceRevision(String organizationId, Workplace provider, String connectionId,
+            WorkplaceLoginConnectionRequest.Revision request, String actorId) {
+        var connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        if (connection.workplace() != provider) throw notFound();
+        requireEditable(connection);
+        var previous = requireLatestRevision(connectionId, request.expectedRevisionId());
+        var configuration = workplace.configuration(connection, request.configuration());
+        var old = previous.getWorkplaceConfiguration();
+        if (!configuration.appId().equals(old.appId()) || !configuration.corpId().equals(old.corpId())) {
+            throw new DomainConflictException("error.loginConnection.workplace.changed");
+        }
+        if (configuration.equals(old)) return response(connection, previous);
+        var revision = revisions.save(LoginConnectionRevision.createWorkplace(connectionId, previous.getRevision() + 1,
+                configuration, previous.getSecretBindingVersion(), actorId, clock.instant()));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_REVISION_CREATED", revision.getId(),
+                previous.getId(), revision.getId(), true);
+        return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createGateway(String org, GatewayLoginConnection.CreateGatewayConnection input, String actor) {
+        requireMutationAuthority(org, actor, MANAGE_LOGIN_CONNECTIONS);
+        var now = clock.instant();
+        var draft = LoginConnection.createOrganizationGateway(org, input.displayName(), actor, now);
+        gateway.validate(draft, input.configuration(), true);
+        var connection = connections.save(draft);
+        var revision = revisions.save(LoginConnectionRevision.createGateway(connection.getId(), 1, input.configuration(), actor, now));
+        recordAudit(connection, actor, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
+        return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse reviseGateway(String org, String id, GatewayLoginConnection.ReviseGatewayConnection input,
+                                                  String actor) {
+        var connection = lockConnection(org, id, actor, MANAGE_LOGIN_CONNECTIONS);
+        if (!connection.isGateway()) {
+            throw notFound();
+        }
+        requireEditable(connection);
+        var previous = requireLatestRevision(id, input.expectedRevisionId());
+        var prior = previous.getGatewayConfiguration();
+        var config = input.configuration();
+        gateway.validate(connection, config, true);
+        if (!prior.issuer().equals(config.issuer()) || !prior.audience().equals(config.audience())) {
+            throw new DomainConflictException("error.loginConnection.gateway.identityDomainChanged");
+        }
+        if (config.equals(prior)) {
+            return response(connection, previous);
+        }
+        var revision = revisions.save(LoginConnectionRevision.createGateway(id, previous.getRevision() + 1, config, actor, clock.instant()));
+        recordAudit(connection, actor, "LOGIN_CONNECTION_REVISION_CREATED", revision.getId(), previous.getId(), revision.getId(), true);
+        return response(connection, revision);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<LoginConnectionRevisionResponse> gatewayRevisions(String org, String id, String actor, int page, int size) {
+        authorization.requireAllowed(org, actor, VIEW_LOGIN_CONNECTIONS);
+        if (!requireOrganizationConnection(org, id).isGateway()) {
+            throw notFound();
+        }
+        return revisionPage(id, page, size, Set.of());
     }
 
     @Transactional
@@ -412,7 +509,7 @@ public class EnterpriseConnectionAppService {
             String actorId
     ) {
         LoginConnection connection = lockConnection(organizationId, connectionId, actorId, ROTATE_LOGIN_SECRETS);
-        if (connection.isCas() || connection.isSaml()) {
+        if (connection.isCas() || connection.isSaml() || connection.isGateway()) {
             throw notFound();
         }
         requireEditable(connection);
@@ -422,6 +519,7 @@ public class EnterpriseConnectionAppService {
         long version;
         try {
             version = connection.isLdap() ? secrets.writeLdap(organizationId, connectionId, actorId, plaintext, now)
+                    : connection.workplace() != null ? secrets.writeWorkplace(organizationId, connectionId, actorId, plaintext, now)
                     : secrets.write(organizationId, connectionId, actorId, plaintext, now);
         } finally {
             Arrays.fill(plaintext, (byte) 0);
@@ -432,6 +530,9 @@ public class EnterpriseConnectionAppService {
                 : connection.isFeishu()
                 ? LoginConnectionRevision.createFeishu(connectionId, previous.getRevision() + 1,
                         previous.getFeishuConfiguration(), version, actorId, now)
+                : connection.workplace() != null
+                ? LoginConnectionRevision.createWorkplace(connectionId, previous.getRevision() + 1,
+                        workplace.withCurrentCallback(connection, previous.getWorkplaceConfiguration()), version, actorId, now)
                 : connection.isDingtalk()
                 ? LoginConnectionRevision.createDingTalk(connectionId, previous.getRevision() + 1,
                         previous.getDingtalkConfiguration(), version, actorId, now)
@@ -469,6 +570,9 @@ public class EnterpriseConnectionAppService {
             var connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
             if (employee && !connection.isLdap()) {
                 throw notFound();
+            }
+            if (connection.isGateway()) {
+                throw new DomainConflictException("error.loginConnection.gateway.trialRequired");
             }
             if (connection.isSaml()) {
                 throw new DomainConflictException("error.loginConnection.saml.trialRequired");
@@ -512,6 +616,10 @@ public class EnterpriseConnectionAppService {
                         return "INVALID_CONFIGURATION";
                     }
                     feishuProtocol.verifyAppCredentials(revision.getFeishuConfiguration(), credential.get());
+                } else if (revision.getWorkplaceConfiguration() != null) {
+                    var credential = secretReader.readWorkplace(organizationId, connectionId, revision.getSecretBindingVersion());
+                    if (credential.isEmpty()) return "INVALID_CONFIGURATION";
+                    workplaceClient.probe(revision.getWorkplaceConfiguration(), credential.get());
                 } else if (revision.getDingtalkConfiguration() != null) {
                     var credential = secretReader.read(organizationId, connectionId,
                             revision.getSecretBindingVersion());
@@ -531,6 +639,8 @@ public class EnterpriseConnectionAppService {
                 return failed.reason().name();
             } catch (FeishuProtocolException failed) {
                 return failed.getMessage();
+            } catch (WorkplaceProtocolClient.Failure failed) {
+                return failed.reason().name();
             } catch (DingTalkProtocolException failed) {
                 return failed.getMessage();
             } catch (IllegalStateException unavailable) {
@@ -552,9 +662,9 @@ public class EnterpriseConnectionAppService {
             Instant checkedAt = clock.instant();
             boolean success = reason == null;
             if (!employee) {
-                if (success) {
+                if (success && connection.workplace() == null) {
                     connection.recordSuccessfulTest(revisionId, checkedAt);
-                } else {
+                } else if (!success) {
                     connection.recordFailedTest(revisionId, checkedAt);
                 }
             }
@@ -615,6 +725,21 @@ public class EnterpriseConnectionAppService {
     }
 
     @Transactional
+    public void recordWorkplaceTrial(WorkplaceLoginService.Transaction trial, String actorId,
+                                     String failure, String maskedSubject) {
+        var connection = lockConnection(trial.organizationId(), trial.connectionId(), actorId, MANAGE_LOGIN_CONNECTIONS);
+        workplace.requireTrial(connection, trial.revisionId(), trial.revokedAt());
+        var now = clock.instant();
+        boolean passed = failure == null;
+        if (passed) connection.recordSuccessfulTest(trial.revisionId(), now);
+        else connection.recordFailedTest(trial.revisionId(), now);
+        String outcome = passed ? "SUCCEEDED" : "FAILED";
+        probes.record(trial.organizationId(), trial.connectionId(), trial.revisionId(), requestIds.current(), now,
+                new ProbeOutcome(outcome, failure, now, maskedSubject, requestIds.current()));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_TESTED", trial.revisionId(), "MEMBER_TRIAL", outcome, passed);
+    }
+
+    @Transactional
     public LoginConnectionResponse activate(String organizationId, String connectionId, String revisionId, String actorId) {
         LoginConnection connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
         requireEditable(connection);
@@ -628,6 +753,8 @@ public class EnterpriseConnectionAppService {
             }
             samlTrust.usable(connection, revision.getSamlConfiguration(), true);
             saml.signingKey(connection, revision);
+        } else if (connection.isGateway()) {
+            gateway.validate(connection, revision.getGatewayConfiguration(), true);
         } else {
             requireProbeConfiguration(connection, revision);
         }
@@ -635,7 +762,11 @@ public class EnterpriseConnectionAppService {
         requireEmployeeCheck(connection, revision);
         if (connection.getStatus() != LoginConnectionStatus.ACTIVE || !revisionId.equals(connection.getActiveRevisionId())) {
             String before = connection.getStatus().name();
-            connection.activate(revisionId, clock.instant());
+            Instant now = clock.instant();
+            if (connection.getActiveRevisionId() != null && !revisionId.equals(connection.getActiveRevisionId())) {
+                sessionOrigins.revokeForConnection(organizationId, connectionId, now);
+            }
+            connection.activate(revisionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_ACTIVATED", revisionId,
                     before, connection.getStatus().name(), true);
         }
@@ -647,7 +778,9 @@ public class EnterpriseConnectionAppService {
         var connection = lockConnectionForRevocation(organizationId, connectionId, actorId);
         if (connection.getStatus() != LoginConnectionStatus.SUSPENDED) {
             String before = connection.getStatus().name();
-            connection.suspend(clock.instant());
+            Instant now = clock.instant();
+            connection.suspend(now);
+            sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_SUSPENDED", connection.getActiveRevisionId(),
                     before, connection.getStatus().name(), true);
         }
@@ -671,6 +804,10 @@ public class EnterpriseConnectionAppService {
         } else if (connection.isDingtalk()) {
             var revision = requireRevision(connectionId, revisionId);
             requireCredential(revision);
+        } else if (connection.workplace() != null) {
+            requireProbeConfiguration(connection, requireRevision(connectionId, revisionId));
+        } else if (connection.isGateway()) {
+            gateway.validate(connection, requireRevision(connectionId, revisionId).getGatewayConfiguration(), false);
         }
         if (connection.resume(revisionId, clock.instant())) {
             recordAudit(connection, actorId, "LOGIN_CONNECTION_RESUMED", revisionId,
@@ -685,7 +822,9 @@ public class EnterpriseConnectionAppService {
         if (connection.getStatus() != LoginConnectionStatus.DISABLED) {
             String before = connection.getStatus().name();
             String activeRevisionId = connection.getActiveRevisionId();
-            connection.disable(clock.instant());
+            Instant now = clock.instant();
+            connection.disable(now);
+            sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_DISABLED", activeRevisionId,
                     before, connection.getStatus().name(), true);
         }
@@ -702,7 +841,8 @@ public class EnterpriseConnectionAppService {
 
     private LoginConnection lockConnectionForRevocation(String organizationId, String connectionId, String actorId) {
         var connection = lockOrganizationConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
-        if (!connection.isCas() && !connection.isSaml() && !connection.isDingtalk()) {
+        if (!connection.isCas() && !connection.isSaml() && !connection.isDingtalk()
+                && !connection.isGateway() && connection.workplace() == null) {
             requireProtocolEnabled(connection);
         }
         return connection;
@@ -724,7 +864,8 @@ public class EnterpriseConnectionAppService {
 
     private static boolean supported(LoginConnection connection) {
         return connection.isLdap() || connection.isCas() || connection.isSaml() || connection.isFeishu()
-                || connection.isDingtalk() || LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
+                || connection.isGateway() || connection.workplace() != null || connection.isDingtalk()
+                || LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
     }
 
     private void requireProtocolEnabled(LoginConnection connection) {
@@ -734,6 +875,12 @@ public class EnterpriseConnectionAppService {
             requireCasEnabled(connection.getOrganizationId());
         } else if (connection.isSaml()) {
             requireSamlEnabled(connection.getOrganizationId());
+        } else if (connection.workplace() != null) {
+            workplace.requireEnabled(connection.workplace(), connection.getOrganizationId());
+        } else if (connection.isGateway()) {
+            if (!gateway.allowsOrganization(connection.getOrganizationId())) {
+                throw new DomainNotFoundException("error.loginConnection.management.disabled");
+            }
         } else if (connection.isFeishu() || connection.isDingtalk()) {
             requireEnabled();
         } else {
@@ -905,6 +1052,7 @@ public class EnterpriseConnectionAppService {
             return requireCasService(connection, revision.getCasConfiguration());
         }
         requireCredential(revision);
+        if (connection.workplace() != null) workplace.requireCurrentConfiguration(connection, revision);
         return null;
     }
 
@@ -944,12 +1092,21 @@ public class EnterpriseConnectionAppService {
                 // Keep management and emergency suspension available after deployment settings are removed.
             }
         }
+        Workplace provider = connection.workplace();
+        String callback = provider == null ? null : workplace.callbackForDisplay(connection);
         return new LoginConnectionResponse(connection.getId(), connection.getDisplayName(),
                 connection.getStatus().name(), activeId, connection.getLastTestedRevisionId(),
                 active, latest, health, connection.getCreatedAt(), connection.getUpdatedAt(),
+                provider != null ? provider.name() :
                 connection.isSaml() ? "SAML" : connection.isCas() ? "CAS" : connection.isFeishu() ? "FEISHU"
-                        : connection.isDingtalk() ? "DINGTALK" : connection.isLdap() ? "LDAP" : "OIDC",
-                connection.isCas() ? casCallbackUrl(connection) : null, dingtalkCallbackUrl(connection), entityId, acs);
+                        : connection.isDingtalk() ? "DINGTALK"
+                        : connection.isGateway() ? "GATEWAY"
+                        : connection.isLdap() ? "LDAP" : "OIDC",
+                connection.isCas() ? casCallbackUrl(connection) : null,
+                connection.isDingtalk() ? dingtalkCallbackUrl(connection) : null,
+                entityId, acs,
+                provider == Workplace.WECOM ? callback : null,
+                connection.isGateway() ? gateway.callback(connection) : null);
     }
 
     private static LoginConnectionTestResponse checkResponse(String revisionId, ProbeOutcome check) {
@@ -973,6 +1130,8 @@ public class EnterpriseConnectionAppService {
         var feishuSettings = feishuConfiguration == null ? null : new FeishuLoginConnectionRequest.Settings(
                 feishuConfiguration.appId(), feishuConfiguration.tenantKeys(), feishuConfiguration.authorizeUri(),
                 feishuConfiguration.tokenUri(), feishuConfiguration.userInfoUri());
+        WorkplaceConfiguration internal = revision.getWorkplaceConfiguration();
+        var internalSettings = internal == null ? null : new WorkplaceLoginConnectionRequest.Settings(internal.corpId(), internal.appId());
         var dingtalkConfiguration = revision.getDingtalkConfiguration();
         var dingtalkSettings = dingtalkConfiguration == null ? null : new DingTalkLoginConnectionRequest.Settings(
                 dingtalkConfiguration.appKey(), dingtalkConfiguration.authorizeUri(), dingtalkConfiguration.tokenUri(),
@@ -982,7 +1141,10 @@ public class EnterpriseConnectionAppService {
                 configuration == null ? null : configuration.issuer(),
                 configuration == null ? null : configuration.clientId(), revision.getSecretBindingVersion() != null,
                 revision.getCreatedAt(), ldapSettings, casSettings, samlTrust.describe(revision.getSamlConfiguration(), revoked),
-                feishuSettings, dingtalkSettings, checkResponse(revision.getId(), checks.connection()),
+                feishuSettings, dingtalkSettings,
+                internal != null && internal.provider() == Workplace.WECOM ? internalSettings : null,
+                revision.getGatewayConfiguration(),
+                checkResponse(revision.getId(), checks.connection()),
                 checkResponse(revision.getId(), checks.employee()), checks.lastLogin());
     }
 

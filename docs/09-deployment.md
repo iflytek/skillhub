@@ -407,8 +407,8 @@ services:
   - 是否在登录页加载后自动尝试一次 bootstrap
   - 建议私有版初期保持 `false`
 - `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`
-  - 是否在登录页显示组织标识查找和 OIDC 连接入口
-  - 只有在后端 `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true` 且组织在 allowlist 中时才会实际跳转
+  - 控制组织标识、邮箱查找和共享登录入口。启用企业钉钉或企业微信后，Web 容器会打开该入口。
+  - 登录方式由后端按协议开关、组织白名单和连接状态返回。
 
 注意：
 
@@ -714,6 +714,37 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 这一阶段的激活仅选定连接版本。匿名企业登录入口仍需后续登录功能启用。关闭管理开关会停止连接写入和探测，保留组织功能和已保存的版本。
 
+#### 8.1.1 钉钉与企业微信内部应用
+
+使用企业内部应用。公共钉钉登录只识别平台账号，不提供组织成员资格。部署前完成数据库备份，在所有实例使用相同的加密密钥、共享 Redis、会话命名空间和 HTTPS 公开地址。先把身份核心设为 `ACTIVE`，启用 `SKILLHUB_ENTERPRISE_OIDC_ENABLED`，填写 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST`（组织 ID）和与外部基址完全相同的 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI`。先在一个测试组织开放。下列开关默认关闭，可独立于 OIDC 员工登录启用。
+
+| 应用 | Compose 环境变量 | Helm 值 | 成员核验 |
+|---|---|---|---|
+| 钉钉企业内部应用 | 复用 `SKILLHUB_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` 和 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` | 复用企业 OIDC 登录开关与组织白名单 | 配置企业内部应用 AppKey/AppSecret，登记连接回调地址并开通个人信息和成员读取权限。按该应用返回的 `unionId` 预登记，邮箱和手机号不作为已验证身份。详见 8.2.4。 |
+| 企业微信内部自建应用 | `SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED` | `server.enterpriseOidc.wecomLoginEnabled` | 配置 CorpId 和数字 AgentId。开通[企业微信授权登录](https://developer.work.weixin.qq.com/document/path/98171)，设置回调域名、可信出口 IP 和应用可见范围，允许应用读取成员。按内部 `UserId` 预登记，访客 OpenId 不可使用。 |
+
+1. 身份管理员进入「组织 → 身份接入 → 登录连接」，新建企业应用并填写显示名称。把详情中的回调地址登记到钉钉，或在企业微信配置对应的可信域名。密钥管理员核对企业和应用后单独录入密钥，页面不回显密钥。
+2. 测试凭证后，使用授权范围内的企业成员本人试登，核对脱敏结果，再显式启用该版本。试登不授予访问权限。更换企业或应用须另建连接。轮换密钥后重新测试和试登，失败时保留上一活动版本。
+3. 新员工先预登记，再通过组织短名、已验证邮箱域名或组织分享链接选择应用。确认组织、账号及目标资源后登录。已有成员从「我的组织」绑定，需开启 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 并用当前密码或既有企业 OIDC 验证本人，后者还需要启用原 OIDC 登录。目录同步不代替绑定或权限审批。
+4. 用同一员工重登，核对账号 ID 与团队文件权限。离职先停用成员，标识可能重用时先撤销原关联并在新连接重新登记。紧急止损先暂停连接，在各节点用旧会话请求受保护资源；恢复后须重新登录。确认独立连接正常后才收回部署开关。不要在代理日志记录授权码、回调查询串和 Cookie。
+
+#### 8.1.2 主动目录读取配置
+
+定时预览由 `SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED` 控制，默认关闭。开启后还需按来源配置计划。定时读取不应用差异。SCIM 推送沿用原路径，团队授权映射仍须单独确认。
+
+把 `skillhub.identity.directory-pull.profiles` 放入仅部署管理员可修改的 Spring 配置文件 `directory.yml`。仅向后端只读挂载，不把含凭证的配置保存到 Git、ConfigMap 或 Helm values。Compose 可在私有 override 中为 `server` 增加如下配置。
+
+```yaml
+services:
+  server:
+    environment:
+      SPRING_CONFIG_IMPORT: file:/etc/skillhub/directory/directory.yml
+    volumes:
+      - ./private/directory.yml:/etc/skillhub/directory/directory.yml:ro
+```
+
+Helm 设置 `server.directoryPull.profilesSecretName` 指向包含 `directory.yml` 的现有 Secret，按需启用 `server.directoryPull.schedulingEnabled`。原生 Kubernetes 使用同一 Secret 和文件路径，在后端 overlay 中挂载并声明上述导入变量。所有节点使用同一份配置，变更时按来源更新版本并重启后端，核对新预览后才批准。回退前先暂停相应计划并关闭调度。
+
 ### 8.2 企业 OIDC 登录试点
 
 员工登录有独立试点开关和组织名单。后端的 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 使用外部 HTTPS 地址，子路径部署时包含与 Web 一致的前缀。身份源登记该公开地址下的 `/api/v1/auth/enterprise/{publicHandle}/callback`。
@@ -999,6 +1030,42 @@ SkillHub 在 Java 21 上使用 Keycloak SAML core/common 26.8.2（Java 11 字节
 - **回退**：常规切换失败可继续使用活动修订。要恢复历史配置，复制仍可信的历史修订为草稿，重新试登后发布。全局停止前逐一暂停现有连接，验证不同节点上的新登录、在途确认、旧会话均已失效，再关闭 SAML 开关并滚动更新。保留原组织其他登录方式、登记、审计、修订和密钥；恢复连接后重新登录。回退旧应用镜像前先隔离会话并验证旧版本读取当前迁移后的数据及 SAML 会话的兼容性；数据恢复须使用已演练的数据库及密钥环备份。
 
 以上 IdP 版本用于说明配置步骤。协议夹具、实际 IdP 往返、企业试点和正式发行物升级应分别记录验收结果。
+
+#### 8.6.2 身份代理与受信网关
+
+**已有身份代理时优先选择组织 OIDC**
+
+1. 例如在 Keycloak 的独立 realm 中添加上游 OpenID Connect 身份提供方。将 Keycloak 显示的代理回调精确登记在上游，启用签名和 issuer 校验，仅允许试点租户及已分配应用的员工。首次代理登录流程遇到既有账号时要求原账号重新认证，禁止仅凭同邮箱自动关联。将不可复用的上游主体稳定绑定到 realm 用户 ID，改名、改邮箱或更换登录别名后保持该用户 ID。
+2. 在该 realm 创建 SkillHub 专属保密客户端，开启授权码流。按 8.1、8.2 创建组织 OIDC 连接，issuer 取 realm 发现文档原值，Client ID 为此客户端。只登记连接的完整 HTTPS 回调（含子路径和 publicHandle），不要填上游的代理回调。分别管理两跳的客户端密钥。Casdoor 也可在独立应用中启用上游身份提供方，按应用发现文档和实际 ID token 核对 issuer、受众和稳定 sub。
+3. 在组织连接中测试元数据和 JWKS，再启用试点修订。用实际获准的上游测试员工完成两跳授权码往返，验证代理签发的 ID token 受众包含本应用的 Client ID，多受众时 azp 必须等于该 ID。检查 nonce、有效期和主体稳定性。按 8.3 登记的是代理签发给本应用的 sub。既有员工从原账号完成绑定和证明，检查原账号 ID、原成员和授权未变。更换受众、撤销应用分配、使用同邮箱其他主体或已绑定其他员工的主体均应验证拒绝，分别检查代理与 SkillHub 的拒绝阶段。记录测试版本、结果和请求 ID，不粘贴令牌。
+4. 退出试点时先验证独立管理员登录方式，再暂停组织连接，检查旧会话和新登录，撤销代理的客户端凭据及上游应用授权。仅退出 SkillHub 不会终止代理或上游会话。仅在上游移除应用分配也不保证已建立的 SkillHub 会话立即失效，紧急情况须同步停用成员或暂停连接。保留审计和原身份记录，恢复前重新验证两跳。
+
+**仅专用签名网关使用以下配置**
+
+所有实例完成 V150 迁移，共用 PostgreSQL 和具备原子脚本支持的 Redis，校准服务器时钟。部署默认关闭。设置以下值后运行发布预检，确保浏览器和 API 同源且部署前缀一致。
+
+```dotenv
+SESSION_COOKIE_SECURE=true
+SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com/portal
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED=true
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL=https://skills.example.com/portal
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS=https://gateway.example.com/login
+SKILLHUB_WEB_AUTH_ENTERPRISE_GATEWAY_ENABLED=true
+```
+
+核心名单填内部组织 ID，网关名单填组织短名，登录地址逐个批准，多值用逗号分隔。Compose 默认沿用公开基址和服务端开关。Helm 在 `server.enterpriseGateway` 下设置 `enabled`、`allowedOrganizations`、`approvedEndpoints`，同时配置 `publicBaseUrl`、`session.cookieSecure` 和 `server.extraEnv` 的核心模式及组织 ID。原生 Kubernetes 见[配置项](../deploy/k8s/README.md)。
+
+1. 在组织的登录连接中选择「添加网关连接」，配置固定 HTTPS issuer、该应用唯一的受众、完整 HTTPS 登录地址和一至两把受信 RSA 公钥。地址不得包含用户信息、查询串或片段。公钥为 2048–4096 位 RSA 的 DER SubjectPublicKeyInfo，标准 Base64 单行编码。使用不同 kid 和 UTC 到期时间。公钥可从受信的公钥文件通过 `openssl pkey -pubin -in gateway-public.pem -outform DER | openssl base64 -A` 转换。私钥始终留在网关。
+2. 在网关把该应用的受众与控制面给出的完整回调 URL 一对一登记。SkillHub 发起登录并传递 `state`、`nonce`、`audience` 和 `redirect_uri`。网关只接受已登记组合，验证员工和应用分配后，在自己的登录地址同源页面用浏览器顶层表单 POST 到回调。浏览器须发送该网关的 Origin，保留挑战 Cookie。不要用后台请求或重定向携带断言。
+3. 回调只收 `application/x-www-form-urlencoded` 的 `state` 和 `assertion`。state 原样返回。assertion 为不超过 8192 字符的紧凑 JWS。保护头仅含 `alg=RS256`、`kid` 和可选 `typ=JWT`。负载应包含精确的 `iss`、字符串 `aud`、永久不复用的员工 `sub`、原样 `nonce`、签发方范围内唯一的随机 `jti` 及整数秒 `iat`、`exp`。有效期最多 120 秒，未来签发时间或未生效的 `nbf` 会被拒绝。普通访问令牌和转发身份头不能完成登录。
+4. 用原管理浏览器发起试登，核对脱敏主体并确认。挑战最多持续五分钟，确认必须在挑战、断言及公钥到期前完成。试登通过后显式启用最新版本。为新员工登记精确 sub，已有成员从原账号用本地密码或已绑定组织 OIDC 重新证明身份并自行绑定。使用独立浏览器验证首登、重登、取消、错误来源和错误受众。在两个节点重复提交同一断言、复用 jti、断开测试 Redis，均不得新增会话或成员。普通请求附带用户名、角色、邮箱、断言或转发头时原身份必须不变。
+5. 边缘代理清除外部用户、角色、邮箱及断言头，仅由可信入口重建必要的转发信息。保留浏览器 Origin。所有网关、Ingress、WAF、APM 和采集端都须省略请求体、查询串、Cookie、Referer 和确认路径。参照 8.6.1 关闭敏感路径访问及上游错误日志，用合成标记分别检查成功和失败。内置 Web 代理对网关路径脱敏。按组织、连接、修订及请求 ID 查审计，禁止记录原始主体或签名断言。
+6. 轮换时将新公钥加入草稿，与旧钥短期重叠，试登并启用后再切换网关签名。验证新签名，再移除旧钥、试登并发布，检查旧签名被拒。失败时保留活动修订，或将仍可信的历史配置复制为草稿重新试登。密钥泄露立即暂停连接，检查所有节点及在途确认，使用新钥重新试登后发布。常规退出先暂停、验证旧会话和其他组织独立登录，再关闭开关或永久停用并撤销网关应用。恢复后重新登录。
+
+本地签名和共享存储回归可在 `server/` 执行 `mvn -pl skillhub-app -am -Dtest=GatewayAssertionVerifierTest,GatewayBrowserTransactionStoreIntegrationTest,EnterpriseLoginConfirmationControllerTest,IdentitySessionOriginGuardTest -Dsurefire.failIfNoSpecifiedTests=false test`。验签测试临时生成两对 RSA 密钥，Redis 测试依赖 Docker。分开记录本地协议测试、实际网关浏览器往返、代理真实上游与企业试点结果。
 
 ### 8.7 员工登录入口的试登与交付
 
@@ -1311,6 +1378,61 @@ SCIM 客户端 fixture，不代表已经完成 OIDC 登录或厂商通讯录接�
 
 暂停来源或关闭试点开关可以停止对账并保留数据。数据库应用 V137 并创建飞书连接后，
 旧镜像可能无法读取 `FEISHU` 协议记录。回退试点应在支持 V137 的镜像上关闭开关。
+
+### 12.4 只读目录与定时预览
+
+先在所有实例应用 V149 并保持调度关闭。已有飞书来源、运行历史和原地址继续可用，升级前生成的预览需重新读取。每个拉取来源只属于一个组织，使用独立的目录只读凭证。登录连接、SCIM 令牌和拉取凭证分别维护。禁止在仓库、浏览器、代理日志和支持工单中保存凭证或带参数的厂商请求 URL。
+
+在所有后端挂载相同的 Spring 配置文件，通过 `SPRING_CONFIG_ADDITIONAL_LOCATION` 指定文件地址。以下是示例结构。凭证用运行环境中的密钥替换，按实际启用的来源保留配置段。`profiles` 的键由小写字母、数字及短横线组成，最多 64 字符，`feishu` 保留给 12.3。每个键只可创建一个来源。密钥轮换或配置变更时递增 `revision`，先暂停来源，等各节点配置一致后再试读和启用。更换租户、搜索根、授权主体或选定范围时新建独立来源，原来源保留历史，禁止把旧范围的人员当成新范围的离组对象。
+
+```yaml
+skillhub:
+  identity:
+    directory-pull:
+      scheduling-enabled: false
+      profiles:
+        engineering:
+          enabled: true
+          organization-id: ${DIRECTORY_ORG}
+          protocol: LDAP
+          revision: 1
+          url: ldaps://directory.example.org:636
+          base-dn: ou=Engineering,dc=example,dc=org
+          bind-dn: cn=directory-reader,ou=Services,dc=example,dc=org
+          secret: ${DIRECTORY_BIND_PASSWORD}
+          groups: ['63152d69-aaaa-4e30-baf3-f160c370fb00']
+        sales:
+          enabled: true
+          organization-id: ${DIRECTORY_ORG}
+          protocol: WECOM
+          revision: 1
+          app-id: ${DIRECTORY_CORP_ID}
+          agent-id: ${DIRECTORY_AGENT_ID}
+          secret: ${DIRECTORY_AGENT_SECRET}
+          groups: ['2', '3']
+```
+
+| 来源 | 只读账户、授权范围和完整性检查 | 同步方式 |
+| --- | --- | --- |
+| 飞书 | 使用 12.3 的独立应用。核对授权范围、普通组人数、成员分页和人员资料 | 每次全量比较 |
+| LDAP | 搜索根须同时覆盖 `groupOfNames` 及人员。绑定账号可读取 `entryUUID`、`cn`、`member`、`objectClass`、`displayName`，支持关键分页控制。配置组的 `entryUUID`。缺失 `member` 无法区分隐藏属性和空组，拒绝读取 | 每次全量比较 |
+| AD | 在上例使用 `protocol: AD` 和组 `objectGUID` 的小写 UUID 文本。按二进制 GUID 查找，读取直接 `member` 分段，并分页反查 `memberOf`。两者必须一致。使用无跨域引用的搜索根。嵌套组、计算机和搜索根外成员会中止读取 | 每次全量比较 |
+| 钉钉 | 企业内部应用使用 `protocol: DINGTALK`，`app-id` 填 AppKey，`secret` 填 AppSecret，无需 `agent-id`。授予通讯录授权范围查询、部门详情、部门用户 ID 列表及部门用户详情只读权限。核对 `/auth/scopes`、`/topapi/v2/department/get`、`/topapi/user/listid` 与 `/topapi/v2/user/list` 的游标分页结果 | 每次全量比较 |
+| 企业微信 | 自建应用使用 CorpID、AgentId、应用 Secret。可见范围须包含完整部门，授予读取应用、部门、成员列表和成员详情权限。核对 `agent/get`、`department/get`、`user/simplelist` 与 `user/list`，只取直属成员 | 每次全量比较 |
+| SCIM 2.0 | 继续独立接收已授权的写请求。页面记录最近接收时间和处理 HTTP 状态。读取请求不会更新记录，长时间未推送不会删除成员 | 上游推送，无拉取计划、无人工审批 |
+
+LDAP 和 AD 仅支持 `ldaps://主机:端口`。将企业 CA 加入后端 JVM 信任库，确保证书匹配主机名。拒绝明文、跳转、越界 DN 和缺失稳定标识。绑定账号须具有所选范围完整的读取权限。仅对授予完整目录可见性的专用账号开放，不能依赖服务器主动报告每一次 ACL 过滤。企业微信和钉钉填写部门数字 ID，逐个授权选定部门或授权完整根部门。只显示部分人员的应用不可用于对账。每个新来源最多选择 32 个组或部门，逗号拼接后最多 256 字符，共最多 1,000 名不同人员。跨部门保留各条直接关系，父部门不继承子部门成员。人员按同一来源的稳定 ID 区分，不按姓名或邮箱合并。
+
+**管理员执行步骤**
+
+1. 在组织「身份接入 → 目录来源 → 添加来源」选择预配置的范围。保存时实际读取组、成员和资料。核对人数，测试并启用。可通过 `POST /api/v1/organizations/{organizationId}/directory-reconciliation/profiles/{key}` 创建，后续操作沿用飞书的连接路径。仅查看权限的管理员可以查看记录和待审差异。
+2. 部署者设置 `SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED=true` 后，管理员仍需在每个来源的设置中单独启动计划。间隔 15 至 10,080 分钟。向 `/{connectionId}/schedule` 提交 `{"minutes":60}` 启动，提交 `{}` 暂停。新计划在下一次调度检查时开始读取。暂停、改变计划或暂停来源都会使旧预览失效。暂停来源后需重新启用并设置计划。
+3. 在总览打开对应告警，核对最近成功读取、上次应用、下一次读取、人数和变更。分页游标仅用于本次请求。中断、失效或丢失通知后，下次重新读取全部范围，与上次已应用的数据比较。重复读取不会消除尚未批准的差异。查看「运行记录」可追溯最近 20 次结果。记录诊断编号，不要提交原始响应或员工资料。
+4. 预览有效期为 15 分钟。任一个组移出全员时，复核范围、原人数和移出关系数量，勾选后才能应用。调用 `/{connectionId}/runs/{runId}/apply` 时须在请求体原样提交来源的 `groupId` 和预览的 `originalMembers`、`removedRelationships`。应用前会重新读取。若结果、来源修订、权限或本地数据变化，重新预览。移出只移除该来源的组关系，团队授权映射需要另行预览和批准。
+5. 限流或暂时不可用时，系统按 1、2、4 分钟退避，遵守更长的 `Retry-After`。超过一周的等待时间或用尽重试次数时停止自动重试。权限变化、目录不完整或配置错误时检查应用授权、证书和可见范围，修复后手动点击「预览变更」恢复。重复故障按来源和原因归并。执行节点中断后，其他节点可在 90 秒租约到期后接替。后台任务只发布预览，不能应用差异。
+6. 紧急离职时立即在成员管理中暂停该员工，验证新请求被拒，再检查上游计划、SCIM 处理结果与授权映射。已签发的下载链接仍受原到期时间限制。退出试点时先暂停各来源与计划，再关闭部署开关，保留目录数据、审计和迁移。旧版本不能识别新协议时不得直接回退。
+
+兼容性验证须区分 OpenLDAP、Samba AD 及 Windows Server AD。Samba AD 结果不能替代微软 AD 实测。钉钉和企业微信的生产应用授权、通讯录可见性和真实限流须在实际企业租户另行核验。
 
 ## 13 数据迁移
 

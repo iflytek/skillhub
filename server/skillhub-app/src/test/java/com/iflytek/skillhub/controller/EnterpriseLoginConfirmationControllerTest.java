@@ -22,6 +22,7 @@ import com.iflytek.skillhub.service.EnterpriseLoginStartService;
 import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService;
 import com.iflytek.skillhub.repository.SamlOriginalAccountQueryRepository.Source;
 import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
+import com.iflytek.skillhub.service.EnterpriseGatewayFlowService;
 import com.iflytek.skillhub.service.SamlBrowserTransactionStore;
 import com.iflytek.skillhub.service.SamlOriginalAccountProofService;
 import jakarta.servlet.http.Cookie;
@@ -39,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
         "skillhub.enterprise.oidc-callback-base-uri=https://skillhub.example.test/portal/",
+        "skillhub.auth.enterprise.gateway.public-base-url=https://skillhub.example.test/portal",
         "skillhub.auth.enterprise.cas.public-base-url=https://skillhub.example.test/portal/"
 })
 @AutoConfigureMockMvc
@@ -73,6 +75,50 @@ class EnterpriseLoginConfirmationControllerTest {
 
     @MockitoBean
     private EnterpriseSamlFlowService saml;
+
+    @MockitoBean
+    private EnterpriseGatewayFlowService gateway;
+
+    @Test
+    void gatewayHeadersNeverEstablishAnIdentityOrRedeemAChallenge() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/me").header("X-Forwarded-User", "employee")
+                        .header("X-Forwarded-Email", "employee@example.test").header("X-Forwarded-Roles", "ADMIN")
+                        .header("X-Auth-Request-User", "employee").header("Cf-Access-Jwt-Assertion", "opaque"))
+                .andExpect(status().isUnauthorized());
+        String path = AUTH + "/gateway/handle-123/callback";
+        String state = "s".repeat(43);
+        for (var invalid : List.of(post(path).param("state", state).header("X-Assertion", "opaque"),
+                post(path).queryParam("assertion", "opaque").param("state", state),
+                post(path).param("assertion", "one", "two").param("state", state))) {
+            mockMvc.perform(invalid.contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                    .andExpect(status().isSeeOther()).andExpect(header().string(HttpHeaders.LOCATION,
+                            "/portal/login?enterpriseError=unavailable"));
+        }
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void gatewayPostBindsTheOriginAndBrowserProofWithoutReplacingTheSession() throws Exception {
+        String path = AUTH + "/gateway/handle-123/callback";
+        String state = "s".repeat(43);
+        String attempt = "gateway_" + "a".repeat(43);
+        var ticket = new SamlBrowserTransactionStore.Ticket(attempt, "confirm-browser");
+        String target = "/login/organization-confirmation?attempt=" + attempt;
+        when(gateway.callback("handle-123", state, "original-browser", "opaque", "https://gateway.example.test"))
+                .thenReturn(new EnterpriseGatewayFlowService.Callback(target, ticket, URI.create("https://hub.example.test/portal" + path)));
+        var response = mockMvc.perform(post(path).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .cookie(new Cookie("SKILLHUB_GATEWAY_STATE_" + state, "original-browser"))
+                        .header(HttpHeaders.ORIGIN, "https://gateway.example.test").param("state", state).param("assertion", "opaque"))
+                .andExpect(status().isSeeOther()).andExpect(header().string(HttpHeaders.LOCATION, "/portal" + target))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer")).andReturn().getResponse();
+        String confirmation = AUTH + "/gateway/confirmations/" + attempt;
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).anySatisfy(value -> assertThat(value)
+                .contains("SKILLHUB_GATEWAY_CONFIRMATION=confirm-browser", "Path=/portal" + confirmation,
+                        "SameSite=Lax", "Secure", "HttpOnly")).noneMatch(value -> value.startsWith("SESSION="));
+        mockMvc.perform(post(confirmation + "/accept")).andExpect(status().is4xxClientError());
+        mockMvc.perform(post(confirmation + "/cancel")).andExpect(status().is4xxClientError());
+    }
 
     @Test
     void ldapBatchLoginRequiresCsrfAndShowsOnlyPublicConfirmationDetails() throws Exception {
@@ -217,7 +263,7 @@ class EnterpriseLoginConfirmationControllerTest {
     @Test
     void browserCanReadConfirmationWithNoSessionAndOnlyContinueWithCsrf() throws Exception {
         when(callback.confirmation(eq(ATTEMPT), eq(BINDING), any()))
-                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice", false, "OIDC"));
+                .thenReturn(new EnterpriseLoginCallbackService.Confirmation("Example Organization", "alice", false, "OIDC", "/dashboard"));
         when(callback.confirm(eq(ATTEMPT), eq(BINDING), any())).thenReturn("/dashboard");
 
         mockMvc.perform(get(CONFIRM).cookie(new Cookie(COOKIE_NAME, BINDING)))
@@ -227,6 +273,7 @@ class EnterpriseLoginConfirmationControllerTest {
                 .andExpect(jsonPath("$.data.accountName").value("alice"))
                 .andExpect(jsonPath("$.data.linking").value(false))
                 .andExpect(jsonPath("$.data.protocol").value("OIDC"))
+                .andExpect(jsonPath("$.data.destination").value("/dashboard"))
                 .andExpect(jsonPath("$.data.subject").doesNotExist());
 
         var response = mockMvc.perform(post(CONFIRM + "/continue").cookie(new Cookie(COOKIE_NAME, BINDING))

@@ -111,8 +111,12 @@ class ScimGroupsIntegrationTest {
         Connection connection = fixture.primary();
         assertThat(body(call(connection, "GET", "/ResourceTypes", null, null, 200)).toString()).contains("/Groups");
         assertThat(body(call(connection, "GET", "/Schemas", null, null, 200)).toString()).contains("2.0:Group");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM directory_scim_receipt WHERE directory_connection_id=?",
+                Integer.class, connection.id())).isZero();
 
         var original = call(connection, "POST", "/Groups", group("upstream-1", "Team"), null, 201);
+        assertThat(jdbc.queryForObject("SELECT http_status FROM directory_scim_receipt WHERE directory_connection_id=?",
+                Integer.class, connection.id())).isEqualTo(201);
         String id = body(original).path("id").asText();
         assertThat(original.getHeader("Location")).endsWith("/Groups/" + id);
         assertThat(original.getHeader("ETag")).isEqualTo(body(original).path("meta").path("version").asText());

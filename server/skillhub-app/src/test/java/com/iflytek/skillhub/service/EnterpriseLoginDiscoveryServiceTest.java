@@ -51,8 +51,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
                 organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class),
-                mock(EnterpriseDingTalkConnectionService.class))
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseGatewayConnectionService.class), mock(EnterpriseSamlConnectionService.class),
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class))
                 .discover("ACME", null, "/dashboard");
 
         assertThat(response.publicMethods()).extracting(AuthMethodResponse::methodType)
@@ -83,8 +83,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         EnterpriseLoginDiscoveryResponse response = new EnterpriseLoginDiscoveryService(
                 organizations, domains, connections, methods, rollout, id -> IdentityCoreMode.ACTIVE,
                 mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class),
-                mock(EnterpriseDingTalkConnectionService.class))
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseGatewayConnectionService.class), mock(EnterpriseSamlConnectionService.class),
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class))
                 .discover("unknown", null, null);
 
         assertThat(response.organizations()).isEmpty();
@@ -118,8 +118,8 @@ class EnterpriseLoginDiscoveryServiceTest {
 
         var response = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
-                ldap, mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class),
-                mock(EnterpriseDingTalkConnectionService.class))
+                ldap, mock(EnterpriseCasConnectionService.class), mock(EnterpriseGatewayConnectionService.class), mock(EnterpriseSamlConnectionService.class),
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class))
                 .discover("acme", null, "/dashboard");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
@@ -156,8 +156,8 @@ class EnterpriseLoginDiscoveryServiceTest {
 
         var discovery = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
-                mock(EnterpriseLdapConnectionService.class), cas, mock(EnterpriseSamlConnectionService.class),
-                mock(EnterpriseDingTalkConnectionService.class));
+                mock(EnterpriseLdapConnectionService.class), cas, mock(EnterpriseGatewayConnectionService.class), mock(EnterpriseSamlConnectionService.class),
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class));
         var response = discovery.discover("acme", null, "/dashboard?tab=skills");
 
         assertThat(response.organizations()).singleElement().satisfies(options ->
@@ -190,8 +190,8 @@ class EnterpriseLoginDiscoveryServiceTest {
                 .thenThrow(new DomainNotFoundException("unavailable"));
         var service = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 new EnterpriseIdentityRolloutProperties(), id -> IdentityCoreMode.ACTIVE,
-                mock(EnterpriseLdapConnectionService.class), mock(EnterpriseCasConnectionService.class), saml,
-                mock(EnterpriseDingTalkConnectionService.class));
+                mock(EnterpriseLdapConnectionService.class), mock(EnterpriseCasConnectionService.class), mock(EnterpriseGatewayConnectionService.class), saml,
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class));
         String destination = "/space/team/private";
         assertThat(service.discover(null, "example.com", destination).organizations()).singleElement().satisfies(org ->
                 assertThat(org.loginOptions()).containsExactly(new EnterpriseLoginDiscoveryResponse.LoginOption(
@@ -210,8 +210,8 @@ class EnterpriseLoginDiscoveryServiceTest {
         rollout.setOrganizationAllowlist(java.util.Set.of("org-1"));
         var service = new EnterpriseLoginDiscoveryService(organizations, domains, connections, methods,
                 rollout, id -> IdentityCoreMode.ACTIVE, mock(EnterpriseLdapConnectionService.class),
-                mock(EnterpriseCasConnectionService.class), mock(EnterpriseSamlConnectionService.class),
-                mock(EnterpriseDingTalkConnectionService.class));
+                mock(EnterpriseCasConnectionService.class), mock(EnterpriseGatewayConnectionService.class), mock(EnterpriseSamlConnectionService.class),
+                mock(WorkplaceConnections.class), mock(EnterpriseDingTalkConnectionService.class));
         var org = mock(Organization.class);
         when(org.getId()).thenReturn("org-1");
         when(org.getSlug()).thenReturn("acme");

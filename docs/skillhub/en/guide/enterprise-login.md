@@ -11,6 +11,7 @@ Every enterprise protocol is disabled by default. While disabled, the login page
 | Standard OIDC: Keycloak, Casdoor, Okta, Azure AD | Organization OIDC | Register the callback and provide a client secret |
 | A Feishu custom app | Organization Feishu | Register the callback, enable sign-in scopes, provide App ID / Secret |
 | A DingTalk internal enterprise app | Organization DingTalk | Register the callback in the DingTalk developer console, enable contact user info read permission, provide AppKey / AppSecret |
+| An internal WeCom app | WeCom QR sign-in | Configure CorpId, numeric AgentId, trusted domain, trusted IPs and app visibility |
 | OpenLDAP, Windows AD or authentik LDAP Outpost | Organization LDAP / AD | Provide a read-only bind account, user search base and approved directory URL |
 | Apereo CAS or Casdoor in CAS mode | Organization CAS | Register the connection-specific callback in the Service Registry |
 | An IdP that only speaks SAML 2.0 | Organization SAML | Exchange metadata, approve signing certificates, run a trial sign-in |
@@ -45,6 +46,7 @@ Then enable only the protocols you need. The organization allowlist always uses 
 | OIDC | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | Feishu | Same as OIDC; tenant allowlist lives in the connection | Same as OIDC |
 | DingTalk | Same as OIDC; reuses enterprise OIDC login switches, allowlist, and callback prefix | Same as OIDC |
+| WeCom | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | LDAP / AD | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS` |
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
@@ -74,6 +76,7 @@ What to register on the other side:
 | OIDC | Callback `/api/v1/auth/enterprise/{publicHandle}/callback`; Authorization Code with PKCE | issuer, audience, JWKS, stable `sub` |
 | Feishu | The same callback; scopes such as `contact:user.base:readonly` | `tenant_key` matches, `open_id` present |
 | DingTalk | The same callback; request member read and contact user info read (`Contact.User.Read`) permissions | `unionId` only, `getbyunionid` confirms an internal enterprise employee; email and mobile stay unverified |
+| WeCom | Enable internal app QR sign-in and member lookup | Pre-register the internal `UserId`. A visitor `OpenId` is ineligible |
 | LDAP / AD | A read-only bind account; LDAPS or enforced StartTLS | certificate chain, hostname, search base, unique result |
 | CAS | Connection-specific callback in the Service Registry, allowing a SkillHub `state` | principal or one immutable attribute, stable and non-reusable |
 | SAML | SP metadata: Entity ID, ACS, signing certificate | exact ACS, signature algorithm, persistent NameID |
@@ -102,7 +105,7 @@ Open the organization’s identity settings and choose a directory source. An or
 
 1. **Open the organization link.** It contains only the public organization slug and re-reads the available options on each visit, so switching protocols or pausing a connection needs no new link.
 2. **Or enter a work email on the login page.** When an organization enables email discovery, `name@example.com` lists matching organizations and their sign-in options; only the domain leaves the browser, never the full address.
-3. **Pick an option and authenticate.** The browser goes to the IdP, Feishu, or directory login and returns to the SkillHub confirmation page.
+3. **Pick an option and authenticate.** For DingTalk, start from the organization entry. The public DingTalk button signs you into a platform account only. For WeCom, scan with your company account. After authentication, return to SkillHub.
 4. **Press "Continue".** Even with an existing IdP session, the SkillHub session is created only after that explicit confirmation. "Use another account" forces a fresh IdP authentication.
 5. **Start from a private skill if that is where you were.** The skill page offers sign-in and returns to the same resource; access is re-checked against that resource afterwards.
 6. **Link an existing account.** An employee with a local account uses **My organizations → Link enterprise account**, proves it with the local password or a fresh organization OIDC authentication, and confirms. No directory password is shared with administrators.

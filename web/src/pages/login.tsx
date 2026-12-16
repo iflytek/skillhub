@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
-import { authApi, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
+import { authApi, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
 import { SessionBootstrapEntry } from '@/features/auth/session-bootstrap-entry'
@@ -41,7 +41,8 @@ function LoginEntry({ search }: { search: LoginSearch }) {
   const enterpriseLdapEnabled = getEnterpriseLdapRuntimeConfig().enabled
   const enterpriseCasEnabled = getEnterpriseCasRuntimeConfig().enabled
   const enterpriseSamlEnabled = getEnterpriseSamlRuntimeConfig().enabled
-  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled || enterpriseCasEnabled || enterpriseSamlEnabled
+  const enterpriseGatewayEnabled = getEnterpriseGatewayRuntimeConfig().enabled
+  const enterpriseEnabled = enterpriseOidcConfig.enabled || enterpriseLdapEnabled || enterpriseCasEnabled || enterpriseSamlEnabled || enterpriseGatewayEnabled
   const enterpriseUnavailable = search.enterpriseError === 'unavailable'
   const enterpriseCancelled = search.enterpriseResume === 'cancelled'
   const recovering = enterpriseUnavailable || enterpriseCancelled
@@ -316,7 +317,7 @@ function LoginEntry({ search }: { search: LoginSearch }) {
         {enterpriseEnabled && (!organizationEntry || (!sessionLoading && !sessionError)) ? (
           <div hidden={effectiveLoginMode !== 'organization' && !requiresSignOut}>
             <EnterpriseLoginEntry returnTo={enterpriseReturnTo} oidcEnabled={enterpriseOidcConfig.enabled} ldapEnabled={enterpriseLdapEnabled}
-              casEnabled={enterpriseCasEnabled} samlEnabled={enterpriseSamlEnabled} organization={organization} requiresSignOut={requiresSignOut || signOut.isPending}
+              casEnabled={enterpriseCasEnabled} samlEnabled={enterpriseSamlEnabled} gatewayEnabled={enterpriseGatewayEnabled} organization={organization} requiresSignOut={requiresSignOut || signOut.isPending}
               reauthenticateOidc={reauthenticateOidc} active={effectiveLoginMode === 'organization' || requiresSignOut} />
           </div>
         ) : null}

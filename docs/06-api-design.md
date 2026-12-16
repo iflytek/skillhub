@@ -250,6 +250,40 @@ Public API 的可见性规则：
 - 成功时返回与 `/api/v1/auth/me` 相同的用户结构，并建立标准 Session
 - `/api/v1/auth/local/login` 继续保留，作为现有本地账号入口
 
+### 组织网关登录
+
+公开发现只返回协议 `GATEWAY`、显示名及本站发起地址。以下公开路径以 `/api/v1/auth/enterprise/gateway` 为前缀。
+
+| 方法 | 路径 | 行为 |
+|------|------|------|
+| GET | `/{publicHandle}/start` | 可传站内 `returnTo`。创建浏览器挑战，303 到已批准的网关 |
+| POST | `/{publicHandle}/callback` | 仅接受表单各一份 `state`、`assertion`，要求匹配的 Origin 和挑战 Cookie。禁止查询串和 Authorization。成功后 303 到同站确认页 |
+| GET | `/confirmations/{attempt}` | 仅原浏览器可预览用途、组织、连接及脱敏主体 |
+| POST | `/confirmations/{attempt}/accept` 或 `/cancel`（同一确认前缀） | CSRF 保护，一次性提交，成功返回 `data.returnTo` |
+
+以下组织路径相对 `/api/v1/organizations/{organizationId}`。管理员使用浏览器会话及组织连接管理权限，写操作需 CSRF 令牌。
+
+- `POST /login-connections/gateway` 提交 `displayName` 和 `configuration`（`issuer`、`audience`、`loginUrl`、`keys`）。每个公钥含 `kid`、`publicKey`、`expiresAt`。详情返回 `gatewayCallbackUrl`、`latestRevision.gatewayConfiguration` 和活动版本。
+- `GET/POST /login-connections/{connectionId}/gateway-revisions` 分页查询历史或用 `expectedRevisionId` 和 `configuration` 保存新草稿。变更 issuer 或 audience 须另建连接。
+- `POST /gateway-connections/{connectionId}/trial` 提交 `revision`（最新修订 ID）和可选 `returnTo`，使用返回的 `authorizationUrl` 在原浏览器试登。确认通过后才可调用通用连接激活接口。暂停、恢复及永久停用沿用连接生命周期接口。
+- `GET/POST /login-connections/{connectionId}/gateway-registrations` 管理首登登记。创建时提交 `expectedRevisionId`、精确 `subject` 和 `membershipId` 或 `displayName` 其中之一。子路径 `GET /candidates` 查询待激活成员，`DELETE /{registrationId}` 撤销未使用的登记。
+- 员工通过 `GET /gateway-self-link/options` 查询可绑定连接。向 `POST /gateway-self-link/{connectionId}/prepare` 提交 `method=PASSWORD` 和 `currentPassword`，或 `method=OIDC`。原账号验证和网关认证都通过后须本人确认。详见[签名格式和部署要求](09-deployment.md#862-身份代理与受信网关)。
+
+### 自助账号合并
+
+以下路径以 `/api/v1/account/merge` 为前缀。使用当前登录会话，写请求需携带 CSRF 令牌。主账号是保留的账号。请求编号不能替代登录证明。
+
+| 方法 | 路径 | 适用账号与行为 |
+|---|---|---|
+| GET | `/overview` | 返回本人的 `userId`、`displayName`、登录标识 `identifiers`、是否受限 `restricted` 和有效请求 `requests`。每项包含请求编号 `mergeRequestId`、本人是否为主账号 `primary`、是否已批准 `verified`、`expiresAt` 和 `restricted`。受限请求隐藏 `otherUserId`。 |
+| POST | `/initiate` | 主账号提交 `secondaryIdentifier`（本地用户名或公共 `provider:subject`），返回 `mergeRequestId`、`secondaryUserId`、`expiresAt`，30 分钟内有效。 |
+| GET | `/requests/{mergeRequestId}` | 次账号查看待批准请求的 `primaryUserId`、`primaryDisplayName`、请求编号与到期时间。 |
+| POST | `/verify` | 次账号提交 `mergeRequestId` 批准，主账号有 30 分钟可确认。 |
+| POST | `/confirm` | 主账号提交 `mergeRequestId`，按[合并规则](03-authentication-design.md#41-多-provider-账号合并策略)迁移，吊销次账号 API Token 并停用次账号。 |
+| POST | `/cancel` | 任一方提交 `mergeRequestId` 撤销未完成请求，受限后仍可取消。 |
+
+未参与请求的账号查询或操作返回 `404`。过期、顺序错误或重复确认返回 `400`。双方任一账号有企业关联时，发起、查看批准详情、批准及确认返回 `409`，请在原账号的组织入口验证并确认绑定。两份本地凭证或公共绑定归属冲突也返回 `409`，不会部分迁移。
+
 ## 7.3 Authenticated API（需登录）
 
 | 方法 | 路径 | 说明 |
@@ -343,6 +377,25 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
   Token 上传 PRIVATE 不直发，需显式确认且具备 `skill:publish-private`。
 - 撤回审核保留版本记录，将 `PENDING_REVIEW → UPLOADED`；`DRAFT` 是兼容状态，不是当前撤回目标。
 - 确认私有发布、提交审核、扫描重试及安装门禁见 [生命周期文档](./14-skill-lifecycle.md)，不要只根据发布响应的 `status` 判断可安装性。
+
+### 组织目录来源与预览
+
+组织路径为 `/api/v1/organizations/{organizationId}/directory-reconciliation`。读取需要 `VIEW_DIRECTORY_CONNECTIONS`，写入、试读和重试需要 `MANAGE_DIRECTORY_CONNECTIONS`。使用浏览器会话的 POST 请求附带 CSRF 凭证。所有连接、历史和运行 ID 都在当前组织及来源内解析。
+
+| 方法 | 相对路径 | 说明 |
+| --- | --- | --- |
+| GET | 根路径 | `enabled` 保留飞书开关语义。`profiles` 为可选的部署配置。`sources` 包含各来源的协议、可用性、范围、计划、上次成功读取与应用时间、耗时、告警和失败次数。`receipts` 是每个 SCIM 连接最近一次已认证推送的接收时间及 HTTP 处理结果 |
+| POST | 根路径 | 保留原飞书创建请求 `{"groupId":"..."}` |
+| POST | `/profiles/{key}` | 使用部署者为本组织提供的 LDAP、AD、钉钉或企业微信配置。试读完整范围成功后才创建草稿。浏览器不提交凭证或上游地址 |
+| POST | `/{connectionId}/test`、`/activate`、`/suspend` | 对该来源试读、启用或暂停。测试及启用返回本次读取的 `memberCount` |
+| POST | `/{connectionId}/schedule` | `{"minutes":60}` 设置预览周期，允许 15 至 10,080 分钟。`{}` 暂停。部署开关与来源计划均默认关闭 |
+| POST | `/{connectionId}/preview` | 手动读取或重试。成功的读取结果为 `READY` 或 `NO_CHANGES`。`FAILED` 携带 `errorCode`，用该次运行 `id` 作为诊断编号 |
+| GET | `/{connectionId}/runs` | 最近 20 次结果，当前预览排在首位。旧预览不可应用。`scheduled` 标识自动读取，`expiresAt` 表示预览到期时间 |
+| POST | `/{connectionId}/runs/{runId}/apply` | 一般预览无需请求体。`requiresRemovalReview=true` 时复核后提交 `{"groupId":"2,3","originalMembers":5,"removedRelationships":7}`，三项须与本次范围、人数和关系数相符 |
+
+确认仅应用当前来源的目录差异，重放已应用的运行不重复执行。预览超过 15 分钟、重新读取不符、配置或本地版本变化、全员移出未复核时返回 409，重新预览。操作者失去权限时返回 403。团队授权映射另行确认。SCIM 写请求仍使用原有 Bearer 路径。详见[目录部署与故障处理](./09-deployment.md#124-只读目录与定时预览)。
+
+审批时如果目录内容已变化，服务拒绝旧差异。启用计划的来源会自动重新预览，管理员仍须确认新差异。若复核读取失败，409 响应带有目录诊断类别，运行记录展示具体原因。权限不足或范围不完整时停止自动重试。
 
 ## 7.4 Token API（需登录）
 

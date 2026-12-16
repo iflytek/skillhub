@@ -14,11 +14,13 @@ import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
+import com.iflytek.skillhub.config.DirectoryPullProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.organization.Organization;
@@ -70,6 +72,7 @@ public class OrganizationOnboardingOverviewAppService {
     private final IdentityCoreActivation core;
     private final DirectoryProvisioningProperties directory;
     private final FeishuDirectoryProperties feishu;
+    private final DirectoryPullProperties pull;
     private final Clock clock;
     private final TransactionTemplate sectionRead;
 
@@ -81,6 +84,7 @@ public class OrganizationOnboardingOverviewAppService {
             OrganizationRepository organizations, EnterpriseLoginDiscoveryService discovery,
             EnterpriseIdentityRolloutProperties rollout, IdentityCoreActivation core,
             DirectoryProvisioningProperties directory, FeishuDirectoryProperties feishu, Clock clock,
+            DirectoryPullProperties pull,
             PlatformTransactionManager transactionManager
     ) {
         this.authorization = authorization;
@@ -98,6 +102,7 @@ public class OrganizationOnboardingOverviewAppService {
         this.core = core;
         this.directory = directory;
         this.feishu = feishu;
+        this.pull = pull;
         this.clock = clock;
         this.sectionRead = new TransactionTemplate(transactionManager);
         this.sectionRead.setReadOnly(true);
@@ -121,7 +126,8 @@ public class OrganizationOnboardingOverviewAppService {
 
         Directory sources = directoryVisible ? readSection("directory", () -> new Directory(
                 false, scimEnabled, feishuEnabled,
-                (scimEnabled || feishuEnabled) && policy.isAllowed(roles, MANAGE_DIRECTORY_CONNECTIONS),
+                (scimEnabled || feishuEnabled || pull.getProfiles().values().stream().anyMatch(p -> p.available(organizationId)))
+                        && policy.isAllowed(roles, MANAGE_DIRECTORY_CONNECTIONS),
                 scimEnabled && policy.isAllowed(roles, ROTATE_DIRECTORY_SECRETS),
                 overview.directorySources(organizationId, feishuEnabled, feishuAppId,
                         clock.instant().minus(FeishuDirectoryReconciliationService.PREVIEW_LIFETIME))),
@@ -157,10 +163,13 @@ public class OrganizationOnboardingOverviewAppService {
         boolean ldapAllowed = activeOrganization.filter(org -> ldap.allowsOrganization(org.getSlug())).isPresent();
         boolean casAllowed = activeOrganization.filter(org -> cas.allowsOrganization(org.getSlug())).isPresent();
         boolean samlAllowed = activeOrganization.filter(org -> saml.allowsOrganization(org.getSlug())).isPresent();
+        boolean gatewayAllowed = discovery.allowsGatewayLogin(organizationId);
         boolean available = activeOrganization.isPresent()
                 && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE
-                && (rollout.allowsOidcLogin(organizationId) || ldapAllowed || casAllowed || samlAllowed);
-        boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed || samlAllowed;
+                && (rollout.allowsOidcLogin(organizationId) || ldapAllowed || casAllowed || samlAllowed || gatewayAllowed
+                    || oidc.isEnabled() && (rollout.allowsWorkplace(Workplace.DINGTALK, organizationId)
+                        || rollout.allowsWorkplace(Workplace.WECOM, organizationId)));
+        boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed || samlAllowed || gatewayAllowed;
         var discoverable = activeOrganization.map(discovery::publiclyDiscoverableRevisions).orElseGet(Map::of);
         var connections = overview.loginConnections(organizationId).stream().map(row -> new Connection(
                 row.id(), row.displayName(), row.status(), row.activeProbeStatus() == ActiveProbeStatus.SUCCEEDED,

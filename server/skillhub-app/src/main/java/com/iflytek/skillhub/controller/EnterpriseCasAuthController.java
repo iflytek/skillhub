@@ -139,7 +139,7 @@ public class EnterpriseCasAuthController extends BaseApiController {
         return value;
     }
 
-    private static String singleParameter(HttpServletRequest request, String name) {
+    static String singleParameter(HttpServletRequest request, String name) {
         String[] values = request.getParameterValues(name);
         return values != null && values.length == 1 ? values[0] : null;
     }
