@@ -443,7 +443,7 @@ describe('cross-command — metadata.json drift', () => {
     )
 
     // Corrupt the installed metadata. inventory.json (the authoritative
-    // source for `list`) is untouched, so `list` should still work.
+    // source for `list`) is untouched, so `list` still reports the row.
     await writeFile(
       join(installDir, 'pdf-parser', '.skillhub', 'metadata.json'),
       '{ truncated'
@@ -454,10 +454,11 @@ describe('cross-command — metadata.json drift', () => {
       { HOME: env.home, USERPROFILE: env.home }
     )
     expect(list.exitCode).toBe(0)
-    const items = JSON.parse(list.stdout).items as Array<{ slug: string; status: string }>
+    const items = JSON.parse(list.stdout).items as Array<{ slug: string; status: string; reason?: string }>
     expect(items[0]?.slug).toBe('pdf-parser')
-    // Status remains "ok" because list uses inventory.json, not metadata.json.
-    expect(items[0]?.status).toBe('ok')
+    // `list` now inspects the on-disk baseline (Issue #1268): corrupted
+    // metadata surfaces as `unverified` instead of a misleading `ok`.
+    expect(items[0]?.status).toBe('unverified')
   })
 })
 

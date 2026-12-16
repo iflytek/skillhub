@@ -502,6 +502,14 @@ skillhub list --dir ~/.codex/skills
 skillhub list --json
 ```
 
+`list` reports one `status` per installation position: `ok`, `missing` (directory absent),
+`modified` (files differ from the installed baseline — e.g. an Agent rewrote `SKILL.md` after
+install; `changedFiles` lists the paths), or `unverified` (no file baseline, missing target,
+invalid metadata or source conflict; `reason` explains). The local-change check reuses the same
+read-only inspection as `upgrade`/`outdated` and never repairs files. Applying a repair stays an
+explicit `skillhub upgrade <coordinate>` (or a fresh `install --force`), matching the `--force`
+policy for local changes.
+
 ### Remove Skills
 
 ```bash
