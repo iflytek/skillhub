@@ -45,7 +45,8 @@ class OidcHttpDocumentClient implements AutoCloseable {
                         .setConnectionFactory(ManagedHttpClientConnectionFactory.builder()
                                 .http1Config(Http1Config.custom().setMaxHeaderCount(64).setMaxLineLength(8192).build())
                                 .build())
-                        .setDnsResolver(new OidcOutboundDnsResolver(properties.getPrivateHostAllowlist()))
+                        .setDnsResolver(new com.iflytek.skillhub.auth.connection.transport.SkillHubOutboundDnsResolver(
+                                properties.getPrivateHostAllowlist(), false))
                         .setMaxConnTotal(MAX_PARALLEL_REQUESTS)
                         .setMaxConnPerRoute(MAX_PARALLEL_REQUESTS)
                         .setDefaultConnectionConfig(ConnectionConfig.custom()
@@ -132,7 +133,7 @@ class OidcHttpDocumentClient implements AutoCloseable {
                 }
                 return bytes;
             }
-        } catch (OidcOutboundDnsResolver.BlockedAddressException blocked) {
+        } catch (com.iflytek.skillhub.auth.connection.transport.SkillHubOutboundDnsResolver.BlockedAddressException blocked) {
             throw new OidcConnectionProbe.Failure(OidcConnectionProbe.Reason.BLOCKED);
         } catch (SocketTimeoutException timeout) {
             throw new OidcConnectionProbe.Failure(OidcConnectionProbe.Reason.TIMEOUT);

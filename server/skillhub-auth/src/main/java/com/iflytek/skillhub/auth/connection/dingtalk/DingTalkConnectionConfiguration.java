@@ -30,7 +30,7 @@ public record DingTalkConnectionConfiguration(
     public static final String DEFAULT_CORP_MEMBER_URI = "https://oapi.dingtalk.com/topapi/user/getbyunionid";
 
     private static final Pattern APP_KEY = Pattern.compile("[A-Za-z0-9_-]{4,64}");
-    private static final Set<String> LOOPBACK_HOSTS = Set.of("127.0.0.1", "localhost", "::1");
+    private static final Set<String> LOOPBACK_HOSTS = Set.of("127.0.0.1", "localhost", "::1", "[::1]");
 
     public DingTalkConnectionConfiguration {
         appKey = appKey == null ? "" : appKey.strip();

@@ -1,10 +1,11 @@
 package com.iflytek.skillhub.auth.connection.dingtalk;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+ import com.fasterxml.jackson.databind.JsonNode;
+ import com.fasterxml.jackson.databind.ObjectMapper;
+ import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
+ import com.iflytek.skillhub.auth.connection.transport.SkillHubOutboundDnsResolver;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -16,12 +17,18 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.ManagedHttpClientConnectionFactory;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.config.Http1Config;
+import org.apache.hc.core5.util.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -48,28 +55,41 @@ public class DingTalkProtocolClient {
     private final ConcurrentHashMap<String, CachedToken> enterpriseTokens = new ConcurrentHashMap<>();
 
     @Autowired
-    public DingTalkProtocolClient() {
-        this(RestClient.builder().requestFactory(requestFactory()), Clock.systemUTC());
+    public DingTalkProtocolClient(EnterpriseOidcProperties properties) {
+        this(RestClient.builder().requestFactory(requestFactory(properties)), Clock.systemUTC(), properties);
     }
 
-    DingTalkProtocolClient(RestClient.Builder builder) {
-        this(builder, Clock.systemUTC());
+    DingTalkProtocolClient(RestClient.Builder builder, EnterpriseOidcProperties properties) {
+        this(builder, Clock.systemUTC(), properties);
     }
 
-    DingTalkProtocolClient(RestClient.Builder builder, Clock clock) {
+    DingTalkProtocolClient(RestClient.Builder builder, Clock clock, EnterpriseOidcProperties properties) {
         this.restClient = builder.build();
         this.clock = clock;
     }
 
-    private static SimpleClientHttpRequestFactory requestFactory() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
-            @Override
-            protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
-                super.prepareConnection(connection, httpMethod);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout((int) CONNECT_TIMEOUT.toMillis());
+    private static HttpComponentsClientHttpRequestFactory requestFactory(EnterpriseOidcProperties properties) {
+        var httpClient = HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setConnectionFactory(ManagedHttpClientConnectionFactory.builder()
+                                .http1Config(Http1Config.custom().setMaxHeaderCount(64).setMaxLineLength(8192).build())
+                                .build())
+                        .setDnsResolver(new SkillHubOutboundDnsResolver(properties.getPrivateHostAllowlist(), true))
+                        .setMaxConnTotal(4)
+                        .setMaxConnPerRoute(4)
+                        .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                .setConnectTimeout(Timeout.ofSeconds(CONNECT_TIMEOUT.toSeconds()))
+                                .setSocketTimeout(Timeout.ofSeconds(READ_TIMEOUT.toSeconds()))
+                                .build())
+                        .build())
+                .setConnectionReuseStrategy((request, response, context) -> false)
+                .disableRedirectHandling()
+                .disableAutomaticRetries()
+                .disableContentCompression()
+                .disableCookieManagement()
+                .disableAuthCaching()
+                .build();
+        var factory = new HttpComponentsClientHttpRequestFactory(httpClient);
         factory.setReadTimeout((int) READ_TIMEOUT.toMillis());
         return factory;
     }
@@ -147,8 +167,8 @@ public class DingTalkProtocolClient {
         if (unionId == null) {
             throw new DingTalkProtocolException("dingtalk_subject_missing");
         }
-        String displayName = text(response, "nick");
-        String avatarUrl = text(response, "avatarUrl");
+        String displayName = sanitizeDisplayName(text(response, "nick"));
+        String avatarUrl = sanitizeAvatarUrl(text(response, "avatarUrl"));
         log.info("DingTalk connection userinfo parsed: endpointHost={}, unionIdPresent=true, displayNamePresent={}",
                 host(endpoint), displayName != null);
         return new DingTalkUser(unionId, displayName, avatarUrl);
@@ -167,26 +187,41 @@ public class DingTalkProtocolClient {
         JsonNode response = postJson(endpoint, Map.of("unionid", unionId), "member");
         int errcode = response.path("errcode").asInt(Integer.MIN_VALUE);
         if (errcode == ENTERPRISE_MEMBER_NOT_IN_CORP) {
+            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_not_enterprise_member");
         }
         if (errcode != 0) {
+            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_member_lookup_rejected");
         }
         JsonNode result = response.path("result");
         // Official getbyunionid semantics: contact_type 0 is an internal employee,
         // 1 is an external contact. Only employees of this enterprise may sign in.
         if (result.path("contact_type").asInt(Integer.MIN_VALUE) != 0) {
+            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_not_enterprise_member");
         }
         String userId = text(result, "userid");
         if (userId == null) {
+            evictEnterpriseToken(cacheScope, appSecret);
             throw new DingTalkProtocolException("dingtalk_member_missing");
+        }
+    }
+
+    private static String cacheKey(String cacheScope, String appSecret) {
+        return cacheScope == null ? null : cacheScope + ":" + digest(appSecret);
+    }
+
+    private void evictEnterpriseToken(String cacheScope, String appSecret) {
+        String key = cacheKey(cacheScope, appSecret);
+        if (key != null) {
+            enterpriseTokens.remove(key);
         }
     }
 
     private String enterpriseAccessToken(DingTalkConnectionConfiguration configuration, String appSecret,
                                          String cacheScope) {
-        String key = cacheScope == null ? null : cacheScope + ":" + digest(appSecret);
+        String key = cacheKey(cacheScope, appSecret);
         if (key != null) {
             CachedToken cached = enterpriseTokens.get(key);
             Instant now = clock.instant();
@@ -262,6 +297,37 @@ public class DingTalkProtocolClient {
             return MAPPER.readTree(bytes);
         } catch (IOException failure) {
             throw new DingTalkProtocolException("dingtalk_response_invalid");
+        }
+    }
+
+    private static String sanitizeDisplayName(String value) {
+        if (value == null) {
+            return null;
+        }
+        StringBuilder sanitized = new StringBuilder();
+        value.strip().codePoints()
+                .filter(character -> !Character.isISOControl(character)
+                        && Character.getType(character) != Character.FORMAT)
+                .limit(128)
+                .forEach(sanitized::appendCodePoint);
+        String result = sanitized.toString().strip();
+        return result.isEmpty() ? null : result;
+    }
+
+    private static String sanitizeAvatarUrl(String value) {
+        if (value == null) {
+            return null;
+        }
+        String candidate = value.strip();
+        if (candidate.isEmpty() || candidate.length() > 512) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(candidate);
+            return uri.getHost() == null || uri.getRawUserInfo() != null
+                    || !"https".equalsIgnoreCase(uri.getScheme()) ? null : candidate;
+        } catch (IllegalArgumentException invalid) {
+            return null;
         }
     }
 

@@ -27,7 +27,7 @@ import { withBasePath } from '@/shared/lib/base-path'
  */
 export function LoginPage() {
   const search = useSearch({ from: '/login' })
-  const scope = JSON.stringify([search.organization, search.returnTo, search.reason, search.enterpriseError, search.enterpriseResume])
+  const scope = JSON.stringify([search.organization, search.returnTo, search.reason, search.enterpriseError, search.enterpriseRequestId, search.enterpriseResume])
   return <LoginEntry key={scope} search={search} />
 }
 
@@ -153,9 +153,14 @@ function LoginEntry({ search }: { search: LoginSearch }) {
           </div>
         ) : null}
         {enterpriseUnavailable ? (
-          <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
-            {t('login.enterpriseSignInUnavailable')}
-          </p>
+          <div className="space-y-1 rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+            <p role="alert">{t('login.enterpriseSignInUnavailable')}</p>
+            {search.enterpriseRequestId ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t('login.enterpriseSignInRequestId', { requestId: search.enterpriseRequestId })}
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {enterpriseCancelled ? (
           <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">

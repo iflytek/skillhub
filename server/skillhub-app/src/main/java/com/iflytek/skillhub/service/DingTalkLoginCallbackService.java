@@ -57,6 +57,7 @@ public class DingTalkLoginCallbackService {
     private final LoginConnectionProbeRepository probes;
     private final RequestIdAccessor requestIds;
     private final DingTalkSelfLinkService selfLinks;
+    private final DingTalkLoginAudit audit;
     private final TransactionTemplate recordingTransactions;
     private final Clock clock;
 
@@ -74,6 +75,7 @@ public class DingTalkLoginCallbackService {
             LoginConnectionProbeRepository probes,
             RequestIdAccessor requestIds,
             DingTalkSelfLinkService selfLinks,
+            DingTalkLoginAudit audit,
             PlatformTransactionManager transactionManager,
             Clock clock
     ) {
@@ -90,6 +92,7 @@ public class DingTalkLoginCallbackService {
         this.probes = probes;
         this.requestIds = requestIds;
         this.selfLinks = selfLinks;
+        this.audit = audit;
         this.recordingTransactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -97,18 +100,31 @@ public class DingTalkLoginCallbackService {
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
                                                            String binding) {
         DingTalkLoginStartService.Transaction transaction = transactions.consume(state, binding);
-        requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
-        return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
-                transaction.revisionId(), transaction.callbackUri(), transaction.returnTo(), code, null);
+        try {
+            requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
+            return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
+                    transaction.revisionId(), transaction.callbackUri(), transaction.returnTo(), code, null);
+        } catch (RuntimeException rejected) {
+            audit.loginRejected(null, transaction.organizationId(), transaction.connectionId(),
+                    transaction.revisionId(), DingTalkLoginAudit.failureCategory(rejected));
+            throw rejected;
+        }
     }
 
     public EnterpriseLoginConfirmationStore.Ticket prepareSelfLink(String publicHandle, String state, String code,
                                                                    String binding, HttpServletRequest request) {
         DingTalkLoginStartService.SelfLinkTransaction transaction = transactions.consumeSelfLink(state, binding);
-        requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
-        selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
-        return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
-                transaction.revisionId(), transaction.callbackUri(), null, code, transaction.selfLink());
+        try {
+            requireCallback(publicHandle, transaction.publicHandle(), transaction.callbackUri(), code);
+            selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
+            return complete(publicHandle, transaction.connectionId(), transaction.organizationId(),
+                    transaction.revisionId(), transaction.callbackUri(), null, code, transaction.selfLink());
+        } catch (RuntimeException rejected) {
+            audit.linkRejected(transaction.selfLink() == null ? null : transaction.selfLink().userId(),
+                    transaction.organizationId(), transaction.connectionId(), transaction.revisionId(),
+                    DingTalkLoginAudit.failureCategory(rejected));
+            throw rejected;
+        }
     }
 
     private static void requireCallback(String publicHandle, String transactionHandle, String callbackUri,
@@ -239,9 +255,13 @@ public class DingTalkLoginCallbackService {
             return null;
         });
         if (failureReason != null) {
+            audit.trialCompleted(actorId, transaction.organizationId(), connection.getId(), revision.getId(),
+                    false, failureReason, null);
             log.warn("DingTalk live trial failed: reason={}", failureReason);
             throw EnterpriseLoginConfirmationStore.unavailable();
         }
+        audit.trialCompleted(actorId, transaction.organizationId(), connection.getId(), revision.getId(),
+                true, "success", maskedSubject);
         return new TrialResult(transaction.returnTo(), maskedSubject);
     }
 
@@ -266,12 +286,7 @@ public class DingTalkLoginCallbackService {
     }
 
     private static String failureCode(RuntimeException failed) {
-        String message = failed.getMessage();
-        if (message == null || message.isBlank()) {
-            return "UNAVAILABLE";
-        }
-        String normalized = message.replaceAll("[^A-Za-z0-9._-]", "_");
-        return normalized.substring(0, Math.min(64, normalized.length()));
+        return DingTalkLoginAudit.failureCategory(failed).toUpperCase();
     }
 
     private static String mask(String subject) {

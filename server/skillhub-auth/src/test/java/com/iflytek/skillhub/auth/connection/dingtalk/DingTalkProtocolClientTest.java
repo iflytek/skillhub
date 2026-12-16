@@ -13,6 +13,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
+
 class DingTalkProtocolClientTest {
     private static final String APP_KEY = "dingaaaaaaaa";
     private HttpServer server;
@@ -49,6 +51,9 @@ class DingTalkProtocolClientTest {
         server.createContext("/userinfo-missing", exchange -> respond(exchange, 200, "{\"nick\":\"NoUnion\"}"));
         server.createContext("/userinfo-large", exchange -> respond(exchange, 200,
                 "{\"nick\":\"" + "x".repeat(70_000) + "\"}"));
+        server.createContext("/userinfo-bounds", exchange -> respond(exchange, 200,
+                "{\"nick\":\"" + "x".repeat(200) + "\",\"avatarUrl\":\"javascript:alert(1)\","
+                        + "\"unionId\":\"union-bounds\"}"));
         server.createContext("/corp-token", exchange -> {
             corpTokenCalls.incrementAndGet();
             String body = body(exchange);
@@ -113,6 +118,16 @@ class DingTalkProtocolClientTest {
     }
 
     @Test
+    void boundsDisplayNameAndRequiresHttpsAvatarUrl() {
+        var user = client().userInfo(new DingTalkConnectionConfiguration(APP_KEY,
+                null, base + "/token", base + "/userinfo-bounds", base + "/corp-token", base + "/member"), "user-token");
+
+        assertThat(user.unionId()).isEqualTo("union-bounds");
+        assertThat(user.displayName()).hasSize(128);
+        assertThat(user.avatarUrl()).isNull();
+    }
+
+    @Test
     void rejectsRejectedTokenMissingUnionIdOversizedAndHttpFailures() {
         var client = client();
         assertThatThrownBy(() -> client.exchangeCode(configuration(), "secret-ok", "bad"))
@@ -152,10 +167,17 @@ class DingTalkProtocolClientTest {
                 .isInstanceOf(DingTalkProtocolException.class).hasMessage("dingtalk_not_enterprise_member");
         assertThatThrownBy(() -> client.verifyAppCredentials(configuration(), "wrong-secret"))
                 .isInstanceOf(DingTalkProtocolException.class).hasMessage("dingtalk_app_credentials_http");
+
+        int beforeRejection = corpTokenCalls.get();
+        assertThatThrownBy(() -> client.verifyEnterpriseMember(configuration(), "secret-ok", "external-1",
+                "org-1:connection-1:revision-1:1"))
+                .isInstanceOf(DingTalkProtocolException.class).hasMessage("dingtalk_not_enterprise_member");
+        client.verifyEnterpriseMember(configuration(), "secret-ok", "union-1", "org-1:connection-1:revision-1:1");
+        assertThat(corpTokenCalls.get()).isEqualTo(beforeRejection + 1);
     }
 
     private DingTalkProtocolClient client() {
-        return new DingTalkProtocolClient();
+        return new DingTalkProtocolClient(new EnterpriseOidcProperties());
     }
 
     private static String body(HttpExchange exchange) throws IOException {

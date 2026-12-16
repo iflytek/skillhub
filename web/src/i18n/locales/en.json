@@ -798,6 +798,7 @@
     "tabPersonal": "Personal login",
     "loginMode": "Login method",
     "enterpriseSignInUnavailable": "Organization sign-in could not be completed. Start organization sign-in again. If the problem persists, contact your organization administrator.",
+    "enterpriseSignInRequestId": "Request ID: {{requestId}}",
     "enterpriseSignInCancelled": "Organization sign-in was canceled. Choose a sign-in method to try again.",
     "organizationLinkUnavailable": "No sign-in methods are available for this organization. Check the short name or ask your organization administrator for a current sign-in link.",
     "organizationCurrentSession": "Signed in as {{account}}",

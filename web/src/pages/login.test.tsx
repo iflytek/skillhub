@@ -13,6 +13,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   localize: false,
   reason: undefined as string | undefined,
   enterpriseError: undefined as string | undefined,
+  enterpriseRequestId: undefined as string | undefined,
   enterpriseResume: undefined as string | undefined,
   organization: undefined as string | undefined,
   getMe: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock('@tanstack/react-router', () => ({
     returnTo: authMethodsFixture.returnTo,
     reason: authMethodsFixture.reason,
     enterpriseError: authMethodsFixture.enterpriseError,
+    enterpriseRequestId: authMethodsFixture.enterpriseRequestId,
     enterpriseResume: authMethodsFixture.enterpriseResume,
     organization: authMethodsFixture.organization,
   }),
@@ -54,10 +56,20 @@ vi.mock('react-i18next', async () => {
   const actual = await vi.importActual<typeof import('react-i18next')>('react-i18next')
   return {
     ...actual,
-    useTranslation: () => ({
-      t: (key: string) => authMethodsFixture.localize ? koreanI18n.t(key) : key,
-      i18n: { resolvedLanguage: 'en' },
-    }),
+    useTranslation: () => {
+      const t = (key: string, options?: unknown) => {
+        if (!authMethodsFixture.localize) return key
+        const requestId = options && typeof options === 'object' && 'requestId' in options
+          && typeof options.requestId === 'string'
+          ? options.requestId
+          : undefined
+        return requestId === undefined ? koreanI18n.t(key) : koreanI18n.t(key, { requestId })
+      }
+      return {
+        t,
+        i18n: { resolvedLanguage: 'en' },
+      }
+    },
   }
 })
 
@@ -225,6 +237,19 @@ describe('LoginPage', () => {
     expect(screen.getByRole('alert').textContent).toBe('login.enterpriseSignInUnavailable')
     expect((await screen.findByRole('button', { name: 'login.tabEnterprise' })).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('organization discovery').closest('[hidden]')).toBeNull()
+  })
+
+  it('shows a correlation request identifier on an unavailable enterprise callback', async () => {
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.enterpriseError = 'unavailable'
+    authMethodsFixture.enterpriseRequestId = 'abc-123'
+    authMethodsFixture.getMe.mockResolvedValue(null)
+    authMethodsFixture.localize = true
+    await koreanI18n.init({ lng: 'ko', resources: { ko: { translation: ko } } })
+    render(<I18nextProvider i18n={koreanI18n}><LoginPage /></I18nextProvider>)
+
+    expect(screen.getByRole('alert').textContent).toContain('조직 로그인을 완료하지 못했습니다')
+    expect(screen.getByText('요청 ID: abc-123')).toBeTruthy()
   })
 
   it('offers organization discovery when LDAP is enabled without OIDC', () => {

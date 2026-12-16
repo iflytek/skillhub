@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -57,11 +58,12 @@ class DingTalkLoginCallbackServiceTest {
     private final LoginConnectionProbeRepository probes = mock(LoginConnectionProbeRepository.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final DingTalkSelfLinkService selfLinks = mock(DingTalkSelfLinkService.class);
+    private final DingTalkLoginAudit audit = mock(DingTalkLoginAudit.class);
     private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final Instant now = Instant.parse("2026-12-10T00:00:00Z");
     private final DingTalkLoginCallbackService service = new DingTalkLoginCallbackService(
             transactions, connections, revisions, organizations, secrets, protocol, confirmations, rollout, activation,
-            authorization, probes, requestIds, selfLinks, transactionManager, Clock.fixed(now, ZoneOffset.UTC));
+            authorization, probes, requestIds, selfLinks, audit, transactionManager, Clock.fixed(now, ZoneOffset.UTC));
     private final DingTalkConnectionConfiguration configuration = new DingTalkConnectionConfiguration(
             APP_KEY, null, null, null, null, null);
 
@@ -134,6 +136,8 @@ class DingTalkLoginCallbackServiceTest {
                 "code-123", "b".repeat(43)))
                 .isInstanceOf(DomainBadRequestException.class);
         verify(confirmations, never()).save(any());
+        verify(audit, org.mockito.Mockito.times(2)).loginRejected(isNull(), eq("org-1"),
+                eq(fixture.connection().getId()), eq(fixture.revision().getId()), anyString());
     }
 
     @Test
@@ -187,6 +191,8 @@ class DingTalkLoginCallbackServiceTest {
         verify(probes).record(eq("org-1"), eq(fixture.connection().getId()), eq(fixture.revision().getId()),
                 eq("request-1"), any(), org.mockito.ArgumentMatchers.argThat(outcome ->
                         "SUCCEEDED".equals(outcome.status()) && "unio…5678".equals(outcome.maskedSubject())));
+        verify(audit).trialCompleted(eq("admin"), eq("org-1"), eq(fixture.connection().getId()),
+                eq(fixture.revision().getId()), eq(true), eq("success"), eq("unio…5678"));
 
         var failed = draftFixture();
         var failedTrial = new DingTalkLoginStartService.TrialTransaction("p" + "c".repeat(43),
@@ -212,7 +218,9 @@ class DingTalkLoginCallbackServiceTest {
         verify(probes).record(eq("org-1"), eq(failed.connection().getId()), eq(failed.revision().getId()),
                 eq("request-1"), any(), org.mockito.ArgumentMatchers.argThat(outcome ->
                         "FAILED".equals(outcome.status())
-                                && "dingtalk_not_enterprise_member".equals(outcome.failureReason())));
+                                && "DINGTALK_NOT_ENTERPRISE_MEMBER".equals(outcome.failureReason())));
+        verify(audit).trialCompleted(eq("admin"), eq("org-1"), eq(failed.connection().getId()),
+                eq(failed.revision().getId()), eq(false), eq("DINGTALK_NOT_ENTERPRISE_MEMBER"), isNull());
     }
 
     private void stubTransaction(Fixture fixture, DingTalkLoginStartService.Transaction transaction) {
