@@ -57,12 +57,14 @@ describe('router', () => {
   it('only accepts the generic unavailable error on the login route', () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string
-      options?: { validateSearch?: (search: Record<string, unknown>) => { enterpriseError?: string } }
+      options?: { validateSearch?: (search: Record<string, unknown>) => { enterpriseError?: string, enterpriseRequestId?: string } }
     }>
     const validate = children.find((route) => route.fullPath === '/login')?.options?.validateSearch
     expect(validate).toBeDefined()
     expect(validate?.({ enterpriseError: 'unavailable' }).enterpriseError).toBe('unavailable')
     expect(validate?.({ enterpriseError: 'private details' }).enterpriseError).toBeUndefined()
+    expect(validate?.({ enterpriseRequestId: 'abc-123' }).enterpriseRequestId).toBe('abc-123')
+    expect(validate?.({ enterpriseRequestId: '../private' }).enterpriseRequestId).toBeUndefined()
   })
 
   it.each(['acme', 'true', 'null', '0002', '99999999999999999999'])('preserves the public short name %s exactly', (slug) => {

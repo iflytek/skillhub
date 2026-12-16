@@ -797,6 +797,7 @@
     "tabPersonal": "个人登录",
     "loginMode": "登录方式",
     "enterpriseSignInUnavailable": "组织登录未能完成。请重新发起组织登录。如果仍无法登录，请联系组织管理员。",
+    "enterpriseSignInRequestId": "请求标识：{{requestId}}",
     "enterpriseSignInCancelled": "已取消组织登录。请选择登录方式重试。",
     "organizationLinkUnavailable": "此组织暂无可用的登录方式。请核对组织短名，或向组织管理员索取最新的登录链接。",
     "organizationCurrentSession": "当前已登录为 {{account}}",

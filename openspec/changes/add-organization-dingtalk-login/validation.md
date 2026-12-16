@@ -29,17 +29,18 @@ Ego 浏览器实际观察：
 - **部署预检**：`scripts/tests/validate-release-config-test.sh` 通过；`scripts/verify-release-bundle.sh compose.release.yml .env.release.example` 与 `scripts/check-release-env-parity.py` 通过。部署文档已补充 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED=true` 的绑定开关说明。
 - **CLI 回归**：CLI 代码未修改；`cli/node_modules` 原本缺失，安装依赖后运行 `bun test` 超时，日志中可见与本次变更无关的既有安装清单测试失败（`install-service.test.ts`、`sync-command.test.ts`）。该项不作为本 PR 的阻断证据，但未完成完整 CLI 测试收口。
 
-## 独立审查与剩余风险
+## 遗留项修复与复验（2026-12-16）
 
-独立审查（reviewer，基线与候选 diff 已核对）确认了实现主路径，但提出以下未在本 PR 中全部解决的项，需要在合并或真实试点前评估：
+针对独立审查遗留项完成了以下修复，并在隔离 PostgreSQL 16、真实 Redis、候选后端与 Web 构建、本地钉钉参考服务和 Ego 浏览器上复验：
 
-- **登录拒绝审计与页面诊断**：规范要求协议拒绝记录脱敏审计，并在页面显示本地化原因分类与请求 ID；当前钉钉回调失败仍统一重定向到 `/login?enterpriseError=unavailable`，仅试登写入探测记录，未写独立登录拒绝审计或请求 ID。此为规范与实现的已知缺口。
-- **端点覆盖与私网**：当前允许管理员配置任意 HTTPS 端点（回环 HTTP 例外），与飞书连接相同；规范允许 HTTPS，但未额外限制私网地址，存在组织管理员借探测错误作为可达性探测的风险。部署方需限制出站网络。
-- **激活门禁语义**：规范要求“真实登录探测成功后显式启用”；当前连接管理中的凭据探测（`verifyAppCredentials`）与实时试登（记录脱敏 `unionId`）分别存在，激活检查接受成功探测。若试点要求必须先完成实时试登，应进一步收紧激活门禁。
-- **输入与错误边界**：钉钉 `nick`、`avatarUrl` 直接透传，超长值会在统一身份关联时失败；试登失败码来自异常消息（有长度限制但未做白名单）；企业令牌缓存对拒绝成员查询不主动淘汰，且缓存项按修订保留至 TTL；`::1` 回环主机条目在 `URI.getHost()` 下不可达。这些属于边界加固项。
-- **验证覆盖**：本次浏览器矩阵使用单个后端实例与本地参考服务，未做真实企业应用、生产时钟偏差、混合版本滚动升级或分布式集群演练；真实企业验收（OpenSpec 4.5）因当前仅有个人钉钉账号、无企业内部应用和成员凭据而保持未完成。
+- **登录成功/绑定/拒绝审计与请求 ID**：新增 `DingTalkLoginAudit`，记录 `DINGTALK_FIRST_LOGIN_BOUND`、`DINGTALK_LOGIN_SUCCEEDED`、`DINGTALK_IDENTITY_LINKED`、`DINGTALK_LOGIN_REJECTED`、`DINGTALK_IDENTITY_LINK_REJECTED` 与 `DINGTALK_TRIAL_COMPLETED`，detail 仅包含结果分类、修订、脱敏主体预览和请求 ID。登录失败重定向携带 `enterpriseRequestId`，登录页显示本地化提示与请求标识。Ego 验证无效 `state`、非企业成员、缺失 `unionId`、超时和超大响应均显示请求标识且不建立会话；数据库审计记录包含全部拒绝分类、试登成功和首登成功记录，且不含密钥、授权码或访问令牌。
+- **激活门禁**：钉钉连接启用前要求同一修订存在带脱敏主体的真实试登成功记录；实测仅完成 AppKey/AppSecret 探测后启用返回 409（`live DingTalk trial` 提示），完成 Ego 真实试登后管理页启用成功。
+- **私网出站与回环**：将 OIDC 出站 DNS 策略提取为共享 `SkillHubOutboundDnsResolver`，钉钉协议客户端通过 Apache HttpClient 使用该解析器；未列入 `SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST` 的私网地址被拒绝，回环地址也必须显式列入该名单后才允许本地验证，并支持 `[::1]`。连接池增加 5 秒连接请求超时；企业令牌仅在钉钉返回令牌失效类错误码时淘汰，用户级成员拒绝不再触发缓存淘汰；凭据探测保留同一修订已记录的试登脱敏主体，避免覆盖真实试登结果。
+- **输入与错误边界**：钉钉昵称限制 128 个码点并去掉控制/格式字符，头像仅保留 HTTPS 且不超过 512 字符；试登失败码白名单规范为 `DINGTALK_*` 或 `UNAVAILABLE`；企业访问令牌仅在令牌失效类错误码时淘汰缓存，用户级成员拒绝不会放大令牌请求。
+- **自动化验证**：钉钉连接配置、协议客户端、共享 DNS 解析器、试登门禁、审计、登录起始/回调/自绑定、发现服务与飞书回归目标测试全部通过；前端类型检查、lint、路由与登录请求 ID 测试通过。Ego 截图保存在私有目录 `/home/ylhu16/skillhub-local-reports/dingtalk-followup-evidence-20261216/`。
 
-## 未完成项
+## 仍需保留的限制
 
-- OpenSpec 4.5：真实企业内部应用凭据、稳定 `unionId`、回调注册与限制的发布前验收未执行。
-- 上述独立审查中的审计/请求 ID 与边界加固项未在本次变更中全部实现。
+- OpenSpec 4.5 真实企业内部应用验收仍未完成：当前仅有个人钉钉账号，无企业内部应用凭据和真实企业成员范围。
+- 本地 Ego 验证为单后端、参考服务环境，不等同真实企业试点、生产时钟偏差或混合版本滚动升级。
+- 本机 CLI 完整测试因 `bun test` 超时未完成；CLI 代码未修改。

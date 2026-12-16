@@ -31,6 +31,11 @@ class DingTalkConnectionConfigurationTest {
                 "http://127.0.0.1:18080/member");
 
         assertThat(configuration.authorizeUri()).startsWith("http://127.0.0.1:18080/");
+
+        var ipv6 = new DingTalkConnectionConfiguration(APP_KEY, "http://[::1]:18080/authorize", null,
+                "http://[::1]:18080/userinfo", null, null);
+        assertThat(ipv6.authorizeUri()).isEqualTo("http://[::1]:18080/authorize");
+        assertThat(ipv6.userInfoUri()).isEqualTo("http://[::1]:18080/userinfo");
     }
 
     @Test

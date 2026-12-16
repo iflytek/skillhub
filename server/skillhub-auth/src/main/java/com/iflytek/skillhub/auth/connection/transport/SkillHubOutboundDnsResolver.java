@@ -1,4 +1,4 @@
-package com.iflytek.skillhub.auth.connection.oidc;
+package com.iflytek.skillhub.auth.connection.transport;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -7,17 +7,19 @@ import java.util.Locale;
 import java.util.Set;
 import org.apache.hc.client5.http.DnsResolver;
 
-/** The HTTP transport connects to these checked addresses without a second DNS lookup. */
-final class OidcOutboundDnsResolver implements DnsResolver {
+/** The HTTP transport connects only to allowed addresses after DNS resolution. */
+public final class SkillHubOutboundDnsResolver implements DnsResolver {
 
     private static final byte[] CLOUD_METADATA_IPV6 = {
             (byte) 0xfd, 0, 0x0e, (byte) 0xc2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02, 0x54
     };
 
     private final Set<String> privateHosts;
+    private final boolean allowLoopback;
 
-    OidcOutboundDnsResolver(Set<String> privateHosts) {
+    public SkillHubOutboundDnsResolver(Set<String> privateHosts, boolean allowLoopback) {
         this.privateHosts = Set.copyOf(privateHosts);
+        this.allowLoopback = allowLoopback;
     }
 
     @Override
@@ -36,9 +38,11 @@ final class OidcOutboundDnsResolver implements DnsResolver {
         return host;
     }
 
-    static boolean isAllowed(InetAddress address, boolean permitPrivate) {
-        if (address.isAnyLocalAddress() || address.isLoopbackAddress()
-                || address.isLinkLocalAddress() || address.isMulticastAddress()) {
+    boolean isAllowed(InetAddress address, boolean permitPrivate) {
+        if (address.isLoopbackAddress()) {
+            return allowLoopback && permitPrivate;
+        }
+        if (address.isAnyLocalAddress() || address.isLinkLocalAddress() || address.isMulticastAddress()) {
             return false;
         }
         byte[] bytes = address.getAddress();
@@ -63,7 +67,6 @@ final class OidcOutboundDnsResolver implements DnsResolver {
         if ((first & 0xfe) == 0xfc) {
             return permitPrivate;
         }
-        // Serve global unicast ranges, excluding transition, documentation and special-use prefixes.
         return (first & 0xe0) == 0x20
                 && !(first == 0x20 && second == 0x02)
                 && !(first == 0x20 && second == 0x01
@@ -71,6 +74,6 @@ final class OidcOutboundDnsResolver implements DnsResolver {
                 && !(first == 0x3f && (second & 0xf0) == 0xf0);
     }
 
-    static final class BlockedAddressException extends UnknownHostException {
+    public static final class BlockedAddressException extends UnknownHostException {
     }
 }

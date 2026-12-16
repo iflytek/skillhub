@@ -10,7 +10,7 @@ import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
-import { parseOrganizationSlug, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
+import { parseEnterpriseRequestId, parseOrganizationSlug, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
 
 /**
  * Central route registry for the SkillHub web app.
@@ -303,6 +303,7 @@ const loginRoute = createRoute({
     reason: typeof search.reason === 'string' ? search.reason : undefined,
     organization: parseOrganizationSlug(search.organization),
     enterpriseError: search.enterpriseError === 'unavailable' ? 'unavailable' : undefined,
+    enterpriseRequestId: parseEnterpriseRequestId(search.enterpriseRequestId),
     enterpriseResume: search.enterpriseResume === 'cancelled' ? 'cancelled' : undefined,
   }),
   component: LoginPage,

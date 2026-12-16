@@ -10,16 +10,17 @@ import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginConfirmationResponse.Protocol;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryRequest;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
+import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.ratelimit.EnterpriseDiscoveryRateLimit;
+import com.iflytek.skillhub.service.DingTalkLoginCallbackService;
+import com.iflytek.skillhub.service.DingTalkLoginStartService;
+import com.iflytek.skillhub.service.DingTalkSelfLinkService;
 import com.iflytek.skillhub.service.EnterpriseCasAuthService;
 import com.iflytek.skillhub.service.EnterpriseLdapAuthService;
 import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
-import com.iflytek.skillhub.service.DingTalkLoginCallbackService;
-import com.iflytek.skillhub.service.DingTalkLoginStartService;
-import com.iflytek.skillhub.service.DingTalkSelfLinkService;
 import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
 import com.iflytek.skillhub.service.FeishuLoginCallbackService;
 import com.iflytek.skillhub.service.FeishuLoginStartService;
@@ -27,6 +28,8 @@ import com.iflytek.skillhub.service.FeishuSelfLinkService;
 import com.iflytek.skillhub.service.SamlOriginalAccountProofService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -68,6 +71,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private final DingTalkLoginStartService dingtalkStart;
     private final DingTalkLoginCallbackService dingtalkCallback;
     private final DingTalkSelfLinkService dingtalkSelfLinks;
+    private final RequestIdAccessor requestIds;
 
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
@@ -86,7 +90,8 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             FeishuSelfLinkService feishuSelfLinks,
             DingTalkLoginStartService dingtalkStart,
             DingTalkLoginCallbackService dingtalkCallback,
-            DingTalkSelfLinkService dingtalkSelfLinks
+            DingTalkSelfLinkService dingtalkSelfLinks,
+            RequestIdAccessor requestIds
     ) {
         super(responseFactory);
         this.discovery = discovery;
@@ -105,6 +110,7 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         this.dingtalkStart = dingtalkStart;
         this.dingtalkCallback = dingtalkCallback;
         this.dingtalkSelfLinks = dingtalkSelfLinks;
+        this.requestIds = requestIds;
     }
 
     @PostMapping("/enterprise/discovery")
@@ -391,8 +397,13 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         return basePath + AUTH_PATH + "confirmation/" + attempt;
     }
 
-    private static ResponseEntity<Void> failedRedirect(String basePath, String publicHandle) {
-        return redirect(basePath + LOGIN_ERROR)
+    private ResponseEntity<Void> failedRedirect(String basePath, String publicHandle) {
+        String requestId = requestIds.current();
+        String target = basePath + LOGIN_ERROR;
+        if (requestId != null && !requestId.isBlank()) {
+            target += "&enterpriseRequestId=" + URLEncoder.encode(requestId, StandardCharsets.UTF_8);
+        }
+        return redirect(target)
                 .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
     }
 

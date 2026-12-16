@@ -4,6 +4,7 @@ import { toRouterPath } from '@/shared/lib/base-path'
 const ORGANIZATION_SLUG = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,63}$/
 const AUTH_PATH = /^\/(?:api|oauth2|login|register|reset-password)(?:[;/]|$)/i
 const PROOF_PARAMETER = /^(?:attempt|ticket|state|code|access_token|id_token|refresh_token)$/i
+const ENTERPRISE_REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/
 const STORAGE_KEY = 'skillhub.enterprise-sign-in'
 const RECOVERY_TTL_MS = 15 * 60 * 1000
 
@@ -12,11 +13,17 @@ export interface LoginSearch {
   returnTo?: string
   reason?: string
   enterpriseError?: 'unavailable'
+  enterpriseRequestId?: string
   enterpriseResume?: 'cancelled'
 }
 
 export function parseOrganizationSlug(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() === value && ORGANIZATION_SLUG.test(value) ? value : undefined
+}
+
+export function parseEnterpriseRequestId(value: unknown): string | undefined {
+  const normalized = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value
+  return typeof normalized === 'string' && ENTERPRISE_REQUEST_ID.test(normalized) ? normalized : undefined
 }
 
 export function validateEnterpriseReturnTo(value: unknown): string | undefined {

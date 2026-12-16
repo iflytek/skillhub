@@ -787,6 +787,7 @@
     "tabPersonal": "개인 로그인",
     "loginMode": "로그인 방식",
     "enterpriseSignInUnavailable": "조직 로그인을 완료하지 못했습니다. 조직 로그인을 다시 시작하세요. 문제가 계속되면 조직 관리자에게 문의하세요.",
+    "enterpriseSignInRequestId": "요청 ID: {{requestId}}",
     "enterpriseSignInCancelled": "조직 로그인이 취소되었습니다. 다시 시도하려면 로그인 방법을 선택하세요.",
     "organizationLinkUnavailable": "이 조직에서 사용할 수 있는 로그인 방법이 없습니다. 조직의 짧은 이름을 확인하거나 조직 관리자에게 최신 로그인 링크를 요청하세요.",
     "organizationCurrentSession": "{{account}} 계정으로 로그인되어 있습니다",

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getEnterpriseLoginRecovery, rememberEnterpriseLogin, validateEnterpriseReturnTo } from './enterprise-login-recovery'
+import { getEnterpriseLoginRecovery, parseEnterpriseRequestId, rememberEnterpriseLogin, validateEnterpriseReturnTo } from './enterprise-login-recovery'
 
 const returnTo = '/space/team/skill?version=1.2.3&tab=files#install%20guide'
 
@@ -34,6 +34,14 @@ describe('enterprise login recovery', () => {
     expect(validateEnterpriseReturnTo(unsafe)).toBeUndefined()
     rememberEnterpriseLogin('work', unsafe)
     expect(getEnterpriseLoginRecovery()).toEqual({ organization: 'work', returnTo: '/' })
+  })
+
+  it('accepts safe correlation request identifiers and rejects unsafe values', () => {
+    expect(parseEnterpriseRequestId('req-1.2:3')).toBe('req-1.2:3')
+    expect(parseEnterpriseRequestId(12345)).toBe('12345')
+    expect(parseEnterpriseRequestId(1.5)).toBeUndefined()
+    expect(parseEnterpriseRequestId('../private')).toBeUndefined()
+    expect(parseEnterpriseRequestId('a'.repeat(129))).toBeUndefined()
   })
 
   it('discards invalid or damaged recovery records', () => {

@@ -70,6 +70,7 @@ public class EnterpriseLoginCallbackService {
     private final OrganizationOidcSelfLinkService selfLinks;
     private final FeishuSelfLinkService feishuSelfLinks;
     private final DingTalkSelfLinkService dingtalkSelfLinks;
+    private final DingTalkLoginAudit dingtalkAudit;
     private final IdentityCoreActivation activation;
     private final TransactionTemplate transactionTemplate;
 
@@ -91,6 +92,7 @@ public class EnterpriseLoginCallbackService {
              OrganizationOidcSelfLinkService selfLinks,
             @Lazy FeishuSelfLinkService feishuSelfLinks,
             @Lazy DingTalkSelfLinkService dingtalkSelfLinks,
+            DingTalkLoginAudit dingtalkAudit,
             IdentityCoreActivation activation,
             PlatformTransactionManager transactionManager
     ) {
@@ -111,6 +113,7 @@ public class EnterpriseLoginCallbackService {
         this.selfLinks = selfLinks;
         this.feishuSelfLinks = feishuSelfLinks;
         this.dingtalkSelfLinks = dingtalkSelfLinks;
+        this.dingtalkAudit = dingtalkAudit;
         this.activation = activation;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -190,6 +193,7 @@ public class EnterpriseLoginCallbackService {
         }
         if (pending.selfLink() != null) {
             var proof = pending.selfLink();
+            boolean dingtalkLink = SubjectType.DINGTALK.equals(pending.assertion().subject().type());
             try {
                 associationService.linkVerifiedActor(
                         pending.assertion(), proof.userId(), proof.membershipId(),
@@ -198,19 +202,33 @@ public class EnterpriseLoginCallbackService {
                             requireSelfLinkProof(pending, request);
                         });
             } catch (EnterpriseIdentityAssociationException rejected) {
+                if (dingtalkLink) {
+                    dingtalkAudit.linkRejected(proof.userId(), organizationId,
+                            pending.assertion().connectionId(), pending.revisionId(),
+                            rejected.getFailure().name());
+                }
                 throw OrganizationOidcSelfLinkService.unavailable();
+            }
+            if (dingtalkLink) {
+                dingtalkAudit.linkSucceeded(proof.userId(), organizationId,
+                        pending.assertion().connectionId(), pending.revisionId(), subjectValue(pending));
             }
             String parameter = SubjectType.DINGTALK.equals(pending.assertion().subject().type()) ? "?dingtalkLink=linked"
                     : SubjectType.FEISHU.equals(pending.assertion().subject().type()) ? "?feishuLink=linked"
                     : "?oidcLink=linked";
             return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + parameter;
         }
+        boolean dingtalkLogin = SubjectType.DINGTALK.equals(pending.assertion().subject().type());
         EnterpriseIdentityAssociation association;
         try {
             association = associationService.associateWithAuthorityCheck(
                     pending.assertion(), IdentityCorrelationPolicySettings.disabled(),
                     () -> lockActiveConnection(pending, organizationId));
         } catch (EnterpriseIdentityAssociationException rejected) {
+            if (dingtalkLogin) {
+                dingtalkAudit.loginRejected(null, organizationId, pending.assertion().connectionId(),
+                        pending.revisionId(), rejected.getFailure().name());
+            }
             throw EnterpriseLoginConfirmationStore.unavailable();
         }
         UserAccount account = accounts.findById(association.userId()).filter(UserAccount::isActive)
@@ -228,6 +246,8 @@ public class EnterpriseLoginCallbackService {
         String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
         if (connection.isDingtalk()) {
             issueDingtalkSession(organizationId, pending, association, request);
+            dingtalkAudit.loginSucceeded(account.getId(), organizationId, connection.getId(),
+                    pending.revisionId(), subjectValue(pending), association.accountCreated());
             return destination;
         }
         PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
@@ -474,6 +494,10 @@ public class EnterpriseLoginCallbackService {
             if (value != null && !value.isBlank()) return value;
         }
         return null;
+    }
+
+    private static String subjectValue(PendingLogin pending) {
+        return pending.assertion().subject().value();
     }
 
     private static String accountName(JWTClaimsSet idToken, JsonNode userInfo) {

@@ -559,7 +559,10 @@ public class EnterpriseConnectionAppService {
                 }
             }
             String result = success ? "SUCCEEDED" : "FAILED";
-            var outcome = new ProbeOutcome(result, reason, checkedAt);
+            var previousProbe = probes.find(organizationId, connectionId, revisionId).orElse(null);
+            String maskedSubject = connection.isDingtalk() && !employee && previousProbe != null
+                    ? previousProbe.maskedSubject() : null;
+            var outcome = new ProbeOutcome(result, reason, checkedAt, maskedSubject, requestIds.current());
             if (target.ldapVersion() != null) {
                 if (!probes.completeLdapCheck(organizationId, connectionId, revisionId, employee, target.ldapVersion(), outcome)) {
                     throw new DomainConflictException("error.loginConnection.revision.changed");
@@ -590,6 +593,10 @@ public class EnterpriseConnectionAppService {
     }
 
     private void requireSuccessfulProbe(LoginConnection connection, String revisionId) {
+        if (connection.isDingtalk()) {
+            DingTalkLiveTrialGate.require(connection, revisionId, probes);
+            return;
+        }
         if (!revisionId.equals(connection.getLastTestedRevisionId()) || probes.find(connection.getOrganizationId(),
                 connection.getId(), revisionId).filter(ProbeOutcome::succeeded).isEmpty()) {
             throw new DomainConflictException("error.loginConnection.revision.notTested");
