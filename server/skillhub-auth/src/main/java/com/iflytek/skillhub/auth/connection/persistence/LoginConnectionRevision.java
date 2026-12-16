@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
 import com.iflytek.skillhub.auth.connection.feishu.FeishuConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
@@ -64,6 +65,10 @@ public class LoginConnectionRevision {
     @Column(name = "feishu_config", columnDefinition = "jsonb")
     private FeishuConnectionConfiguration feishuConfiguration;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "dingtalk_config", columnDefinition = "jsonb")
+    private DingTalkConnectionConfiguration dingtalkConfiguration;
+
     @Column(name = "secret_binding_version")
     private Long secretBindingVersion;
 
@@ -113,12 +118,23 @@ public class LoginConnectionRevision {
         return result;
     }
 
+    public static LoginConnectionRevision createDingTalk(String connectionId, long revision,
+            DingTalkConnectionConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
+        result.dingtalkConfiguration = Objects.requireNonNull(configuration);
+        return result;
+    }
+
     public SamlConnectionConfiguration getSamlConfiguration() {
         return samlConfiguration;
     }
 
     public FeishuConnectionConfiguration getFeishuConfiguration() {
         return feishuConfiguration;
+    }
+
+    public DingTalkConnectionConfiguration getDingtalkConfiguration() {
+        return dingtalkConfiguration;
     }
 
     private static LoginConnectionRevision baseRevision(String connectionId, long revision,

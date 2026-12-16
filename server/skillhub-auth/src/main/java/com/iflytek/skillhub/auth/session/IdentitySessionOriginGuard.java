@@ -6,7 +6,9 @@ import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryType;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
+import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import com.iflytek.skillhub.auth.federation.association.ExternalIdentityRepository;
+import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
@@ -15,7 +17,6 @@ import com.iflytek.skillhub.domain.organization.OrganizationMembershipRepository
 import com.iflytek.skillhub.domain.organization.OrganizationMembershipStatus;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
-import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import jakarta.servlet.http.HttpSession;
 import java.util.Objects;
 import java.util.Optional;
@@ -33,6 +34,7 @@ public class IdentitySessionOriginGuard {
     private final SamlAccessProperties samlAccess;
     private final CasAccessProperties casAccess;
     private final IdentityCoreActivation activation;
+    private final EnterpriseIdentityRolloutProperties rollout;
 
     public IdentitySessionOriginGuard(IdentitySessionOriginRepository origins,
                                       OrganizationRepository organizations,
@@ -42,7 +44,8 @@ public class IdentitySessionOriginGuard {
                                       LdapAccessProperties ldapAccess,
                                       CasAccessProperties casAccess,
                                       SamlAccessProperties samlAccess,
-                                      IdentityCoreActivation activation) {
+                                      IdentityCoreActivation activation,
+                                      EnterpriseIdentityRolloutProperties rollout) {
         this.origins = origins;
         this.organizations = organizations;
         this.memberships = memberships;
@@ -52,6 +55,7 @@ public class IdentitySessionOriginGuard {
         this.samlAccess = samlAccess;
         this.casAccess = casAccess;
         this.activation = activation;
+        this.rollout = rollout;
     }
 
     public boolean isAllowed(HttpSession session, PlatformPrincipal principal) {
@@ -60,7 +64,8 @@ public class IdentitySessionOriginGuard {
         boolean cas = provider != null && provider.startsWith(IdentitySessionOriginService.CAS_PROVIDER_PREFIX);
         boolean saml = provider != null && provider.startsWith(IdentitySessionOriginService.SAML_PROVIDER_PREFIX);
         boolean feishu = provider != null && provider.startsWith(IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX);
-        if (!ldap && !cas && !saml && !feishu
+        boolean dingtalk = provider != null && provider.startsWith(IdentitySessionOriginService.DINGTALK_PROVIDER_PREFIX);
+        if (!ldap && !cas && !saml && !feishu && !dingtalk
                 && (session == null || provider == null || !provider.startsWith("enterprise-oidc:"))) {
             return true;
         }
@@ -74,7 +79,8 @@ public class IdentitySessionOriginGuard {
                 || (ldap && !provider.equals(IdentitySessionOriginService.LDAP_PROVIDER_PREFIX + connectionId))
                 || (saml && !provider.equals(IdentitySessionOriginService.SAML_PROVIDER_PREFIX + connectionId))
                 || (cas && !provider.equals(IdentitySessionOriginService.CAS_PROVIDER_PREFIX + connectionId))
-                || (feishu && !provider.equals(IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX + connectionId))) {
+                || (feishu && !provider.equals(IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX + connectionId))
+                || (dingtalk && !provider.equals(IdentitySessionOriginService.DINGTALK_PROVIDER_PREFIX + connectionId))) {
             return false;
         }
         String originKey = saml ? text(session.getAttribute(IdentitySessionOriginService.SAML_ORIGIN_KEY_ATTRIBUTE)) : session.getId();
@@ -86,7 +92,8 @@ public class IdentitySessionOriginGuard {
                 || ldap != IdentitySessionOriginService.LDAP_ASSURANCE.equals(origin.getAssurance())
                 || saml != IdentitySessionOriginService.SAML_ASSURANCE.equals(origin.getAssurance())
                 || cas != IdentitySessionOriginService.CAS_ASSURANCE.equals(origin.getAssurance())
-                || feishu != IdentitySessionOriginService.FEISHU_ASSURANCE.equals(origin.getAssurance())) {
+                || feishu != IdentitySessionOriginService.FEISHU_ASSURANCE.equals(origin.getAssurance())
+                || dingtalk != IdentitySessionOriginService.DINGTALK_ASSURANCE.equals(origin.getAssurance())) {
             return false;
         }
         var organization = organizations.findById(organizationId).orElse(null);
@@ -95,7 +102,10 @@ public class IdentitySessionOriginGuard {
                 || (ldap && !ldapAccess.allowsOrganization(organization.getSlug()))
                 || (cas && !casAccess.allowsOrganization(organization.getSlug()))
                 || (saml && !samlAccess.allowsOrganization(organization.getSlug()))
-                || ((ldap || cas || saml) && activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE)) {
+                || ((ldap || cas || saml) && activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE)
+                || (dingtalk && (!rollout.isOidcLoginEnabled()
+                    || !rollout.getOrganizationAllowlist().contains(organizationId)
+                    || activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE))) {
             return false;
         }
         var membership = memberships.findByOrganizationIdAndId(organizationId, membershipId).orElse(null);
@@ -122,17 +132,25 @@ public class IdentitySessionOriginGuard {
         if (feishu && (!connection.isFeishu() || connection.getActiveRevisionId() == null)) {
             return false;
         }
+        // DingTalk sessions carry the connection revocation watermark and exact active revision,
+        // so pause/resume or activating another revision cannot revive an older session.
+        if (dingtalk && (!connection.isDingtalk() || connection.getActiveRevisionId() == null
+                || !Objects.equals(connection.getActiveRevisionId(), origin.getLoginConnectionRevisionId())
+                || !Objects.equals(origin.getDingtalkConnectionRevokedAt(), connection.getDingtalkRevokedAt()))) {
+            return false;
+        }
         return externalIdentities.findByOrganizationIdAndId(organizationId, origin.getExternalIdentityId())
                 .map(identity -> {
                     if (!identity.isActive()) {
                         return false;
                     }
-                    if (ldap || cas || saml || feishu) {
+                    if (ldap || cas || saml || feishu || dingtalk) {
                         return principal.userId().equals(identity.getUserId())
                                 && connectionId.equals(identity.getConnectionId())
                                 && (saml ? SubjectType.SAML.value().equals(identity.getSubjectType())
                                     : cas ? SubjectType.CAS.value().equals(identity.getSubjectType())
                                     : feishu ? SubjectType.FEISHU.value().equals(identity.getSubjectType())
+                                    : dingtalk ? SubjectType.DINGTALK.value().equals(identity.getSubjectType())
                                     : LdapDirectoryType.SUBJECT_TYPES.contains(identity.getSubjectType()));
                     }
                     return true;

@@ -43,6 +43,8 @@ public class IdentitySessionOrigin {
     private Instant casConnectionRevokedAt;
     @Column(name = "saml_connection_revoked_at")
     private Instant samlConnectionRevokedAt;
+    @Column(name = "dingtalk_connection_revoked_at")
+    private Instant dingtalkConnectionRevokedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
     @Column(name = "created_at", nullable = false)
@@ -76,7 +78,9 @@ public class IdentitySessionOrigin {
         origin.assurance = assurance;
         origin.organizationAuthorityVersion = organizationAuthorityVersion;
         origin.membershipAuthorityVersion = membershipAuthorityVersion;
-        if (IdentitySessionOriginService.SAML_ASSURANCE.equals(assurance)) {
+        if (IdentitySessionOriginService.DINGTALK_ASSURANCE.equals(assurance)) {
+            origin.dingtalkConnectionRevokedAt = connectionRevokedAt;
+        } else if (IdentitySessionOriginService.SAML_ASSURANCE.equals(assurance)) {
             origin.samlConnectionRevokedAt = connectionRevokedAt;
         } else {
             origin.casConnectionRevokedAt = connectionRevokedAt;
@@ -90,9 +94,11 @@ public class IdentitySessionOrigin {
     public String getOrganizationId() { return organizationId; }
     public String getMembershipId() { return membershipId; }
     public String getLoginConnectionId() { return loginConnectionId; }
+    public String getLoginConnectionRevisionId() { return loginConnectionRevisionId; }
     public String getExternalIdentityId() { return externalIdentityId; }
     public Instant getCasConnectionRevokedAt() { return casConnectionRevokedAt; }
     public Instant getSamlConnectionRevokedAt() { return samlConnectionRevokedAt; }
+    public Instant getDingtalkConnectionRevokedAt() { return dingtalkConnectionRevokedAt; }
     public boolean isRevoked() { return revokedAt != null; }
     public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }

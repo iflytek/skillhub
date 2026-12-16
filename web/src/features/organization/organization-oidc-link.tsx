@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { organizationFeishuLinkApi, organizationOidcLinkApi } from '@/api/client'
+import { organizationDingtalkLinkApi, organizationFeishuLinkApi, organizationOidcLinkApi } from '@/api/client'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
@@ -13,7 +13,7 @@ interface OrganizationOidcLinkProps {
   hasLinkedOidc?: boolean
   organizationId: string
   organizationName: string
-  protocol?: 'oidc' | 'feishu'
+  protocol?: 'oidc' | 'feishu' | 'dingtalk'
 }
 
 function readAuthorizationUrl(value: unknown): URL {
@@ -31,7 +31,7 @@ export function OrganizationOidcLink({ viewerId, organizationId, organizationNam
   protocol = 'oidc' }: OrganizationOidcLinkProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : 'organizationOidcLink'
+  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : protocol === 'dingtalk' ? 'organizationDingtalkLink' : 'organizationOidcLink'
   const action = hasLinkedOidc ? `${labels}.openAnother` : `${labels}.open`
 
   return (
@@ -56,8 +56,10 @@ export function OrganizationOidcLink({ viewerId, organizationId, organizationNam
 
 function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' }: Pick<OrganizationOidcLinkProps, 'viewerId' | 'organizationId' | 'protocol'>) {
   const { t } = useTranslation()
-  const api = protocol === 'feishu' ? organizationFeishuLinkApi : organizationOidcLinkApi
-  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : 'organizationOidcLink' 
+  const api = protocol === 'feishu' ? organizationFeishuLinkApi : protocol === 'dingtalk' ? organizationDingtalkLinkApi : organizationOidcLinkApi
+  const oidcStart = protocol === 'feishu' ? organizationFeishuLinkApi.oidcStart
+    : protocol === 'dingtalk' ? organizationDingtalkLinkApi.oidcStart : undefined
+  const labels = protocol === 'feishu' ? 'organizationFeishuLink' : protocol === 'dingtalk' ? 'organizationDingtalkLink' : 'organizationOidcLink'
   const passwordId = useId()
   const connectionId = useId()
   const errorId = useId()
@@ -88,13 +90,13 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
     : connections.find(connection => connection.publicHandle === selectedHandle)
 
   async function startOidc() {
-    if (protocol !== 'feishu' || !selected || inFlight.current) return
+    if (!oidcStart || !selected || inFlight.current) return
     const controller = new AbortController()
     inFlight.current = controller
     setOidcError(false)
     setOidcSubmitting(true)
     try {
-      const result = await organizationFeishuLinkApi.oidcStart(organizationId, selected.publicHandle, controller.signal)
+      const result = await oidcStart(organizationId, selected.publicHandle, controller.signal)
       if (!controller.signal.aborted) window.location.assign(readAuthorizationUrl(result?.authorizationUrl).href)
     } catch {
       if (!controller.signal.aborted) {
@@ -173,12 +175,12 @@ function OrganizationOidcLinkForm({ viewerId, organizationId, protocol = 'oidc' 
         <Label htmlFor={passwordId}>{t(`${labels}.password`)}</Label>
         <Input id={passwordId} name="password" type="password" autoComplete="current-password" maxLength={1024} required
           disabled={!selected || submitting || oidcSubmitting} aria-invalid={error || undefined}
-          aria-describedby={error ? errorId : protocol === 'feishu' ? `${passwordId}-hint` : undefined}
+          aria-describedby={error ? errorId : oidcStart ? `${passwordId}-hint` : undefined}
         />
-        {protocol === 'feishu' ? <p id={`${passwordId}-hint`} className="text-xs text-muted-foreground">{t(`${labels}.passwordHint`)}</p> : null}
+        {oidcStart ? <p id={`${passwordId}-hint`} className="text-xs text-muted-foreground">{t(`${labels}.passwordHint`)}</p> : null}
         {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{t(`${labels}.startError`)}</p> : null}
       </div>
-      {protocol === 'feishu' ? (
+      {oidcStart ? (
         <div className="space-y-2 border-t border-border pt-4">
           <p className="text-sm font-medium">{t(`${labels}.oidcDivider`)}</p>
           <p className="text-xs text-muted-foreground">{t(`${labels}.oidcDescription`)}</p>

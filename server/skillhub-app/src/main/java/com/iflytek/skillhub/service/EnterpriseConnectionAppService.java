@@ -9,6 +9,9 @@ import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.cas.CasProtocolClient;
 import com.iflytek.skillhub.auth.connection.cas.CasProtocolException;
+import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkProtocolClient;
+import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkProtocolException;
 import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.ldap.LdapDirectoryClient;
@@ -29,6 +32,7 @@ import com.iflytek.skillhub.auth.connection.saml.SamlAccessProperties;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretReader;
 import com.iflytek.skillhub.auth.connection.secret.LoginConnectionSecretService;
 import com.iflytek.skillhub.auth.federation.adapter.RemoteIdentityIoExecutor;
+import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
@@ -49,6 +53,7 @@ import com.iflytek.skillhub.dto.LoginConnectionResponse.LoginConnectionRevisionR
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
+import com.iflytek.skillhub.dto.DingTalkLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
 import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
@@ -90,6 +95,8 @@ public class EnterpriseConnectionAppService {
     private final EnterpriseSamlTrust samlTrust;
     private final LoginConnectionSecretReader secretReader;
     private final FeishuProtocolClient feishuProtocol;
+    private final DingTalkProtocolClient dingtalkProtocol;
+    private final EnterpriseIdentityRolloutProperties rollout;
     private final RemoteIdentityIoExecutor remoteIo;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -108,7 +115,8 @@ public class EnterpriseConnectionAppService {
             LdapAccessProperties ldapSettings, LoginConnectionSecretReader secretReader,
             CasProtocolClient cas, CasAccessProperties casSettings, SamlAccessProperties samlSettings,
             EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust,
-            FeishuProtocolClient feishuProtocol
+            FeishuProtocolClient feishuProtocol, DingTalkProtocolClient dingtalkProtocol,
+            EnterpriseIdentityRolloutProperties rollout
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
@@ -128,6 +136,8 @@ public class EnterpriseConnectionAppService {
         this.samlTrust = samlTrust;
         this.secretReader = secretReader;
         this.feishuProtocol = feishuProtocol;
+        this.dingtalkProtocol = dingtalkProtocol;
+        this.rollout = rollout;
         this.remoteIo = remoteIo;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -234,6 +244,54 @@ public class EnterpriseConnectionAppService {
     private static FeishuConnectionConfiguration feishuConfiguration(FeishuLoginConnectionRequest.Settings settings) {
         return new FeishuConnectionConfiguration(settings.appId(), settings.tenantKeys(),
                 settings.authorizeUri(), settings.tokenUri(), settings.userInfoUri());
+    }
+
+    @Transactional
+    public LoginConnectionResponse createDingTalk(String organizationId, DingTalkLoginConnectionRequest.Create request,
+                                                   String actorId) {
+        requireMutationAuthority(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        requireEnabled();
+        var configuration = dingtalkConfiguration(request.configuration());
+        Instant now = clock.instant();
+        var connection = connections.save(LoginConnection.createOrganizationDingTalk(
+                organizationId, request.displayName(), actorId, now));
+        var revision = revisions.save(LoginConnectionRevision.createDingTalk(
+                connection.getId(), 1, configuration, null, actorId, now));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_CREATED", revision.getId(), null, "DRAFT", true);
+        return response(connection, revision);
+    }
+
+    @Transactional
+    public LoginConnectionResponse createDingTalkRevision(String organizationId, String connectionId,
+                                                           DingTalkLoginConnectionRequest.Revision request,
+                                                           String actorId) {
+        var connection = lockConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        if (!connection.isDingtalk()) {
+            throw notFound();
+        }
+        requireEditable(connection);
+        var previous = requireLatestRevision(connectionId, request.expectedRevisionId());
+        var configuration = dingtalkConfiguration(request.configuration());
+        var prior = previous.getDingtalkConfiguration();
+        if (prior == null) {
+            throw notFound();
+        }
+        if (!prior.appKey().equals(configuration.appKey())) {
+            throw new DomainConflictException("error.loginConnection.dingtalk.identityDomainChanged");
+        }
+        if (configuration.equals(prior)) {
+            return response(connection, previous);
+        }
+        var revision = revisions.save(LoginConnectionRevision.createDingTalk(
+                connectionId, previous.getRevision() + 1, configuration, null, actorId, clock.instant()));
+        recordAudit(connection, actorId, "LOGIN_CONNECTION_REVISION_CREATED",
+                revision.getId(), previous.getId(), revision.getId(), true);
+        return response(connection, revision);
+    }
+
+    private static DingTalkConnectionConfiguration dingtalkConfiguration(DingTalkLoginConnectionRequest.Settings settings) {
+        return new DingTalkConnectionConfiguration(settings.appKey(), settings.authorizeUri(), settings.tokenUri(),
+                settings.userInfoUri(), settings.corpTokenUri(), settings.corpMemberUri());
     }
 
     @Transactional
@@ -374,6 +432,9 @@ public class EnterpriseConnectionAppService {
                 : connection.isFeishu()
                 ? LoginConnectionRevision.createFeishu(connectionId, previous.getRevision() + 1,
                         previous.getFeishuConfiguration(), version, actorId, now)
+                : connection.isDingtalk()
+                ? LoginConnectionRevision.createDingTalk(connectionId, previous.getRevision() + 1,
+                        previous.getDingtalkConfiguration(), version, actorId, now)
                 : LoginConnectionRevision.create(connectionId, previous.getRevision() + 1,
                         previous.getConfiguration(), version, actorId, now));
         if (connection.isLdap()) {
@@ -451,6 +512,13 @@ public class EnterpriseConnectionAppService {
                         return "INVALID_CONFIGURATION";
                     }
                     feishuProtocol.verifyAppCredentials(revision.getFeishuConfiguration(), credential.get());
+                } else if (revision.getDingtalkConfiguration() != null) {
+                    var credential = secretReader.read(organizationId, connectionId,
+                            revision.getSecretBindingVersion());
+                    if (credential.isEmpty()) {
+                        return "INVALID_CONFIGURATION";
+                    }
+                    dingtalkProtocol.verifyAppCredentials(revision.getDingtalkConfiguration(), credential.get());
                 } else {
                     oidcProbe.verify(revision.getConfiguration());
                 }
@@ -462,6 +530,8 @@ public class EnterpriseConnectionAppService {
             } catch (CasProtocolException failed) {
                 return failed.reason().name();
             } catch (FeishuProtocolException failed) {
+                return failed.getMessage();
+            } catch (DingTalkProtocolException failed) {
                 return failed.getMessage();
             } catch (IllegalStateException unavailable) {
                 if (revision.getLdapConfiguration() == null) {
@@ -591,6 +661,9 @@ public class EnterpriseConnectionAppService {
             var revision = requireRevision(connectionId, revisionId);
             samlTrust.usable(connection, revision.getSamlConfiguration(), false);
             saml.signingKey(connection, revision);
+        } else if (connection.isDingtalk()) {
+            var revision = requireRevision(connectionId, revisionId);
+            requireCredential(revision);
         }
         if (connection.resume(revisionId, clock.instant())) {
             recordAudit(connection, actorId, "LOGIN_CONNECTION_RESUMED", revisionId,
@@ -622,7 +695,7 @@ public class EnterpriseConnectionAppService {
 
     private LoginConnection lockConnectionForRevocation(String organizationId, String connectionId, String actorId) {
         var connection = lockOrganizationConnection(organizationId, connectionId, actorId, MANAGE_LOGIN_CONNECTIONS);
-        if (!connection.isCas() && !connection.isSaml()) {
+        if (!connection.isCas() && !connection.isSaml() && !connection.isDingtalk()) {
             requireProtocolEnabled(connection);
         }
         return connection;
@@ -644,7 +717,7 @@ public class EnterpriseConnectionAppService {
 
     private static boolean supported(LoginConnection connection) {
         return connection.isLdap() || connection.isCas() || connection.isSaml() || connection.isFeishu()
-                || LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
+                || connection.isDingtalk() || LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey());
     }
 
     private void requireProtocolEnabled(LoginConnection connection) {
@@ -654,7 +727,7 @@ public class EnterpriseConnectionAppService {
             requireCasEnabled(connection.getOrganizationId());
         } else if (connection.isSaml()) {
             requireSamlEnabled(connection.getOrganizationId());
-        } else if (connection.isFeishu()) {
+        } else if (connection.isFeishu() || connection.isDingtalk()) {
             requireEnabled();
         } else {
             requireEnabled();
@@ -868,8 +941,8 @@ public class EnterpriseConnectionAppService {
                 connection.getStatus().name(), activeId, connection.getLastTestedRevisionId(),
                 active, latest, health, connection.getCreatedAt(), connection.getUpdatedAt(),
                 connection.isSaml() ? "SAML" : connection.isCas() ? "CAS" : connection.isFeishu() ? "FEISHU"
-                        : connection.isLdap() ? "LDAP" : "OIDC",
-                connection.isCas() ? casCallbackUrl(connection) : null, entityId, acs);
+                        : connection.isDingtalk() ? "DINGTALK" : connection.isLdap() ? "LDAP" : "OIDC",
+                connection.isCas() ? casCallbackUrl(connection) : null, dingtalkCallbackUrl(connection), entityId, acs);
     }
 
     private static LoginConnectionTestResponse checkResponse(String revisionId, ProbeOutcome check) {
@@ -893,12 +966,28 @@ public class EnterpriseConnectionAppService {
         var feishuSettings = feishuConfiguration == null ? null : new FeishuLoginConnectionRequest.Settings(
                 feishuConfiguration.appId(), feishuConfiguration.tenantKeys(), feishuConfiguration.authorizeUri(),
                 feishuConfiguration.tokenUri(), feishuConfiguration.userInfoUri());
+        var dingtalkConfiguration = revision.getDingtalkConfiguration();
+        var dingtalkSettings = dingtalkConfiguration == null ? null : new DingTalkLoginConnectionRequest.Settings(
+                dingtalkConfiguration.appKey(), dingtalkConfiguration.authorizeUri(), dingtalkConfiguration.tokenUri(),
+                dingtalkConfiguration.userInfoUri(), dingtalkConfiguration.corpTokenUri(),
+                dingtalkConfiguration.corpMemberUri());
         return new LoginConnectionRevisionResponse(revision.getId(), revision.getRevision(),
                 configuration == null ? null : configuration.issuer(),
                 configuration == null ? null : configuration.clientId(), revision.getSecretBindingVersion() != null,
                 revision.getCreatedAt(), ldapSettings, casSettings, samlTrust.describe(revision.getSamlConfiguration(), revoked),
-                feishuSettings, checkResponse(revision.getId(), checks.connection()),
+                feishuSettings, dingtalkSettings, checkResponse(revision.getId(), checks.connection()),
                 checkResponse(revision.getId(), checks.employee()), checks.lastLogin());
+    }
+
+    private String dingtalkCallbackUrl(LoginConnection connection) {
+        if (!connection.isDingtalk()) {
+            return null;
+        }
+        try {
+            return rollout.callbackUri(connection.getPublicHandle()).toString();
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
     }
 
     void recordAudit(

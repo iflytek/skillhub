@@ -1432,6 +1432,11 @@ type FeishuRevisions = paths['/api/v1/organizations/{organizationId}/login-conne
 type FeishuRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations']
 type FeishuRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/candidates']['get']
 export type FeishuConnectionConfiguration = components['schemas']['FeishuLoginConnectionSettings']
+type DingtalkCreate = paths['/api/v1/organizations/{organizationId}/login-connections/dingtalk']['post']
+type DingtalkRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-revisions']
+type DingtalkRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-registrations']
+type DingtalkRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-registrations/candidates']['get']
+export type DingTalkConnectionConfiguration = components['schemas']['DingTalkLoginConnectionSettings']
 type CasBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings']['get']
 type CasBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke']['post']
 type CasLinkOptions = paths['/api/v1/organizations/{organizationId}/cas-self-link/options']['get']
@@ -1489,6 +1494,37 @@ export const organizationFeishuLinkApi = {
   async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
+export const organizationDingtalkLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/oidc/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationDingTalkOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/start`, {
         method: 'POST',
         headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
@@ -1729,6 +1765,12 @@ export const organizationConnectionApi = {
   reviseFeishu(organizationId: string, connectionId: string, body: JsonRequest<FeishuRevisions['post']>) {
     return postConnection<EnvelopeData<FeishuRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/feishu-revisions`, body)
   },
+  createDingtalk(organizationId: string, body: JsonRequest<DingtalkCreate>) {
+    return postConnection<EnvelopeData<DingtalkCreate>>(`${connectionPath(organizationId)}/dingtalk`, body)
+  },
+  reviseDingtalk(organizationId: string, connectionId: string, body: JsonRequest<DingtalkRevisions['post']>) {
+    return postConnection<EnvelopeData<DingtalkRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/dingtalk-revisions`, body)
+  },
   createCas(organizationId: string, body: JsonRequest<CasCreate>) {
     return postConnection<EnvelopeData<CasCreate>>(`${connectionPath(organizationId)}/cas`, body)
   },
@@ -1839,6 +1881,31 @@ export const organizationFeishuRegistrationApi = {
   },
   async revoke(organizationId: string, connectionId: string, registrationId: string) {
     return fetchJson<void>(`${feishuRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+function dingtalkRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/dingtalk-registrations`
+}
+
+export const organizationDingtalkRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<DingtalkRegistrations['get']>>(
+      `${dingtalkRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<DingtalkRegistrationCandidates>>(
+      `${dingtalkRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<DingtalkRegistrations['post']>) {
+    return postConnection<EnvelopeData<DingtalkRegistrations['post']>>(dingtalkRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${dingtalkRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
       method: 'DELETE', headers: await ensureCsrfHeaders(),
     })
   },

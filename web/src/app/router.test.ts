@@ -122,6 +122,13 @@ describe('router', () => {
     expect(validate({ samlLink: 'restart' })).toEqual({ samlLink: 'restart' })
     expect(validate({ casLink: 'unavailable' })).toEqual({ casLink: 'unavailable' })
     expect(validate({ oidcLink: 'linked', casLink: 'internal details' })).toEqual({ oidcLink: 'linked' })
+    expect(validate({ dingtalkLink: 'linked' })).toEqual({ dingtalkLink: 'linked' })
+    expect(validate({ dingtalkLink: 'restart' })).toEqual({ dingtalkLink: 'restart' })
+    expect(validate({ dingtalkLink: 'unavailable' })).toEqual({ dingtalkLink: 'unavailable' })
+    expect(validate({ dingtalkLink: 'internal details' })).toEqual({ dingtalkLink: undefined })
+    expect(validate({ dingtalkTrial: 'passed' })).toEqual({ dingtalkTrial: 'passed' })
+    expect(validate({ dingtalkTrial: 'unavailable' })).toEqual({ dingtalkTrial: 'unavailable' })
+    expect(validate({ dingtalkTrial: 'failed' })).toEqual({ dingtalkTrial: undefined })
   })
 
   it.each([

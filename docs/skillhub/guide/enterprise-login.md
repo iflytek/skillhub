@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Keycloak、Casdoor、Okta、Azure AD 等标准 OIDC | 组织 OIDC | 登记回调地址，提供 client secret |
 | 飞书自建应用 | 组织飞书 | 登记回调地址，开启登录所需权限，提供 App ID / Secret |
+| 钉钉企业内部应用 | 组织钉钉 | 在钉钉开发者后台登记回调地址，开通通讯录个人信息读权限，提供 AppKey / AppSecret |
 | OpenLDAP、Windows AD、authentik LDAP Outpost | 组织 LDAP / AD | 提供只读服务账号、用户搜索根和已核准的目录地址 |
 | Apereo CAS、Casdoor 的 CAS 模式 | 组织 CAS | 在 Service Registry 登记连接专用回调 |
 | 只支持 SAML 2.0 的 IdP | 组织 SAML | 交换元数据、审批签名证书、配合试登 |
@@ -43,6 +44,7 @@ SESSION_COOKIE_SECURE=true
 | --- | --- | --- |
 | OIDC | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | 飞书 | 同上，另加租户白名单在连接里配置 | 同上 |
+| 钉钉 | 同上，复用企业 OIDC 登录开关、组织白名单和回调地址 | 同上 |
 | LDAP / AD | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS` |
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
@@ -71,11 +73,20 @@ authentik 必须通过两项检查才能激活。搜索根填完整的 `ou=users
 | --- | --- | --- |
 | OIDC | 回调 `/api/v1/auth/enterprise/{publicHandle}/callback`，开启 Authorization Code + PKCE | issuer、audience、JWKS、`sub` 稳定 |
 | 飞书 | 同一回调地址，开启 `contact:user.base:readonly` 等权限 | 租户 `tenant_key` 命中、`open_id` 存在 |
+| 钉钉 | 同一回调地址，申请成员信息读权限和通讯录个人信息读权限 | `unionId` 唯一，`getbyunionid` 返回本企业员工；邮箱和手机号不作为已验证身份 |
 | LDAP / AD | 只读绑定账号；LDAPS 或强制 StartTLS | 证书链、主机名、搜索根、唯一结果 |
 | CAS | Service Registry 登记连接专用回调，允许 SkillHub 追加 `state` | principal 或单一不可变属性稳定不复用 |
 | SAML | 用 SP 元数据登记 Entity ID、ACS、签名证书 | 精确 ACS、签名算法、NameID 持久不变 |
 
 SAML 额外注意：SP 签名证书由 SkillHub 生成（RSA 3072，730 天），IdP 签名使用至少 2048 位 RSA；IdP 证书轮换时先发布同时包含新旧两张证书的元数据，批准两个指纹并试登后再收窄。协议校验最大年龄 5 分钟、时钟容差 60 秒，需保证 IdP、Redis 和全部应用节点时钟同步。
+
+### 组织钉钉登录接入要点
+
+钉钉登录面向企业内部应用，复用企业 OIDC 登录开关、组织白名单、身份核心和密钥信封，不新增独立开关，也不使用公共钉钉登录的 `OAUTH2_DINGTALK_*` 配置。管理员在组织企业身份页创建钉钉连接，填写 `appKey` 并在密钥管理员处录入 `appSecret`。授权端点、Token、用户信息、企业令牌和 `topapi/user/getbyunionid` 默认指向钉钉官方地址；私有网关或本地参考服务可覆盖端点，覆盖值必须使用 HTTPS（仅回环测试地址允许 HTTP）。
+
+钉钉应用需在开发者后台的安全设置中登记与 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 一致的连接回调地址（含子路径），并申请成员信息读权限及 `Contact.User.Read` 通讯录个人信息读权限。浏览器授权使用 `scope=openid` 与 `prompt=consent`；回调后 SkillHub 用授权码换取用户令牌，读取 `unionId`，再以应用凭据获取企业访问令牌并调用成员查询确认 `contact_type` 为本企业内部员工。`unionId` 是唯一稳定主体，`openId`/`userId` 不回退；邮箱和手机号始终视为未验证，不用于合并或接管已有账号。首登仍需管理员预登记 `unionId`，已有账号需通过本地密码或原组织 OIDC 完成新鲜验证后显式绑定。企业令牌只在进程内按连接修订短时缓存，不持久化，不写入日志、审计或页面。
+
+启用前用参考服务或真实企业内部应用完成一次“实时试登”，核对首登、重复登录、换绑、暂停/恢复、本地退出和跨节点撤权。真实企业接入必须以企业管理员提供并登记的 `appKey`/`appSecret` 和实际企业成员为准，参考服务或协议夹具只能证明协议链路，不能替代真实企业验收。
 
 ## LDAP / AD 目录同步
 

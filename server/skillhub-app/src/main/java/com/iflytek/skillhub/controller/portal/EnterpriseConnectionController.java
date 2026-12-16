@@ -13,12 +13,14 @@ import com.iflytek.skillhub.dto.LoginConnectionResponse;
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.controller.EnterpriseLoginDiscoveryController;
+import com.iflytek.skillhub.dto.DingTalkLoginConnectionRequest;
 import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
 import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.ratelimit.RateLimit;
 import com.iflytek.skillhub.service.EnterpriseConnectionAppService;
+import com.iflytek.skillhub.service.DingTalkLoginStartService;
 import com.iflytek.skillhub.service.FeishuLoginStartService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,15 +42,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class EnterpriseConnectionController extends BaseApiController {
     private final EnterpriseConnectionAppService connections;
     private final FeishuLoginStartService feishuStart;
+    private final DingTalkLoginStartService dingtalkStart;
     private final EnterpriseIdentityRolloutProperties rollout;
 
     public EnterpriseConnectionController(
             EnterpriseConnectionAppService connections, FeishuLoginStartService feishuStart,
+            DingTalkLoginStartService dingtalkStart,
             EnterpriseIdentityRolloutProperties rollout, ApiResponseFactory responseFactory
     ) {
         super(responseFactory);
         this.connections = connections;
         this.feishuStart = feishuStart;
+        this.dingtalkStart = dingtalkStart;
         this.rollout = rollout;
     }
 
@@ -68,6 +73,25 @@ public class EnterpriseConnectionController extends BaseApiController {
         } catch (RuntimeException rejected) {
             return ResponseEntity.status(HttpStatus.FOUND)
                     .header(HttpHeaders.LOCATION, "/dashboard/organizations?feishuTrial=unavailable").build();
+        }
+    }
+
+    @GetMapping("/{connectionId}/dingtalk-trial")
+    public ResponseEntity<Void> startDingTalkTrial(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @RequestParam String revisionId, @RequestParam(required = false) String returnTo,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        try {
+            var trial = dingtalkStart.startTrial(organizationId, connectionId, revisionId, principal.userId(), returnTo);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(HttpHeaders.LOCATION, trial.authorizationUri().toString())
+                    .header(HttpHeaders.SET_COOKIE, EnterpriseLoginDiscoveryController.authorizationBindingCookie(
+                            rollout.callbackBasePath(), trial.publicHandle(), trial.browserBinding()))
+                    .build();
+        } catch (RuntimeException rejected) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(HttpHeaders.LOCATION, "/dashboard/organizations?dingtalkTrial=unavailable").build();
         }
     }
 
@@ -166,6 +190,25 @@ public class EnterpriseConnectionController extends BaseApiController {
     ) {
         return ok("response.success.created",
                 connections.createFeishuRevision(organizationId, connectionId, request, principal.userId()));
+    }
+
+    @PostMapping("/dingtalk")
+    public ApiResponse<LoginConnectionResponse> createDingTalkLoginConnection(
+            @PathVariable String organizationId,
+            @Valid @RequestBody DingTalkLoginConnectionRequest.Create request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", connections.createDingTalk(organizationId, request, principal.userId()));
+    }
+
+    @PostMapping("/{connectionId}/dingtalk-revisions")
+    public ApiResponse<LoginConnectionResponse> createDingTalkLoginConnectionRevision(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody DingTalkLoginConnectionRequest.Revision request,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created",
+                connections.createDingTalkRevision(organizationId, connectionId, request, principal.userId()));
     }
 
     @GetMapping("/{connectionId}/cas-revisions")

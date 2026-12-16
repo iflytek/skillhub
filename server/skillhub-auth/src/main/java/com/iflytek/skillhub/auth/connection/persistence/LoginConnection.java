@@ -23,6 +23,7 @@ public class LoginConnection {
     public static final String CAS_ADAPTER_KEY = "cas";
     public static final String SAML_ADAPTER_KEY = "saml";
     public static final String FEISHU_ADAPTER_KEY = "feishu";
+    public static final String DINGTALK_ADAPTER_KEY = "dingtalk";
 
     @Id
     @Column(length = 64)
@@ -63,6 +64,9 @@ public class LoginConnection {
     @Column(name = "saml_revoked_at")
     private Instant samlRevokedAt;
 
+    @Column(name = "dingtalk_revoked_at")
+    private Instant dingtalkRevokedAt;
+
     @Column(name = "created_by", length = 128)
     private String createdBy;
 
@@ -102,6 +106,11 @@ public class LoginConnection {
     public static LoginConnection createOrganizationFeishu(String organizationId, String displayName,
                                                             String actorId, Instant now) {
         return createOrganization(organizationId, displayName, actorId, now, FEISHU_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationDingTalk(String organizationId, String displayName,
+                                                               String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, DINGTALK_ADAPTER_KEY);
     }
 
     private static LoginConnection createOrganization(String organizationId, String displayName,
@@ -187,6 +196,8 @@ public class LoginConnection {
             casRevokedAt = nextWatermark(casRevokedAt, now);
         } else if (isSaml()) {
             revokeSamlTransactions(now);
+        } else if (isDingtalk()) {
+            dingtalkRevokedAt = nextWatermark(dingtalkRevokedAt, now);
         }
     }
 
@@ -251,8 +262,16 @@ public class LoginConnection {
         return FEISHU_ADAPTER_KEY.equals(adapterKey);
     }
 
+    public boolean isDingtalk() {
+        return DINGTALK_ADAPTER_KEY.equals(adapterKey);
+    }
+
     public Instant getSamlRevokedAt() {
         return samlRevokedAt;
+    }
+
+    public Instant getDingtalkRevokedAt() {
+        return dingtalkRevokedAt;
     }
 
     public String getActiveRevisionId() {

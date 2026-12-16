@@ -81,7 +81,7 @@ function EnterpriseLookup({
         const handle = ldapEnabled ? LDAP_ACTION.exec(option.actionUrl)?.[1] : undefined
         return handle ? [{ ...option, handle }] : []
       }
-      if (option.protocol === 'FEISHU') return oidcEnabled && OIDC_ACTION.test(option.actionUrl) ? [option] : []
+      if (option.protocol === 'FEISHU' || option.protocol === 'DINGTALK') return oidcEnabled && OIDC_ACTION.test(option.actionUrl) ? [option] : []
       if (option.protocol === 'CAS') return casEnabled && CAS_ACTION.test(option.actionUrl) ? [option] : []
       if (option.protocol === 'SAML') return samlEnabled && SAML_ACTION.test(option.actionUrl) ? [option] : []
       return oidcEnabled && (option.protocol === 'OIDC' || option.protocol === undefined)
@@ -180,7 +180,8 @@ function EnterpriseLookup({
                       <span id={protocolId} className="block text-xs text-muted-foreground">
                         {t(isLdap ? 'login.ldapProtocol' : option.protocol === 'CAS' ? 'organizationCas.protocol'
                           : option.protocol === 'FEISHU' ? 'organizationFeishu.protocol'
-                            : `organizationOnboardingOverview.protocol.${option.protocol ?? 'OIDC'}`)}
+                            : option.protocol === 'DINGTALK' ? 'organizationDingtalk.protocol'
+                              : `organizationOnboardingOverview.protocol.${option.protocol ?? 'OIDC'}`)}
                       </span>
                     </span>
                     {isLdap ? <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />

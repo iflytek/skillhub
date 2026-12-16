@@ -4,7 +4,7 @@ import { onboardingOverviewKey } from './organization-onboarding-overview-key'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { organizationConnectionApi, type CasConnectionConfiguration, type FeishuConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
+import { organizationConnectionApi, type CasConnectionConfiguration, type DingTalkConnectionConfiguration, type FeishuConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Pagination } from '@/shared/components/pagination'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
@@ -28,8 +28,8 @@ const PAGE_SIZE = 20
 const touchAction = 'min-h-11 sm:min-h-0'
 
 type Draft = NonNullable<OrganizationLoginConnection['latestRevision']>
-type Protocol = 'OIDC' | 'LDAP' | 'CAS' | 'FEISHU'
-const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS', feishu: 'FEISHU' }
+type Protocol = 'OIDC' | 'LDAP' | 'CAS' | 'FEISHU' | 'DINGTALK'
+const adapterProtocols: Partial<Record<string, Protocol>> = { ldap: 'LDAP', cas: 'CAS', feishu: 'FEISHU', dingtalk: 'DINGTALK' }
 type ConnectionEditor = { protocol: Protocol } & (
   { kind: 'create' } | { kind: 'revise' | 'secret'; connectionId: string; draft: Draft; activeLdap?: Draft }
 )
@@ -55,8 +55,12 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [trialFeedback] = useState(() => {
-    const result = new URLSearchParams(window.location.search).get('feishuTrial')
-    return result === 'passed' ? 'passed' : result === 'unavailable' ? 'unavailable' : undefined
+    const params = new URLSearchParams(window.location.search)
+    const feishu = params.get('feishuTrial')
+    if (feishu === 'passed' || feishu === 'unavailable') return { protocol: 'FEISHU' as const, result: feishu }
+    const dingtalk = params.get('dingtalkTrial')
+    if (dingtalk === 'passed' || dingtalk === 'unavailable') return { protocol: 'DINGTALK' as const, result: dingtalk }
+    return undefined
   })
   const [page, setPage] = useState(samlPage ?? 0)
   const [selected, setSelected] = useState(samlConnection)
@@ -88,7 +92,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const casEnabled = !management.error && management.data?.casEnabled === true
   const samlEnabled = !management.error && management.data?.samlEnabled === true && (canManage || canWriteSecret)
   const feishuEnabled = !management.error && management.data?.enabled === true
-  const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled, FEISHU: feishuEnabled }
+  const dingtalkEnabled = !management.error && management.data?.enabled === true
+  const protocolEnabled = { OIDC: oidcEnabled, LDAP: ldapEnabled, CAS: casEnabled, FEISHU: feishuEnabled, DINGTALK: dingtalkEnabled }
   const canViewDetails = (protocol: Protocol) => protocolEnabled[protocol] && (canManage || (protocol !== 'CAS' && canWriteSecret))
   const items = list.error ? [] : list.data?.items ?? []
   const selectedItem = items.find((item) => item.id === selected)
@@ -102,7 +107,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
     refetchOnWindowFocus: true,
   })
   const connection = detail.error ? undefined : detail.data
-  const protocol = connection?.protocol === 'LDAP' || connection?.protocol === 'CAS' ? connection.protocol : selectedProtocol
+  const protocol = connection?.protocol === 'LDAP' || connection?.protocol === 'CAS'
+    || connection?.protocol === 'FEISHU' || connection?.protocol === 'DINGTALK' ? connection.protocol : selectedProtocol
   const history = useQuery({
     queryKey: [...queryKey, 'connection', selected, 'revision-history', protocol, historyPage],
     queryFn: ({ signal }) => selected ? (protocol === 'CAS' ? organizationConnectionApi.casRevisions
@@ -129,6 +135,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       queryClient.invalidateQueries({ queryKey: ldapKey({ viewerId, organizationId }) }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'casLinkOptions', organizationId] }),
       queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'samlLinkOptions', organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ['organizations', viewerId, 'dingtalkLinkOptions', organizationId] }),
     ])
   }
 
@@ -261,15 +268,15 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   const latestControls = selected && draft && draftId && connection?.status !== 'DISABLED' ? (
     <>
       {revisionControls(draft, passedProbe)}
-      {canManage && protocol === 'FEISHU' && draft.secretConfigured && connection?.status !== 'DISABLED' ? (
+      {canManage && (protocol === 'FEISHU' || protocol === 'DINGTALK') && draft.secretConfigured && connection?.status !== 'DISABLED' ? (
         <Button size="sm" variant="outline" className={touchAction} disabled={actionPending}
           onClick={() => {
             const trialReturnTo = window.location.pathname + window.location.search
             window.location.href = withBasePath(`/api/v1/organizations/${encodeURIComponent(organizationId)}`
-              + `/login-connections/${encodeURIComponent(selected)}/feishu-trial?revisionId=${encodeURIComponent(draftId)}`
+              + `/login-connections/${encodeURIComponent(selected)}/${protocol === 'DINGTALK' ? 'dingtalk-trial' : 'feishu-trial'}?revisionId=${encodeURIComponent(draftId)}`
               + `&returnTo=${encodeURIComponent(trialReturnTo)}`)
           }}>
-          {t('organizationFeishu.trial')}
+          {t(protocol === 'DINGTALK' ? 'organizationDingtalk.trial' : 'organizationFeishu.trial')}
         </Button>
       ) : null}
       {canManage ? <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
@@ -279,7 +286,9 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
       {canWriteSecret && protocol !== 'CAS' && !conflictsWithLdapIdentity(draft, activeLdap) ? (
         <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog" disabled={actionPending}
           onClick={(event) => openEditor({ kind: 'secret', protocol, connectionId: selected, draft, activeLdap }, event.currentTarget)}>
-          {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret' : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
+          {t(protocol === 'FEISHU' ? 'organizationFeishu.writeSecret'
+            : protocol === 'DINGTALK' ? 'organizationDingtalk.writeSecret'
+              : protocol === 'LDAP' ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret')}
         </Button>
       ) : null}
     </>
@@ -307,7 +316,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
         </div>
-        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || feishuEnabled) ? (
+        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || feishuEnabled || dingtalkEnabled) ? (
           <div className="flex flex-wrap gap-2">
             {oidcEnabled ? (
               <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
@@ -336,6 +345,13 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                 {t('organizationFeishu.create')}
               </Button>
             ) : null}
+            {dingtalkEnabled ? (
+              <Button variant={oidcEnabled || ldapEnabled || casEnabled || feishuEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'DINGTALK' }, event.currentTarget)}>
+                <Plus className="size-4" aria-hidden="true" />
+                {t('organizationDingtalk.create')}
+              </Button>
+            ) : null}
             {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
               setPage(0)
               setSelected(id)
@@ -345,9 +361,9 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
         ) : null}
       </div>
       {trialFeedback ? (
-        <p role={trialFeedback === 'passed' ? 'status' : 'alert'}
-          className={trialFeedback === 'passed' ? 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm' : 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-destructive'}>
-          {t(trialFeedback === 'passed' ? 'organizationFeishu.trialPassed' : 'organizationFeishu.trialFailed')}
+        <p role={trialFeedback.result === 'passed' ? 'status' : 'alert'}
+          className={trialFeedback.result === 'passed' ? 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm' : 'rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-destructive'}>
+          {t(`${trialFeedback.protocol === 'DINGTALK' ? 'organizationDingtalk' : 'organizationFeishu'}.${trialFeedback.result === 'passed' ? 'trialPassed' : 'trialFailed'}`)}
         </p>
       ) : null}
       <Card className="divide-y divide-border/60">
@@ -378,6 +394,7 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     {item.adapterKey === 'cas' ? <p className="text-xs text-muted-foreground">{t('organizationCas.protocol')}</p> : null}
                     {item.adapterKey === 'saml' ? <p className="text-xs text-muted-foreground">SAML 2.0</p> : null}
                     {item.adapterKey === 'feishu' ? <p className="text-xs text-muted-foreground">{t('organizationFeishu.protocol')}</p> : null}
+                    {item.adapterKey === 'dingtalk' ? <p className="text-xs text-muted-foreground">{t('organizationDingtalk.protocol')}</p> : null}
                     {item.status ? <p className="text-xs text-muted-foreground">{t(`organizationConnections.status.${item.status}`, { defaultValue: item.status })}</p> : null}
                   </div>
                   {(item.adapterKey === 'saml' ? samlEnabled : canViewDetails(adapterProtocols[item.adapterKey ?? ''] ?? 'OIDC')) && item.id ? (
@@ -420,6 +437,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                     {item.adapterKey !== 'saml' && connection && (draft || active) ? (
                       <>
                         {protocol === 'CAS' && connection.casCallbackUrl ? <CasCallbackUrl url={connection.casCallbackUrl} /> : null}
+                        {protocol === 'DINGTALK' && connection.dingtalkCallbackUrl
+                          ? <DingtalkCallbackUrl url={connection.dingtalkCallbackUrl} /> : null}
                         <div className="divide-y divide-border/60 [&>section+section]:mt-4 [&>section+section]:pt-4">
                           {active ? (
                             <ConnectionRevisionDetails
@@ -467,6 +486,10 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                         ) : null}
                         {protocol === 'FEISHU' && canManage ? (
                           <OrganizationSubjectRegistrations protocol="feishu" key={selected} organizationId={organizationId} connectionId={selected}
+                            viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
+                        ) : null}
+                        {protocol === 'DINGTALK' && canManage ? (
+                          <OrganizationSubjectRegistrations protocol="dingtalk" key={selected} organizationId={organizationId} connectionId={selected}
                             viewerId={viewerId} activeRevisionId={connection.status === 'ACTIVE' ? activeId : undefined} />
                         ) : null}
                         <ConfigurationDisclosure>
@@ -585,6 +608,28 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
   )
 }
 
+function DingtalkCallbackUrl({ url }: { url: string }) {
+  const { t } = useTranslation()
+  const [copied, copy] = useCopyToClipboard()
+  const [copyError, setCopyError] = useState(false)
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold">{t('organizationDingtalk.callback')}</h4>
+      <p className="text-sm text-muted-foreground">{t('organizationDingtalk.callbackHint')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 break-all rounded-md bg-muted px-2 py-1.5 text-xs">{url}</code>
+        <Button type="button" size="sm" variant="outline" onClick={async () => {
+          setCopyError(false)
+          try { await copy(url) } catch { setCopyError(true) }
+        }}>{t(copied ? 'organizationDingtalk.callbackCopied' : 'organizationDingtalk.copyCallback')}</Button>
+      </div>
+      {copyError ? <p role="alert" className="text-sm text-destructive">{t('organizationDingtalk.copyError')}</p> : null}
+      <p className="text-sm text-muted-foreground">{t('organizationDingtalk.liveTestHint')}</p>
+    </div>
+  )
+}
+
 function CasCallbackUrl({ url }: { url: string }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()
@@ -671,6 +716,23 @@ function FeishuConfigurationDetails({ configuration }: { configuration: FeishuCo
   )
 }
 
+function DingtalkConfigurationDetails({ configuration }: { configuration: DingTalkConnectionConfiguration }) {
+  const { t } = useTranslation()
+  const fields = ['authorizeUri', 'tokenUri', 'userInfoUri', 'corpTokenUri', 'corpMemberUri'] as const
+  return (
+    <>
+      <dt className="text-muted-foreground">{t('organizationDingtalk.appKey')}</dt>
+      <dd className="break-all font-mono text-xs">{configuration.appKey}</dd>
+      {fields.map((name) => configuration[name] ? (
+        <Fragment key={name}>
+          <dt className="text-muted-foreground">{t(`organizationDingtalk.${name}`)}</dt>
+          <dd className="break-all">{configuration[name]}</dd>
+        </Fragment>
+      ) : null)}
+    </>
+  )
+}
+
 function DirectoryConfigurationDetails({ configuration }: { configuration: LdapConnectionConfiguration }) {
   const { t } = useTranslation()
   const mapping = ldapMapping(configuration)
@@ -710,6 +772,7 @@ function RevisionConfiguration({ revision, heading }: { revision: Draft; heading
       <dl className="grid gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4">
         {revision.casConfiguration ? <CasConfigurationDetails configuration={revision.casConfiguration} />
           : revision.feishuConfiguration ? <FeishuConfigurationDetails configuration={revision.feishuConfiguration} />
+          : revision.dingtalkConfiguration ? <DingtalkConfigurationDetails configuration={revision.dingtalkConfiguration} />
           : revision.ldapConfiguration ? <DirectoryConfigurationDetails configuration={revision.ldapConfiguration} /> : (
           <>
             <dt className="text-muted-foreground">{t('organizationConnections.issuer')}</dt>
@@ -733,6 +796,7 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
   const headingId = useId()
   const failureHint = probe?.failed ? (revision.casConfiguration ? 'organizationCas.probeError'
     : revision.feishuConfiguration ? 'organizationFeishu.probeError'
+    : revision.dingtalkConfiguration ? 'organizationDingtalk.probeError'
     : probeFailureHint(probe.failureReason)) : undefined
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">
@@ -741,6 +805,7 @@ function ConnectionRevisionDetails({ heading, revision, probe, controls }: {
         {!revision.casConfiguration ? (
           <>
             <dt className="text-muted-foreground">{t(revision.feishuConfiguration ? 'organizationFeishu.appSecret'
+              : revision.dingtalkConfiguration ? 'organizationDingtalk.appSecret'
               : revision.ldapConfiguration ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</dt>
             <dd>{t(revision.secretConfigured ? 'organizationConnections.secretReady' : 'organizationConnections.secretMissing')}</dd>
           </>
@@ -775,8 +840,10 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const isLdap = editor.protocol === 'LDAP'
   const isCas = editor.protocol === 'CAS'
   const isFeishu = editor.protocol === 'FEISHU'
+  const isDingtalk = editor.protocol === 'DINGTALK'
   const casDraft = editor.kind === 'revise' ? editor.draft.casConfiguration : undefined
   const feishuDraft = editor.kind === 'revise' ? editor.draft.feishuConfiguration : undefined
+  const dingtalkDraft = editor.kind === 'revise' ? editor.draft.dingtalkConfiguration : undefined
   const [cas, setCas] = useState<CasConnectionConfiguration>(() => casDraft
     ?? { authority: '', serverUrl: '', version: 'CAS_3_0' })
   const [ldap, setLdap] = useState<LdapConnectionConfiguration>(() => {
@@ -793,6 +860,9 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const [feishu, setFeishu] = useState<FeishuConnectionConfiguration>(() => feishuDraft
     ? { ...feishuDraft, tenantKeys: [...(feishuDraft.tenantKeys ?? [])] }
     : { appId: '', tenantKeys: [] })
+  const [dingtalk, setDingtalk] = useState<DingTalkConnectionConfiguration>(() => dingtalkDraft
+    ? { ...dingtalkDraft }
+    : { appKey: '' })
   const [tenantKeys, setTenantKeys] = useState(() => (feishuDraft?.tenantKeys ?? []).join(', '))
   const [displayName, setDisplayName] = useState('')
   const [issuer, setIssuer] = useState(editor.kind === 'create' ? '' : editor.draft.issuer ?? '')
@@ -801,12 +871,15 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
   const secretInput = useRef<HTMLInputElement>(null)
-  const secretAction = isLdap ? 'organizationLdapConnection.writeSecret' : 'organizationConnections.writeSecret'
+  const secretAction = isLdap ? 'organizationLdapConnection.writeSecret'
+    : isDingtalk ? 'organizationDingtalk.writeSecret' : 'organizationConnections.writeSecret'
   const title = t(editor.kind === 'create'
-    ? (isCas ? 'organizationCas.create' : isFeishu ? 'organizationFeishu.create' : isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
+    ? (isCas ? 'organizationCas.create' : isFeishu ? 'organizationFeishu.create'
+      : isDingtalk ? 'organizationDingtalk.create' : isLdap ? 'organizationLdapConnection.create' : 'organizationConnections.create')
     : editor.kind === 'revise' ? 'organizationConnections.edit' : secretAction)
   const configurationReady = isCas ? !!cas.authority?.trim() && !!cas.serverUrl?.trim() && !!cas.version
     : isFeishu ? !!feishu.appId.trim() && tenantKeys.split(/[,\s]+/).filter(Boolean).length <= 20
+    : isDingtalk ? !!dingtalk.appKey.trim()
     : isLdap
     ? ldapTextFields.every(({ name, required }) => !required || ldap[name]?.trim()) && !!ldap.directoryType
       && (ldap.directoryType !== 'CUSTOM' || !!ldap.loginAttribute?.trim())
@@ -832,6 +905,14 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
         tokenUri: feishu.tokenUri?.trim() || undefined,
         userInfoUri: feishu.userInfoUri?.trim() || undefined,
       } : undefined
+      const dingtalkConfiguration: DingTalkConnectionConfiguration | undefined = isDingtalk ? {
+        appKey: dingtalk.appKey.trim(),
+        authorizeUri: dingtalk.authorizeUri?.trim() || undefined,
+        tokenUri: dingtalk.tokenUri?.trim() || undefined,
+        userInfoUri: dingtalk.userInfoUri?.trim() || undefined,
+        corpTokenUri: dingtalk.corpTokenUri?.trim() || undefined,
+        corpMemberUri: dingtalk.corpMemberUri?.trim() || undefined,
+      } : undefined
       const casConfiguration: CasConnectionConfiguration | undefined = isCas ? {
         authority: cas.authority?.trim() ?? '', serverUrl: cas.serverUrl?.trim() ?? '', version: cas.version,
         subjectAttribute: cas.version === 'CAS_3_0' ? cas.subjectAttribute?.trim() || undefined : undefined,
@@ -839,6 +920,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
       if (editor.kind === 'create') {
         if (casConfiguration) await organizationConnectionApi.createCas(organizationId, { displayName: displayName.trim(), configuration: casConfiguration })
         else if (feishuConfiguration) await organizationConnectionApi.createFeishu(organizationId, { displayName: displayName.trim(), configuration: feishuConfiguration })
+        else if (dingtalkConfiguration) await organizationConnectionApi.createDingtalk(organizationId, { displayName: displayName.trim(), configuration: dingtalkConfiguration })
         else if (configuration) await organizationConnectionApi.createLdap(organizationId, { displayName: displayName.trim(), configuration })
         else await organizationConnectionApi.create(organizationId, { displayName: displayName.trim(), issuer: issuer.trim(), clientId: clientId.trim() })
       } else if (editor.draft.id) {
@@ -846,6 +928,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
           const expectedRevisionId = editor.draft.id
           if (casConfiguration) await organizationConnectionApi.reviseCas(organizationId, editor.connectionId, { expectedRevisionId, configuration: casConfiguration })
           else if (feishuConfiguration) await organizationConnectionApi.reviseFeishu(organizationId, editor.connectionId, { expectedRevisionId, configuration: feishuConfiguration })
+          else if (dingtalkConfiguration) await organizationConnectionApi.reviseDingtalk(organizationId, editor.connectionId, { expectedRevisionId, configuration: dingtalkConfiguration })
           else if (configuration) await organizationConnectionApi.reviseLdap(organizationId, editor.connectionId, { expectedRevisionId, configuration })
           else await organizationConnectionApi.revise(organizationId, editor.connectionId, { expectedRevisionId, issuer: issuer.trim(), clientId: clientId.trim() })
         } else if (secretInput.current?.value) {
@@ -876,7 +959,9 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t(editor.kind === 'secret'
-            ? (isFeishu ? 'organizationFeishu.secretHint' : isLdap ? 'organizationLdapConnection.secretHint' : 'organizationConnections.secretHint')
+            ? (isFeishu ? 'organizationFeishu.secretHint'
+              : isDingtalk ? 'organizationDingtalk.secretHint'
+                : isLdap ? 'organizationLdapConnection.secretHint' : 'organizationConnections.secretHint')
             : 'organizationConnections.draftHint')}</DialogDescription>
         </DialogHeader>
         <form id={`${id}-form`} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1" onSubmit={(event) => void submit(event)}>
@@ -884,7 +969,9 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
             <>
               <div className="rounded-lg bg-muted/60 p-3"><RevisionConfiguration revision={editor.draft} /></div>
               <div className="space-y-2">
-                <Label htmlFor={`${id}-secret`}>{t(isFeishu ? 'organizationFeishu.appSecret' : isLdap ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</Label>
+                <Label htmlFor={`${id}-secret`}>{t(isFeishu ? 'organizationFeishu.appSecret'
+                  : isDingtalk ? 'organizationDingtalk.appSecret'
+                    : isLdap ? 'organizationLdapConnection.secret' : 'organizationConnections.secret')}</Label>
                 <Input ref={secretInput} id={`${id}-secret`} type="password" autoComplete="new-password" required
                   maxLength={4096} disabled={blocked} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
               </div>
@@ -922,6 +1009,29 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                         </div>
                       ))}
                       <p className="text-xs text-muted-foreground">{t('organizationFeishu.advancedHint')}</p>
+                    </div>
+                  </details>
+                </>
+              ) : isDingtalk ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor={`${id}-dingtalk-key`}>{t('organizationDingtalk.appKey')}</Label>
+                    <Input id={`${id}-dingtalk-key`} value={dingtalk.appKey} maxLength={128} autoComplete="off" spellCheck={false}
+                      required disabled={blocked} readOnly={editor.kind === 'revise'}
+                      onChange={(event) => setDingtalk({ ...dingtalk, appKey: event.target.value })} placeholder={t('organizationDingtalk.appKeyPlaceholder')} />
+                    <p className="text-xs text-muted-foreground">{t('organizationDingtalk.appKeyHint')}</p>
+                  </div>
+                  <details className="rounded-lg border border-border/60 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium">{t('organizationDingtalk.advanced')}</summary>
+                    <div className="space-y-3 pt-3">
+                      {(['authorizeUri', 'tokenUri', 'userInfoUri', 'corpTokenUri', 'corpMemberUri'] as const).map((name) => (
+                        <div className="space-y-2" key={name}>
+                          <Label htmlFor={`${id}-dingtalk-${name}`}>{t(`organizationDingtalk.${name}`)}</Label>
+                          <Input id={`${id}-dingtalk-${name}`} type="url" value={dingtalk[name] ?? ''} maxLength={512}
+                            disabled={blocked} placeholder="https://" onChange={(event) => setDingtalk({ ...dingtalk, [name]: event.target.value })} />
+                        </div>
+                      ))}
+                      <p className="text-xs text-muted-foreground">{t('organizationDingtalk.advancedHint')}</p>
                     </div>
                   </details>
                 </>
