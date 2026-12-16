@@ -29,6 +29,7 @@ import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssoci
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationFailure;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
@@ -58,6 +59,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class EnterpriseLoginCallbackServiceTest {
     private static final Ticket TICKET = new Ticket("attempt-1", "confirmation-binding-1");
@@ -138,7 +140,8 @@ class EnterpriseLoginCallbackServiceTest {
         when(confirmations.save(any())).thenReturn(TICKET);
         service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
                 memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks,
-                mock(FeishuSelfLinkService.class));
+                mock(FeishuSelfLinkService.class), mock(DingTalkSelfLinkService.class),
+                mock(IdentityCoreActivation.class), mock(PlatformTransactionManager.class));
     }
 
     @Test

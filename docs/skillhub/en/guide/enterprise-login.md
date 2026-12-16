@@ -10,6 +10,7 @@ Every enterprise protocol is disabled by default. While disabled, the login page
 | --- | --- | --- |
 | Standard OIDC: Keycloak, Casdoor, Okta, Azure AD | Organization OIDC | Register the callback and provide a client secret |
 | A Feishu custom app | Organization Feishu | Register the callback, enable sign-in scopes, provide App ID / Secret |
+| A DingTalk internal enterprise app | Organization DingTalk | Register the callback in the DingTalk developer console, enable contact user info read permission, provide AppKey / AppSecret |
 | OpenLDAP, Windows AD or authentik LDAP Outpost | Organization LDAP / AD | Provide a read-only bind account, user search base and approved directory URL |
 | Apereo CAS or Casdoor in CAS mode | Organization CAS | Register the connection-specific callback in the Service Registry |
 | An IdP that only speaks SAML 2.0 | Organization SAML | Exchange metadata, approve signing certificates, run a trial sign-in |
@@ -43,6 +44,7 @@ Then enable only the protocols you need. The organization allowlist always uses 
 | --- | --- | --- |
 | OIDC | `SKILLHUB_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED` | `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` |
 | Feishu | Same as OIDC; tenant allowlist lives in the connection | Same as OIDC |
+| DingTalk | Same as OIDC; reuses enterprise OIDC login switches, allowlist, and callback prefix | Same as OIDC |
 | LDAP / AD | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS` |
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
@@ -71,11 +73,20 @@ What to register on the other side:
 | --- | --- | --- |
 | OIDC | Callback `/api/v1/auth/enterprise/{publicHandle}/callback`; Authorization Code with PKCE | issuer, audience, JWKS, stable `sub` |
 | Feishu | The same callback; scopes such as `contact:user.base:readonly` | `tenant_key` matches, `open_id` present |
+| DingTalk | The same callback; request member read and contact user info read (`Contact.User.Read`) permissions | `unionId` only, `getbyunionid` confirms an internal enterprise employee; email and mobile stay unverified |
 | LDAP / AD | A read-only bind account; LDAPS or enforced StartTLS | certificate chain, hostname, search base, unique result |
 | CAS | Connection-specific callback in the Service Registry, allowing a SkillHub `state` | principal or one immutable attribute, stable and non-reusable |
 | SAML | SP metadata: Entity ID, ACS, signing certificate | exact ACS, signature algorithm, persistent NameID |
 
 SAML specifics: SkillHub generates the SP signing certificate (RSA 3072, 730 days); the IdP must sign with at least 2048-bit RSA. When the IdP rotates certificates, first publish metadata carrying both old and new certificates, approve both fingerprints, run a trial, then narrow to the new one. Protocol validation allows a 5-minute maximum age and 60-second clock skew, so keep the IdP, Redis, and every application node in sync.
+
+### Organization DingTalk sign-in essentials
+
+DingTalk sign-in targets internal enterprise apps and reuses the enterprise OIDC login switches, organization allowlist, identity core, and secret envelope. It adds no separate switch and does not use the public DingTalk `OAUTH2_DINGTALK_*` settings. An administrator creates a DingTalk connection in the organization enterprise identity page with an `appKey`; a secret administrator enters the `appSecret`. The authorization, token, user-info, enterprise-token, and `topapi/user/getbyunionid` endpoints default to the official DingTalk services; private gateways or the local reference service may override them with HTTPS (HTTP only for loopback test addresses).
+
+Register the connection callback under `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` (including a Web sub-path) in the DingTalk developer console security settings, and request member read plus `Contact.User.Read` contact user info permission. The browser authorization request uses `scope=openid` and `prompt=consent`. After the callback, SkillHub exchanges the authorization code for a user token, reads `unionId`, then obtains an enterprise access token with the app credentials and calls the membership query to confirm the contact is an internal enterprise employee (`contact_type` 0). `unionId` is the only stable subject; `openId` and `userId` are never used as a fallback. Email and mobile stay unverified and never merge or take over accounts. First sign-in still requires an administrator to pre-register the `unionId`; an existing account must prove local password or original organization OIDC freshly and confirm explicitly. The enterprise access token is cached shortly in process memory per connection revision only; it is never persisted or written to logs, audit, or pages.
+
+Before enabling it, run one live trial with the reference service or a real internal enterprise app and verify first sign-in, repeated sign-in, account binding, pause/resume, local sign-out, and multi-node revocation. Real enterprise acceptance requires the enterprise administrator's registered `appKey`/`appSecret` and actual enterprise members; a reference service or protocol fixture proves the protocol path only and is not real-enterprise acceptance.
 
 ## LDAP and AD directory sync
 

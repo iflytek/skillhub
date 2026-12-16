@@ -16,7 +16,11 @@ const state = vi.hoisted(() => ({
   casLink: undefined as 'linked' | 'restart' | 'unavailable' | undefined,
   canSelfLinkOidc: undefined as boolean | undefined,
   hasLinkedOidc: false,
+  canSelfLinkDingtalk: undefined as boolean | undefined,
+  hasLinkedDingtalk: false,
   oidcLink: undefined as string | undefined,
+  dingtalkLink: undefined as string | undefined,
+  dingtalkTrial: undefined as string | undefined,
   canManageLoginConnections: false,
   canRotateLoginSecrets: false,
   canViewDirectoryConnections: false,
@@ -42,7 +46,8 @@ vi.mock('react-i18next', async () => ({
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ organizationId: state.organizationId }),
   useRouteContext: () => ({ user: { userId: state.routeViewerId } }),
-  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, casLink: state.casLink, samlLink: state.samlLink, page: state.page, membershipId: state.membershipId }),
+  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, casLink: state.casLink, samlLink: state.samlLink,
+    dingtalkLink: state.dingtalkLink, dingtalkTrial: state.dingtalkTrial, page: state.page, membershipId: state.membershipId }),
   useNavigate: () => vi.fn(),
   Link: ({ children, to, search, 'aria-label': label, 'aria-current': current }: {
     children: React.ReactNode
@@ -120,6 +125,8 @@ vi.mock('@tanstack/react-query', () => ({
       return { data: { items: [{ id: 'org-a', slug: 'team-a', displayName: 'Team A', status: 'ACTIVE',
         canSelfLinkOidc: state.canSelfLinkOidc,
         hasLinkedOidc: state.hasLinkedOidc,
+        canSelfLinkDingtalk: state.canSelfLinkDingtalk,
+        hasLinkedDingtalk: state.hasLinkedDingtalk,
         permissions: {
           canViewMembers: state.owner,
           canViewLoginConnections: state.canViewLoginConnections,
@@ -168,7 +175,11 @@ describe('OrganizationMembersPage permissions', () => {
     state.casLink = undefined
     state.canSelfLinkOidc = undefined
     state.hasLinkedOidc = false
+    state.canSelfLinkDingtalk = undefined
+    state.hasLinkedDingtalk = false
     state.oidcLink = undefined
+    state.dingtalkLink = undefined
+    state.dingtalkTrial = undefined
     state.canManageLoginConnections = false
     state.canRotateLoginSecrets = false
     state.canViewDirectoryConnections = false
@@ -404,6 +415,35 @@ describe('OrganizationMembersPage permissions', () => {
     rerender(<OrganizationsPage />)
     expect(screen.getByText('organizationOidcLink.bound')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'organizationOidcLink.openAnotherFor' })).toBeTruthy()
+  })
+
+  it('offers DingTalk binding on a member organization and shows the linked badge', () => {
+    state.canSelfLinkDingtalk = true
+    state.hasLinkedDingtalk = true
+    render(<OrganizationsPage />)
+    expect(screen.getByText('organizationDingtalkLink.bound')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'organizationDingtalkLink.openAnotherFor' })).toBeTruthy()
+
+    state.hasLinkedDingtalk = false
+    cleanup()
+    render(<OrganizationsPage />)
+    expect(screen.queryByText('organizationDingtalkLink.bound')).toBeNull()
+    expect(screen.getByRole('button', { name: 'organizationDingtalkLink.openFor' })).toBeTruthy()
+  })
+
+  it.each(['linked', 'restart', 'unavailable'] as const)('surfaces DingTalk self-link result %s in My organizations', (status) => {
+    state.dingtalkLink = status
+    render(<OrganizationsPage />)
+    expect(screen.getByText(status === 'unavailable'
+      ? 'organizationDingtalkLink.callbackUnavailable'
+      : `organizationDingtalkLink.${status}`).getAttribute('role')).toBe(status === 'unavailable' ? 'alert' : 'status')
+  })
+
+  it.each(['passed', 'unavailable'] as const)('surfaces DingTalk trial feedback %s in My organizations', (status) => {
+    state.dingtalkTrial = status
+    render(<OrganizationsPage />)
+    expect(screen.getByText(status === 'passed' ? 'organizationDingtalk.trialPassed' : 'organizationDingtalk.trialFailed')
+      .getAttribute('role')).toBe(status === 'passed' ? 'status' : 'alert')
   })
 
   it.each(['linked', 'restart'])('announces binding outcome %s', (outcome) => {

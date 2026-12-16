@@ -783,11 +783,33 @@ V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认
 4. 结合 `requestId`、组织 ID、连接 ID、成员 ID 和阶段定位日志。失败日志应包含 HTTP 状态、业务错误码、阶段和请求 ID，不应包含 App Secret、client secret、授权码、access token、`open_id` 或完整上游错误正文。飞书授权页不可达时先核对公网回调地址、TLS 终止和出站网络；服务端无法访问上游时再核对 DNS、TLS 信任、私网主机允许名单和出口策略。
 5. 绑定失败先核对会话、成员权限版本、证明过期、目标连接与活跃版本；登录失败先暂停或停用对应连接，停止扩大白名单，再按迁移版本和数据库兼容性决定是否回退镜像或执行配置回退。
 
+#### 8.2.4 组织钉钉登录接入
+
+组织钉钉登录面向企业内部应用，默认关闭并复用现有企业登录试点开关、组织白名单、身份核心和密钥信封，不新增独立的 `SKILLHUB_AUTH_ENTERPRISE_DINGTALK_*` 变量，也不使用公共钉钉登录的 `OAUTH2_DINGTALK_*` 配置。启用前确认所有后端实例的 `SKILLHUB_ENTERPRISE_OIDC_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 与 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST` 一致，Web 运行时从外部 HTTPS 入口读取到 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED=true`，并确认身份核心为 `ACTIVE`。子路径部署时回调地址必须包含与 Web 一致的路径前缀。若需启用已有账号本人绑定，另行设置 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED=true`，并在服务端与 Web 全部更新完成后再开启。
+
+在组织管理页创建或修订钉钉连接，填写企业内部应用的 `appKey`，由密钥管理员通过既有密钥录入接口写入 `appSecret`，值只保存在连接密钥信封中，修订 JSON、响应、日志和审计 detail 不包含密钥。授权端点、Token 交换、用户信息、企业访问令牌和成员查询默认使用钉钉官方地址：
+
+| 用途 | 默认地址 |
+| --- | --- |
+| 浏览器授权 | `https://login.dingtalk.com/oauth2/auth` |
+| 用户令牌交换 | `https://api.dingtalk.com/v1.0/oauth2/userAccessToken` |
+| 通讯录个人信息 | `https://api.dingtalk.com/v1.0/contact/users/me` |
+| 企业访问令牌 | `https://api.dingtalk.com/v1.0/oauth2/accessToken` |
+| 企业成员查询 | `https://oapi.dingtalk.com/topapi/user/getbyunionid` |
+
+私有网关或本地参考服务可在连接里覆盖上述端点；覆盖值必须为 HTTPS，仅回环测试地址允许 HTTP，且不允许用户信息、查询串或 fragment。端点覆盖不改变以 `appKey` 绑定的身份域；已激活连接不能修改 `appKey`，需要更换应用时创建新连接并重新登记/绑定员工。
+
+钉钉应用需在开发者后台安全设置中登记与公开回调基址一致的 `/api/v1/auth/enterprise/{publicHandle}/callback`（含子路径），并申请成员信息读权限和 `Contact.User.Read` 通讯录个人信息读权限。SkillHub 发起浏览器授权时使用 `scope=openid` 和 `prompt=consent`；回调后使用授权码请求 `userAccessToken`，再以 `x-acs-dingtalk-access-token` 读取用户信息中的 `unionId`，最后以应用凭据请求企业内部应用访问令牌，并调用 `topapi/user/getbyunionid` 校验 `result.contact_type` 为 `0`（企业内部员工）。错误码 `60121`、外部联系人、缺失 `unionId`、非预期企业成员或上游失败均拒绝登录；`openId` 和 `userId` 不作为回退主体。
+
+`unionId` 是唯一稳定主体并按组织、连接和 `https://api.dingtalk.com/apps/{appKey}` 身份域定位。邮箱和手机号虽然可能出现在钉钉响应中，但始终视为未验证，不参与账号合并、接管或冲突判定；首登必须先由管理员预登记准确的 `unionId`，已有账号必须用本地密码或原绑定组织 OIDC 新鲜验证并在确认页显式绑定。企业访问令牌仅在进程内按连接修订与密钥摘要短时缓存，到期或修订/密钥变更后丢弃，不持久化、不进入会话或日志。钉钉登录、绑定、登记、修订和拒绝沿用既有审计动作，detail 只包含组织、连接、修订、结果分类、脱敏主体预览和请求 ID，不写入授权码、访问令牌、企业令牌、`state`、原始响应或完整身份属性。
+
+启用前建议用参考服务或一次“实时试登”验证授权、回调、首登、重复登录、已有账号绑定、连接暂停/恢复、本地退出与跨节点撤权；页面反馈只显示本地化分类和请求 ID。真实企业接入必须由企业管理员提供并登记的应用 `appKey`/`appSecret`，用实际企业成员完成验收；本地参考服务或协议夹具不能替代真实企业验收。V150 迁移仅新增 `login_connection_revision.dingtalk_config`、`login_connection.dingtalk_revoked_at` 和 `identity_session_origin.dingtalk_connection_revoked_at`，不改动既有修订和绑定；回退到旧镜像前先暂停钉钉连接并确认旧版本可读取迁移后的表结构，保留修订、绑定与审计，不执行破坏性数据库回退。
+
 ### 8.3 组织 OIDC / 飞书首次绑定
 
-服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC 或飞书试点启用员工本人绑定，沿用该试点的组织名单、企业登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。
+服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC、飞书或钉钉试点启用员工本人绑定，沿用该试点的组织名单、企业登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。
 
-「我的组织」只向符合试点条件且有可用企业连接的有效成员展示「绑定企业账号」。员工从该入口选择连接后，可以重新验证当前 SkillHub 本地密码，也可以使用已有的组织 OIDC 新鲜认证作为原账号证明。飞书组织连接同样支持这两种证明：本地密码路径适用于有本地密码的账号；没有本地密码、已通过组织 OIDC 登录的账号，可让 SkillHub 发起一次带 `prompt=login` 和 `max_age=0` 的原 OIDC 重认证，再进入飞书授权。绑定证明会校验浏览器会话、成员权限版本、证明过期、目标连接和活跃版本；飞书回调会校验飞书租户与 `open_id`，并要求在确认页显式确认。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。
+「我的组织」只向符合试点条件且有可用企业连接的有效成员展示「绑定企业账号」。员工从该入口选择连接后，可以重新验证当前 SkillHub 本地密码，也可以使用已有的组织 OIDC 新鲜认证作为原账号证明。飞书和钉钉组织连接同样支持这两种证明：本地密码路径适用于有本地密码的账号；没有本地密码、已通过组织 OIDC 登录的账号，可让 SkillHub 发起一次带 `prompt=login` 和 `max_age=0` 的原 OIDC 重认证，再进入飞书或钉钉授权。绑定证明会校验浏览器会话、成员权限版本、证明过期、目标连接和活跃版本；飞书回调会校验飞书租户与 `open_id`，钉钉回调会校验应用与企业成员归属，并要求在确认页显式确认。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。
 
 #### 8.3.1 默认加入团队 Namespace
 

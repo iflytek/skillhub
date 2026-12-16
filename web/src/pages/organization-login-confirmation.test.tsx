@@ -224,6 +224,38 @@ describe('organization login confirmation', () => {
     await waitFor(() => expect(effects.replace).toHaveBeenCalledWith('/skillhub/'))
   })
 
+  it('confirms a DingTalk sign-in with DingTalk-specific text', async () => {
+    const dingtalkAttempt = `a${'a'.repeat(43)}`
+    effects.attempt = dingtalkAttempt
+    effects.load.mockResolvedValue({ ...confirmation, protocol: 'DINGTALK' })
+    effects.submit.mockResolvedValue({ redirectTo: '/dashboard' })
+    renderConfirmation()
+
+    expect(await screen.findByRole('heading', { name: en.organizationDingtalk.signInTitle })).toBeTruthy()
+    expect(screen.getByText(en.organizationDingtalk.signInDescription)).toBeTruthy()
+    expect(screen.getByText(en.organizationDingtalk.account)).toBeTruthy()
+    expect(screen.getByText(en.organizationDingtalk.changeAccountHint)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Use another account' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.organizationDingtalk.signInAction }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/dashboard'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(dingtalkAttempt, 'continue')
+  })
+
+  it('confirms a DingTalk account link distinctly from sign-in', async () => {
+    const dingtalkLinkAttempt = `b${'a'.repeat(43)}`
+    effects.attempt = dingtalkLinkAttempt
+    effects.load.mockResolvedValue({ ...confirmation, protocol: 'DINGTALK', linking: true })
+    effects.submit.mockResolvedValue({ redirectTo: '/dashboard/organizations?dingtalkLink=linked' })
+    renderConfirmation()
+
+    expect(await screen.findByRole('heading', { name: en.organizationDingtalk.linkTitle })).toBeTruthy()
+    expect(screen.getByText(en.organizationDingtalk.linkDescription)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: en.organizationDingtalk.signInAction })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.organizationDingtalk.linkAction }))
+    await waitFor(() => expect(effects.replace).toHaveBeenCalledExactlyOnceWith('/skillhub/dashboard/organizations?dingtalkLink=linked'))
+    expect(effects.submit).toHaveBeenCalledExactlyOnceWith(dingtalkLinkAttempt, 'continue')
+  })
+
   it('waits for CAS sign-in confirmation and lets users cancel without switching upstream accounts', async () => {
     const casAttempt = `c${'a'.repeat(43)}`
     effects.attempt = casAttempt

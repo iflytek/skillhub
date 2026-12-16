@@ -600,6 +600,8 @@ type OrganizationListSearch = {
   casLink?: OrganizationLinkStatus
   samlLink?: OrganizationLinkStatus
   feishuLink?: OrganizationLinkStatus
+  dingtalkLink?: OrganizationLinkStatus
+  dingtalkTrial?: 'passed' | 'unavailable'
 }
 
 const dashboardOrganizationsRoute = createRoute({
@@ -611,6 +613,8 @@ const dashboardOrganizationsRoute = createRoute({
     casLink: parseOrganizationLinkStatus(search.casLink),
     samlLink: parseOrganizationLinkStatus(search.samlLink),
     feishuLink: parseOrganizationLinkStatus(search.feishuLink),
+    dingtalkLink: parseOrganizationLinkStatus(search.dingtalkLink),
+    dingtalkTrial: allowedSearchValue(search.dingtalkTrial, ['passed', 'unavailable']),
   }),
   component: OrganizationsPage,
 })

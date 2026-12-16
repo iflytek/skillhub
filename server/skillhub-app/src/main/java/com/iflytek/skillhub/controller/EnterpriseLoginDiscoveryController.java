@@ -17,6 +17,9 @@ import com.iflytek.skillhub.service.EnterpriseLoginCallbackService;
 import com.iflytek.skillhub.service.EnterpriseLoginConfirmationStore;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.service.EnterpriseLoginStartService;
+import com.iflytek.skillhub.service.DingTalkLoginCallbackService;
+import com.iflytek.skillhub.service.DingTalkLoginStartService;
+import com.iflytek.skillhub.service.DingTalkSelfLinkService;
 import com.iflytek.skillhub.service.EnterpriseSamlFlowService;
 import com.iflytek.skillhub.service.FeishuLoginCallbackService;
 import com.iflytek.skillhub.service.FeishuLoginStartService;
@@ -62,6 +65,9 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
     private final FeishuLoginStartService feishuStart;
     private final FeishuLoginCallbackService feishuCallback;
     private final FeishuSelfLinkService feishuSelfLinks;
+    private final DingTalkLoginStartService dingtalkStart;
+    private final DingTalkLoginCallbackService dingtalkCallback;
+    private final DingTalkSelfLinkService dingtalkSelfLinks;
 
     public EnterpriseLoginDiscoveryController(
             ApiResponseFactory responseFactory,
@@ -77,7 +83,10 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             EnterpriseSamlFlowService saml,
             FeishuLoginStartService feishuStart,
             FeishuLoginCallbackService feishuCallback,
-            FeishuSelfLinkService feishuSelfLinks
+            FeishuSelfLinkService feishuSelfLinks,
+            DingTalkLoginStartService dingtalkStart,
+            DingTalkLoginCallbackService dingtalkCallback,
+            DingTalkSelfLinkService dingtalkSelfLinks
     ) {
         super(responseFactory);
         this.discovery = discovery;
@@ -93,6 +102,9 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         this.feishuStart = feishuStart;
         this.feishuCallback = feishuCallback;
         this.feishuSelfLinks = feishuSelfLinks;
+        this.dingtalkStart = dingtalkStart;
+        this.dingtalkCallback = dingtalkCallback;
+        this.dingtalkSelfLinks = dingtalkSelfLinks;
     }
 
     @PostMapping("/enterprise/discovery")
@@ -121,6 +133,12 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
         String basePath = "";
         try {
             basePath = rollout.callbackBasePath();
+            if (dingtalkStart.supports(publicHandle)) {
+                var dingtalk = dingtalkStart.start(publicHandle, returnTo);
+                return redirect(dingtalk.authorizationUri().toString())
+                        .header(HttpHeaders.SET_COOKIE,
+                                authorizationBindingCookie(basePath, publicHandle, dingtalk.browserBinding())).build();
+            }
             if (feishuStart.supports(publicHandle)) {
                 var feishu = feishuStart.start(publicHandle, returnTo);
                 return redirect(feishu.authorizationUri().toString())
@@ -149,6 +167,41 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
             basePath = rollout.callbackBasePath();
             if (EnterpriseLoginStartService.isOriginalProofState(state)) {
                 return completeOriginalProof(publicHandle, state, code, basePath, request);
+            }
+            if (DingTalkLoginStartService.isSelfLinkState(state)) {
+                var ticket = dingtalkCallback.prepareSelfLink(publicHandle, state, code, binding, request);
+                return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
+                        .header(HttpHeaders.SET_COOKIE,
+                                clearAuthorizationBinding(basePath, publicHandle),
+                                bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
+                                        confirmationPath(basePath, ticket.attempt()),
+                                        EnterpriseLoginConfirmationStore.LIFETIME))
+                        .build();
+            }
+            if (DingTalkLoginStartService.isTrialState(state)) {
+                if (principal == null) {
+                    return redirect(basePath + "/dashboard/organizations?dingtalkTrial=unavailable")
+                            .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
+                }
+                try {
+                    var trial = dingtalkCallback.completeTrial(publicHandle, state, code, binding, principal.userId());
+                    String target = trial.returnTo() + (trial.returnTo().contains("?") ? "&" : "?") + "dingtalkTrial=passed";
+                    return redirect(target).header(HttpHeaders.SET_COOKIE,
+                            clearAuthorizationBinding(basePath, publicHandle)).build();
+                } catch (RuntimeException rejected) {
+                    return redirect(basePath + "/dashboard/organizations?dingtalkTrial=unavailable")
+                            .header(HttpHeaders.SET_COOKIE, clearAuthorizationBinding(basePath, publicHandle)).build();
+                }
+            }
+            if (DingTalkLoginStartService.isDingtalkState(state)) {
+                var ticket = dingtalkCallback.prepare(publicHandle, state, code, binding);
+                return redirect(basePath + "/login/organization-confirmation?attempt=" + ticket.attempt())
+                        .header(HttpHeaders.SET_COOKIE,
+                                clearAuthorizationBinding(basePath, publicHandle),
+                                bindingCookie(CONFIRMATION_BINDING, ticket.binding(),
+                                        confirmationPath(basePath, ticket.attempt()),
+                                        EnterpriseLoginConfirmationStore.LIFETIME))
+                        .build();
             }
             if (FeishuLoginStartService.isSelfLinkState(state)) {
                 var ticket = feishuCallback.prepareSelfLink(publicHandle, state, code, binding, request);
@@ -213,6 +266,13 @@ public class EnterpriseLoginDiscoveryController extends BaseApiController {
                 return redirect(started.authorizationUri().toString()).header(HttpHeaders.SET_COOKIE,
                         clear,
                         authorizationBindingCookie(basePath, feishuHandle, started.browserBinding())).build();
+            }
+            if (dingtalkSelfLinks.isDingTalkTarget(proof)) {
+                var dingtalkHandle = dingtalkSelfLinks.publicHandle(proof);
+                var started = dingtalkSelfLinks.startAfterOidcProof(proof, request);
+                return redirect(started.authorizationUri().toString()).header(HttpHeaders.SET_COOKIE,
+                        clear,
+                        authorizationBindingCookie(basePath, dingtalkHandle, started.browserBinding())).build();
             }
             var started = saml.startProvenLink(proof.organizationId(), proof.targetConnectionId(),
                     proof.targetRevisionId(), proof, request);

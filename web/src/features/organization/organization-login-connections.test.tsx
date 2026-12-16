@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   reviseLdap: vi.fn(),
   createFeishu: vi.fn(),
   reviseFeishu: vi.fn(),
+  createDingtalk: vi.fn(),
+  reviseDingtalk: vi.fn(),
   ldapRevisions: vi.fn(),
   checkLdapEmployee: vi.fn(),
   writeSecret: vi.fn(),
@@ -24,12 +26,16 @@ const api = vi.hoisted(() => ({
 
 const registrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn(), lookup: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }))
 const feishuRegistrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn(), register: vi.fn(), revoke: vi.fn() }))
+const dingtalkRegistrations = vi.hoisted(() => ({ list: vi.fn(), candidates: vi.fn(), register: vi.fn(), revoke: vi.fn() }))
 const bindings = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn() }))
+const copy = vi.hoisted(() => vi.fn())
+vi.mock('@/shared/lib/clipboard', () => ({ useCopyToClipboard: () => [false, copy] }))
 vi.mock('@/api/client', () => ({
   organizationConnectionApi: api,
   organizationLdapDirectoryApi: { list: async () => ({ enabled: false, sources: [] }) },
   organizationLdapRegistrationApi: registrations,
   organizationFeishuRegistrationApi: feishuRegistrations,
+  organizationDingtalkRegistrationApi: dingtalkRegistrations,
   organizationLdapBindingApi: bindings,
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -110,11 +116,15 @@ beforeEach(() => {
   api.get.mockResolvedValue(fixture)
   registrations.list.mockResolvedValue({ items: [], total: 0 })
   registrations.candidates.mockResolvedValue({ items: [], total: 0 })
+  dingtalkRegistrations.list.mockResolvedValue({ items: [], total: 0 })
+  dingtalkRegistrations.candidates.mockResolvedValue({ items: [], total: 0 })
 })
 
 afterEach(() => {
   cleanup()
   queryClient.clear()
+  window.history.replaceState({}, '', '/')
+  vi.unstubAllGlobals()
 })
 
 const feishuRevision = {
@@ -123,6 +133,14 @@ const feishuRevision = {
 }
 const feishuConnection = {
   id: 'feishu-a', displayName: 'Feishu sign-in', protocol: 'FEISHU', status: 'DRAFT', latestRevision: feishuRevision,
+}
+const dingtalkRevision = {
+  id: 'dingtalk-draft', revision: 1, secretConfigured: false,
+  dingtalkConfiguration: { appKey: 'ding_app_key_001' },
+}
+const dingtalkConnection = {
+  id: 'dingtalk-a', displayName: 'DingTalk sign-in', protocol: 'DINGTALK', status: 'DRAFT', latestRevision: dingtalkRevision,
+  dingtalkCallbackUrl: 'https://skillhub.example/api/v1/auth/enterprise/dingtalk/callback',
 }
 
 describe('OrganizationLoginConnections', () => {
@@ -147,6 +165,117 @@ describe('OrganizationLoginConnections', () => {
     }))
   })
 
+
+  it('creates a DingTalk connection with app key and advanced endpoints', async () => {
+    api.list.mockResolvedValue({ items: [{ id: 'dingtalk-a', displayName: 'DingTalk sign-in', adapterKey: 'dingtalk', status: 'DRAFT' }], total: 1 })
+    api.get.mockResolvedValue(dingtalkConnection)
+    api.createDingtalk.mockResolvedValue(dingtalkConnection)
+    renderConnections(true, true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationDingtalk.create' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText('organizationConnections.name'), { target: { value: 'DingTalk sign-in' } })
+    fireEvent.change(dialog.getByLabelText('organizationDingtalk.appKey'), { target: { value: 'ding_app_key_001' } })
+    fireEvent.change(dialog.getByLabelText('organizationDingtalk.authorizeUri'), { target: { value: 'https://login.dingtalk.com/oauth2/auth' } })
+    fireEvent.change(dialog.getByLabelText('organizationDingtalk.corpTokenUri'), { target: { value: 'https://api.dingtalk.com/gettoken' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.saveDraft' }))
+
+    await waitFor(() => expect(api.createDingtalk).toHaveBeenCalledExactlyOnceWith('org-a', {
+      displayName: 'DingTalk sign-in',
+      configuration: {
+        appKey: 'ding_app_key_001',
+        authorizeUri: 'https://login.dingtalk.com/oauth2/auth',
+        tokenUri: undefined,
+        userInfoUri: undefined,
+        corpTokenUri: 'https://api.dingtalk.com/gettoken',
+        corpMemberUri: undefined,
+      },
+    }))
+  })
+
+  it('revises DingTalk endpoints while keeping the app key read-only', async () => {
+    api.list.mockResolvedValue({ items: [{ ...dingtalkConnection, adapterKey: 'dingtalk' }], total: 1 })
+    api.get.mockResolvedValue(dingtalkConnection)
+    api.reviseDingtalk.mockResolvedValue(dingtalkConnection)
+    renderConnections(true, false)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.edit' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const appKey = dialog.getByLabelText<HTMLInputElement>('organizationDingtalk.appKey')
+    expect(appKey.readOnly).toBe(true)
+    expect(appKey.value).toBe('ding_app_key_001')
+    fireEvent.change(dialog.getByLabelText('organizationDingtalk.tokenUri'), { target: { value: 'https://api.dingtalk.com/v1/oauth2/userAccessToken' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'organizationConnections.saveDraft' }))
+
+    await waitFor(() => expect(api.reviseDingtalk).toHaveBeenCalledExactlyOnceWith('org-a', 'dingtalk-a', {
+      expectedRevisionId: 'dingtalk-draft',
+      configuration: {
+        appKey: 'ding_app_key_001',
+        authorizeUri: undefined,
+        tokenUri: 'https://api.dingtalk.com/v1/oauth2/userAccessToken',
+        userInfoUri: undefined,
+        corpTokenUri: undefined,
+        corpMemberUri: undefined,
+      },
+    }))
+  })
+
+  it('shows the DingTalk callback URL, secret hint, and live trial target', async () => {
+    const location = { pathname: '/dashboard/organizations/org-a', search: '?section=identity&view=login', href: '' }
+    vi.stubGlobal('location', location)
+    const tested = { ...dingtalkConnection, latestRevision: { ...dingtalkRevision, secretConfigured: true } }
+    api.list.mockResolvedValue({ items: [{ ...tested, adapterKey: 'dingtalk' }], total: 1 })
+    api.get.mockResolvedValue(tested)
+    renderConnections(true, true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
+    expect(await screen.findByText(dingtalkConnection.dingtalkCallbackUrl)).toBeTruthy()
+    expect(screen.getByText('organizationDingtalk.callback')).toBeTruthy()
+    expect(screen.getByText('organizationDingtalk.callbackHint')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'organizationDingtalk.copyCallback' }))
+    await waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith(dingtalkConnection.dingtalkCallbackUrl))
+
+    fireEvent.click(screen.getByRole('button', { name: 'organizationDingtalk.trial' }))
+    expect(location.href).toBe('/api/v1/organizations/org-a/login-connections/dingtalk-a/dingtalk-trial'
+      + `?revisionId=dingtalk-draft&returnTo=${encodeURIComponent('/dashboard/organizations/org-a?section=identity&view=login')}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'organizationDingtalk.writeSecret' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('organizationDingtalk.secretHint')).toBeTruthy()
+    expect(dialog.getByLabelText<HTMLInputElement>('organizationDingtalk.appSecret').type).toBe('password')
+    expect(dialog.queryByDisplayValue(/secret/i)).toBeNull()
+  })
+
+  it.each(['passed', 'unavailable'] as const)('reports DingTalk trial feedback %s', async (result) => {
+    window.history.replaceState({}, '', `/dashboard/organizations/org-a?dingtalkTrial=${result}`)
+    renderConnections(true, true)
+    const feedback = await screen.findByText(result === 'passed' ? 'organizationDingtalk.trialPassed' : 'organizationDingtalk.trialFailed')
+    expect(feedback.getAttribute('role')).toBe(result === 'passed' ? 'status' : 'alert')
+  })
+
+  it('registers a DingTalk employee through the DingTalk registration endpoints', async () => {
+    const activeRevision = { ...dingtalkRevision, id: 'dingtalk-active', secretConfigured: true }
+    const active = { ...dingtalkConnection, status: 'ACTIVE', activeRevisionId: activeRevision.id, activeRevision, latestRevision: activeRevision }
+    api.list.mockResolvedValue({ items: [{ ...active, adapterKey: 'dingtalk' }], total: 1 })
+    api.get.mockResolvedValue(active)
+    dingtalkRegistrations.register.mockResolvedValue({ id: 'registration-a', status: 'PENDING' })
+    renderConnections(true, true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.details' }))
+    expect(await screen.findByRole('region', { name: 'organizationDingtalkRegistration.title' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationDingtalkRegistration.add' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText('organizationDingtalkRegistration.subject'), { target: { value: 'union-id-1' } })
+    fireEvent.change(dialog.getByLabelText('organizationDingtalkRegistration.displayName'), { target: { value: 'Ding employee' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'organizationLdapRegistration.confirm' }))
+
+    await waitFor(() => expect(dingtalkRegistrations.register).toHaveBeenCalledExactlyOnceWith('org-a', 'dingtalk-a', {
+      expectedRevisionId: 'dingtalk-active', subject: 'union-id-1', displayName: 'Ding employee',
+    }))
+    expect(dingtalkRegistrations.list).toHaveBeenCalledWith('org-a', 'dingtalk-a', 0, 20, expect.any(AbortSignal))
+    expect(feishuRegistrations.register).not.toHaveBeenCalled()
+  })
 
   it('keeps summaries available when connection management is disabled', async () => {
     api.management.mockResolvedValue({ enabled: false })

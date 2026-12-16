@@ -138,6 +138,32 @@ describe('EnterpriseLoginEntry', () => {
     expect(loginEnterpriseLdap).not.toHaveBeenCalled()
   })
 
+  it.each([true, false])('filters DingTalk starts by OIDC runtime policy (%s)', async (enabled) => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    const actionUrl = '/api/v1/auth/enterprise/dingtalk/start?returnTo=%2Fdashboard'
+    discoverEnterprise.mockResolvedValue({ organizations: [{
+      slug: 'acme', displayName: 'Acme', loginOptions: [
+        { displayName: 'Acme DingTalk', protocol: 'DINGTALK', actionUrl },
+        { displayName: 'Unexpected redirect', protocol: 'DINGTALK', actionUrl: 'https://external.example/start' },
+      ],
+    }] })
+    renderEntry({ oidcEnabled: enabled, ldapEnabled: false, casEnabled: false, samlEnabled: false, returnTo: '/dashboard' })
+    fireEvent.change(screen.getByLabelText('login.enterpriseEmail'), { target: { value: 'employee@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'login.enterpriseFind' }))
+
+    if (enabled) {
+      fireEvent.click(await screen.findByRole('button', { name: /Acme DingTalk/ }))
+      expect(screen.getByText('organizationDingtalk.protocol')).toBeTruthy()
+      expect(location.href).toBe(actionUrl)
+    } else {
+      expect(await screen.findByText('login.noEnterpriseMethods')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Acme DingTalk/ })).toBeNull()
+    }
+    expect(screen.queryByRole('button', { name: /Unexpected redirect/ })).toBeNull()
+    expect(loginEnterpriseLdap).not.toHaveBeenCalled()
+  })
+
   it('keeps LDAP failures generic and returns focus to the cleared password for retry', async () => {
     loginEnterpriseLdap.mockRejectedValue(new Error('private directory diagnostic'))
     discoverEnterprise.mockResolvedValue({ organizations: [{

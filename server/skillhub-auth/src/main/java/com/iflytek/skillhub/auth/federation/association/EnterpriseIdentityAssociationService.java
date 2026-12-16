@@ -651,7 +651,8 @@ public class EnterpriseIdentityAssociationService {
 
     private static boolean usesFirstLoginRegistration(String type) {
         return isLdapSubject(type) || SubjectType.CAS.value().equals(type)
-                || SubjectType.SAML.value().equals(type) || SubjectType.FEISHU.value().equals(type);
+                || SubjectType.SAML.value().equals(type) || SubjectType.FEISHU.value().equals(type)
+                || SubjectType.DINGTALK.value().equals(type);
     }
 
     private UserAccount createAccount(

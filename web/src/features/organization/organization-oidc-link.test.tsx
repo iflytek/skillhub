@@ -12,9 +12,13 @@ const operations = vi.hoisted(() => ({
   start: vi.fn(),
   assign: vi.fn(),
 }))
+const feishu = vi.hoisted(() => ({ options: vi.fn(), oidcStart: vi.fn(), start: vi.fn() }))
+const dingtalk = vi.hoisted(() => ({ options: vi.fn(), oidcStart: vi.fn(), start: vi.fn() }))
 
 vi.mock('@/api/client', () => ({
   organizationOidcLinkApi: { options: operations.options, start: operations.start },
+  organizationFeishuLinkApi: feishu,
+  organizationDingtalkLinkApi: dingtalk,
 }))
 
 import { OrganizationOidcLink } from './organization-oidc-link'
@@ -40,11 +44,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderLink() {
+function renderLink(protocol?: 'feishu' | 'dingtalk') {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
-        <OrganizationOidcLink viewerId="member-a" organizationId="org-a" organizationName="Team A" />
+        <OrganizationOidcLink viewerId="member-a" organizationId="org-a" organizationName="Team A" protocol={protocol} />
       </I18nextProvider>
     </QueryClientProvider>,
   )
@@ -153,6 +157,42 @@ describe('organization account linking dialog', () => {
     expect(password.disabled).toBe(false)
     expect(dialog.queryByText(authorizationUrl)).toBeNull()
     expect(operations.assign).not.toHaveBeenCalled()
+  })
+
+  it('links a DingTalk account with the DingTalk API and labels', async () => {
+    dingtalk.options.mockResolvedValue(available)
+    dingtalk.start.mockResolvedValue({ authorizationUrl: 'https://login.dingtalk.com/oauth2/auth' })
+    renderLink('dingtalk')
+
+    fireEvent.click(screen.getByRole('button', {
+      name: en.organizationDingtalkLink.openFor.replace('{{organizationName}}', 'Team A'),
+    }))
+    const dialog = within(screen.getByRole('dialog', { name: en.organizationDingtalkLink.open }))
+    expect(await dialog.findByText(en.organizationDingtalkLink.passwordHint)).toBeTruthy()
+    expect(dialog.getByText(en.organizationDingtalkLink.oidcDivider)).toBeTruthy()
+    expect(dingtalk.options).toHaveBeenCalledExactlyOnceWith('org-a', expect.any(AbortSignal))
+
+    const password = dialog.getByLabelText<HTMLInputElement>(en.organizationDingtalkLink.password)
+    fireEvent.change(password, { target: { value: 'example-test-password' } })
+    fireEvent.submit(password.closest('form')!)
+    await waitFor(() => expect(dingtalk.start).toHaveBeenCalledExactlyOnceWith(
+      'org-a', 'company-oidc', 'example-test-password', expect.any(AbortSignal),
+    ))
+    expect(operations.start).not.toHaveBeenCalled()
+    expect(operations.assign).toHaveBeenCalledExactlyOnceWith('https://login.dingtalk.com/oauth2/auth')
+  })
+
+  it('starts DingTalk linking through the original OIDC proof', async () => {
+    dingtalk.options.mockResolvedValue(available)
+    dingtalk.oidcStart.mockResolvedValue({ authorizationUrl: 'https://login.dingtalk.com/oauth2/auth?state=proof' })
+    renderLink('dingtalk')
+
+    fireEvent.click(screen.getByRole('button', {
+      name: en.organizationDingtalkLink.openFor.replace('{{organizationName}}', 'Team A'),
+    }))
+    fireEvent.click(await screen.findByRole('button', { name: en.organizationDingtalkLink.oidcStart }))
+    await waitFor(() => expect(dingtalk.oidcStart).toHaveBeenCalledExactlyOnceWith('org-a', 'company-oidc', expect.any(AbortSignal)))
+    expect(operations.assign).toHaveBeenCalledExactlyOnceWith('https://login.dingtalk.com/oauth2/auth?state=proof')
   })
 
   it('requires a choice if more than one sign-in connection exists', async () => {

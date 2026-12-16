@@ -37,6 +37,7 @@ public class EnterpriseLoginDiscoveryService {
     private final EnterpriseLdapConnectionService ldapConnections;
     private final EnterpriseCasConnectionService casConnections;
     private final EnterpriseSamlConnectionService samlConnections;
+    private final EnterpriseDingTalkConnectionService dingtalkConnections;
 
     public EnterpriseLoginDiscoveryService(
             OrganizationRepository organizations,
@@ -47,7 +48,8 @@ public class EnterpriseLoginDiscoveryService {
             IdentityCoreActivation core,
             EnterpriseLdapConnectionService ldapConnections,
             EnterpriseCasConnectionService casConnections,
-            EnterpriseSamlConnectionService samlConnections
+            EnterpriseSamlConnectionService samlConnections,
+            EnterpriseDingTalkConnectionService dingtalkConnections
     ) {
         this.organizations = organizations;
         this.domains = domains;
@@ -58,6 +60,7 @@ public class EnterpriseLoginDiscoveryService {
         this.ldapConnections = ldapConnections;
         this.casConnections = casConnections;
         this.samlConnections = samlConnections;
+        this.dingtalkConnections = dingtalkConnections;
     }
 
     public EnterpriseLoginDiscoveryResponse discover(String identifier, String emailDomain, String returnTo) {
@@ -131,6 +134,15 @@ public class EnterpriseLoginDiscoveryService {
         if (LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey()) && allowsOidcLogin(organizationId)) {
             return Optional.of(new LoginOption(connection.getDisplayName(),
                     startUrl(connection.getPublicHandle(), returnTo), LoginOption.Protocol.FEISHU));
+        }
+        if (LoginConnection.DINGTALK_ADAPTER_KEY.equals(connection.getAdapterKey()) && allowsOidcLogin(organizationId)) {
+            try {
+                var active = dingtalkConnections.requireActive(organizationId, connection.getId());
+                return Optional.of(new LoginOption(active.displayName(),
+                        startUrl(active.publicHandle(), returnTo), LoginOption.Protocol.DINGTALK));
+            } catch (DomainNotFoundException unavailable) {
+                return Optional.empty();
+            }
         }
         if (LoginConnection.CAS_ADAPTER_KEY.equals(connection.getAdapterKey())) {
             try {

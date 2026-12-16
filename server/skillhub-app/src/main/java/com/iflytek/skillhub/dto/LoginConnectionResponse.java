@@ -15,6 +15,7 @@ public record LoginConnectionResponse(
         Instant updatedAt,
         String protocol,
         String casCallbackUrl,
+        String dingtalkCallbackUrl,
         String samlSpEntityId,
         String samlAcsUrl
 ) {
@@ -29,6 +30,7 @@ public record LoginConnectionResponse(
             CasLoginConnectionRequest.Settings casConfiguration,
             SamlLoginConnection.Settings samlConfiguration,
             FeishuLoginConnectionRequest.Settings feishuConfiguration,
+            DingTalkLoginConnectionRequest.Settings dingtalkConfiguration,
             LoginConnectionTestResponse ldapConnectionCheck,
             LoginConnectionTestResponse ldapEmployeeCheck,
             Instant lastSuccessfulLoginAt
