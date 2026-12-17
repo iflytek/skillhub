@@ -89,8 +89,8 @@
 - [x] 9.1 Document provider protocol versus login context as a first-class architecture boundary: public provider login must not create Organization Membership, enterprise session origin, or Namespace permissions.
 - [x] 9.2 Route GitHub/GitLab public OAuth through the unified identity core decision gate while retaining legacy `identity_binding` persistence.
   - [x] 9.2.1 Make ACTIVE public OAuth fail closed on unified-core Denied/Conflict before creating active or pending legacy bindings; LEGACY and SHADOW keep existing behavior.
-  - [ ] 9.2.2 Optional follow-up: evaluate whether platform-scoped public OAuth should switch runtime write authority to V2 after R1-A is stable; do not block unified authentication rollout on this cutover.
+  - [x] 9.2.2 [Evaluate platform-scoped public OAuth write authority](../complete-enterprise-identity/design.md). Retain legacy writes and matching V2 shadows until the cutover conditions are met.
 - [ ] 9.3 Rework the Feishu PR as a public Provider Adapter first, with stable subject, verified email semantics, catalog rendering, real login validation, and no enterprise side effects.
 - [x] 9.4 Rework the DingTalk PR as a public Provider Adapter first; define a stable primary subject and explicit alias/migration policy before any merge.
-- [ ] 9.5 Add a repeatable public-provider acceptance path using real vendor test credentials or an explicit reference service for each provider; mocked catalog buttons only prove presentation and navigation. 飞书参考服务路径已完成（`scripts/tests/feishu-reference-*`，见 [verification.md](./verification.md#2026-12-10-公共飞书-provider-参考服务验收95-部分)）；其余厂商与真实凭证待补。
-- [ ] 9.6 Add enterprise Feishu/DingTalk Login Connection adapters only after public-provider behavior is stable, reusing protocol code but adding Organization/LoginConnection context and enterprise session guards.
+- [x] 9.5 Exercise GitHub, GitLab, Feishu and DingTalk through the [public OAuth reference matrix](../../../docs/e2e.md). Live vendor consent remains a separate check under 9.3 and [task 2.4](../complete-enterprise-identity/tasks.md).
+- [x] 9.6 Add organization-scoped [Feishu](../add-organization-feishu-login/validation.md) and [DingTalk](../complete-enterprise-identity/verification.md) login connections with membership checks and enterprise session guards. DingTalk used a reference service.

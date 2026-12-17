@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.federation.association.DirectoryMembershipBindingEvent;
 import com.iflytek.skillhub.auth.rbac.RbacService;
 import com.iflytek.skillhub.config.DirectoryProvisioningProperties;
+import com.iflytek.skillhub.config.DirectoryPullProperties;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
@@ -114,6 +115,7 @@ public class NamespaceEntitlementAppService {
     private final DirectoryReconciliationRepository reconciliationSources;
     private final DirectoryProvisioningProperties directorySettings;
     private final FeishuDirectoryProperties feishuSettings;
+    private final DirectoryPullProperties pullSettings;
     private final ObjectProvider<LdapSyncService> ldapSync;
     private final OrganizationMembershipRepository memberships;
     private final NamespaceRepository namespaces;
@@ -137,6 +139,7 @@ public class NamespaceEntitlementAppService {
             DirectoryReconciliationRepository reconciliationSources,
             DirectoryProvisioningProperties directorySettings,
             FeishuDirectoryProperties feishuSettings,
+            DirectoryPullProperties pullSettings,
             ObjectProvider<LdapSyncService> ldapSync,
             OrganizationMembershipRepository memberships,
             NamespaceRepository namespaces,
@@ -159,6 +162,7 @@ public class NamespaceEntitlementAppService {
         this.reconciliationSources = reconciliationSources;
         this.directorySettings = directorySettings;
         this.feishuSettings = feishuSettings;
+        this.pullSettings = pullSettings;
         this.ldapSync = ldapSync;
         this.memberships = memberships;
         this.namespaces = namespaces;
@@ -1139,7 +1143,8 @@ public class NamespaceEntitlementAppService {
 
     private boolean supportsGroupProjection(DirectoryConnection connection) {
         return switch (connection.getProtocol()) {
-            case LDAP -> ldapSync.getObject().groupsEnabled(connection.getOrganizationId(), connection.getId());
+            case LDAP -> ldapSync.getObject().groupsEnabled(connection.getOrganizationId(), connection.getId())
+                    || pullProjectionAllowed(connection);
             case SCIM_2_0 -> directorySettings.isGroupsEnabled()
                     && directorySettings.allows(connection.getOrganizationId());
             case FEISHU -> feishuSettings.allows(connection.getOrganizationId())
@@ -1147,7 +1152,14 @@ public class NamespaceEntitlementAppService {
                             connection.getOrganizationId(), connection.getId()))
                     .map(source -> source.appId().equals(feishuSettings.getAppId()))
                     .orElse(false);
+            case AD, DINGTALK, WECOM -> pullProjectionAllowed(connection);
         };
+    }
+
+    private boolean pullProjectionAllowed(DirectoryConnection connection) {
+        return reconciliationSources.find(new Scope(connection.getOrganizationId(), connection.getId()))
+                .map(source -> pullSettings.allows(connection.getOrganizationId(), connection.getProtocol(), source))
+                .orElse(false);
     }
 
     private void requireGroupProjectionCapability(DirectoryConnection connection) {

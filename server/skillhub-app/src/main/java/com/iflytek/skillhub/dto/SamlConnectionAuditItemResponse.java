@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * Safe, organization-scoped projection of a SAML connection audit event.
+ * Safe, organization-scoped projection of a login connection audit event.
  * The audit detail JSON is intentionally not part of this response.
  */
 @Schema(name = "SamlConnectionAuditItem")

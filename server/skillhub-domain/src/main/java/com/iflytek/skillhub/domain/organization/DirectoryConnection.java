@@ -96,8 +96,16 @@ public class DirectoryConnection {
         return new DirectoryConnection(organizationId, createdBy, DirectoryConnectionProtocol.FEISHU, createdAt);
     }
 
+    public static DirectoryConnection createPull(String organizationId, String createdBy,
+                                                 DirectoryConnectionProtocol protocol, Instant createdAt) {
+        if (protocol == DirectoryConnectionProtocol.SCIM_2_0) {
+            throw new IllegalArgumentException("SCIM requires a bearer credential");
+        }
+        return new DirectoryConnection(organizationId, createdBy, Objects.requireNonNull(protocol), createdAt);
+    }
+
     public static DirectoryConnection createLdap(String organizationId, String createdBy, Instant createdAt) {
-        return new DirectoryConnection(organizationId, createdBy, DirectoryConnectionProtocol.LDAP, createdAt);
+        return createPull(organizationId, createdBy, DirectoryConnectionProtocol.LDAP, createdAt);
     }
 
     public void activate(Instant occurredAt) {

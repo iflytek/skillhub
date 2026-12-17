@@ -24,6 +24,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   ldapEnabled: false,
   casEnabled: false,
   samlEnabled: false,
+  gatewayEnabled: false,
   directEnabled: false,
   isError: false,
   localCapabilitiesMissing: false,
@@ -89,6 +90,7 @@ vi.mock('@/api/client', () => ({
   getEnterpriseLdapRuntimeConfig: () => ({ enabled: authMethodsFixture.ldapEnabled }),
   getEnterpriseCasRuntimeConfig: () => ({ enabled: authMethodsFixture.casEnabled }),
   getEnterpriseSamlRuntimeConfig: () => ({ enabled: authMethodsFixture.samlEnabled }),
+  getEnterpriseGatewayRuntimeConfig: () => ({ enabled: authMethodsFixture.gatewayEnabled }),
 }))
 
 vi.mock('@/features/auth/auth-shell', () => ({
@@ -182,6 +184,7 @@ describe('LoginPage', () => {
     authMethodsFixture.ldapEnabled = false
     authMethodsFixture.casEnabled = false
     authMethodsFixture.samlEnabled = false
+    authMethodsFixture.gatewayEnabled = false
     authMethodsFixture.directEnabled = false
     authMethodsFixture.isError = false
     authMethodsFixture.localCapabilitiesMissing = false
@@ -381,7 +384,7 @@ describe('LoginPage', () => {
     expect(screen.getByText('systemConfig.passwordDisabled')).toBeTruthy()
   })
 
-  it.each(['casEnabled', 'samlEnabled'] as const)('offers organization discovery with only %s', (flag) => {
+  it.each(['casEnabled', 'samlEnabled', 'gatewayEnabled'] as const)('offers organization discovery with only %s', (flag) => {
     authMethodsFixture[flag] = true
     render(<LoginPage />)
 

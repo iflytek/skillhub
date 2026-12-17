@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Organization-scoped read model for SAML connection diagnostics.
+ * Organization-scoped read model for login connection diagnostics.
  *
  * <p>The query never selects the raw detail JSON. Revision is projected from
  * its allowlisted {@code revisionId} value for backwards-compatible rows.
@@ -22,10 +22,11 @@ public class SamlConnectionAuditQueryRepository {
     private static final String CATEGORY_EXPRESSION = """
             CASE
                 WHEN action IN ('SAML_TRIAL_COMPLETED', 'LOGIN_CONNECTION_TESTED') THEN 'TRIAL'
-                WHEN action LIKE 'SAML_AUTHENTICATION_%' THEN 'AUTHENTICATION'
-                WHEN action LIKE 'SAML_REGISTRATION_%' THEN 'REGISTRATION'
-                WHEN action = 'SAML_IDENTITY_LINKED' OR action LIKE 'SAML_%_BOUND' THEN 'BINDING'
-                WHEN action LIKE 'SAML_%' OR action LIKE 'LOGIN_CONNECTION_%' THEN 'CONFIGURATION'
+                WHEN action LIKE '%_AUTHENTICATION_%' THEN 'AUTHENTICATION'
+                WHEN action LIKE '%_REGISTRATION_%' THEN 'REGISTRATION'
+                WHEN action LIKE '%_IDENTITY_LINKED' OR action LIKE '%_BOUND' THEN 'BINDING'
+                WHEN action LIKE 'SAML_%' OR action LIKE 'LOGIN_CONNECTION_%' OR action LIKE 'GATEWAY_%'
+                     OR action LIKE 'DINGTALK_%' OR action LIKE 'WECOM_%' THEN 'CONFIGURATION'
                 ELSE 'OTHER'
             END
             """;

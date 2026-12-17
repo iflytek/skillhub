@@ -2,6 +2,7 @@ package com.iflytek.skillhub.controller;
 
 import com.iflytek.skillhub.auth.merge.AccountMergeService;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.dto.AccountMergeOverviewResponse;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.dto.MergeInitiateRequest;
@@ -33,6 +34,18 @@ public class AccountMergeController extends BaseApiController {
                                   AccountMergeService accountMergeService) {
         super(responseFactory);
         this.accountMergeService = accountMergeService;
+    }
+
+    @GetMapping("/overview")
+    public ApiResponse<AccountMergeOverviewResponse> overview(@AuthenticationPrincipal PlatformPrincipal principal) {
+        if (principal == null) {
+            throw new UnauthorizedException("error.auth.required");
+        }
+        var view = accountMergeService.overview(principal.userId());
+        return ok("response.success.read", new AccountMergeOverviewResponse(view.userId(), view.displayName(),
+                view.identifiers(), view.restricted(), view.requests().stream().map(r ->
+                        new AccountMergeOverviewResponse.OpenMergeRequest(r.mergeRequestId(), r.primary(),
+                                r.otherUserId(), r.verified(), r.expiresAt().toString(), r.restricted())).toList()));
     }
 
     @PostMapping("/initiate")
@@ -96,6 +109,6 @@ public class AccountMergeController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Account merge cancelled"));
     }
 
-    public record ConfirmMergeRequest(@jakarta.validation.constraints.NotNull Long mergeRequestId) {}
-    public record CancelMergeRequest(@jakarta.validation.constraints.NotNull Long mergeRequestId) {}
+    public record ConfirmMergeRequest(@jakarta.validation.constraints.NotNull(message = "{error.auth.merge.requestIdRequired}") Long mergeRequestId) {}
+    public record CancelMergeRequest(@jakarta.validation.constraints.NotNull(message = "{error.auth.merge.requestIdRequired}") Long mergeRequestId) {}
 }

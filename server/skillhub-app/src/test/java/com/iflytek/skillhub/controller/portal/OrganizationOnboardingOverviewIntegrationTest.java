@@ -45,6 +45,7 @@ import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.repository.LoginConnectionProbeRepository;
 import com.iflytek.skillhub.repository.LoginConnectionProbeRepository.ProbeOutcome;
 import com.iflytek.skillhub.repository.OrganizationOnboardingOverviewQueryRepository;
+import com.iflytek.skillhub.service.EnterpriseConnectionAppService;
 import com.iflytek.skillhub.service.EnterpriseLoginDiscoveryService;
 import com.iflytek.skillhub.search.SearchRebuildService;
 import com.iflytek.skillhub.storage.ObjectStorageService;
@@ -129,6 +130,7 @@ class OrganizationOnboardingOverviewIntegrationTest {
     @Autowired IdentityCoreProperties core;
     @Autowired LoginConnectionProbeRepository probes;
     @Autowired EnterpriseLoginDiscoveryService discovery;
+    @Autowired EnterpriseConnectionAppService connections;
     @Autowired Clock clock;
     @MockitoSpyBean JdbcTemplate jdbc;
     @MockitoSpyBean NamedParameterJdbcTemplate namedJdbc;
@@ -196,6 +198,39 @@ class OrganizationOnboardingOverviewIntegrationTest {
                 .andExpect(jsonPath("$.data.directory.canRotateSecrets").value(false))
                 .andExpect(jsonPath("$.data.entitlements.canManage").value(false))
                 .andExpect(jsonPath("$.data.firstLogin").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void pauseRevokesDormantSessionsAtomicallyAndPreservesHistoryAndIndependentSessions() throws Exception {
+        Tenant tenant = tenant();
+        enableRollouts(tenant);
+        String connection = loginConnection(tenant);
+        insertLoginSecret(tenant, connection);
+        String revision = activateRevision(tenant, connection, 1);
+        String dormant = recordSession(tenant, connection, revision, HISTORY, "1".repeat(64));
+        String independent = recordSession(tenant, loginConnection(tenant), null, HISTORY, "2".repeat(64));
+        transaction.executeWithoutResult(tx -> {
+            connections.suspend(tenant.id(), connection, tenant.admin());
+            assertThat(revoked(dormant)).isTrue();
+            tx.setRollbackOnly();
+        });
+        assertThat(revoked(dormant)).isFalse();
+        connections.suspend(tenant.id(), connection, tenant.admin());
+        connections.resume(tenant.id(), connection, revision, tenant.admin());
+        assertThat(revoked(dormant)).isTrue();
+        assertThat(revoked(independent)).isFalse();
+        var history = data(request(tenant, tenant.admin())).path("login").path("connections");
+        assertThat(row(history, connection).path("lastSuccessfulLoginAt").asText()).isEqualTo(HISTORY.toString());
+        String renewed = recordSession(tenant, connection, revision, HISTORY.plusSeconds(60), "3".repeat(64));
+        assertThat(revoked(renewed)).isFalse();
+        connections.disable(tenant.id(), connection, tenant.admin());
+        assertThat(revoked(renewed)).isTrue();
+        assertThat(revoked(independent)).isFalse();
+    }
+
+    private boolean revoked(String session) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT revoked_at IS NOT NULL FROM identity_session_origin WHERE id = ?", Boolean.class, session));
     }
 
     @Test

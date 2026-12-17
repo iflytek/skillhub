@@ -41,6 +41,7 @@ function ensureRuntimeConfigFallback() {
       authEnterpriseLdapEnabled: '',
       authEnterpriseCasEnabled: '',
       authEnterpriseSamlEnabled: '',
+      authEnterpriseGatewayEnabled: '',
     }
   }
 }

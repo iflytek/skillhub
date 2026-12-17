@@ -59,6 +59,7 @@ vi.mock('@tanstack/react-router', () => ({
     const params = new URLSearchParams()
     if (search?.section) params.set('section', search.section)
     if (search?.view) params.set('view', search.view)
+    if (search?.sourceId) params.set('sourceId', search.sourceId)
     if (search?.membershipId) params.set('membershipId', search.membershipId)
     if (search?.fromMembers) params.set('fromMembers', String(search.fromMembers))
     if (search?.memberPage) params.set('memberPage', String(search.memberPage))
@@ -70,6 +71,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
   getEnterpriseCasRuntimeConfig: () => ({ enabled: state.casEnabled }),
   getEnterpriseSamlRuntimeConfig: () => ({ enabled: state.samlEnabled }),
+  getEnterpriseGatewayRuntimeConfig: () => ({ enabled: false }),
 }))
 vi.mock('@/features/namespace-enrollment/namespace-enrollment', () => ({
   NamespaceEnrollment: ({ organizationId }: { organizationId: string }) => <section aria-label="Enrollment">{organizationId}</section>,
@@ -89,7 +91,7 @@ vi.mock('@/features/organization/organization-directory-workspace', () => ({
     canPreauthorize: boolean
     canRotateSecret: boolean
     view: 'sources' | 'runs'
-    historyLink: React.ReactNode
+    historyLink: (id: string) => React.ReactNode
     backToSourcesLink: React.ReactNode
   }) => (
     <section aria-label={view === 'sources' ? 'Directory sources' : 'Directory runs'}>
@@ -97,7 +99,7 @@ vi.mock('@/features/organization/organization-directory-workspace', () => ({
       {canManage ? 'Manage source' : 'View source'}
       {canRotateSecret ? ' · Rotate token' : ''}
       {canPreauthorize && view === 'sources' ? ' · Register subject' : ''}
-      {view === 'sources' ? historyLink : backToSourcesLink}
+      {view === 'sources' ? historyLink('source-a') : backToSourcesLink}
     </section>
   ),
 }))
@@ -327,7 +329,7 @@ describe('OrganizationMembersPage permissions', () => {
       name: view === 'directory' ? 'organizations.directoryRuns' : 'organizations.backToDirectorySources',
     })
     expect(nestedLink.getAttribute('href')).toBe(
-      `/dashboard/organizations/$organizationId?section=identity&view=${view === 'directory' ? 'feishu-history' : 'directory'}`,
+      `/dashboard/organizations/$organizationId?section=identity&view=${view === 'directory' ? 'feishu-history&sourceId=source-a' : 'directory'}`,
     )
     expect(screen.queryByText('organizations.noSectionAccess')).toBeNull()
     const nav = within(screen.getByRole('navigation', { name: 'organizations.sectionNavigation' }))

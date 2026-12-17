@@ -49,7 +49,7 @@ public record OrganizationOnboardingOverviewResponse(
             Instant lastSuccessfulLoginAt
     ) {}
 
-    public enum LoginProtocol { OIDC, LDAP, CAS, SAML }
+    public enum LoginProtocol { OIDC, LDAP, CAS, SAML, DINGTALK, WECOM, GATEWAY }
 
     public enum ActiveProbeStatus { SUCCEEDED, FAILED, UNTESTED }
 
@@ -72,7 +72,13 @@ public record OrganizationOnboardingOverviewResponse(
             @Schema(requiredMode = REQUIRED) DirectoryConnectionStatus status,
             Boolean hasReceivedMembers,
             FeishuDirectoryResponses.RunStatus latestRunStatus,
-            Instant latestRunAt
+            Instant latestRunAt,
+            Boolean pullEnabled,
+            Instant lastReadAt,
+            Instant lastAppliedAt,
+            Instant nextAt,
+            Instant receivedAt,
+            Integer httpStatus
     ) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

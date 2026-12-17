@@ -60,9 +60,25 @@ public class OAuthLoginFlowService {
                 accessPolicy,
                 identityBindingService,
                 identityCore,
-                new DefaultOAuth2UserService(),
+                standardUserService(),
                 remoteIdentityIo
         );
+    }
+
+    private static DefaultOAuth2UserService standardUserService() {
+        DefaultOAuth2UserService service = new DefaultOAuth2UserService();
+        // DefaultOAuth2User would throw IllegalArgumentException before the claims extractor
+        // runs if the configured principal attribute (GitHub's id, for example) is missing.
+        service.setAttributesConverter(request -> attributes -> {
+            String name = request.getClientRegistration().getProviderDetails()
+                    .getUserInfoEndpoint().getUserNameAttributeName();
+            if (attributes.get(name) == null) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("missing_subject", "OAuth user info lacks a principal attribute", null));
+            }
+            return attributes;
+        });
+        return service;
     }
 
     OAuthLoginFlowService(List<OAuthClaimsExtractor> extractorList,
@@ -93,7 +109,7 @@ public class OAuthLoginFlowService {
                 accessPolicy,
                 identityBindingService,
                 identityCore,
-                new DefaultOAuth2UserService(),
+                standardUserService(),
                 directRemoteIdentityIo()
         );
     }

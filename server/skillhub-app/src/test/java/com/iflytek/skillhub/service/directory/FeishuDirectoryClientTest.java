@@ -138,7 +138,7 @@ class FeishuDirectoryClientTest {
                 """);
         add(MEMBERS, 503, "{\"error\":\"" + SECRET + "\"}");
 
-        assertFailure("UPSTREAM_HTTP");
+        assertFailure("UPSTREAM_UNAVAILABLE");
         assertThat(capturedRequests()).extracting(Request::path).containsExactly(AUTH, SCOPE, GROUP, MEMBERS, MEMBERS);
     }
 
@@ -269,7 +269,7 @@ class FeishuDirectoryClientTest {
     }
 
     private void assertFailure(String code) {
-        assertThatThrownBy(this::read).isInstanceOfSatisfying(FeishuDirectoryClient.Failure.class, failure -> {
+        assertThatThrownBy(this::read).isInstanceOfSatisfying(DirectoryReadFailure.class, failure -> {
             assertThat(failure.code()).isEqualTo(code);
             assertThat(failure.getMessage()).isEqualTo(code);
             assertThat(failure.getCause()).isNull();

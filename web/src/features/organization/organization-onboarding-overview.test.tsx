@@ -187,7 +187,7 @@ describe('Enterprise onboarding overview', () => {
     }
   })
 
-  it.each([['LDAP', 'LDAP/AD'], ['CAS', 'CAS']] as const)('shows an organization using only %s and links to connection management', async (protocol, label) => {
+  it.each([['LDAP', 'LDAP/AD'], ['CAS', 'CAS'], ['DINGTALK', 'DingTalk'], ['WECOM', 'WeCom']] as const)('shows an organization using only %s and links to connection management', async (protocol, label) => {
     readOverview.mockResolvedValue({ login: { ...login, connections: [{ ...connection, protocol }] } })
     await setup()
 

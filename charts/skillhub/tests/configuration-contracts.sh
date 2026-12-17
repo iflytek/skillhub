@@ -149,6 +149,23 @@ for api_base in /skillhub https://skills.example.com/skillhub; do
   grep -Fq "web-api-base-url: \"$api_base\"" "$TMP_DIR/saml-api-base.yaml"
 done
 
+gateway_pilot=(
+  --set server.enterpriseGateway.enabled=true --set-string publicBaseUrl=https://skills.example.com/skillhub
+  --set-string 'server.enterpriseGateway.allowedOrganizations[0]=acme'
+  --set-string 'server.enterpriseGateway.approvedEndpoints[0]=https://gateway.example.com/login'
+  --set-string 'server.extraEnv[0].name=SKILLHUB_IDENTITY_CORE_MODE' --set-string 'server.extraEnv[0].value=ACTIVE'
+  --set-string 'server.extraEnv[1].name=SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST' --set-string 'server.extraEnv[1].value=acme-id'
+)
+assert_rejected gateway-cookie-omitted "${gateway_pilot[@]}"
+grep -Fq 'requires secure session cookies' "$TMP_DIR/gateway-cookie-omitted.err"
+gateway_pilot+=(--set session.cookieSecure=true)
+assert_rejected gateway-root "${gateway_pilot[@]}" --set-string web.basePath=/
+grep -Fq 'must match explicit web.basePath' "$TMP_DIR/gateway-root.err"
+assert_rejected gateway-query "${gateway_pilot[@]}" --set-string 'server.enterpriseGateway.approvedEndpoints[0]=https://gateway.example.com/login?app=other'
+render gateway-allowed "$CHART_DIR" "${gateway_pilot[@]}" >"$TMP_DIR/gateway-allowed.yaml"
+grep -Fq 'SKILLHUB_AUTH_ENTERPRISE_GATEWAY_PUBLIC_BASE_URL' "$TMP_DIR/gateway-allowed.yaml"
+grep -Fq 'SKILLHUB_WEB_AUTH_ENTERPRISE_GATEWAY_ENABLED' "$TMP_DIR/gateway-allowed.yaml"
+
 oidc_pilot=(
   --set server.enterpriseOidc.enabled=true --set server.enterpriseOidc.loginEnabled=true
   --set server.enterpriseOidc.selfLinkEnabled=true
@@ -172,6 +189,17 @@ for env in SKILLHUB_ENTERPRISE_OIDC_ENABLED SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABL
 done
 grep -A1 -F 'name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED' "$TMP_DIR/oidc-enabled.yaml" | grep -Fq 'value: "true"'
 grep -A1 -F 'name: SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED' "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
+render enterprise-app "$CHART_DIR" "${oidc_pilot[@]}" --set server.enterpriseOidc.loginEnabled=false \
+  --set server.enterpriseOidc.dingtalkLoginEnabled=true --set server.enterpriseOidc.wecomLoginEnabled=true \
+  --set server.directoryPull.schedulingEnabled=true --set-string server.directoryPull.profilesSecretName=pilot-directory >"$TMP_DIR/apps.yaml"
+for env in SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED; do
+  grep -A1 -F "name: $env" "$TMP_DIR/apps.yaml" | grep -Fq 'value: "true"'
+  grep -A1 -F "name: $env" "$TMP_DIR/default.yaml" | grep -Fq 'value: "false"'
+done
+grep -Fq 'secretName: "pilot-directory"' "$TMP_DIR/apps.yaml"
+grep -Fq 'file:/etc/skillhub/directory/directory.yml' "$TMP_DIR/apps.yaml"
+assert_rejected app-without-manager --set server.enterpriseOidc.wecomLoginEnabled=true
+grep -Fq 'requires server.enterpriseOidc.enabled=true' "$TMP_DIR/app-without-manager.err"
 for api_base in /other https://skills.example.com/other https://api.example.com/skillhub https://skills.example.com:8443/skillhub; do
   assert_rejected saml-api-mismatch "${saml_pilot[@]}" --set-string "web.apiBaseUrl=$api_base"
   grep -Fq 'organization SAML requires web.apiBaseUrl' "$TMP_DIR/saml-api-mismatch.err"

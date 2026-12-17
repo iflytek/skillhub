@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
+import { getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
@@ -49,11 +49,12 @@ function useOrganizationViewer(routeUserId: string | undefined) {
 export function OrganizationsPage() {
   const { t } = useTranslation()
   const { user } = useRouteContext({ from: '/dashboard/organizations' })
-  const { oidcLink, casLink, samlLink, feishuLink, dingtalkLink, dingtalkTrial } = useSearch({ from: '/dashboard/organizations' })
+  const { oidcLink, casLink, samlLink, gatewayLink, feishuLink, dingtalkLink, wecomLink, dingtalkTrial } = useSearch({ from: '/dashboard/organizations' })
   const oidcEnabled = getEnterpriseOidcRuntimeConfig().enabled
   const ldapEnabled = getEnterpriseLdapRuntimeConfig().enabled
   const casEnabled = getEnterpriseCasRuntimeConfig().enabled
   const samlEnabled = getEnterpriseSamlRuntimeConfig().enabled
+  const gatewayEnabled = getEnterpriseGatewayRuntimeConfig().enabled
   const viewer = useOrganizationViewer(user?.userId)
   const viewerId = viewer?.userId
   const [page, setPage] = useState(0)
@@ -83,6 +84,11 @@ export function OrganizationsPage() {
           {t(`employeeSaml.result.${samlLink}`)}
         </p>
       ) : null}
+      {gatewayLink ? (
+        <p role={gatewayLink === 'unavailable' ? 'alert' : 'status'} className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          {t(`employeeGateway.result.${gatewayLink}`)}
+        </p>
+      ) : null}
       {casLink ? (
         <p role={casLink === 'unavailable' ? 'alert' : 'status'} className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
           {t(`organizationCas.linkResult.${casLink}`)}
@@ -107,6 +113,11 @@ export function OrganizationsPage() {
             ? 'rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm'
             : 'rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-destructive'}>
           {t(dingtalkTrial === 'passed' ? 'organizationDingtalk.trialPassed' : 'organizationDingtalk.trialFailed')}
+        </p>
+      ) : null}
+      {wecomLink ? (
+        <p role={wecomLink === 'unavailable' ? 'alert' : 'status'} className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          {t(`organizationWorkplace.wecom.link.${wecomLink}`)}
         </p>
       ) : null}
       {isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
@@ -179,6 +190,22 @@ export function OrganizationsPage() {
                   organizationName={organization.displayName || organization.slug || organization.id}
                 />
               ) : null}
+              {viewerId && organization.id && (organization.canSelfLinkWecom === true || organization.hasLinkedWecom === true) ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {organization.hasLinkedWecom === true
+                    ? <span className="text-xs text-muted-foreground">{t('organizationWorkplace.wecom.link.bound')}</span> : null}
+                  {organization.canSelfLinkWecom === true ? (
+                    <OrganizationOidcLink
+                      key={`wecom:${viewerId}:${organization.id}`}
+                      protocol="wecom"
+                      viewerId={viewerId}
+                      hasLinkedOidc={organization.hasLinkedWecom === true}
+                      organizationId={organization.id}
+                      organizationName={organization.displayName || organization.slug || organization.id}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
               {ldapEnabled && viewer && organization.id && organization.status === 'ACTIVE' ? (
                 <OrganizationLdapLink
                   key={viewer.userId}
@@ -189,6 +216,10 @@ export function OrganizationsPage() {
               ) : null}
               {samlEnabled && viewerId && organization.id && organization.status === 'ACTIVE' ? (
                 <OrganizationSamlLink key={`${viewerId}:${organization.id}`} viewerId={viewerId} organizationId={organization.id}
+                  organizationName={organization.displayName || organization.slug || organization.id} />
+              ) : null}
+              {gatewayEnabled && viewerId && organization.id && organization.status === 'ACTIVE' ? (
+                <OrganizationSamlLink protocol="gateway" key={`gateway:${viewerId}:${organization.id}`} viewerId={viewerId} organizationId={organization.id}
                   organizationName={organization.displayName || organization.slug || organization.id} />
               ) : null}
               {casEnabled && viewerId && organization.id && organization.status === 'ACTIVE' ? (
@@ -394,9 +425,11 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
             <div className="space-y-8">
               {!showFeishuHistory && canViewLogin ? (
                 <div ref={loginConnections} className="scroll-mt-24">
-                  <OrganizationLoginConnections key={JSON.stringify([search.samlConnection, search.samlPage])} viewerId={viewerId} organizationId={organizationId}
+                  <OrganizationLoginConnections key={JSON.stringify([search.samlConnection, search.samlPage, search.gatewayConnection, search.gatewayPage])} viewerId={viewerId} organizationId={organizationId}
                     samlConnection={search.samlConnection} samlPage={search.samlPage} samlTrial={search.samlTrial}
+                    gatewayConnection={search.gatewayConnection} gatewayPage={search.gatewayPage} gatewayTrial={search.gatewayTrial}
                     canManage={permissions?.canManageLoginConnections === true}
+                    canViewAudit={permissions?.canViewAudit === true}
                     canConfigureDirectory={canViewDirectory && permissions?.canManageDirectoryConnections === true}
                     canWriteSecret={permissions?.canRotateLoginSecrets === true} />
                 </div>
@@ -410,14 +443,14 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}
                     view={showFeishuHistory ? 'runs' : 'sources'}
                     targetSourceId={sourceId}
-                    historyLink={
-                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'feishu-history' }}
+                    historyLink={(id) =>
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'feishu-history', sourceId: id }}
                         className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                         {t('organizations.directoryRuns')}
                       </Link>
                     }
                     backToSourcesLink={
-                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'directory' }}
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'directory', sourceId }}
                         className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                         <ArrowLeft className="size-4" aria-hidden="true" />
                         {t('organizations.backToDirectorySources')}

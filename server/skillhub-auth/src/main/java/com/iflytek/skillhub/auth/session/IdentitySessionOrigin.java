@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.session;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -45,6 +46,10 @@ public class IdentitySessionOrigin {
     private Instant samlConnectionRevokedAt;
     @Column(name = "dingtalk_connection_revoked_at")
     private Instant dingtalkConnectionRevokedAt;
+    @Column(name = "workplace_connection_revoked_at")
+    private Instant workplaceConnectionRevokedAt;
+    @Column(name = "gateway_connection_revoked_at")
+    private Instant gatewayConnectionRevokedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
     @Column(name = "created_at", nullable = false)
@@ -82,6 +87,10 @@ public class IdentitySessionOrigin {
             origin.dingtalkConnectionRevokedAt = connectionRevokedAt;
         } else if (IdentitySessionOriginService.SAML_ASSURANCE.equals(assurance)) {
             origin.samlConnectionRevokedAt = connectionRevokedAt;
+        } else if (Workplace.DINGTALK.assurance().equals(assurance) || Workplace.WECOM.assurance().equals(assurance)) {
+            origin.workplaceConnectionRevokedAt = connectionRevokedAt;
+        } else if (IdentitySessionOriginService.GATEWAY_ASSURANCE.equals(assurance)) {
+            origin.gatewayConnectionRevokedAt = connectionRevokedAt;
         } else {
             origin.casConnectionRevokedAt = connectionRevokedAt;
         }
@@ -99,6 +108,8 @@ public class IdentitySessionOrigin {
     public Instant getCasConnectionRevokedAt() { return casConnectionRevokedAt; }
     public Instant getSamlConnectionRevokedAt() { return samlConnectionRevokedAt; }
     public Instant getDingtalkConnectionRevokedAt() { return dingtalkConnectionRevokedAt; }
+    public Instant getWorkplaceConnectionRevokedAt() { return workplaceConnectionRevokedAt; }
+    public Instant getGatewayConnectionRevokedAt() { return gatewayConnectionRevokedAt; }
     public boolean isRevoked() { return revokedAt != null; }
     public String getAssurance() { return assurance; }
     public long getOrganizationAuthorityVersion() { return organizationAuthorityVersion; }

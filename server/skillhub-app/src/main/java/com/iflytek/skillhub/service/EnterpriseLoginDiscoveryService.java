@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationDomainLookupService;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.AuthMethodResponse;
 import com.iflytek.skillhub.dto.EnterpriseLoginDiscoveryResponse;
@@ -36,7 +37,9 @@ public class EnterpriseLoginDiscoveryService {
     private final IdentityCoreActivation core;
     private final EnterpriseLdapConnectionService ldapConnections;
     private final EnterpriseCasConnectionService casConnections;
+    private final EnterpriseGatewayConnectionService gateway;
     private final EnterpriseSamlConnectionService samlConnections;
+    private final WorkplaceConnections workplaces;
     private final EnterpriseDingTalkConnectionService dingtalkConnections;
 
     public EnterpriseLoginDiscoveryService(
@@ -48,7 +51,9 @@ public class EnterpriseLoginDiscoveryService {
             IdentityCoreActivation core,
             EnterpriseLdapConnectionService ldapConnections,
             EnterpriseCasConnectionService casConnections,
+            EnterpriseGatewayConnectionService gateway,
             EnterpriseSamlConnectionService samlConnections,
+            WorkplaceConnections workplaces,
             EnterpriseDingTalkConnectionService dingtalkConnections
     ) {
         this.organizations = organizations;
@@ -60,6 +65,8 @@ public class EnterpriseLoginDiscoveryService {
         this.ldapConnections = ldapConnections;
         this.casConnections = casConnections;
         this.samlConnections = samlConnections;
+        this.workplaces = workplaces;
+        this.gateway = gateway;
         this.dingtalkConnections = dingtalkConnections;
     }
 
@@ -99,6 +106,10 @@ public class EnterpriseLoginDiscoveryService {
         return connections.findByOrganizationIdAndStatusOrderByDisplayNameAsc(organizationId, LoginConnectionStatus.ACTIVE);
     }
 
+    boolean allowsGatewayLogin(String organizationId) {
+        return gateway.allowsOrganization(organizationId);
+    }
+
     boolean allowsOidcLogin(String organizationId) {
         return rollout.allowsOidcLogin(organizationId)
                 && core.modeFor(Optional.of(organizationId)) == IdentityCoreMode.ACTIVE;
@@ -121,6 +132,16 @@ public class EnterpriseLoginDiscoveryService {
                 return Optional.empty();
             }
         }
+        if (connection.isGateway()) {
+            try {
+                var active = gateway.requireActive(organizationId, connection.getId());
+                return Optional.of(new LoginOption(active.displayName(),
+                        startUrl("gateway/" + active.publicHandle(), "/".equals(returnTo) ? null : returnTo),
+                        LoginOption.Protocol.GATEWAY));
+            } catch (DomainNotFoundException unavailable) {
+                return Optional.empty();
+            }
+        }
         if (LoginConnection.SAML_ADAPTER_KEY.equals(connection.getAdapterKey())) {
             try {
                 var active = samlConnections.requireActive(organizationId, connection.getId());
@@ -130,6 +151,16 @@ public class EnterpriseLoginDiscoveryService {
             } catch (DomainNotFoundException unavailable) {
                 return Optional.empty();
             }
+        }
+        var workplace = connection.workplace();
+        if (workplace != null) {
+            try {
+                workplaces.requireActive(connection, connection.getActiveRevisionId(), connection.getWorkplaceRevokedAt());
+            } catch (DomainNotFoundException | DomainConflictException unavailable) {
+                return Optional.empty();
+            }
+            return Optional.of(new LoginOption(connection.getDisplayName(), startUrl(connection.getPublicHandle(), returnTo),
+                    LoginOption.Protocol.valueOf(workplace.name())));
         }
         if (LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey()) && allowsOidcLogin(organizationId)) {
             return Optional.of(new LoginOption(connection.getDisplayName(),

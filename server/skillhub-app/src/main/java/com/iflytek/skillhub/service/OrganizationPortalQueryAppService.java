@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.service;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationPolicy;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
@@ -34,6 +35,7 @@ public class OrganizationPortalQueryAppService {
     private final OrganizationAuthorizationPolicy authorizationPolicy;
     private final OrganizationOidcSelfLinkService oidcSelfLink;
     private final FeishuSelfLinkService feishuSelfLink;
+    private final WorkplaceLoginService workplace;
     private final DingTalkSelfLinkService dingtalkSelfLink;
 
     public OrganizationPortalQueryAppService(
@@ -41,7 +43,7 @@ public class OrganizationPortalQueryAppService {
             OrganizationAuthorizationService authorizationService,
             OrganizationAuthorizationPolicy authorizationPolicy,
             OrganizationOidcSelfLinkService oidcSelfLink,
-            FeishuSelfLinkService feishuSelfLink,
+            FeishuSelfLinkService feishuSelfLink, WorkplaceLoginService workplace,
             DingTalkSelfLinkService dingtalkSelfLink
     ) {
         this.organizationQueryRepository = organizationQueryRepository;
@@ -49,6 +51,7 @@ public class OrganizationPortalQueryAppService {
         this.authorizationPolicy = authorizationPolicy;
         this.oidcSelfLink = oidcSelfLink;
         this.feishuSelfLink = feishuSelfLink;
+        this.workplace = workplace;
         this.dingtalkSelfLink = dingtalkSelfLink;
     }
 
@@ -68,11 +71,13 @@ public class OrganizationPortalQueryAppService {
         var oidc = oidcSelfLink.discoverForActiveMemberships(userId, organizationIds);
         var feishu = feishuSelfLink.discoverForActiveMemberships(userId, organizationIds);
         var dingtalk = dingtalkSelfLink.discoverForActiveMemberships(userId, organizationIds);
+        var wecom = workplace.availability(Workplace.WECOM, userId, organizationIds);
         return PageResponse.from(memberships.map(membership ->
                 toSummary(membership, roleNames.getOrDefault(membership.id(), Set.of()),
                         oidc.linkable().contains(membership.id()), oidc.linked().contains(membership.id()),
                         feishu.linkable().contains(membership.id()), feishu.linked().contains(membership.id()),
-                        dingtalk.linkable().contains(membership.id()), dingtalk.linked().contains(membership.id()))));
+                        dingtalk.linkable().contains(membership.id()), dingtalk.linked().contains(membership.id()),
+                        wecom)));
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +134,8 @@ public class OrganizationPortalQueryAppService {
             boolean canSelfLinkFeishu,
             boolean hasLinkedFeishu,
             boolean canSelfLinkDingtalk,
-            boolean hasLinkedDingtalk
+            boolean hasLinkedDingtalk,
+            WorkplaceLoginService.LinkAvailability wecom
     ) {
         Set<OrganizationRole> roles = roles(roleNames);
         return new OrganizationSummaryResponse(
@@ -149,7 +155,8 @@ public class OrganizationPortalQueryAppService {
                 canSelfLinkFeishu,
                 hasLinkedFeishu,
                 canSelfLinkDingtalk,
-                hasLinkedDingtalk
+                hasLinkedDingtalk,
+                wecom.linkable().contains(membership.id()), wecom.linked().contains(membership.id())
         );
     }
 

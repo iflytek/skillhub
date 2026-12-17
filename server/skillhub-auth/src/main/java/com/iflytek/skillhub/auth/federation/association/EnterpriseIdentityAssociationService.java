@@ -133,7 +133,8 @@ public class EnterpriseIdentityAssociationService {
             Runnable checkAuthority
     ) {
         Objects.requireNonNull(policySettings, "policySettings must not be null");
-        if (SubjectType.SAML.equals(assertion.subject().type()) || isLdapSubject(assertion.subject().type().value())) {
+        if (SubjectType.SAML.equals(assertion.subject().type()) || SubjectType.GATEWAY.equals(assertion.subject().type())
+                || isLdapSubject(assertion.subject().type().value())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
         }
         return Objects.requireNonNull(withAssociationRetry(assertion, checkAuthority,
@@ -183,6 +184,18 @@ public class EnterpriseIdentityAssociationService {
         }
         return withAssociationRetry(assertion, checkAuthority, () -> associateInTransaction(
                 assertion, IdentityCorrelationPolicySettings.disabled(), assertedEmail));
+    }
+
+    public EnterpriseIdentityAssociation associateGatewayWithAuthorityCheck(IdentityAssertion assertion,
+            Runnable checkAuthority, Consumer<EnterpriseIdentityAssociation> onAssociated) {
+        if (!SubjectType.GATEWAY.equals(assertion.subject().type()) || assertion.email().isPresent()) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH);
+        }
+        return withAssociationRetry(assertion, checkAuthority, () -> {
+            var result = associateInTransaction(assertion, IdentityCorrelationPolicySettings.disabled(), null);
+            onAssociated.accept(result);
+            return result;
+        });
     }
 
     public EnterpriseIdentityAssociation associateSamlWithAuthorityCheck(
@@ -299,6 +312,7 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
             }
             identity.requireActive();
+            requireWorkplaceMembership(coordinate, identity, membershipId);
             return;
         }
         if (externalIdentities.existsByOrganizationIdAndUserIdAndConnectionId(
@@ -306,13 +320,16 @@ public class EnterpriseIdentityAssociationService {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.CORRELATION_CONFLICT);
         }
         ExternalIdentity linked = externalIdentities.saveAndFlush(
-                ExternalIdentity.bind(coordinate, actorUserId, clock.instant()));
+                ExternalIdentity.bindMember(coordinate, actorUserId, membershipId, clock.instant()));
         if (SubjectType.CAS.equals(type)) {
             events.publishEvent(new OrganizationCasIdentityLinkedEvent(
                     actorUserId, organizationId, coordinate.connectionId(), linked.getId(), false));
         } else if (SubjectType.SAML.equals(type)) {
             events.publishEvent(new OrganizationSamlIdentityLinkedEvent(
                     actorUserId, organizationId, coordinate.connectionId(), linked.getId(), false));
+        } else if (type.isWorkplace()) {
+            events.publishEvent(new OrganizationWorkplaceIdentityLinkedEvent(actorUserId, organizationId,
+                    coordinate.connectionId(), linked.getId(), type, false));
         } else if (!firstLoginOnly) {
             publishEnrollmentIdentity(linked, membershipId, false);
             events.publishEvent(new OrganizationOidcIdentityLinkedEvent(
@@ -407,8 +424,9 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.BINDING_UNAVAILABLE
                 ));
         identity.requireActive();
-        boolean saml = SubjectType.SAML.equals(coordinate.subject().type());
-        UserAccount account = saml ? requireUsableAccount(accounts.findLockedFreshById(identity.getUserId()))
+        boolean lockAccount = SubjectType.SAML.equals(coordinate.subject().type())
+                || SubjectType.GATEWAY.equals(coordinate.subject().type()) || coordinate.subject().type().isWorkplace();
+        UserAccount account = lockAccount ? requireUsableAccount(accounts.findLockedFreshById(identity.getUserId()))
                 : requireUsableAccount(identity.getUserId());
         OrganizationMembership membership = memberships
                 .findCurrentByOrganizationIdAndUserId(organizationId, account.getId())
@@ -417,7 +435,8 @@ public class EnterpriseIdentityAssociationService {
                         EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE
                 ));
 
-        if (saml && !memberships.lockActiveAuthorityForRead(organizationId, membership.getId(),
+        requireWorkplaceMembership(coordinate, identity, membership.getId());
+        if (lockAccount && !memberships.lockActiveAuthorityForRead(organizationId, membership.getId(),
                 account.getId(), membership.getAuthorityVersion())) {
             throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
         }
@@ -504,7 +523,7 @@ public class EnterpriseIdentityAssociationService {
             );
         }
 
-        ExternalIdentity identity = ExternalIdentity.bind(coordinate, account.getId(), now);
+        ExternalIdentity identity = ExternalIdentity.bindMember(coordinate, account.getId(), membership.getId(), now);
         identity = externalIdentities.saveAndFlush(identity);
         if (claim.isFirstLoginOnly()) {
             claim.consume(now);
@@ -525,6 +544,10 @@ public class EnterpriseIdentityAssociationService {
         if (SubjectType.SAML.equals(coordinate.subject().type())) {
             events.publishEvent(new OrganizationSamlIdentityLinkedEvent(
                     account.getId(), organizationId, coordinate.connectionId(), identity.getId(), true));
+        }
+        if (coordinate.subject().type().isWorkplace()) {
+            events.publishEvent(new OrganizationWorkplaceIdentityLinkedEvent(account.getId(), organizationId,
+                    coordinate.connectionId(), identity.getId(), coordinate.subject().type(), true));
         }
         publishEnrollmentIdentity(identity, membership.getId(), accountCreated);
         return new EnterpriseIdentityAssociation(
@@ -649,10 +672,18 @@ public class EnterpriseIdentityAssociationService {
         return LdapDirectoryType.SUBJECT_TYPES.contains(type);
     }
 
+    private static void requireWorkplaceMembership(ExternalIdentityCoordinate coordinate, ExternalIdentity identity,
+                                                    String membershipId) {
+        if (coordinate.subject().type().isWorkplace() && !membershipId.equals(identity.getWorkplaceMembershipId())) {
+            throw new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE);
+        }
+    }
+
     private static boolean usesFirstLoginRegistration(String type) {
         return isLdapSubject(type) || SubjectType.CAS.value().equals(type)
+                || SubjectType.GATEWAY.value().equals(type)
                 || SubjectType.SAML.value().equals(type) || SubjectType.FEISHU.value().equals(type)
-                || SubjectType.DINGTALK.value().equals(type);
+                || SubjectType.DINGTALK.value().equals(type) || SubjectType.WECOM.value().equals(type);
     }
 
     private UserAccount createAccount(

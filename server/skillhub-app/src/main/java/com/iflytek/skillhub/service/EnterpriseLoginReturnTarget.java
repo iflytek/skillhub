@@ -11,7 +11,7 @@ final class EnterpriseLoginReturnTarget {
     private static final Pattern DOT_SEGMENT = Pattern.compile("(?:^|/)\\.{1,2}(?:/|$)");
     private static final Pattern AUTH_PATH = Pattern.compile("^/(?:api|oauth2|login|register|reset-password)(?:[;/]|$)",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern PROOF_PARAMETER = Pattern.compile("attempt|ticket|state|code|access_token|id_token|refresh_token",
+    private static final Pattern PROOF_PARAMETER = Pattern.compile("attempt|ticket|state|code|assertion|nonce|access_token|id_token|refresh_token",
             Pattern.CASE_INSENSITIVE);
 
     private EnterpriseLoginReturnTarget() {

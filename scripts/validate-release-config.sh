@@ -448,6 +448,9 @@ fi
 validate_boolean SKILLHUB_ENTERPRISE_OIDC_ENABLED
 validate_boolean SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
 validate_boolean SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
+validate_boolean SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED
+validate_boolean SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED
+validate_boolean SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED
 validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED
 if ! python3 - <<'PY'
 import base64
@@ -459,6 +462,12 @@ env = os.environ
 def truthy(value):
     return value.strip().lower() in ('true', '1', 'yes')
 
+apps = any(truthy(env.get(name, '')) for name in (
+    'SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED', 'SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED',
+))
+if apps and not truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_ENABLED', '')):
+    raise SystemExit('DingTalk / WeCom login requires SKILLHUB_ENTERPRISE_OIDC_ENABLED=true')
+
 enabled = any(truthy(env.get(name, '')) for name in (
     'SKILLHUB_ENTERPRISE_OIDC_ENABLED',
     'SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED',
@@ -468,8 +477,8 @@ if not enabled:
     raise SystemExit
 
 if env.get('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED', '').strip().lower() in ('true', '1', 'yes') \
-        and not truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')):
-    raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED requires SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true')
+        and not apps and not truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')):
+    raise SystemExit('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED requires SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true or an enabled enterprise app')
 
 if env.get('SKILLHUB_IDENTITY_CORE_MODE', '').strip().upper() != 'ACTIVE':
     raise SystemExit('SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization OIDC / Feishu login is enabled')
@@ -480,7 +489,7 @@ if not allowlist.strip() or any(not item.strip() for item in allowlist.split(','
 
 public = env.get('SKILLHUB_PUBLIC_BASE_URL', '')
 callback = env.get('SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI', '')
-if truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')) or truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED', '')):
+if apps or truthy(env.get('SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED', '')):
     if not public.startswith('https://') or public.endswith('/') or '?' in public or '#' in public:
         raise SystemExit('SKILLHUB_PUBLIC_BASE_URL must be an external HTTPS base without a trailing slash or query/fragment when organization OIDC login is enabled')
     if not callback:
@@ -512,6 +521,19 @@ PY
 then
   error "organization OIDC / Feishu configuration is invalid (preflight requires python3)"
 fi
+validate_boolean SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_GATEWAY_ENABLED
+if [ "${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED:-false}" = true ]; then
+  if [ "${SESSION_COOKIE_SECURE:-false}" != true ]; then
+    error "SESSION_COOKIE_SECURE must be true when organization GATEWAY is enabled"
+  fi
+  case "${SKILLHUB_IDENTITY_CORE_MODE:-}" in
+    [Aa][Cc][Tt][Ii][Vv][Ee]) ;;
+    *) error "SKILLHUB_IDENTITY_CORE_MODE must be ACTIVE when organization GATEWAY is enabled" ;;
+  esac
+  require_organization_list SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS
+  require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+fi
 validate_boolean SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
 validate_boolean SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED
 if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ]; then
@@ -524,6 +546,8 @@ if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ]; then
   esac
   require_organization_list SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
   require_organization_list SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST
+fi
+if [ "${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:-false}" = true ] || [ "${SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED:-false}" = true ]; then
   if ! python3 - <<'PY'
 import base64
 import os
@@ -531,7 +555,8 @@ import re
 from urllib.parse import urlsplit
 
 env = os.environ
-prefix = 'SKILLHUB_AUTH_ENTERPRISE_SAML_'
+saml = env.get('SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED') == 'true'
+gateway = env.get('SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED') == 'true'
 
 def https_url(value):
     try:
@@ -544,6 +569,18 @@ def https_url(value):
         return False
 
 public = env.get('SKILLHUB_PUBLIC_BASE_URL', '')
+if gateway:
+    prefix = 'SKILLHUB_AUTH_ENTERPRISE_GATEWAY_'
+    if env.get(prefix + 'PUBLIC_BASE_URL') and env[prefix + 'PUBLIC_BASE_URL'] != public:
+        raise SystemExit(prefix + 'PUBLIC_BASE_URL must match the public HTTPS base including its subpath')
+    for endpoint in env.get(prefix + 'APPROVED_ENDPOINTS', '').split(','):
+        endpoint = endpoint.strip()
+        if (not https_url(endpoint) or '?' in endpoint or len(endpoint) > 1024
+                or not re.fullmatch(r'(/[A-Za-z0-9_~.-]+)*/?', urlsplit(endpoint).path)
+                or any(part in {'.', '..'} for part in urlsplit(endpoint).path.split('/'))):
+            raise SystemExit(prefix + 'APPROVED_ENDPOINTS requires exact HTTPS login URLs without queries or fragments')
+protocol = 'SAML' if saml else 'GATEWAY'
+prefix = 'SKILLHUB_AUTH_ENTERPRISE_' + protocol + '_'
 base = env.get(prefix + 'PUBLIC_BASE_URL') or public
 if (not https_url(base) or '?' in base or base != public
         or not re.fullmatch(r'(/[A-Za-z0-9_~.-]+)*', urlsplit(base).path)
@@ -552,10 +589,12 @@ if (not https_url(base) or '?' in base or base != public
 public_path = urlsplit(base).path
 web_base = env.get('SKILLHUB_WEB_BASE_PATH', '')
 if web_base and web_base.rstrip('/') != public_path:
-    raise SystemExit('SKILLHUB_WEB_BASE_PATH must match the public HTTPS base path when organization SAML is enabled')
+    raise SystemExit(f'SKILLHUB_WEB_BASE_PATH must match the public HTTPS base path when organization {protocol} is enabled')
 api_base = env.get('SKILLHUB_WEB_API_BASE_URL', '')
 if api_base not in ('', public_path, base):
-    raise SystemExit('organization SAML requires SKILLHUB_WEB_API_BASE_URL to be empty, the public HTTPS base path, or the exact public HTTPS base')
+    raise SystemExit(f'organization {protocol} requires SKILLHUB_WEB_API_BASE_URL to be empty, the public HTTPS base path, or the exact public HTTPS base')
+if not saml:
+    raise SystemExit(0)
 if not all(https_url(url.strip()) for url in env.get(prefix + 'APPROVED_ENDPOINTS', '').split(',')):
     raise SystemExit(prefix + 'APPROVED_ENDPOINTS requires exact HTTPS SSO URLs without credentials or fragments')
 
@@ -574,7 +613,7 @@ except ValueError:
     raise SystemExit('SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS must contain distinct 32-byte keys including the active key ID')
 PY
   then
-    error "organization SAML configuration is invalid (SAML preflight requires python3)"
+    error "organization SAML or gateway configuration is invalid (preflight requires python3)"
   fi
 fi
 validate_boolean SKILLHUB_BUILTIN_SKILLS_ENABLED

@@ -1229,7 +1229,7 @@ class NamespaceEntitlementIntegrationTest {
             entities.flush();
             Scope scope = new Scope(organization.getId(), connection.getId());
             if (!scim) {
-                reconciliationSources.insert(scope, "cli_fixture", "fixture-group");
+                reconciliationSources.insert(scope, "cli_fixture", "fixture-group", "feishu", "fixture-scope", 2);
             }
             DirectoryGroup group = groups.insert(scope, UUID.randomUUID().toString(), "fixture-group", "Fixture");
             groups.changeMembers(scope, group.id(), Set.of(aliceDirectory.getId(), bobDirectory.getId()), Set.of());

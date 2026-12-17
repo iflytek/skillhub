@@ -19,6 +19,7 @@ public class LoginConnectionSecretVersion {
     public static final String PURPOSE = "oidc-client-secret";
     public static final String LDAP_PURPOSE = "ldap-bind-password";
     public static final String SAML_PURPOSE = "saml-request-signing-key";
+    public static final String WORKPLACE_PURPOSE = "workplace-internal-app-secret";
 
     @EmbeddedId
     private Id id;

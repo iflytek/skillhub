@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ public class GitLabClaimsExtractor implements OAuthClaimsExtractor {
     @Override
     public OAuthClaims extract(OAuth2UserRequest request, OAuth2User oAuth2User) {
         Map<String, Object> attrs = oAuth2User.getAttributes();
+        String subject = OAuthClaims.requireUserId(attrs);
         log.debug("Extracting GitLab OAuth claims for user attributes: {}", attrs.keySet());
 
         // GitLab returns email directly in user info
@@ -80,9 +82,7 @@ public class GitLabClaimsExtractor implements OAuthClaimsExtractor {
             username = (String) attrs.get("login");
         }
 
-        String subject = String.valueOf(attrs.get("id"));
-        log.info("GitLab OAuth claims extracted: subjectPresent={}, usernamePresent={}, emailPresent={}, emailVerified={}",
-                subject != null && !subject.isBlank(),
+        log.info("GitLab OAuth claims extracted: subjectPresent=true, usernamePresent={}, emailPresent={}, emailVerified={}",
                 username != null && !username.isBlank(),
                 email != null && !email.isBlank(),
                 emailVerified);
@@ -120,8 +120,9 @@ public class GitLabClaimsExtractor implements OAuthClaimsExtractor {
                 .filter(GitLabEmail::confirmed)
                 .findFirst()
                 .orElse(null);
-        } catch (Exception e) {
-            log.warn("Failed to fetch emails from GitLab API: {}", e.getMessage());
+        } catch (RestClientException e) {
+            // The exception message may include the upstream response body.
+            log.warn("Failed to fetch emails from GitLab API: {}", e.getClass().getSimpleName());
             return null;
         }
     }

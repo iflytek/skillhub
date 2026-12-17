@@ -58,6 +58,9 @@ class AccountMergeServiceTest {
     private NamespaceRepository namespaceRepository;
     @Mock
     private NamespaceMemberService namespaceMemberService;
+    @Mock private MergeIdentityRepository identities;
+    @Mock private com.iflytek.skillhub.domain.audit.AuditLogService audit;
+    @Mock private org.springframework.context.ApplicationEventPublisher events;
     private AccountMergeService service;
     private Clock clock;
 
@@ -74,6 +77,9 @@ class AccountMergeServiceTest {
             namespaceMemberRepository,
             namespaceRepository,
             namespaceMemberService,
+            identities,
+            audit,
+            events,
             clock
         );
     }
@@ -83,9 +89,9 @@ class AccountMergeServiceTest {
         UserAccount primary = new UserAccount("usr_primary", "primary", "primary@example.com", null);
         UserAccount secondary = new UserAccount("usr_secondary", "secondary", "secondary@example.com", null);
         LocalCredential secondaryCredential = new LocalCredential("usr_secondary", "secondary", "hash");
-        given(userAccountRepository.findById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
         given(localCredentialRepository.findByUsernameIgnoreCase("secondary")).willReturn(Optional.of(secondaryCredential));
-        given(userAccountRepository.findById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
         given(mergeRequestRepository.findBySecondaryUserIdAndStatus("usr_secondary", AccountMergeRequest.STATUS_PENDING))
             .willReturn(Optional.empty());
         given(localCredentialRepository.findByUserId("usr_primary")).willReturn(Optional.empty());
@@ -108,9 +114,9 @@ class AccountMergeServiceTest {
         LocalCredential credential = new LocalCredential("usr_secondary", "secondary", "hash");
         AccountMergeRequest expired = request("usr_primary", "usr_secondary", null);
         expired.setTokenExpiresAt(Instant.parse("2026-03-17T23:59:00Z"));
-        given(userAccountRepository.findById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
         given(localCredentialRepository.findByUsernameIgnoreCase("secondary")).willReturn(Optional.of(credential));
-        given(userAccountRepository.findById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
         given(mergeRequestRepository.findBySecondaryUserIdAndStatus("usr_secondary", AccountMergeRequest.STATUS_PENDING))
             .willReturn(Optional.of(expired));
         given(localCredentialRepository.findByUserId("usr_primary")).willReturn(Optional.empty());
@@ -131,8 +137,8 @@ class AccountMergeServiceTest {
         AccountMergeRequest request = request("usr_primary", "usr_secondary", "encoded");
 
         given(mergeRequestRepository.findLockedById(7L)).willReturn(Optional.of(request));
-        given(userAccountRepository.findById("usr_primary")).willReturn(Optional.of(primary));
-        given(userAccountRepository.findById("usr_secondary")).willReturn(Optional.of(secondary));
+        given(userAccountRepository.findLockedFreshById("usr_primary")).willReturn(Optional.of(primary));
+        given(userAccountRepository.findLockedFreshById("usr_secondary")).willReturn(Optional.of(secondary));
         given(mergeRequestRepository.save(any(AccountMergeRequest.class))).willAnswer(invocation -> invocation.getArgument(0));
 
         service.verify("usr_secondary", 7L);

@@ -28,6 +28,7 @@ public class EnterpriseLoginConfirmationStore {
     private static final String LDAP_CONFIRMATION_PREFIX = "skillhub:enterprise:ldap:confirmation:";
     private static final String CAS_TRANSACTION_PREFIX = "skillhub:enterprise:cas:tx:";
     private static final String CAS_CONFIRMATION_PREFIX = "skillhub:enterprise:cas:confirmation:";
+    private static final String WORKPLACE_PREFIX = "skillhub:enterprise:workplace:tx:";
     private static final int TOKEN_LENGTH = 43;
     private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>("""
             local value = redis.call('get', KEYS[1])
@@ -67,6 +68,33 @@ public class EnterpriseLoginConfirmationStore {
     public PendingLogin consume(String attempt, String binding) {
         requireBoundAttempt(attempt, binding);
         return decode(attempt, redis.execute(CONSUME_SCRIPT, List.of(attemptKey(attempt)), proofPrefix(binding)));
+    }
+
+    Ticket saveWorkplace(WorkplaceLoginService.Transaction transaction) {
+        var ticket = new Ticket(transaction.prefix() + token(), token());
+        String key = WORKPLACE_PREFIX + digestToken(ticket.attempt());
+        try {
+            String value = proofPrefix(ticket.binding() + ":" + transaction.publicHandle())
+                    + mapper.writeValueAsString(transaction);
+            if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, value, LIFETIME))) throw unavailable();
+            return ticket;
+        } catch (JsonProcessingException | DataAccessException failure) {
+            throw unavailable();
+        }
+    }
+
+    WorkplaceLoginService.Transaction consumeWorkplace(String state, String binding, String publicHandle) {
+        if (!WorkplaceLoginService.isState(state) || !opaqueToken(binding)) throw unavailable();
+        try {
+            String value = redis.execute(CONSUME_SCRIPT, List.of(WORKPLACE_PREFIX + digestToken(state)),
+                    proofPrefix(binding + ":" + publicHandle));
+            if (value == null) throw unavailable();
+            var transaction = mapper.readValue(value, WorkplaceLoginService.Transaction.class);
+            if (!state.startsWith(transaction.prefix()) || !transaction.publicHandle().equals(publicHandle)) throw unavailable();
+            return transaction;
+        } catch (JsonProcessingException | DataAccessException failure) {
+            throw unavailable();
+        }
     }
 
     String saveLdap(PendingLdap pending, String sessionId) {
@@ -290,7 +318,17 @@ public class EnterpriseLoginConfirmationStore {
 
     public record PendingLogin(String publicHandle, String revisionId, String returnTo,
                                IdentityAssertion assertion, String accountName,
-                               @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink) {}
+                               @JsonInclude(JsonInclude.Include.NON_NULL) ActorProof selfLink,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) WorkplaceEvidence workplace) {
+        public PendingLogin(String publicHandle, String revisionId, String returnTo,
+                            IdentityAssertion assertion, String accountName, ActorProof selfLink) {
+            this(publicHandle, revisionId, returnTo, assertion, accountName, selfLink, null);
+        }
+
+        @Override public String toString() { return "PendingLogin[redacted]"; }
+    }
+
+    public record WorkplaceEvidence(Instant revokedAt, SamlOriginalAccountProofService.Proof proof) {}
 
     record CasScope(String organizationId, String connectionId, String revisionId, String publicHandle,
                     String callbackUri, Instant revokedAt) {}

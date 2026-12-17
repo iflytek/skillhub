@@ -102,16 +102,36 @@ public class SamlOriginalAccountProofService {
             return verifyOriginal(transaction, publicHandle, state, code, actor, request);
         } catch (RuntimeException rejected) {
             var binding = transaction.originalProof().binding();
-            recordDenial(actor.userId(), binding.organizationId(), binding.targetConnectionId(), binding.targetRevisionId(), Method.OIDC);
+            String target = recordDenial(actor.userId(), binding.organizationId(), binding.targetConnectionId(),
+                    binding.targetRevisionId(), Method.OIDC);
+            if (!"saml".equals(target)) throw new TargetProofRejected(target);
             throw rejected;
         }
     }
 
-    private void recordDenial(String userId, String organizationId, String targetId, String revisionId, Method method) {
+    public static final class TargetProofRejected extends DomainBadRequestException {
+        private final String provider;
+
+        private TargetProofRejected(String provider) {
+            super("error.auth.enterprise.linkUnavailable");
+            this.provider = provider;
+        }
+
+        public String provider() { return provider; }
+    }
+
+    private String recordDenial(String userId, String organizationId, String targetId, String revisionId, Method method) {
+        String provider = authorities.targetAdapter(organizationId, targetId)
+                .filter(key -> switch (key) {
+                    case "saml", "feishu", "dingtalk", "wecom", "gateway" -> true;
+                    default -> false;
+                }).orElse("enterprise");
         var detail = JsonNodeFactory.instance.objectNode().put("revisionId", revisionId).put("purpose", "SELF_LINK")
                 .put("category", "ORIGINAL_ACCOUNT_PROOF").put("method", method.name());
-        audit.recordOrganizationLoginConnection(userId, "SAML_AUTHENTICATION_DENIED", organizationId, targetId,
+        String action = provider.toUpperCase(java.util.Locale.ROOT) + "_AUTHENTICATION_DENIED";
+        audit.recordOrganizationLoginConnection(userId, action, organizationId, targetId,
                 requestIds.current(), false, detail.toString());
+        return provider;
     }
 
     private Proof verifyOriginal(EnterpriseLoginStartService.EnterpriseLoginTransaction transaction, String publicHandle,

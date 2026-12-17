@@ -13,6 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.connection.cas.CasAccessProperties;
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
@@ -212,6 +214,30 @@ class EnterpriseLoginConfirmationStoreIntegrationTest {
 
         redis.expire(KEY_PREFIX + other.attempt(), Duration.ZERO);
         assertThatThrownBy(() -> store.read(other.attempt(), other.binding())).isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
+    void workplaceCallbacksBindHandlePurposeAndBrowserAcrossNodesAndExpire() {
+        var other = new EnterpriseLoginConfirmationStore(new ObjectMapper().findAndRegisterModules(), redis);
+        var tx = new WorkplaceLoginService.Transaction(Workplace.DINGTALK, "org", "connection", "handle",
+                "revision", null, "/resource", null, null);
+        var ticket = store.saveWorkplace(tx);
+        var second = other.saveWorkplace(tx);
+        assertThatThrownBy(() -> other.consumeWorkplace(ticket.attempt(), ticket.binding(), "other"))
+                .isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> other.consumeWorkplace(ticket.attempt(), second.binding(), "handle"))
+                .isInstanceOf(DomainBadRequestException.class);
+        String forgedTrial = "dt" + ticket.attempt().substring(2);
+        assertThatThrownBy(() -> other.consumeWorkplace(forgedTrial, ticket.binding(), "handle"))
+                .isInstanceOf(DomainBadRequestException.class);
+        assertThat(other.consumeWorkplace(ticket.attempt(), ticket.binding(), "handle")).isEqualTo(tx);
+        assertThatThrownBy(() -> store.consumeWorkplace(ticket.attempt(), ticket.binding(), "handle"))
+                .isInstanceOf(DomainBadRequestException.class);
+        var key = redis.keys("skillhub:enterprise:workplace:tx:*").iterator().next();
+        assertThat(redis.getExpire(key, TimeUnit.SECONDS)).isBetween(1L, 300L);
+        redis.expire(key, Duration.ZERO);
+        assertThatThrownBy(() -> store.consumeWorkplace(second.attempt(), second.binding(), "handle"))
+                .isInstanceOf(DomainBadRequestException.class);
     }
 
     @Test

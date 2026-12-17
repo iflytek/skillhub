@@ -21,6 +21,17 @@ public interface AccountMergeRequestRepository extends JpaRepository<AccountMerg
     @Query("select request from AccountMergeRequest request where request.id = :id")
     Optional<AccountMergeRequest> findLockedById(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AccountMergeRequest> findBySecondaryUserIdAndStatus(String secondaryUserId, String status);
+
+    boolean existsBySecondaryUserIdAndStatus(String secondaryUserId, String status);
+
+    @Query("""
+            select r from AccountMergeRequest r
+             where (r.primaryUserId = :actor or r.secondaryUserId = :actor)
+               and r.status in ('PENDING', 'VERIFIED') and r.tokenExpiresAt > :now
+             order by r.id desc
+            """)
+    java.util.List<AccountMergeRequest> findOpen(@Param("actor") String actor, @Param("now") java.time.Instant now);
 
 }

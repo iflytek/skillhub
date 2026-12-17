@@ -26,37 +26,37 @@ class LoginConnectionRevisionTest {
     @Test
     void requiresExactlyOneProtocolConfiguration() {
         assertThatThrownBy(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, null, null, null, null, null))
+                null, null, null, null, null, null, null, null, null))
                 .isInstanceOf(DomainConflictException.class)
                 .hasMessage("error.loginConnection.revision.invalidProtocolConfiguration");
         assertThatThrownBy(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                OIDC, null, null, null, null, DINGTALK, null))
+                OIDC, null, null, null, null, DINGTALK, null, null, null))
                 .isInstanceOf(DomainConflictException.class)
                 .hasMessage("error.loginConnection.revision.invalidProtocolConfiguration");
         assertThatCode(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, null, null, null, DINGTALK, null)).doesNotThrowAnyException();
+                null, null, null, null, null, DINGTALK, null, null, null)).doesNotThrowAnyException();
     }
 
     @Test
     void enforcesSecretBindingRulesInTheApplicationLayer() {
         assertThatThrownBy(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, CAS, null, null, null, 1L))
+                null, null, CAS, null, null, null, null, null, 1L))
                 .isInstanceOf(DomainConflictException.class)
                 .hasMessage("error.loginConnection.revision.invalidSecretBinding");
         assertThatThrownBy(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, null, SAML, null, null, null))
+                null, null, null, SAML, null, null, null, null, null))
                 .isInstanceOf(DomainConflictException.class)
                 .hasMessage("error.loginConnection.revision.invalidSecretBinding");
         assertThatCode(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, CAS, null, null, null, null)).doesNotThrowAnyException();
+                null, null, CAS, null, null, null, null, null, null)).doesNotThrowAnyException();
         assertThatCode(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                null, null, null, SAML, null, null, 1L)).doesNotThrowAnyException();
+                null, null, null, SAML, null, null, null, null, 1L)).doesNotThrowAnyException();
     }
 
     @Test
     void requiresProtocolConfigurationToSerializeAsAJsonObject() {
         assertThatThrownBy(() -> LoginConnectionRevision.validateProtocolConfiguration(
-                "not-an-object", null, null, null, null, null, null))
+                "not-an-object", null, null, null, null, null, null, null, null))
                 .isInstanceOf(DomainConflictException.class)
                 .hasMessage("error.loginConnection.revision.invalidProtocolConfiguration");
     }

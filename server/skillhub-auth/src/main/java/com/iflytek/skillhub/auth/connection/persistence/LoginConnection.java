@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,8 +23,10 @@ public class LoginConnection {
     public static final String LDAP_ADAPTER_KEY = "ldap";
     public static final String CAS_ADAPTER_KEY = "cas";
     public static final String SAML_ADAPTER_KEY = "saml";
+    public static final String GATEWAY_ADAPTER_KEY = "gateway";
     public static final String FEISHU_ADAPTER_KEY = "feishu";
     public static final String DINGTALK_ADAPTER_KEY = "dingtalk";
+    public static final String WECOM_ADAPTER_KEY = "wecom";
 
     @Id
     @Column(length = 64)
@@ -67,6 +70,12 @@ public class LoginConnection {
     @Column(name = "dingtalk_revoked_at")
     private Instant dingtalkRevokedAt;
 
+    @Column(name = "workplace_revoked_at")
+    private Instant workplaceRevokedAt;
+
+    @Column(name = "gateway_revoked_at")
+    private Instant gatewayRevokedAt;
+
     @Column(name = "created_by", length = 128)
     private String createdBy;
 
@@ -103,9 +112,19 @@ public class LoginConnection {
         return createOrganization(organizationId, displayName, actorId, now, SAML_ADAPTER_KEY);
     }
 
+    public static LoginConnection createOrganizationGateway(String organizationId, String displayName,
+                                                           String actorId, Instant now) {
+        return createOrganization(organizationId, displayName, actorId, now, GATEWAY_ADAPTER_KEY);
+    }
+
     public static LoginConnection createOrganizationFeishu(String organizationId, String displayName,
                                                             String actorId, Instant now) {
         return createOrganization(organizationId, displayName, actorId, now, FEISHU_ADAPTER_KEY);
+    }
+
+    public static LoginConnection createOrganizationWorkplace(String organizationId, String displayName,
+            String actorId, Instant now, Workplace provider) {
+        return createOrganization(organizationId, displayName, actorId, now, provider.key());
     }
 
     public static LoginConnection createOrganizationDingTalk(String organizationId, String displayName,
@@ -198,6 +217,11 @@ public class LoginConnection {
             revokeSamlTransactions(now);
         } else if (isDingtalk()) {
             dingtalkRevokedAt = nextWatermark(dingtalkRevokedAt, now);
+        } else if (workplace() != null) {
+            workplaceRevokedAt = nextWatermark(workplaceRevokedAt, now);
+        } else if (isGateway()) {
+            gatewayRevokedAt = nextWatermark(gatewayRevokedAt, now);
+            lastTestedRevisionId = null;
         }
     }
 
@@ -258,9 +282,23 @@ public class LoginConnection {
         return SAML_ADAPTER_KEY.equals(adapterKey);
     }
 
+    public boolean isGateway() {
+        return GATEWAY_ADAPTER_KEY.equals(adapterKey);
+    }
+
+    public Instant getGatewayRevokedAt() {
+        return gatewayRevokedAt;
+    }
+
     public boolean isFeishu() {
         return FEISHU_ADAPTER_KEY.equals(adapterKey);
     }
+
+    public Workplace workplace() {
+        return WECOM_ADAPTER_KEY.equals(adapterKey) ? Workplace.WECOM : null;
+    }
+
+    public Instant getWorkplaceRevokedAt() { return workplaceRevokedAt; }
 
     public boolean isDingtalk() {
         return DINGTALK_ADAPTER_KEY.equals(adapterKey);

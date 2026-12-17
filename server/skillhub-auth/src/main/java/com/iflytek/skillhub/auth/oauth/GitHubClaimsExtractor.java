@@ -43,13 +43,14 @@ public class GitHubClaimsExtractor implements OAuthClaimsExtractor {
     @Override
     public OAuthClaims extract(OAuth2UserRequest request, OAuth2User oAuth2User) {
         Map<String, Object> attrs = oAuth2User.getAttributes();
+        String subject = OAuthClaims.requireUserId(attrs);
         GitHubEmail primaryEmail = loadPrimaryEmail(request);
         String email = primaryEmail != null ? primaryEmail.email() : (String) attrs.get("email");
         boolean emailVerified = primaryEmail != null && primaryEmail.verified();
 
         return new OAuthClaims(
             "github",
-            String.valueOf(attrs.get("id")),
+            subject,
             email,
             emailVerified,
             (String) attrs.get("login"),

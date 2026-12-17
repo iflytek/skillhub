@@ -10,6 +10,7 @@ import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
 import com.iflytek.skillhub.auth.repository.ApiTokenRepository;
 import com.iflytek.skillhub.auth.repository.IdentityBindingRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberService;
@@ -27,6 +28,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +56,9 @@ public class AccountMergeService {
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberService namespaceMemberService;
+    private final MergeIdentityRepository identities;
+    private final AuditLogService audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public AccountMergeService(AccountMergeRequestRepository mergeRequestRepository,
@@ -64,6 +70,9 @@ public class AccountMergeService {
                                NamespaceMemberRepository namespaceMemberRepository,
                                NamespaceRepository namespaceRepository,
                                NamespaceMemberService namespaceMemberService,
+                               MergeIdentityRepository identities,
+                               AuditLogService audit,
+                               ApplicationEventPublisher events,
                                Clock clock) {
         this.mergeRequestRepository = mergeRequestRepository;
         this.userAccountRepository = userAccountRepository;
@@ -74,6 +83,9 @@ public class AccountMergeService {
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberService = namespaceMemberService;
+        this.identities = identities;
+        this.audit = audit;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -81,36 +93,82 @@ public class AccountMergeService {
 
     public record ApprovalDetails(Long mergeRequestId, String primaryUserId, String primaryDisplayName, Instant expiresAt) {}
 
+    public record MergeAttempt(String actor, String action, Long id) {}
+    public record OpenRequest(long mergeRequestId, boolean primary, String otherUserId, boolean verified,
+                              Instant expiresAt, boolean restricted) {}
+    public record Overview(String userId, String displayName, List<String> identifiers, boolean restricted,
+                           List<OpenRequest> requests) {}
+
+    @Transactional(readOnly = true)
+    public Overview overview(String actor) {
+        UserAccount user = loadActiveUser(actor);
+        var requests = mergeRequestRepository.findOpen(actor, currentTime());
+        Set<String> participants = new HashSet<>();
+        participants.add(actor);
+        for (var request : requests) {
+            participants.add(request.getPrimaryUserId());
+            participants.add(request.getSecondaryUserId());
+        }
+        Set<String> restricted = identities.enterpriseAccounts(participants);
+        var identifiers = new java.util.ArrayList<String>();
+        localCredentialRepository.findByUserId(actor).ifPresent(c -> identifiers.add(c.getUsername()));
+        identityBindingRepository.findByUserId(actor).forEach(b -> identifiers.add(b.getProviderCode() + ":" + b.getSubject()));
+        var open = requests.stream().map(r -> {
+            boolean primary = actor.equals(r.getPrimaryUserId());
+            String other = primary ? r.getSecondaryUserId() : r.getPrimaryUserId();
+            boolean blocked = restricted.contains(actor) || restricted.contains(other);
+            return new OpenRequest(r.getId(), primary, blocked ? null : other,
+                    AccountMergeRequest.STATUS_VERIFIED.equals(r.getStatus()), r.getTokenExpiresAt(), blocked);
+        }).toList();
+        return new Overview(actor, user.getDisplayName(), identifiers, restricted.contains(actor), open);
+    }
+
+    private MergeAttempt start(String actor, String action, Long id) {
+        var attempt = new MergeAttempt(actor, action, id);
+        events.publishEvent(attempt);
+        return attempt;
+    }
+
+    private void completed(MergeAttempt attempt, Long id) {
+        audit.record(attempt.actor(), attempt.action(), "ACCOUNT_MERGE_REQUEST", id, MDC.get("requestId"), null, null, null);
+    }
+
     @Transactional
     public InitiationResult initiate(String primaryUserId, String secondaryIdentifier) {
-        UserAccount primaryUser = loadActiveUser(primaryUserId);
-        UserAccount secondaryUser = resolveSecondaryUser(secondaryIdentifier);
-        validateMergePair(primaryUser, secondaryUser);
-
-        mergeRequestRepository.findBySecondaryUserIdAndStatus(secondaryUser.getId(), AccountMergeRequest.STATUS_PENDING)
-            .ifPresent(existing -> {
-                if (existing.getTokenExpiresAt() != null && !existing.getTokenExpiresAt().isBefore(currentTime())) {
-                    throw new AuthFlowException(HttpStatus.CONFLICT, "error.auth.merge.pendingExists");
-                }
-                existing.setStatus(AccountMergeRequest.STATUS_CANCELLED);
-                existing.setVerificationToken(null);
-                mergeRequestRepository.saveAndFlush(existing);
-            });
+        var attempt = start(primaryUserId, "ACCOUNT_MERGE_INITIATE", null);
+        String secondaryId = resolveSecondaryUserId(secondaryIdentifier);
+        // Existing requests are always locked before user rows, just as in verify/confirm.
+        var pending = mergeRequestRepository.findBySecondaryUserIdAndStatus(secondaryId, AccountMergeRequest.STATUS_PENDING);
+        lockAndValidate(primaryUserId, secondaryId);
+        // A missing row cannot be locked. Another initiator may have committed while we
+        // waited on the account. Never acquire a new request lock after the account locks.
+        boolean conflict = pending.map(r -> r.getTokenExpiresAt() != null && r.getTokenExpiresAt().isAfter(currentTime()))
+                .orElseGet(() -> mergeRequestRepository.existsBySecondaryUserIdAndStatus(
+                        secondaryId, AccountMergeRequest.STATUS_PENDING));
+        if (conflict) {
+            throw new AuthFlowException(HttpStatus.CONFLICT, "error.auth.merge.pendingExists");
+        }
+        pending.ifPresent(existing -> {
+            existing.setStatus(AccountMergeRequest.STATUS_CANCELLED);
+            existing.setVerificationToken(null);
+            mergeRequestRepository.saveAndFlush(existing);
+        });
 
         Optional<LocalCredential> primaryCredential = localCredentialRepository.findByUserId(primaryUserId);
-        Optional<LocalCredential> secondaryCredential = localCredentialRepository.findByUserId(secondaryUser.getId());
+        Optional<LocalCredential> secondaryCredential = localCredentialRepository.findByUserId(secondaryId);
         if (primaryCredential.isPresent() && secondaryCredential.isPresent()) {
             throw new AuthFlowException(HttpStatus.CONFLICT, "error.auth.merge.localCredentialConflict");
         }
 
         AccountMergeRequest request = new AccountMergeRequest(
             primaryUserId,
-            secondaryUser.getId(),
+            secondaryId,
             null,
             currentTime().plus(Duration.ofMinutes(30))
         );
         request = mergeRequestRepository.save(request);
-        return new InitiationResult(request.getId(), secondaryUser.getId(), request.getTokenExpiresAt());
+        completed(attempt, request.getId());
+        return new InitiationResult(request.getId(), secondaryId, request.getTokenExpiresAt());
     }
 
     @Transactional(readOnly = true)
@@ -122,12 +180,13 @@ public class AccountMergeService {
 
     @Transactional
     public void verify(String secondaryUserId, Long mergeRequestId) {
+        var attempt = start(secondaryUserId, "ACCOUNT_MERGE_VERIFY", mergeRequestId);
         AccountMergeRequest request = loadPendingApproval(secondaryUserId, mergeRequestId, true);
-        loadActiveUser(request.getPrimaryUserId());
         request.setStatus(AccountMergeRequest.STATUS_VERIFIED);
         request.setTokenExpiresAt(currentTime().plus(Duration.ofMinutes(30)));
         request.setVerificationToken(null);
         mergeRequestRepository.save(request);
+        completed(attempt, request.getId());
     }
 
     private AccountMergeRequest loadPendingApproval(String secondaryUserId, Long mergeRequestId) {
@@ -145,40 +204,32 @@ public class AccountMergeService {
         if (!AccountMergeRequest.STATUS_PENDING.equals(request.getStatus())) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.requestNotPending");
         }
-        if (request.getTokenExpiresAt() == null || request.getTokenExpiresAt().isBefore(currentTime())) {
-            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.tokenExpired");
+        checkExpiry(request);
+        if (lock) {
+            lockAndValidate(request.getPrimaryUserId(), secondaryUserId);
+            checkExpiry(request);
+        } else {
+            validateMergePair(loadActiveUser(request.getPrimaryUserId()), loadActiveUser(secondaryUserId));
         }
-        UserAccount secondaryUser = loadActiveUser(secondaryUserId);
-        UserAccount primaryUser = loadActiveUser(request.getPrimaryUserId());
-        validateMergePair(primaryUser, secondaryUser);
         return request;
     }
 
     @Transactional
     public void confirm(String primaryUserId, Long mergeRequestId) {
+        var attempt = start(primaryUserId, "ACCOUNT_MERGE_CONFIRM", mergeRequestId);
         AccountMergeRequest request = mergeRequestRepository.findByIdAndPrimaryUserId(mergeRequestId, primaryUserId)
             .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.requestNotFound"));
         if (!AccountMergeRequest.STATUS_VERIFIED.equals(request.getStatus())) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.requestNotVerified");
         }
-        if (request.getTokenExpiresAt() == null || request.getTokenExpiresAt().isBefore(currentTime())) {
-            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.tokenExpired");
-        }
-
+        checkExpiry(request);
         String secondaryUserId = request.getSecondaryUserId();
-        String firstUserId = primaryUserId.compareTo(secondaryUserId) < 0 ? primaryUserId : secondaryUserId;
-        String secondUserId = primaryUserId.compareTo(secondaryUserId) < 0 ? secondaryUserId : primaryUserId;
-        UserAccount firstUser = userAccountRepository.findLockedFreshById(firstUserId)
-            .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.requestNotFound"));
-        UserAccount secondUser = userAccountRepository.findLockedFreshById(secondUserId)
-            .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.requestNotFound"));
-        UserAccount primaryUser = firstUser.getId().equals(primaryUserId) ? firstUser : secondUser;
-        UserAccount secondaryUser = firstUser.getId().equals(secondaryUserId) ? firstUser : secondUser;
-        if (primaryUser.getStatus() != UserStatus.ACTIVE) {
-            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.primaryNotActive");
-        }
-        validateMergePair(primaryUser, secondaryUser);
+        var pair = lockAndValidate(primaryUserId, secondaryUserId);
+        UserAccount primaryUser = pair.primary();
+        UserAccount secondaryUser = pair.secondary();
+        checkExpiry(request);
 
+        identities.movePublicShadows(primaryUserId, secondaryUserId);
         migrateIdentityBindings(primaryUser.getId(), secondaryUser.getId());
         revokeSecondaryApiTokens(secondaryUser.getId());
         migrateUserRoles(primaryUser.getId(), secondaryUser.getId());
@@ -199,10 +250,12 @@ public class AccountMergeService {
         request.setCompletedAt(currentTime());
         request.setVerificationToken(null);
         mergeRequestRepository.save(request);
+        completed(attempt, request.getId());
     }
 
     @Transactional
     public void cancel(String actorUserId, Long mergeRequestId) {
+        var attempt = start(actorUserId, "ACCOUNT_MERGE_CANCEL", mergeRequestId);
         AccountMergeRequest request = mergeRequestRepository.findLockedById(mergeRequestId)
             .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.requestNotFound"));
         if (!actorUserId.equals(request.getPrimaryUserId()) && !actorUserId.equals(request.getSecondaryUserId())) {
@@ -215,10 +268,11 @@ public class AccountMergeService {
             request.setStatus(AccountMergeRequest.STATUS_CANCELLED);
             request.setVerificationToken(null);
             mergeRequestRepository.save(request);
+            completed(attempt, request.getId());
         }
     }
 
-    private UserAccount resolveSecondaryUser(String identifier) {
+    private String resolveSecondaryUserId(String identifier) {
         String normalized = identifier == null ? "" : identifier.trim();
         if (normalized.isBlank()) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.identifierRequired");
@@ -230,30 +284,56 @@ public class AccountMergeService {
             }
             IdentityBinding binding = identityBindingRepository.findByProviderCodeAndSubject(parts[0], parts[1])
                 .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.secondaryNotFound"));
-            return userAccountRepository.findById(binding.getUserId())
-                .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.secondaryNotFound"));
+            return binding.getUserId();
         }
 
         LocalCredential credential = localCredentialRepository.findByUsernameIgnoreCase(normalized.toLowerCase(Locale.ROOT))
             .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.secondaryNotFound"));
-        return userAccountRepository.findById(credential.getUserId())
-            .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.secondaryNotFound"));
+        return credential.getUserId();
     }
 
     private UserAccount loadActiveUser(String userId) {
         UserAccount user = userAccountRepository.findById(userId)
             .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.primaryNotFound"));
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        if (!user.isActive() || user.isSystemAccount() || user.getMergedToUserId() != null) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.primaryNotActive");
         }
         return user;
+    }
+
+    private record Pair(UserAccount primary, UserAccount secondary) {}
+
+    private Pair lockAndValidate(String primaryId, String secondaryId) {
+        boolean primaryFirst = primaryId.compareTo(secondaryId) < 0;
+        UserAccount first = lockUser(primaryFirst ? primaryId : secondaryId);
+        UserAccount second = lockUser(primaryFirst ? secondaryId : primaryId);
+        Pair pair = primaryFirst ? new Pair(first, second) : new Pair(second, first);
+        validateMergePair(pair.primary(), pair.secondary());
+        return pair;
+    }
+
+    private UserAccount lockUser(String id) {
+        return userAccountRepository.findLockedFreshById(id)
+                .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.auth.merge.requestNotFound"));
+    }
+
+    private void checkExpiry(AccountMergeRequest request) {
+        if (request.getTokenExpiresAt() == null || !request.getTokenExpiresAt().isAfter(currentTime())) {
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.tokenExpired");
+        }
     }
 
     private void validateMergePair(UserAccount primaryUser, UserAccount secondaryUser) {
         if (primaryUser.getId().equals(secondaryUser.getId())) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.sameAccount");
         }
-        if (secondaryUser.getStatus() != UserStatus.ACTIVE) {
+        if (!identities.enterpriseAccounts(List.of(primaryUser.getId(), secondaryUser.getId())).isEmpty()) {
+            throw new AuthFlowException(HttpStatus.CONFLICT, "error.auth.merge.enterpriseRestricted");
+        }
+        if (!primaryUser.isActive() || primaryUser.isSystemAccount() || primaryUser.getMergedToUserId() != null) {
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.primaryNotActive");
+        }
+        if (!secondaryUser.isActive() || secondaryUser.isSystemAccount() || secondaryUser.getMergedToUserId() != null) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.merge.secondaryNotActive");
         }
     }

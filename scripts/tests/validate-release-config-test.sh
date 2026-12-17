@@ -7,6 +7,7 @@ SCRIPT="$REPO_ROOT/scripts/validate-release-config.sh"
 # Isolate from ambient SKILLHUB_* environment: validate-release-config.sh and
 # docker compose both inherit shell variables, which would otherwise satisfy
 # requirements the fixture env file intentionally leaves unset.
+unset SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED
 unset SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED \
       SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID \
       SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID \
@@ -511,6 +512,21 @@ OAUTH2_FEISHU_CLIENT_SECRET=release-feishu-secret
 EOF
 "$SCRIPT" "$valid_oauth_env" >/dev/null
 
+gateway_env="$tmp/gateway.env"
+write_env "$gateway_env" "release-download-secret-32-bytes-minimum"
+cat >>"$gateway_env" <<'EOF'
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ENABLED=true
+SKILLHUB_IDENTITY_CORE_MODE=ACTIVE
+SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST=acme-id
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_ALLOWED_ORGANIZATIONS=acme
+SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS=https://gateway.example.com/login
+EOF
+"$SCRIPT" "$gateway_env" >/dev/null
+grep -v '^SESSION_COOKIE_SECURE=' "$gateway_env" >"$tmp/gateway-missing-cookie.env"
+expect_fail "$tmp/gateway-missing-cookie.env" 'SESSION_COOKIE_SECURE must be true'
+printf '%s\n' 'SKILLHUB_AUTH_ENTERPRISE_GATEWAY_APPROVED_ENDPOINTS=https://gateway.example.com/login?app=acme' >>"$gateway_env"
+expect_fail "$gateway_env" 'APPROVED_ENDPOINTS requires exact HTTPS login URLs'
+
 saml_env="$tmp/saml.env"
 write_env "$saml_env" "release-download-secret-32-bytes-minimum"
 cat >>"$saml_env" <<'EOF'
@@ -577,6 +593,9 @@ printf 'SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS=oidc:%s\n' "$(head -c 32 /dev/z
 for setting in \
   SKILLHUB_ENTERPRISE_OIDC_ENABLED=maybe \
   SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=maybe \
+  SKILLHUB_ENTERPRISE_DINGTALK_LOGIN_ENABLED=maybe \
+  SKILLHUB_ENTERPRISE_WECOM_LOGIN_ENABLED=maybe \
+  SKILLHUB_IDENTITY_DIRECTORY_PULL_SCHEDULING_ENABLED=maybe \
   SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED=maybe \
   SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=https://other.example.com \
   SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=http://skillhub.example.com \
@@ -610,6 +629,17 @@ self_link_without_login_env="$tmp/self-link-without-login.env"
 cp "$oidc_env" "$self_link_without_login_env"
 printf '%s\n' 'SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=false' >>"$self_link_without_login_env"
 expect_fail "$self_link_without_login_env" 'SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED requires'
+
+for provider in DINGTALK WECOM; do
+  app_env="$tmp/$provider.env"
+  cp "$self_link_without_login_env" "$app_env"
+  printf 'SKILLHUB_ENTERPRISE_%s_LOGIN_ENABLED=true\n' "$provider" >>"$app_env"
+  "$SCRIPT" "$app_env" >/dev/null
+  printf '%s\n' 'SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI=' >>"$app_env"
+  expect_fail "$app_env" 'SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI is required'
+  printf '%s\n' 'SKILLHUB_ENTERPRISE_OIDC_ENABLED=false' >>"$app_env"
+  expect_fail "$app_env" 'requires SKILLHUB_ENTERPRISE_OIDC_ENABLED=true'
+done
 
 # Compose must pass OIDC switches to Server and the derived Web login entry.
 oidc_compose_env="$tmp/oidc-compose.env"

@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.session;
 
+import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociation;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
@@ -22,6 +23,9 @@ public class IdentitySessionOriginService {
     public static final String SAML_PROVIDER_PREFIX = "enterprise-saml:";
     public static final String SAML_ORIGIN_KEY_ATTRIBUTE = "enterprise.samlOriginKey";
     public static final String SAML_ASSURANCE = "saml.signed_assertion";
+    public static final String GATEWAY_PROVIDER_PREFIX = "enterprise-gateway:";
+    public static final String GATEWAY_ORIGIN_KEY_ATTRIBUTE = "enterprise.gatewayOriginKey";
+    public static final String GATEWAY_ASSURANCE = "gateway.signed_assertion";
     public static final String FEISHU_PROVIDER_PREFIX = "enterprise-feishu:";
     public static final String FEISHU_ASSURANCE = "feishu.user_access_token";
     public static final String DINGTALK_PROVIDER_PREFIX = "enterprise-dingtalk:";
@@ -54,6 +58,13 @@ public class IdentitySessionOriginService {
                 CAS_ASSURANCE, connectionRevokedAt);
     }
 
+    public void recordGateway(String originKey, String userId, Organization organization,
+                              OrganizationMembership membership, String connectionId, String revisionId,
+                              EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
+        record(originKey, userId, organization, membership, connectionId, revisionId, association,
+                GATEWAY_ASSURANCE, connectionRevokedAt);
+    }
+
     public void recordSaml(String sessionId, String userId, Organization organization,
                           OrganizationMembership membership, String connectionId, String revisionId,
                           EnterpriseIdentityAssociation association, Instant connectionRevokedAt) {
@@ -66,6 +77,13 @@ public class IdentitySessionOriginService {
                              EnterpriseIdentityAssociation association) {
         record(sessionId, userId, organization, membership, connectionId, revisionId, association,
                 FEISHU_ASSURANCE, null);
+    }
+
+    public void recordWorkplace(String sessionId, String userId, Organization organization,
+                                OrganizationMembership membership, String connectionId, String revisionId,
+                                EnterpriseIdentityAssociation association, Workplace provider, Instant revokedAt) {
+        record(sessionId, userId, organization, membership, connectionId, revisionId, association,
+                provider.assurance(), revokedAt);
     }
 
     public void recordDingtalk(String sessionId, String userId, Organization organization,

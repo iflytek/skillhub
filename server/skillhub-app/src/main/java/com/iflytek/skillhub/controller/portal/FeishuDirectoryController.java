@@ -5,6 +5,8 @@ import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
+import com.iflytek.skillhub.dto.FeishuDirectoryResponses.DirectoryRemovalReview;
+import com.iflytek.skillhub.dto.FeishuDirectoryResponses.DirectoryScheduleRequest;
 import com.iflytek.skillhub.dto.FeishuDirectoryResponses.FeishuDirectoryIndex;
 import com.iflytek.skillhub.dto.FeishuDirectoryResponses.FeishuDirectoryRun;
 import com.iflytek.skillhub.dto.FeishuDirectoryResponses.FeishuDirectorySource;
@@ -46,6 +48,23 @@ public class FeishuDirectoryController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal
     ) {
         return ok("response.success.created", service.create(organizationId, principal.userId(), request.groupId()));
+    }
+
+    @PostMapping("/profiles/{key}")
+    public ApiResponse<FeishuDirectorySource> createDirectoryPullSource(
+            @PathVariable String organizationId, @PathVariable String key,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", service.createProfile(organizationId, principal.userId(), key));
+    }
+
+    @PostMapping("/{connectionId}/schedule")
+    public ApiResponse<FeishuDirectorySource> scheduleDirectoryPreview(
+            @PathVariable String organizationId, @PathVariable String connectionId,
+            @Valid @RequestBody DirectoryScheduleRequest request, @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.updated", service.schedule(new Scope(organizationId, connectionId),
+                principal.userId(), request.minutes()));
     }
 
     @PostMapping("/{connectionId}/test")
@@ -92,9 +111,10 @@ public class FeishuDirectoryController extends BaseApiController {
     @PostMapping("/{connectionId}/runs/{runId}/apply")
     public ApiResponse<FeishuDirectoryRun> applyFeishuReconciliation(
             @PathVariable String organizationId, @PathVariable String connectionId, @PathVariable String runId,
+            @RequestBody(required = false) DirectoryRemovalReview review,
             @AuthenticationPrincipal PlatformPrincipal principal
     ) {
         return ok("response.success.updated",
-                service.apply(new Scope(organizationId, connectionId), principal.userId(), runId));
+                service.apply(new Scope(organizationId, connectionId), principal.userId(), runId, review));
     }
 }

@@ -1,10 +1,12 @@
 package com.iflytek.skillhub.auth.connection.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.auth.connection.workplace.WorkplaceConfiguration;
 import com.iflytek.skillhub.auth.connection.cas.CasConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.dingtalk.DingTalkConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.core.AdapterCapability;
 import com.iflytek.skillhub.auth.connection.feishu.FeishuConnectionConfiguration;
+import com.iflytek.skillhub.auth.connection.gateway.GatewayConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.ldap.LdapConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.oidc.OidcConnectionConfiguration;
 import com.iflytek.skillhub.auth.connection.saml.SamlConnectionConfiguration;
@@ -27,7 +29,7 @@ import org.hibernate.type.SqlTypes;
 @Immutable
 @Table(name = "login_connection_revision")
 public class LoginConnectionRevision {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
 
     @Id
     @Column(length = 64)
@@ -66,12 +68,20 @@ public class LoginConnectionRevision {
     private SamlConnectionConfiguration samlConfiguration;
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "gateway_config", columnDefinition = "jsonb")
+    private GatewayConnectionConfiguration gatewayConfiguration;
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "feishu_config", columnDefinition = "jsonb")
     private FeishuConnectionConfiguration feishuConfiguration;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "dingtalk_config", columnDefinition = "jsonb")
     private DingTalkConnectionConfiguration dingtalkConfiguration;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "workplace_config", columnDefinition = "jsonb")
+    private WorkplaceConfiguration workplaceConfiguration;
 
     @Column(name = "secret_binding_version")
     private Long secretBindingVersion;
@@ -119,6 +129,18 @@ public class LoginConnectionRevision {
         return result;
     }
 
+    public static LoginConnectionRevision createGateway(String connectionId, long revision,
+            GatewayConnectionConfiguration configuration, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, null, actorId, now);
+        result.gatewayConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
+        return result;
+    }
+
+    public GatewayConnectionConfiguration getGatewayConfiguration() {
+        return gatewayConfiguration;
+    }
+
     public static LoginConnectionRevision createFeishu(String connectionId, long revision,
             FeishuConnectionConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
         var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
@@ -134,6 +156,16 @@ public class LoginConnectionRevision {
         result.validateProtocolConfiguration();
         return result;
     }
+
+    public static LoginConnectionRevision createWorkplace(String connectionId, long revision,
+            WorkplaceConfiguration configuration, Long secretBindingVersion, String actorId, Instant now) {
+        var result = baseRevision(connectionId, revision, secretBindingVersion, actorId, now);
+        result.workplaceConfiguration = Objects.requireNonNull(configuration);
+        result.validateProtocolConfiguration();
+        return result;
+    }
+
+    public WorkplaceConfiguration getWorkplaceConfiguration() { return workplaceConfiguration; }
 
     public SamlConnectionConfiguration getSamlConfiguration() {
         return samlConfiguration;
@@ -169,21 +201,25 @@ public class LoginConnectionRevision {
 
     void validateProtocolConfiguration() {
         validateProtocolConfiguration(configuration, ldapConfiguration, casConfiguration,
-                samlConfiguration, feishuConfiguration, dingtalkConfiguration, secretBindingVersion);
+                samlConfiguration, feishuConfiguration, dingtalkConfiguration, workplaceConfiguration,
+                gatewayConfiguration, secretBindingVersion);
     }
 
     static void validateProtocolConfiguration(Object oidc, Object ldap, Object cas, Object saml,
-                                              Object feishu, Object dingtalk, Long secretBindingVersion) {
+                                              Object feishu, Object dingtalk, Object workplace,
+                                              Object gateway, Long secretBindingVersion) {
         int configurations = (oidc != null ? 1 : 0) + (ldap != null ? 1 : 0) + (cas != null ? 1 : 0)
-                + (saml != null ? 1 : 0) + (feishu != null ? 1 : 0) + (dingtalk != null ? 1 : 0);
+                + (saml != null ? 1 : 0) + (feishu != null ? 1 : 0) + (dingtalk != null ? 1 : 0)
+                + (workplace != null ? 1 : 0) + (gateway != null ? 1 : 0);
         if (configurations != 1) {
             throw new DomainConflictException("error.loginConnection.revision.invalidProtocolConfiguration");
         }
         if (cas != null && secretBindingVersion != null
-                || saml != null && secretBindingVersion == null) {
+                || saml != null && secretBindingVersion == null
+                || gateway != null && secretBindingVersion != null) {
             throw new DomainConflictException("error.loginConnection.revision.invalidSecretBinding");
         }
-        for (Object configuration : new Object[]{oidc, ldap, cas, saml, feishu, dingtalk}) {
+        for (Object configuration : new Object[]{oidc, ldap, cas, saml, feishu, dingtalk, workplace, gateway}) {
             if (configuration != null && !MAPPER.valueToTree(configuration).isObject()) {
                 throw new DomainConflictException("error.loginConnection.revision.invalidProtocolConfiguration");
             }

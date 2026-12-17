@@ -67,6 +67,7 @@ class SamlOriginalAccountProofServiceTest {
         rollout.setOidcLoginEnabled(true);
         rollout.setOrganizationAllowlist(Set.of("org"));
         when(query.activeMember("org", "employee")).thenReturn(Optional.of(member));
+        when(query.targetAdapter("org", "target")).thenReturn(Optional.of("saml"));
         when(query.currentOidc(actor.sessionHash(), "org", "employee", member)).thenReturn(Optional.of(identity));
     }
 
@@ -173,6 +174,18 @@ class SamlOriginalAccountProofServiceTest {
         assertThatThrownBy(() -> proofs.startOidc("org", "target", "target-revision", null, request))
                 .isInstanceOf(DomainBadRequestException.class);
         verifyNoInteractions(transactions, callbacks, local);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"dingtalk", "wecom", "gateway", "feishu"})
+    void deniedOidcEvidenceUsesTheOriginalTrustedTargetForAuditAndRedirect(String provider) {
+        when(query.targetAdapter("org", "target")).thenReturn(Optional.of(provider));
+        assertThatThrownBy(() -> finishWith(claims(ISSUER, "different-employee", NOW.getEpochSecond())))
+                .isInstanceOfSatisfying(SamlOriginalAccountProofService.TargetProofRejected.class,
+                        rejected -> assertThat(rejected.provider()).isEqualTo(provider));
+        verify(audit).recordOrganizationLoginConnection(eq("employee"),
+                eq(provider.toUpperCase(java.util.Locale.ROOT) + "_AUTHENTICATION_DENIED"),
+                eq("org"), eq("target"), eq(null), eq(false), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test

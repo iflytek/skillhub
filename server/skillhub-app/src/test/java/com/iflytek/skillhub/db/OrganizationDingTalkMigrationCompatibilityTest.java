@@ -119,6 +119,17 @@ class OrganizationDingTalkMigrationCompatibilityTest {
                 VALUES ('cas-bound-rev', 'cas-bound', 1, '1.0', 1, '[]', '{}'::jsonb, 1)
                 """)).isEqualTo(1);
 
+        flyway.target("154").load().migrate();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM login_connection_revision WHERE id = 'dingtalk-rev'
+                """, Integer.class)).isEqualTo(1);
+        String finalDefinition = jdbc.queryForObject("""
+                SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                WHERE conname = 'ck_login_connection_revision_protocol_config'
+                """, String.class);
+        assertThat(finalDefinition).contains("num_nonnulls").contains("dingtalk_config")
+                .contains("workplace_config").contains("gateway_config")
+                .doesNotContain("jsonb_typeof").doesNotContain("secret_binding_version");
         flyway.load().validate();
     }
 

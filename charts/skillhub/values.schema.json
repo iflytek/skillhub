@@ -509,6 +509,16 @@
                 "envelopeSecretName": { "$ref": "#/definitions/optionalDnsLabel" }
               }
             },
+            "enterpriseGateway": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "allowedOrganizations", "approvedEndpoints"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "allowedOrganizations": { "type": "array", "items": { "type": "string", "pattern": "^[^,\\s]+$" } },
+                "approvedEndpoints": { "type": "array", "items": { "type": "string", "pattern": "^https://[^,\\s#?@]+$" } }
+              }
+            },
             "enterpriseOidc": {
               "type": "object",
               "additionalProperties": false,
@@ -516,10 +526,20 @@
               "properties": {
                 "enabled": { "type": "boolean" },
                 "loginEnabled": { "type": "boolean" },
+                "dingtalkLoginEnabled": { "type": "boolean" },
+                "wecomLoginEnabled": { "type": "boolean" },
                 "selfLinkEnabled": { "type": "boolean" },
-                "callbackBaseUrl": { "type": "string", "pattern": "^$|^https://[^@?#]+/[^?#]+$" },
+                "callbackBaseUrl": { "type": "string", "pattern": "^$|^https://[^/@?#]+(/[^?#]+)?$" },
                 "privateHostAllowlist": { "type": "string" },
                 "envelopeSecretName": { "$ref": "#/definitions/optionalDnsLabel" }
+              }
+            },
+            "directoryPull": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schedulingEnabled": { "type": "boolean" },
+                "profilesSecretName": { "$ref": "#/definitions/optionalDnsLabel" }
               }
             },
             "image": { "$ref": "#/definitions/image" },

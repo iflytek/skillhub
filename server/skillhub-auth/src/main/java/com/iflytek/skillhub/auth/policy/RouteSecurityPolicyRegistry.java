@@ -23,6 +23,9 @@ public class RouteSecurityPolicyRegistry {
     private static final String SAML_CONFIRMATION_PREFIX = SAML_PREFIX + "confirmations/";
     private static final java.util.regex.Pattern SAML_ACS = java.util.regex.Pattern.compile(
             SAML_PREFIX + "(?!confirmations/)[A-Za-z0-9][A-Za-z0-9_-]{7,127}/acs");
+    private static final String GATEWAY_PREFIX = "/api/v1/auth/enterprise/gateway/";
+    private static final java.util.regex.Pattern GATEWAY_CALLBACK = java.util.regex.Pattern.compile(
+            GATEWAY_PREFIX + "(?!confirmations/)[A-Za-z0-9][A-Za-z0-9_-]{7,127}/callback");
 
     private static final List<RouteAuthorizationPolicy> AUTHORIZATION_POLICIES = List.of(
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/health"),
@@ -49,6 +52,9 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/saml-self-link/options"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-self-link/*/prepare"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-connections/*/trial"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/gateway-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/gateway-self-link/*/prepare"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/gateway-connections/*/trial"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
@@ -368,6 +374,9 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/organizations/*/saml-self-link/options",
             "POST /api/v1/organizations/*/saml-self-link/*/prepare",
             "POST /api/v1/organizations/*/saml-connections/*/trial",
+            "GET /api/v1/organizations/*/gateway-self-link/options",
+            "POST /api/v1/organizations/*/gateway-self-link/*/prepare",
+            "POST /api/v1/organizations/*/gateway-connections/*/trial",
             "ANY /api/v1/admin/**",
             "GET /api/web/github-repositories",
             "GET /api/web/github-repositories/*",
@@ -446,7 +455,8 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public static boolean isEnterpriseConfirmationPath(String path) {
-        return path != null && (path.startsWith(ENTERPRISE_CONFIRMATION_PREFIX) || path.startsWith(SAML_CONFIRMATION_PREFIX));
+        return path != null && (path.startsWith(ENTERPRISE_CONFIRMATION_PREFIX) || path.startsWith(SAML_CONFIRMATION_PREFIX)
+                || path.startsWith(GATEWAY_PREFIX + "confirmations/"));
     }
 
     public static String diagnosticRequestTarget(HttpServletRequest request) {
@@ -481,6 +491,9 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public boolean shouldIgnoreCsrf(String method, String path, String authorizationHeader, boolean hasSessionCookie) {
+        if (path != null && path.startsWith(GATEWAY_PREFIX)) {
+            return "POST".equals(method) && GATEWAY_CALLBACK.matcher(path).matches();
+        }
         if (path != null && path.startsWith(SAML_PREFIX)) {
             return "POST".equals(method) && SAML_ACS.matcher(path).matches();
         }
@@ -489,6 +502,7 @@ public class RouteSecurityPolicyRegistry {
                 || path.startsWith("/api/v1/auth/enterprise/ldap/")
                 || (path.startsWith("/api/v1/organizations/")
                         && (path.contains("/ldap-link/") || path.contains("/cas-self-link/")
+                            || path.contains("/gateway-self-link/") || path.contains("/gateway-connections/")
                             || path.contains("/saml-self-link/") || path.contains("/saml-connections/"))))) {
             return false;
         }

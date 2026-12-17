@@ -13,7 +13,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.TestRedisConfig;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.config.DirectoryPullProperties;
+import com.iflytek.skillhub.domain.organization.DirectoryConnectionProtocol;
 import com.iflytek.skillhub.config.FeishuDirectoryProperties;
+import com.iflytek.skillhub.domain.organization.DirectoryGroupRepository.Scope;
+import com.iflytek.skillhub.domain.organization.DirectoryReconciliationRepository;
 import com.iflytek.skillhub.domain.organization.MembershipSourceType;
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationMembership;
@@ -57,6 +61,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "skillhub.builtin-skills.enabled=false",
         "skillhub.bootstrap.admin.enabled=false",
         "skillhub.identity.feishu-directory.enabled=true",
+        "skillhub.identity.directory-pull.scheduling-enabled=true",
         "skillhub.identity.feishu-directory.app-id=cli_fixture",
         "skillhub.identity.feishu-directory.app-secret=fixture-secret"
 })
@@ -91,6 +96,11 @@ class FeishuDirectoryReconciliationIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transaction;
     @Autowired FeishuDirectoryProperties properties;
+    @Autowired FeishuDirectoryReconciliationService reconciliation;
+    @Autowired DirectoryReconciliationRepository repository;
+    @Autowired DirectoryPullProperties pull;
+    @MockitoBean WorkplaceSnapshotReader workplace;
+    @MockitoBean DirectoryPreviewScheduler scheduler;
     @MockitoBean FeishuDirectoryClient provider;
     @MockitoBean ObjectStorageService storage;
     @MockitoBean SearchRebuildService searchRebuild;
@@ -230,6 +240,144 @@ class FeishuDirectoryReconciliationIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM audit_log WHERE organization_id = ? AND action = 'FEISHU_DIRECTORY_APPLIED'
                 """, Long.class, fixture.organization())).isEqualTo(1L);
+    }
+
+    @Test
+    void scheduledWorkersPublishOnceAndNeverApplyEvenWhenTheEntireGroupLeaves() throws Exception {
+        Fixture fixture = fixture();
+        doReturn(snapshot("scope-a", "Original", ALICE, BOB)).when(provider).read(APP_ID, SECRET, GROUP);
+        String id = data(submit(fixture.base(), fixture.admin(), CREATE)).path("id").asText();
+        var scope = new Scope(fixture.organization(), id);
+        String connection = fixture.base() + "/" + id;
+        data(submit(connection + "/activate", fixture.admin(), null));
+        String schedule = connection + "/schedule";
+        submit(schedule, fixture.owner(), "{\"minutes\":15}").andExpect(status().isForbidden());
+        submit(schedule, fixture.admin(), "{\"minutes\":1}").andExpect(status().isBadRequest());
+        data(submit(schedule, fixture.admin(), "{\"minutes\":30}"));
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var one = workers.submit(() -> reconciliation.scheduledPreview(scope));
+            var two = workers.submit(() -> reconciliation.scheduledPreview(scope));
+            one.get(10, TimeUnit.SECONDS);
+            two.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(count("directory_group", id)).isZero();
+        assertThat(count("directory_group_member", id)).isZero();
+        var history = reconciliation.history(scope, fixture.owner());
+        assertThat(history).singleElement().satisfies(run -> assertThat(run.scheduled()).isTrue());
+        assertThat(repository.find(scope).orElseThrow().alert()).isEqualTo("REVIEW");
+        reconciliation.apply(scope, fixture.admin(), history.getFirst().id(), null);
+        assertThat(repository.find(scope).orElseThrow().lastAppliedAt()).isNotNull();
+
+        doReturn(snapshot("scope-a", "Original", ALICE)).when(provider).read(APP_ID, SECRET, GROUP);
+        var removal = preview(connection, fixture);
+        doReturn(snapshot("scope-a", "Renamed", ALICE)).when(provider).read(APP_ID, SECRET, GROUP);
+        submit(run(connection, removal), fixture.admin(), null).andExpect(status().isConflict());
+        var stale = repository.find(scope).orElseThrow();
+        assertThat(stale.alert()).isEqualTo("STALE_PREVIEW");
+        assertThat(stale.nextAt()).isNotNull();
+        assertThat(stale.retryable()).isTrue();
+        jdbc.update("UPDATE directory_reconciliation_source SET next_at=now() WHERE directory_connection_id=?", id);
+        reconciliation.scheduledPreview(scope);
+        assertThat(repository.find(scope).orElseThrow().alert()).isEqualTo("REVIEW");
+        assertThat(count("directory_group_member", id)).isEqualTo(2);
+
+        doThrow(DirectoryReadFailure.temporary(429, "300")).when(provider).read(APP_ID, SECRET, GROUP);
+        var before = Instant.now();
+        preview(connection, fixture);
+        var delayed = repository.find(scope).orElseThrow();
+        assertThat(delayed.nextAt()).isAfterOrEqualTo(before.plusSeconds(299));
+        assertThat(delayed.retryable()).isTrue();
+        for (int i = 0; i < 3; i++) {
+            jdbc.update("UPDATE directory_reconciliation_source SET next_at=now() WHERE directory_connection_id=?", id);
+            reconciliation.scheduledPreview(scope);
+        }
+        var exhausted = repository.find(scope).orElseThrow();
+        assertThat(exhausted.nextAt()).isNull();
+        assertThat(exhausted.alertSince()).isEqualTo(delayed.alertSince());
+        assertThat(exhausted.failures()).isEqualTo(4);
+        doThrow(new Failure("SCOPE")).when(provider).read(APP_ID, SECRET, GROUP);
+        preview(connection, fixture);
+        assertThat(repository.find(scope).orElseThrow().retryable()).isFalse();
+        assertThat(repository.find(scope).orElseThrow().nextAt()).isNull();
+
+        doReturn(snapshot("scope-a", "Original")).when(provider).read(APP_ID, SECRET, GROUP);
+        var empty = preview(connection, fixture);
+        assertThat(empty.path("requiresRemovalReview").asBoolean()).isTrue();
+        assertThat(empty.path("originalMembers").asInt()).isEqualTo(2);
+        assertThat(repository.find(scope).orElseThrow().failures()).isZero();
+        String apply = run(connection, empty);
+        submit(apply, fixture.admin(), null).andExpect(status().isConflict());
+        submit(apply, fixture.admin(), "{\"groupId\":\"other\",\"originalMembers\":2,\"removedRelationships\":2}")
+                .andExpect(status().isConflict());
+        assertThat(count("directory_group_member", id)).isEqualTo(2);
+        data(submit(apply, fixture.admin(), "{\"groupId\":\"g_fixture\",\"originalMembers\":2,\"removedRelationships\":2}"));
+        assertThat(count("directory_group_member", id)).isZero();
+        assertThat(repository.find(scope).orElseThrow().alert()).isNull();
+        assertThat(preview(connection, fixture).path("status").asText()).isEqualTo("NO_CHANGES");
+        data(submit(schedule, fixture.admin(), "{}"));
+        assertThat(repository.find(scope).orElseThrow().nextAt()).isNull();
+    }
+
+    @Test
+    void multiDepartmentProfilesRemainIsolatedAndChangedRevisionsInvalidatePendingApproval() throws Exception {
+        var other = fixture();
+        var fixture = fixture();
+        var ding = profile(fixture, DirectoryConnectionProtocol.DINGTALK, 1);
+        var wecom = profile(fixture, DirectoryConnectionProtocol.WECOM, 1);
+        pull.setProfiles(java.util.Map.of("ding", ding, "wecom", wecom));
+        try {
+            submit(other.base() + "/profiles/ding", other.admin(), null).andExpect(status().isConflict());
+            var original = departments(true);
+            doReturn(original).when(workplace).read(ding);
+            doReturn(original).when(workplace).read(wecom);
+            var dingId = data(submit(fixture.base() + "/profiles/ding", fixture.admin(), null)).path("id").asText();
+            var wecomId = data(submit(fixture.base() + "/profiles/wecom", fixture.admin(), null)).path("id").asText();
+            for (String id : List.of(dingId, wecomId)) {
+                String connection = fixture.base() + "/" + id;
+                var tested = data(submit(connection + "/activate", fixture.admin(), null));
+                assertThat(tested.path("memberCount").asInt()).isEqualTo(2);
+                var candidate = preview(connection, fixture);
+                assertThat(count("directory_group", id)).isZero();
+                data(submit(run(connection, candidate), fixture.admin(), null));
+                assertThat(count("directory_group", id)).isEqualTo(2);
+                assertThat(count("directory_group_member", id)).isEqualTo(3);
+            }
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM organization_membership WHERE organization_id=? AND source_type='DIRECTORY'",
+                    Integer.class, fixture.organization())).isEqualTo(4);
+            String connection = fixture.base() + "/" + dingId;
+            doReturn(departments(false)).when(workplace).read(ding);
+            var pending = preview(connection, fixture);
+            var updated = profile(fixture, DirectoryConnectionProtocol.DINGTALK, 2);
+            pull.setProfiles(java.util.Map.of("ding", updated, "wecom", wecom));
+            submit(run(connection, pending), fixture.admin(), null).andExpect(status().isConflict());
+            assertThat(count("directory_group_member", dingId)).isEqualTo(3);
+            doReturn(departments(false)).when(workplace).read(updated);
+            var renewed = preview(connection, fixture);
+            assertThat(renewed.path("removedRelationships").asInt()).isEqualTo(1);
+            data(submit(run(connection, renewed), fixture.admin(), null));
+            assertThat(count("directory_group_member", dingId)).isEqualTo(2);
+            assertThat(count("directory_group_member", wecomId)).isEqualTo(3);
+            assertThat(preview(connection, fixture).path("status").asText()).isEqualTo("NO_CHANGES");
+        } finally {
+            pull.setProfiles(java.util.Map.of());
+        }
+    }
+
+    private DirectoryPullProperties.Profile profile(Fixture fixture, DirectoryConnectionProtocol protocol, int revision) {
+        return new DirectoryPullProperties.Profile(true, fixture.organization(), protocol, List.of("2", "3"),
+                "local-profile", "test-app", "42", null, null, null, revision);
+    }
+
+    private DirectorySnapshot departments(boolean shared) {
+        var builder = new DirectorySnapshot.Builder();
+        builder.group("2", "Teams");
+        builder.group("3", "Teams");
+        builder.member("2", "a", "Lee");
+        if (shared) {
+            builder.member("3", "a", "Lee");
+        }
+        builder.member("3", "b", "Lee");
+        return builder.complete(List.of("2", "3"), "profile-scope");
     }
 
     private long count(String table, String id) {
