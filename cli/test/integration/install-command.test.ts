@@ -868,6 +868,35 @@ describe('install command — multi-agent & auto-detect', () => {
     expect(await Bun.file(join(env.home, '.claude', 'skills', 'pdf-parser', '.skillhub', 'metadata.json')).exists()).toBe(true)
   })
 
+  test.each(['user', 'project'] as const)('installs OpenCode skills at the %s scope path', async (scope) => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_ok',
+      user: { handle: 'u', displayName: 'U' },
+      skills: [{ namespace: 'global', slug: 'pdf-parser', version: '1.0.0', zipBytes: makeSkillZip() }]
+    })
+
+    const result = await runCli(
+      ['install', 'pdf-parser', '--agent', 'opencode', '--scope', scope, '--registry', registry.url, '--token', 'sk_ok', '--json'],
+      { HOME: env.home, USERPROFILE: env.home },
+      { cwd: env.cwd }
+    )
+
+    const userDir = join(env.home, '.config', 'opencode', 'skills', 'pdf-parser')
+    const projectDir = join(env.cwd, '.opencode', 'skills', 'pdf-parser')
+    const expectedDir = scope === 'user' ? userDir : projectDir
+    const otherDir = scope === 'user' ? projectDir : userDir
+    const legacyDir = join(env.home, '.opencode', 'skills', 'pdf-parser')
+
+    expect(result.exitCode).toBe(0)
+    expect(await Bun.file(join(expectedDir, 'SKILL.md')).text()).toBe('# test skill')
+    expect(await Bun.file(join(otherDir, 'SKILL.md')).exists()).toBe(false)
+    expect(await Bun.file(join(legacyDir, 'SKILL.md')).exists()).toBe(false)
+
+    const inventory = JSON.parse(await readFile(join(env.home, '.skillhub', 'inventory.json'), 'utf8'))
+    expect(inventory.records[0]?.targets).toMatchObject([{ agent: 'opencode', installDir: expectedDir }])
+  }, 25_000)
+
   test('duplicate --agent dedupes to one target', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({

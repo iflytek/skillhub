@@ -236,7 +236,7 @@ CLI 按以下逻辑确定安装位置：
 | `trae-cn` | `<project>/.trae-cn/skills/` | `~/.trae-cn/skills/` |
 | `openhands` | `<project>/.openhands/skills/` | `~/.openhands/skills/` |
 | `openclaw` | `<project>/.openclaw/skills/` | `~/.openclaw/skills/` |
-| `opencode` | `<project>/.opencode/skills/` | `~/.opencode/skills/` |
+| `opencode` | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `kilo` | `<project>/.kilo/skills/` | `~/.kilo/skills/` |
 | `pi`（Pi） | `<project>/.pi/skills/` | `~/.pi/agent/skills/` |
 | `zcode` | `<project>/.zcode/skills/` | `~/.zcode/skills/` |
