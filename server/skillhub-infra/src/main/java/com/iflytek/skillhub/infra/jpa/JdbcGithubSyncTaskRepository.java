@@ -671,8 +671,13 @@ public class JdbcGithubSyncTaskRepository implements GithubSyncTaskRepository {
         if (!Objects.equals(lease.checkpoint(), batch.previousCheckpoint())) {
             return GithubDiscoveryBatchResult.CHECKPOINT_CONFLICT;
         }
-        // Serialize retention checks across discovery tasks for this namespace.
-        jdbc.queryForObject("SELECT id FROM namespace WHERE id = ? FOR UPDATE",
+        // Serialize retention checks across discovery tasks for this namespace. FOR NO KEY UPDATE
+        // still excludes concurrent discovery batches (it conflicts with other FOR NO KEY UPDATE and
+        // FOR UPDATE locks) but stays compatible with the FOR KEY SHARE lock that child-row updates
+        // (github_source_skill_binding/skill/review_task) take on the namespace row via their
+        // namespace_id foreign keys. A plain FOR UPDATE here deadlocks against the GitHub-sync scan
+        // completion path, which locks github_source_binding first and then touches child rows.
+        jdbc.queryForObject("SELECT id FROM namespace WHERE id = ? FOR NO KEY UPDATE",
                 Long.class, lease.namespaceId());
         if ("CURATED_REPOSITORY".equals(lease.entryType())) {
             if (batch.repositories().size() > 1 || lease.entryId() == null) {

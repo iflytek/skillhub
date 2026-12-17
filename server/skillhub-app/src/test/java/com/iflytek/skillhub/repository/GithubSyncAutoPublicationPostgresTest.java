@@ -357,12 +357,55 @@ class GithubSyncAutoPublicationPostgresTest {
         if (task.getStatus() == ReviewTaskStatus.APPROVED) {
             assertThat(status("skill_version", fixture.versionId())).isEqualTo("PUBLISHED");
             assertThat(task.getDecisionMethod()).isEqualTo(ReviewDecisionMethod.SYSTEM_AUTOMATIC);
+            assertThat(recorder.count(ReviewSubmittedEvent.class)).isZero();
         } else {
             assertThat(status("skill_version", fixture.versionId())).isEqualTo("PENDING_REVIEW");
             assertThat(task.isAutoPublicationCancelled()).isTrue();
             assertThat(task.getAutoPublicationGrantId()).isEqualTo(original);
+            assertThat(recorder.count(ReviewSubmittedEvent.class)).isEqualTo(1);
         }
         assertThat(recorder.count(SkillPublishedEvent.class)).isLessThanOrEqualTo(1);
+    }
+
+    @Test
+    void scanCompletionDoesNotDeadlockWithDiscoveryNamespaceLock() throws Exception {
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            // Simulates recordDiscoveryBatch(CURATED_REPOSITORY): takes the same namespace row lock
+            // the production discovery path now uses (FOR NO KEY UPDATE, compatible with the FK
+            // FOR KEY SHARE the scan transaction takes), then upserts the existing source binding.
+            var discovery = pool.submit(() -> {
+                start.await();
+                new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                    jdbc.queryForObject("SELECT id FROM namespace WHERE id = ? FOR NO KEY UPDATE",
+                            Long.class, fixture.namespaceId());
+                    jdbc.update("""
+                            INSERT INTO github_source_binding
+                                (namespace_id, repository_id, owner_login, repository_name,
+                                 default_branch, visibility, status)
+                            VALUES (?, ?, 'octocat', 'hello-world', 'main', 'PUBLIC', 'ACTIVE')
+                            ON CONFLICT (namespace_id, repository_id) DO UPDATE
+                            SET owner_login = EXCLUDED.owner_login,
+                                updated_at = CURRENT_TIMESTAMP
+                            """, fixture.namespaceId(),
+                            jdbc.queryForObject("SELECT repository_id FROM github_source_binding WHERE id=?",
+                                    Long.class, fixture.sourceId()));
+                });
+                return true;
+            });
+            // The scan-completion path now locks github_source_binding -> skill -> skill_version
+            // (no namespace lock), so it cannot form an AB-BA deadlock with the discovery path.
+            var complete = pool.submit(() -> {
+                start.await();
+                complete(SecurityVerdict.SAFE);
+                return true;
+            });
+            start.countDown();
+            discovery.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            complete.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        // Whichever order they ran, no deadlock was raised and the trusted round still settled.
+        assertThat(recorder.count(SkillPublishedEvent.class)).isEqualTo(1);
     }
 
     @Test

@@ -119,10 +119,14 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
         // Lock the source binding first: revocation (handOffSource) holds the binding lock before
         // touching review_task, whose FK updates take row locks on skill_version/namespace. Locking
         // those first would invert the order and deadlock against a concurrent revocation.
+        // Deliberately do NOT lock namespace: this service only serves the immutable @github CATALOG
+        // namespace (NamespaceAccessPolicy.isImmutable forbids freeze/archive/delete/member grants),
+        // so the serialization point is github_source_binding, not namespace. Locking namespace would
+        // invert against recordDiscoveryBatch(CURATED_REPOSITORY) (namespace FOR UPDATE -> binding
+        // upsert) and against BatchReviewAppService.decide (skill -> skill_version -> namespace).
         resolveSourceId(task.getGithubSyncIngestionId())
                 .flatMap(githubSourceRepository::findLockedById)
                 .ifPresent(entityManager::refresh);
-        namespaceRepository.findLockedById(task.getNamespaceId()).ifPresent(entityManager::refresh);
         skillRepository.findLockedById(task.getSkillId()).ifPresent(entityManager::refresh);
         skillVersionRepository.findByIdForUpdate(versionId).ifPresent(entityManager::refresh);
         // A competing callback may have settled this round while this transaction waited.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -108,5 +110,24 @@ class GithubSyncTrustAppServiceTest {
         assertThat(response.trusted()).isTrue();
         assertThat(response.grantId()).isEqualTo(catalogBinding.getAutoPublishTrustGrantId());
         assertThat(response.policy()).containsEntry("scope", "UPDATE_ONLY");
+    }
+
+    @Test
+    void auditLogRecordsTrimmedReasonOnGrantAndNullOnRevoke() {
+        when(sources.findLockedById(7L)).thenReturn(Optional.of(catalogBinding));
+        when(sources.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.update(7L, true, "  padded reason  ", "admin-1", new AuditRequestContext(null, null));
+
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(audits).record(anyString(), eq("GITHUB_SYNC_TRUST_GRANT"), anyString(), any(),
+                any(), any(), any(), detail.capture());
+        assertThat(detail.getValue()).contains("\"reason\":\"padded reason\"");
+
+        org.mockito.Mockito.clearInvocations(audits);
+        service.update(7L, false, "  ignored  ", "admin-1", new AuditRequestContext(null, null));
+        verify(audits).record(anyString(), eq("GITHUB_SYNC_TRUST_REVOKE"), anyString(), any(),
+                any(), any(), any(), detail.capture());
+        assertThat(detail.getValue()).doesNotContain("reason");
     }
 }
