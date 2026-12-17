@@ -1,2 +1,2 @@
 import { makeProfile } from './make-profile'
-export const githubCopilotProfile = makeProfile('github-copilot', 'GitHub Copilot', '.github-copilot/skills', '.github-copilot/skills')
+export const githubCopilotProfile = makeProfile('github-copilot', 'GitHub Copilot', '.github/skills', '.copilot/skills')
