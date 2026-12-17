@@ -1605,7 +1605,20 @@
       "RATE_LIMIT": "GitHub request limit reached",
       "SOURCE_NOT_BOUND": "Repository source not bound",
       "SOURCE_PAUSED": "Repository source paused"
-    }
+    },
+    "grantTrust": "Grant auto-publish trust",
+    "trustedBadge": "Trusted",
+    "trustedSince": "Trusted by {{actor}} · {{time}}",
+    "grantTrustTitle": "Grant auto-publish trust",
+    "grantTrustHelp": "Routine content updates from this repository will publish automatically after a safe scan, when the license evidence is unchanged and the visibility does not change. First publications and visibility changes still require manual review.",
+    "revokeTrustTitle": "Revoke auto-publish trust",
+    "revokeTrustHelp": "In-flight pending updates fall back to manual review; already published versions are untouched.",
+    "revokeTrustEffect": "Revoking immediately hands all queued updates back to manual review.",
+    "trustReason": "Reason",
+    "confirmGrant": "Grant trust",
+    "confirmRevoke": "Revoke trust",
+    "trustGranted": "Auto-publish trust granted",
+    "trustRevoked": "Auto-publish trust revoked"
   },
   "organizations": {
     "overview": "Overview",

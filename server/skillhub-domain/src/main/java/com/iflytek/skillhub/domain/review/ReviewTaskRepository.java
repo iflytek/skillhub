@@ -56,6 +56,11 @@ public interface ReviewTaskRepository {
             Long namespaceId, String submittedBy, ReviewTaskStatus status) {
         return List.of();
     }
+    /** Pending tasks of one origin holding one automatic-publication grant, for revocation hand-off. */
+    default List<ReviewTask> findByOriginTypeAndAutoPublicationGrantIdAndStatus(
+            ReviewOriginType originType, java.util.UUID grantId, ReviewTaskStatus status) {
+        return List.of();
+    }
     /** Irreversibly cancels automatic eligibility of a still-pending task without a version bump. */
     default int cancelPendingAutoPublication(Long id) {
         return 0;

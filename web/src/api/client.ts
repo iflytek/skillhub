@@ -251,6 +251,8 @@ export type GithubSearchPreview = {
 export type GithubCredential = components['schemas']['GithubCredentialResponse']
 export type GithubSourceIgnore = components['schemas']['GithubSourceIgnoreResponse']
 export type GithubSourceRescan = components['schemas']['GithubSourceRescanResponse']
+export type GithubSyncTrust = components['schemas']['GithubSyncTrustResponse']
+export type GithubSyncTrustInput = components['schemas']['GithubSyncTrustGrantRequest']
 export type GithubSyncManualBinding = components['schemas']['GithubSyncManualBindingResponse']
 
 export type GithubDeepDiscoveryConfiguration = components['schemas']['GithubDeepDiscoveryConfigurationResponse']
@@ -438,6 +440,18 @@ export const githubSyncAdminApi = {
       params: { path: { sourceId } }, body: { ignorePatterns }, headers: await ensureCsrfHeaders(),
     })
     return unwrapOpenApiResponse<GithubSourceIgnore>(result.data, result.error, result.response)
+  },
+  async sourceTrust(sourceId: number, signal?: AbortSignal): Promise<GithubSyncTrust> {
+    const result = await client.GET('/api/v1/admin/github-sync/sources/{sourceId}/trust', {
+      params: { path: { sourceId } }, headers: withRequestHeaders(), signal,
+    })
+    return unwrapOpenApiResponse<GithubSyncTrust>(result.data, result.error, result.response)
+  },
+  async updateSourceTrust(sourceId: number, granted: boolean, reason?: string): Promise<GithubSyncTrust> {
+    const result = await client.PUT('/api/v1/admin/github-sync/sources/{sourceId}/trust', {
+      params: { path: { sourceId } }, body: { granted, reason }, headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<GithubSyncTrust>(result.data, result.error, result.response)
   },
   async admissionPolicy(signal?: AbortSignal): Promise<GithubSyncAdmissionPolicy> {
     const result = await client.GET('/api/v1/admin/github-sync/admission-policy', {

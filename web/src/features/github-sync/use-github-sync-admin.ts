@@ -139,6 +139,26 @@ export function useGithubSyncRunPaths(runId: string, page: number, size: number,
   })
 }
 
+export function useGithubSyncTrust(sourceId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ['github-sync', 'source-trust', sourceId],
+    queryFn: ({ signal }) => githubSyncAdminApi.sourceTrust(sourceId!, signal),
+    enabled: enabled && sourceId !== null,
+  })
+}
+
+export function useUpdateGithubSyncTrust(sourceId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ granted, reason }: { granted: boolean; reason?: string }) =>
+      githubSyncAdminApi.updateSourceTrust(sourceId, granted, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['github-sync', 'source-trust', sourceId] })
+      void queryClient.invalidateQueries({ queryKey: ['github-sync', 'sources'] })
+    },
+  })
+}
+
 export function useGithubSyncSkillPaths(sourceId: number | null, page: number, size: number, enabled = true) {
   return useQuery({
     queryKey: ['github-sync', 'sources', sourceId, 'skills', page, size],

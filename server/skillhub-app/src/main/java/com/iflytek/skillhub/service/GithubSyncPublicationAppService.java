@@ -119,7 +119,8 @@ public class GithubSyncPublicationAppService {
                 claim.objectKey(), claim.sizeBytes(), claim.archiveSha256(), claim.skillPath(),
                 claim.contentSha256(), (validation, entries) -> skills.publishGithubSyncFromEntries(
                         claim.namespaceSlug(), entries, SkillVisibility.valueOf(claim.visibility()),
-                        claim.id(), validation.contentSha256(), targetClaim.expectedSkillId()));
+                        claim.id(), validation.contentSha256(), targetClaim.expectedSkillId(),
+                        targetClaim.sourceId()));
         if (!publications.readyForReview(claim, result.skillId(), result.version().getId(),
                 Instant.now())) {
             throw new IllegalStateException("GitHub publication lease changed");

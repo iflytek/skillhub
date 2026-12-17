@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "description": "Source declarations, not runtime DOM counts, pageviews, successful outcomes or a closed runtime enum. Forwarding sites require explicit callers. See frontend-analytics.md for gaps and event policy.",
-  "counts": {"routes":63,"uniqueIds":853,"literalJsxSites":858,"literalJsxValues":1029,"navigationDefinitions":30,"forwardingSites":36},
+  "counts": {"routes":63,"uniqueIds":856,"literalJsxSites":862,"literalJsxValues":1033,"navigationDefinitions":30,"forwardingSites":36},
   "routes": [
     {"name":"landingRoute","path":"/","declaration":{"file":"web/src/app/router.tsx","line":285},"implementation":{"file":"web/src/pages/landing.tsx","line":267,"export":"LandingPage"},"guarded":false,"roleProtected":false},
     {"name":"skillsRoute","path":"skills","declaration":{"file":"web/src/app/router.tsx","line":291},"implementation":{"file":"web/src/pages/home.tsx","line":13,"export":"HomePage"},"guarded":false,"roleProtected":false},
@@ -163,6 +163,10 @@
     {"file":"web/src/features/github-sync/github-schedule-config.tsx","line":74,"host":"Button","prop":"data-analytics-id","event":"click","ids":["github.schedule.cancel"]},
     {"file":"web/src/features/github-sync/github-source-ignore-editor.tsx","line":60,"host":"form","prop":"data-analytics-id","event":"submit","ids":["github.ignore.save"]},
     {"file":"web/src/features/github-sync/github-source-rescan-button.tsx","line":30,"host":"Button","prop":"data-analytics-id","event":"click","ids":["github.source.rescan"]},
+    {"file":"web/src/features/github-sync/github-source-trust-button.tsx","line":35,"host":"Button","prop":"data-analytics-id","event":"click","ids":["github.source.trust.toggle"]},
+    {"file":"web/src/features/github-sync/github-source-trust-button.tsx","line":52,"host":"DialogContent","prop":"closeAnalyticsId","event":"click","ids":["github.source.trust.cancel"]},
+    {"file":"web/src/features/github-sync/github-source-trust-button.tsx","line":57,"host":"form","prop":"data-analytics-id","event":"submit","ids":["github.source.trust.confirm"]},
+    {"file":"web/src/features/github-sync/github-source-trust-button.tsx","line":66,"host":"Button","prop":"data-analytics-id","event":"click","ids":["github.source.trust.cancel"]},
     {"file":"web/src/features/github-sync/github-sync-collection-drawer.tsx","line":57,"host":"DialogContent","prop":"closeAnalyticsId","event":"click","ids":["github.collection.close"]},
     {"file":"web/src/features/github-sync/github-sync-collection-drawer.tsx","line":75,"host":"Button","prop":"data-analytics-id","event":"click","ids":["github.discovery.edit"]},
     {"file":"web/src/features/github-sync/github-sync-collection-drawer.tsx","line":78,"host":"button","prop":"data-analytics-id","event":"click","ids":["github.progress.toggle"]},
@@ -208,7 +212,7 @@
     {"file":"web/src/features/github-sync/github-sync-runs-section.tsx","line":16,"host":"select","prop":"data-analytics-id","event":"change","ids":["github.run.kind"]},
     {"file":"web/src/features/github-sync/github-sync-runs-section.tsx","line":19,"host":"select","prop":"data-analytics-id","event":"change","ids":["github.run.status"]},
     {"file":"web/src/features/github-sync/github-sync-settings-drawer.tsx","line":14,"host":"DialogContent","prop":"closeAnalyticsId","event":"click","ids":["github.settings.close"]},
-    {"file":"web/src/features/github-sync/github-sync-source-detail.tsx","line":42,"host":"Pagination","prop":"analyticsId","event":"click","ids":["github.source.paginate"]},
+    {"file":"web/src/features/github-sync/github-sync-source-detail.tsx","line":44,"host":"Pagination","prop":"analyticsId","event":"click","ids":["github.source.paginate"]},
     {"file":"web/src/features/governance/governance-inbox.tsx","line":69,"host":"Button","prop":"data-analytics-id","event":"click","ids":["governance.promotion.open","governance.report.open","governance.review.open","governance.skill.open"],"conditional":true},
     {"file":"web/src/features/governance/governance-notifications.tsx","line":48,"host":"Button","prop":"data-analytics-id","event":"click","ids":["notification.read.request"]},
     {"file":"web/src/features/governance/search-index-maintenance.tsx","line":29,"host":"Button","prop":"data-analytics-id","event":"click","ids":["governance.index.rebuild"]},

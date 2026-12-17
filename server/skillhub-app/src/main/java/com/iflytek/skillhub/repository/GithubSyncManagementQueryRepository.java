@@ -79,6 +79,8 @@ public class GithubSyncManagementQueryRepository {
                        source.default_branch, source.visibility, source.status,
                        source.last_observed_commit, source.last_fully_processed_commit,
                        source.next_check_at, source.last_error_code,
+                       source.auto_publish_trust_grant_id, source.auto_publish_trusted_by,
+                       source.auto_publish_trusted_at, source.auto_publish_trust_reason,
                        task.id AS task_id, task.status AS task_status, task.mode AS task_mode,
                        task.last_error_code AS task_error_code,
                        task.last_error_detail AS task_error_detail, task.retry_at AS task_retry_at,
@@ -437,7 +439,11 @@ public class GithubSyncManagementQueryRepository {
                 result.getLong("received_packages"), result.getLong("processing_packages"),
                 result.getLong("pending_review_packages"), result.getLong("blocked_packages"),
                 result.getLong("failed_packages"),
-                result.getLong("tracked_skills"));
+                result.getLong("tracked_skills"),
+                result.getObject("auto_publish_trust_grant_id", UUID.class),
+                result.getString("auto_publish_trusted_by"),
+                instant(result, "auto_publish_trusted_at"),
+                result.getString("auto_publish_trust_reason"));
     }
 
     private GithubSyncRunSummaryResponse mapRun(ResultSet result) throws SQLException {

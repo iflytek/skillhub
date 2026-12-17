@@ -2,6 +2,7 @@ package com.iflytek.skillhub.listener;
 
 import com.iflytek.skillhub.domain.event.ReviewApprovedEvent;
 import com.iflytek.skillhub.domain.event.ReviewRejectedEvent;
+import com.iflytek.skillhub.domain.review.ReviewDecisionMethod;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -20,22 +21,25 @@ public class GithubSyncReviewResolutionListener {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(ReviewApprovedEvent event) {
-        settle(event.reviewId(), "APPROVED");
+        settle(event.reviewId(), "APPROVED", event.decisionMethod());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void rejected(ReviewRejectedEvent event) {
-        settle(event.reviewId(), "REJECTED");
+        settle(event.reviewId(), "REJECTED", ReviewDecisionMethod.HUMAN);
     }
 
-    private void settle(Long reviewId, String status) {
+    private void settle(Long reviewId, String status, ReviewDecisionMethod decisionMethod) {
         UUID ingestionId = jdbc.query("""
                 SELECT github_sync_ingestion_id FROM review_task WHERE id = ?
                 """, result -> result.next() ? result.getObject(1, UUID.class) : null, reviewId);
         if (ingestionId == null) {
             return;
         }
-        if ("APPROVED".equals(status)) {
+        if ("APPROVED".equals(status) && decisionMethod != ReviewDecisionMethod.SYSTEM_AUTOMATIC) {
+            // A system decision has already verified the per-binding trust grant and that the license
+            // evidence fingerprint is unchanged from the last published version, so it does not carry a
+            // human license resolution comment. Human approvals of @github (CATALOG) updates still must.
             Boolean needsResolution = jdbc.query("""
                     SELECT namespace.type = 'CATALOG'
                            AND COALESCE(ingestion.license_evidence_json ->> 'status', 'UNKNOWN') <> 'RECOGNIZED'

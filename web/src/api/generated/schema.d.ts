@@ -895,6 +895,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/github-sync/sources/{sourceId}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取平台 GitHub 来源的自动发布信任状态 */
+        get: operations["get"];
+        /** 授信或撤销平台 GitHub 来源的自动发布信任 */
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/github-sync/sources/{sourceId}/ignore-patterns": {
         parameters: {
             query?: never;
@@ -939,9 +957,9 @@ export interface paths {
             cookie?: never;
         };
         /** 读取平台技能采集控制状态 */
-        get: operations["get"];
+        get: operations["get_1"];
         /** 暂停或恢复平台技能采集 */
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -994,9 +1012,9 @@ export interface paths {
          * 读取官方 GitHub 深度探索配置
          * @description 配置启用与采集服务在线及执行状态独立
          */
-        get: operations["get_1"];
+        get: operations["get_2"];
         /** 按配置版本更新官方 GitHub 深度探索设置 */
-        put: operations["update_4"];
+        put: operations["update_5"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8132,7 +8150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8148,7 +8166,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12796,6 +12814,37 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        GithubSyncTrustGrantRequest: {
+            /** @description true to grant trust, false to revoke it */
+            granted: boolean;
+            /** @description Administrator rationale; required and persisted when granting */
+            reason?: string;
+        };
+        ApiResponseGithubSyncTrustResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GithubSyncTrustResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GithubSyncTrustResponse: {
+            /** Format: int64 */
+            sourceId?: number;
+            trusted?: boolean;
+            /** Format: uuid */
+            grantId?: string;
+            trustedBy?: string;
+            /** Format: date-time */
+            trustedAt?: string;
+            trustReason?: string;
+            policy?: {
+                [key: string]: Record<string, never>;
+            };
+        };
         GithubSyncSchedulePolicyRequest: {
             /** Format: int32 */
             repositoryHours?: number;
@@ -15427,10 +15476,6 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
             number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
@@ -15443,13 +15488,17 @@ export interface components {
             containerNode?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
-            object?: boolean;
             pojo?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
+            empty?: boolean;
+            array?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -17071,6 +17120,12 @@ export interface components {
             failedPackages?: number;
             /** Format: int64 */
             trackedSkills?: number;
+            /** Format: uuid */
+            autoPublishTrustGrantId?: string;
+            autoPublishTrustedBy?: string;
+            /** Format: date-time */
+            autoPublishTrustedAt?: string;
+            autoPublishTrustReason?: string;
         };
         PageResponseGithubSyncSourceSummaryResponse: {
             items?: components["schemas"]["GithubSyncSourceSummaryResponse"][];
@@ -22414,6 +22469,54 @@ export interface operations {
             };
         };
     };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGithubSyncTrustResponse"];
+                };
+            };
+        };
+    };
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GithubSyncTrustGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGithubSyncTrustResponse"];
+                };
+            };
+        };
+    };
     ignorePatterns_2: {
         parameters: {
             query?: never;
@@ -22506,7 +22609,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -22526,7 +22629,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -22602,7 +22705,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22622,7 +22725,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -35041,7 +35144,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -35063,7 +35166,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -38735,6 +38838,7 @@ export interface operations {
             query?: {
                 state?: string;
                 code?: string;
+                authCode?: string;
             };
             header?: never;
             path: {
