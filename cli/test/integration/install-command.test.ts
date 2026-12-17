@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { zipSync, strToU8 } from 'fflate'
@@ -894,7 +894,9 @@ describe('install command — multi-agent & auto-detect', () => {
     expect(await Bun.file(join(legacyDir, 'SKILL.md')).exists()).toBe(false)
 
     const inventory = JSON.parse(await readFile(join(env.home, '.skillhub', 'inventory.json'), 'utf8'))
-    expect(inventory.records[0]?.targets).toMatchObject([{ agent: 'opencode', installDir: expectedDir }])
+    const targets = inventory.records[0]?.targets
+    expect(targets).toMatchObject([{ agent: 'opencode' }])
+    expect(await realpath(targets[0].installDir)).toBe(await realpath(expectedDir))
   }, 25_000)
 
   test('duplicate --agent dedupes to one target', async () => {
