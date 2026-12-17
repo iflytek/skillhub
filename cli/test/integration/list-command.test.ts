@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'bun:test'
 import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -18,6 +19,30 @@ async function seedInventory(home: string, items: object[]) {
   )
 }
 
+/** Write a matching SKILL.md plus `.skillhub/metadata.json` baseline so the install verifies clean. */
+async function seedCleanInstall(
+  installDir: string,
+  identity: { registry: string; namespace: string; slug: string; version: string; agent: string }
+) {
+  await mkdir(join(installDir, '.skillhub'), { recursive: true })
+  const content = `# ${identity.slug}\n`
+  await writeFile(join(installDir, 'SKILL.md'), content)
+  const fileHash = createHash('sha256').update(content).digest('hex')
+  await writeFile(
+    join(installDir, '.skillhub', 'metadata.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      registry: identity.registry,
+      namespace: identity.namespace,
+      slug: identity.slug,
+      version: identity.version,
+      files: { 'SKILL.md': fileHash },
+      agent: identity.agent,
+      installedAt: INSTALLED_AT
+    }, null, 2)
+  )
+}
+
 describe('list command', () => {
   // ---------------------------------------------------------------------------
   // P0-1: Happy path — human-readable output
@@ -25,7 +50,7 @@ describe('list command', () => {
   test('human output shows namespace/slug/version, agent, installDir, status ok', async () => {
     const { home } = await createTempHome()
     const installDir = join(home, 'skills', 'my-agent', 'global', 'pdf-parser')
-    await mkdir(installDir, { recursive: true })
+    await seedCleanInstall(installDir, { registry: FAKE_REGISTRY_A, namespace: 'global', slug: 'pdf-parser', version: '1.2.0', agent: 'claude-code' })
 
     await seedInventory(home, [
       {
@@ -62,7 +87,7 @@ describe('list command', () => {
   test('--json output parses correctly with status ok', async () => {
     const { home } = await createTempHome()
     const installDir = join(home, 'skills', 'my-agent', 'global', 'pdf-parser')
-    await mkdir(installDir, { recursive: true })
+    await seedCleanInstall(installDir, { registry: FAKE_REGISTRY_A, namespace: 'global', slug: 'pdf-parser', version: '1.2.0', agent: 'claude-code' })
 
     await seedInventory(home, [
       {
@@ -468,5 +493,89 @@ describe('list command', () => {
     const json = JSON.parse(result.stdout) as { items: Array<{ slug: string }> }
     expect(json.items).toHaveLength(1)
     expect(json.items[0]?.slug).toBe('two')
+  })
+
+  // -------------------------------------------------------------------------
+  // Issue #1268: Agent-modified content is detected and surfaced.
+  // -------------------------------------------------------------------------
+  test('status is "modified" when an Agent edits SKILL.md after install', async () => {
+    const { home } = await createTempHome()
+    const installDir = join(home, 'skills', 'my-agent', 'global', 'pdf-parser')
+    await seedCleanInstall(installDir, { registry: FAKE_REGISTRY_A, namespace: 'global', slug: 'pdf-parser', version: '1.2.0', agent: 'claude-code' })
+
+    await seedInventory(home, [
+      {
+        registry: FAKE_REGISTRY_A,
+        namespace: 'global',
+        slug: 'pdf-parser',
+        version: '1.2.0',
+        targets: [
+          { agent: 'claude-code', rootDir: join(home, 'skills', 'my-agent'), installDir, installedAt: INSTALLED_AT }
+        ]
+      }
+    ])
+
+    // Simulate the Agent rewriting the skill content in place.
+    await writeFile(join(installDir, 'SKILL.md'), '# edited by the agent\n')
+
+    const result = await runCli(['list', '--registry', FAKE_REGISTRY_A, '--json'], {
+      HOME: home,
+      USERPROFILE: home
+    })
+
+    expect(result.exitCode).toBe(0)
+    const json = JSON.parse(result.stdout)
+    expect(json.items[0]).toMatchObject({
+      status: 'modified',
+      changedFiles: [`${installDir}:SKILL.md`]
+    })
+
+    const text = await runCli(['list', '--registry', FAKE_REGISTRY_A], { HOME: home, USERPROFILE: home })
+    expect(text.exitCode).toBe(0)
+    expect(text.stdout).toContain('modified')
+    expect(text.stdout).toContain('[local changes: 1 file]')
+  })
+
+  test('status is "unverified" when metadata has no file baseline', async () => {
+    const { home } = await createTempHome()
+    const installDir = join(home, 'skills', 'my-agent', 'global', 'legacy-skill')
+    await mkdir(join(installDir, '.skillhub'), { recursive: true })
+    await writeFile(join(installDir, 'SKILL.md'), '# legacy\n')
+    // Legacy install: valid identity but no `files` baseline.
+    await writeFile(
+      join(installDir, '.skillhub', 'metadata.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        registry: FAKE_REGISTRY_A,
+        namespace: 'global',
+        slug: 'legacy-skill',
+        version: '1.0.0',
+        agent: 'claude-code',
+        installedAt: INSTALLED_AT
+      }, null, 2)
+    )
+
+    await seedInventory(home, [
+      {
+        registry: FAKE_REGISTRY_A,
+        namespace: 'global',
+        slug: 'legacy-skill',
+        version: '1.0.0',
+        targets: [
+          { agent: 'claude-code', rootDir: join(home, 'skills', 'my-agent'), installDir, installedAt: INSTALLED_AT }
+        ]
+      }
+    ])
+
+    const result = await runCli(['list', '--registry', FAKE_REGISTRY_A, '--json'], {
+      HOME: home,
+      USERPROFILE: home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout).items[0]).toMatchObject({
+      status: 'unverified',
+      reason: 'installed metadata has no file baseline'
+    })
   })
 })
