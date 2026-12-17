@@ -91,16 +91,21 @@ describe('source trust hooks', () => {
     queryClient.clear()
   })
 
-  it('invalidates trust and sources after a successful update', async () => {
+  it('invalidates trust, sources, repositories and repository after a successful update', async () => {
     api.updateSourceTrust.mockClear()
     const queryClient = client()
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     const { result, unmount } = renderHook(
       () => useUpdateGithubSyncTrust(7),
       { wrapper: wrapper(queryClient) },
     )
     await act(() => result.current.mutateAsync({ granted: true, reason: 'trusted upstream' }))
     expect(api.updateSourceTrust).toHaveBeenCalledWith(7, true, 'trusted upstream')
-    expect(queryClient.getQueryState(['github-sync', 'source-trust', 7])?.isInvalidated ?? true).toBeTruthy()
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'source-trust', 7] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'sources'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'repositories'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'repository'] })
+    invalidateSpy.mockRestore()
     unmount()
     queryClient.clear()
   })

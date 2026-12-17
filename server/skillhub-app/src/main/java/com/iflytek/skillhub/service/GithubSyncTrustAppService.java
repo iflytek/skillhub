@@ -81,7 +81,7 @@ public class GithubSyncTrustAppService {
                         .put("repositoryId", saved.getRepositoryId())
                         .put("beforeGrantId", before == null ? null : before.toString())
                         .put("afterGrantId", after == null ? null : after.toString())
-                        .put("reason", reason)
+                        .put("reason", granted ? saved.getAutoPublishTrustReason() : null)
                         .put("handedOffTasks", handedOff)
                         .build());
         return response(sourceId, saved);

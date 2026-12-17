@@ -155,6 +155,8 @@ export function useUpdateGithubSyncTrust(sourceId: number) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['github-sync', 'source-trust', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['github-sync', 'sources'] })
+      void queryClient.invalidateQueries({ queryKey: ['github-sync', 'repositories'] })
+      void queryClient.invalidateQueries({ queryKey: ['github-sync', 'repository'] })
     },
   })
 }

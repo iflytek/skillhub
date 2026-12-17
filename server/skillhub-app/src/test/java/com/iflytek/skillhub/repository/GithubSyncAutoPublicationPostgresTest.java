@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,14 +20,13 @@ import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
 import com.iflytek.skillhub.domain.security.ScannerType;
-import com.iflytek.skillhub.domain.security.SecurityAudit;
-import com.iflytek.skillhub.domain.security.SecurityAuditRepository;
+import com.iflytek.skillhub.domain.security.SecurityScanResponse;
+import com.iflytek.skillhub.domain.security.SecurityScanService;
 import com.iflytek.skillhub.domain.security.SecurityVerdict;
 import com.iflytek.skillhub.domain.skill.service.SkillGovernanceService;
 import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
 import com.iflytek.skillhub.githubsync.GithubSourceBinding;
 import com.iflytek.skillhub.githubsync.GithubSourceRepository;
 import com.iflytek.skillhub.infra.jpa.AuditLogJpaRepository;
@@ -71,8 +71,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * GitHub-sync automatic publication on real PostgreSQL: Flyway V156 schema, row locks, committed
  * state and the exact events produced by a {@code SAFE} scan, fallback, revocation and replay.
  *
- * <p>The scan result is injected through {@link GithubSyncAutoPublicationService} directly; no
- * scanner process is involved.
+ * <p>The scan result is injected through {@link SecurityScanService#processScanResult}, i.e. a
+ * controlled scan callback; no scanner process is involved.
  */
 @DataJpaTest(showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -84,6 +84,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcNamespaceEntitlementRepository.class,
         AuditLogService.class, GithubSyncAutoPublicationService.class,
         GithubSyncTrustAppService.class, GithubSyncReviewResolutionListener.class,
+        com.iflytek.skillhub.domain.security.SecurityScanService.class,
         GithubSyncAutoPublicationPostgresTest.Configuration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class GithubSyncAutoPublicationPostgresTest {
@@ -136,15 +137,18 @@ class GithubSyncAutoPublicationPostgresTest {
     @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillGovernanceService governanceService;
     @MockitoBean private com.iflytek.skillhub.observability.RequestIdAccessor requestIds;
     @MockitoBean private com.iflytek.skillhub.repository.GithubSyncManagementQueryRepository management;
+    @MockitoBean private com.iflytek.skillhub.domain.security.ScanTaskProducer scanTaskProducer;
+    @MockitoBean private com.iflytek.skillhub.domain.security.ScanTaskOutboxRepository scanTaskOutboxRepository;
+    @MockitoBean private com.iflytek.skillhub.domain.skill.service.SkillDownloadService downloads;
+    @MockitoBean private com.iflytek.skillhub.domain.review.TeamAutoPublicationService teamAutoPublication;
 
-    @Autowired private GithubSyncAutoPublicationService autoPublication;
+    @Autowired private com.iflytek.skillhub.domain.security.SecurityScanService scanning;
     @Autowired private GithubSyncTrustAppService trust;
     @Autowired private ReviewTaskRepository reviews;
     @Autowired private SkillVersionRepository versions;
     @Autowired private SkillVersionJpaRepository versionRows;
     @Autowired private SkillRepository skills;
     @Autowired private GithubSourceRepository sources;
-    @Autowired private SecurityAuditRepository audits;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EventRecorder recorder;
@@ -272,6 +276,20 @@ class GithubSyncAutoPublicationPostgresTest {
         // the machine actor's in-app notification skip is asserted in NotificationEventListenerTest.
         assertThat(recorder.count(SkillPublishedEvent.class)).isEqualTo(1);
         assertThat(recorder.count(ReviewApprovedEvent.class)).isEqualTo(1);
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void scanFailureFallsBackToManualReviewOnce() {
+        completeFailure();
+
+        ReviewTask manual = reviews.findById(fixture.reviewId()).orElseThrow();
+        assertThat(manual.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        assertThat(manual.isAutoPublicationCancelled()).isTrue();
+        assertThat(manual.isManualReviewNotified()).isTrue();
+        assertThat(status("skill_version", fixture.versionId())).isEqualTo("SCAN_FAILED");
+        assertThat(recorder.count(ReviewSubmittedEvent.class)).isEqualTo(1);
+        assertThat(recorder.count(SkillPublishedEvent.class)).isZero();
     }
 
     @Test
@@ -367,16 +385,13 @@ class GithubSyncAutoPublicationPostgresTest {
     }
 
     private void complete(SecurityVerdict verdict) {
-        new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            SecurityAudit audit = audits.findLatestActiveByVersionIdAndScannerType(
-                    fixture.versionId(), ScannerType.SKILL_SCANNER).orElseThrow();
-            audit.setVerdict(verdict);
-            audit.setIsSafe(verdict == SecurityVerdict.SAFE);
-            audit.setScannedAt(Instant.now());
-            audits.save(audit);
-        });
-        new TransactionTemplate(transactions).executeWithoutResult(status ->
-                autoPublication.onCurrentScanCompleted(fixture.versionId(), fixture.scanTaskId(), verdict));
+        scanning.processScanResult(fixture.scanTaskId(), fixture.versionId(), ScannerType.SKILL_SCANNER,
+                new SecurityScanResponse("controlled-" + fixture.scanTaskId(), verdict,
+                        verdict == SecurityVerdict.SAFE ? 0 : 1, null, List.of(), 0.1));
+    }
+
+    private void completeFailure() {
+        scanning.processScanFailure(fixture.scanTaskId(), fixture.versionId(), ScannerType.SKILL_SCANNER, "timeout");
     }
 
     private String status(String table, Object id) {
@@ -420,7 +435,7 @@ class GithubSyncAutoPublicationPostgresTest {
 
         UUID ingestion = ingestion(task, namespace, repository, "skill", "c".repeat(64), 2);
         long version = jdbc.queryForObject(
-                "INSERT INTO skill_version(skill_id,version,status,github_sync_ingestion_id,requested_visibility) VALUES (?,'1.1.0','PENDING_REVIEW',?,'PUBLIC') RETURNING id",
+                "INSERT INTO skill_version(skill_id,version,status,github_sync_ingestion_id,requested_visibility) VALUES (?,'1.1.0','SCANNING',?,'PUBLIC') RETURNING id",
                 Long.class, skill, ingestion);
         jdbc.update("UPDATE github_sync_package_ingestion SET status='READY_FOR_REVIEW', published_skill_id=?, published_version_id=? WHERE id=?",
                 skill, version, ingestion);

@@ -116,13 +116,15 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
             return;
         }
         ReviewTask task = candidate.get();
-        namespaceRepository.findLockedById(task.getNamespaceId()).ifPresent(entityManager::refresh);
-        skillRepository.findLockedById(task.getSkillId()).ifPresent(entityManager::refresh);
-        skillVersionRepository.findByIdForUpdate(versionId).ifPresent(entityManager::refresh);
-        // Serializes with trust revocation, which locks the same source binding row.
+        // Lock the source binding first: revocation (handOffSource) holds the binding lock before
+        // touching review_task, whose FK updates take row locks on skill_version/namespace. Locking
+        // those first would invert the order and deadlock against a concurrent revocation.
         resolveSourceId(task.getGithubSyncIngestionId())
                 .flatMap(githubSourceRepository::findLockedById)
                 .ifPresent(entityManager::refresh);
+        namespaceRepository.findLockedById(task.getNamespaceId()).ifPresent(entityManager::refresh);
+        skillRepository.findLockedById(task.getSkillId()).ifPresent(entityManager::refresh);
+        skillVersionRepository.findByIdForUpdate(versionId).ifPresent(entityManager::refresh);
         // A competing callback may have settled this round while this transaction waited.
         entityManager.refresh(audit);
         entityManager.detach(task);
