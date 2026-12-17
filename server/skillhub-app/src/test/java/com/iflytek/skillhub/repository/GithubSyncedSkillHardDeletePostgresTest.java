@@ -2,14 +2,21 @@ package com.iflytek.skillhub.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.event.ReviewApprovedEvent;
 import com.iflytek.skillhub.domain.security.SecurityScanService;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.service.SkillHardDeleteService;
 import com.iflytek.skillhub.domain.skill.service.SkillStorageDeletionCompensationService;
+import com.iflytek.skillhub.infra.jpa.JdbcGithubSyncCapacityGate;
+import com.iflytek.skillhub.listener.GithubSyncReviewResolutionListener;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import com.iflytek.skillhub.support.PostgresTestImage;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -24,11 +31,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /** Hard delete must work for Skills published by GitHub sync, against real foreign keys. */
 @DataJpaTest(showSql = false)
@@ -61,6 +71,7 @@ class GithubSyncedSkillHardDeletePostgresTest {
         @Bean ObjectMapper objectMapper() { return new ObjectMapper(); }
     }
 
+    @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SkillRepository skills;
     @Autowired private SkillHardDeleteService deletion;
@@ -72,9 +83,95 @@ class GithubSyncedSkillHardDeletePostgresTest {
     void hardDeleteRemovesGithubSyncedSkillAndKeepsIngestionHistory() {
         Synced synced = publishedFromGithub("synced-delete");
 
+        delete(synced);
+        assertDeleted(synced, "APPROVED");
+    }
+
+    @Test
+    void deletingPendingReviewReleasesGlobalAndNamespaceCapacity() {
+        Synced synced = publishedFromGithub("pending-delete");
+        pendingReview(synced);
+        var gate = new JdbcGithubSyncCapacityGate(jdbc);
+        Instant now = Instant.now();
+        jdbc.update("""
+                UPDATE github_sync_admission_policy SET global_high = 1, global_low = 0,
+                    namespace_high = 1, namespace_low = 0, global_paused = TRUE
+                """);
+        jdbc.update("""
+                INSERT INTO github_sync_namespace_admission_state (namespace_id, paused) VALUES (?, TRUE)
+                ON CONFLICT (namespace_id) DO UPDATE SET paused = TRUE
+                """, synced.namespaceId());
+        assertThat(gate.activeCount(null, now)).isOne();
+        assertThat(gate.activeCount(synced.namespaceId(), now)).isOne();
+        assertThat(gate.allowsFullAcquisition(synced.namespaceId(), now)).isFalse();
+
+        delete(synced);
+
+        assertDeleted(synced, "SUPERSEDED");
+        assertThat(gate.activeCount(null, now)).isZero();
+        assertThat(gate.activeCount(synced.namespaceId(), now)).isZero();
+        assertThat(gate.allowsFullAcquisition(synced.namespaceId(), now)).isTrue();
+    }
+
+    @Test
+    void approvalWinsThenDeleteClearsBothPointers() throws Exception {
+        Synced synced = publishedFromGithub("approve-first");
+        ReviewApprovedEvent event = pendingReview(synced);
+        race(() -> new GithubSyncReviewResolutionListener(jdbc).approved(event), () -> delete(synced))
+                .get(10, TimeUnit.SECONDS);
+        assertDeleted(synced, "APPROVED");
+    }
+
+    @Test
+    void deleteWinsThenStaleApprovalCannotReviveIngestion() {
+        Synced synced = publishedFromGithub("delete-first");
+        ReviewApprovedEvent event = pendingReview(synced);
+        var approval = race(() -> delete(synced), () -> new GithubSyncReviewResolutionListener(jdbc).approved(event));
+        assertThatThrownBy(() -> approval.get(10, TimeUnit.SECONDS))
+                .hasRootCauseInstanceOf(IllegalStateException.class)
+                .hasRootCauseMessage("GitHub sync review is no longer the latest target");
+        assertDeleted(synced, "SUPERSEDED");
+    }
+
+    private CompletableFuture<Void> race(Runnable first, Runnable second) {
+        return transactions.execute(tx -> {
+            first.run();
+            skills.flush();
+            int holder = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+            var waiter = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(other -> second.run()));
+            // Release the first transaction only once PostgreSQL confirms lock contention.
+            await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid)))
+                    """, Boolean.class, holder));
+            return waiter;
+        });
+    }
+
+    private ReviewApprovedEvent pendingReview(Synced synced) {
+        jdbc.update("UPDATE skill SET latest_version_id = NULL WHERE id = ?", synced.skillId());
+        jdbc.update("UPDATE skill_version SET status = 'PENDING_REVIEW', published_at = NULL WHERE id = ?",
+                synced.versionId());
+        jdbc.update("UPDATE github_sync_package_ingestion SET status = 'READY_FOR_REVIEW' WHERE id = ?",
+                synced.ingestionId());
+        long reviewId = jdbc.queryForObject("""
+                INSERT INTO review_task (skill_id, skill_version_id, namespace_id, submitted_by,
+                                         origin_type, github_sync_ingestion_id, review_comment, skill_version,
+                                         subject_type, subject_id, subject_version_id, subject_version)
+                VALUES (?, ?, ?, 'github-sync-publisher', 'GITHUB_SYNC', ?, 'License checked', '1.0.0',
+                        'SKILL_VERSION', ?, ?, '1.0.0') RETURNING id
+                """, Long.class, synced.skillId(), synced.versionId(), synced.namespaceId(), synced.ingestionId(),
+                synced.skillId(), synced.versionId());
+        return new ReviewApprovedEvent(reviewId, synced.skillId(), synced.versionId(), "reviewer", "github-sync-publisher");
+    }
+
+    private void delete(Synced synced) {
         deletion.hardDeleteSkill(skills.findById(synced.skillId()).orElseThrow(),
                 "github", "github-sync-publisher", null, null);
+    }
 
+    private void assertDeleted(Synced synced, String status) {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM review_task WHERE skill_id = ?",
+                Integer.class, synced.skillId())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM skill WHERE id = ?",
                 Integer.class, synced.skillId())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM skill_version WHERE id = ?",
@@ -85,7 +182,7 @@ class GithubSyncedSkillHardDeletePostgresTest {
                 SELECT status, published_skill_id, published_version_id
                 FROM github_sync_package_ingestion WHERE id = ?
                 """, synced.ingestionId()))
-                .containsEntry("status", "APPROVED")
+                .containsEntry("status", status)
                 .containsEntry("published_skill_id", null)
                 .containsEntry("published_version_id", null);
         assertThat(jdbc.queryForObject(
@@ -96,7 +193,7 @@ class GithubSyncedSkillHardDeletePostgresTest {
     private Synced publishedFromGithub(String slug) {
         long namespaceId = jdbc.queryForObject(
                 "SELECT id FROM namespace WHERE slug = 'github' AND type = 'CATALOG'", Long.class);
-        long repositoryId = Math.abs(UUID.randomUUID().getLeastSignificantBits() % 1000000) + 1;
+        long repositoryId = jdbc.queryForObject("SELECT nextval('github_source_binding_id_seq')", Long.class);
         long sourceId = jdbc.queryForObject("""
                 INSERT INTO github_source_binding
                     (namespace_id, repository_id, owner_login, repository_name, visibility)
@@ -151,8 +248,8 @@ class GithubSyncedSkillHardDeletePostgresTest {
                      latest_content_sha256, latest_ingestion_id)
                 VALUES (?, ?, ?, 'skills/demo', ?, ?, ?)
                 """, sourceId, namespaceId, repositoryId, skillId, DIGEST, ingestionId);
-        return new Synced(skillId, versionId, ingestionId);
+        return new Synced(namespaceId, skillId, versionId, ingestionId);
     }
 
-    private record Synced(long skillId, long versionId, UUID ingestionId) { }
+    private record Synced(long namespaceId, long skillId, long versionId, UUID ingestionId) { }
 }
