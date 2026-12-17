@@ -262,16 +262,16 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 | `codex` | `<project>/.codex/skills/` | `~/.codex/skills/` |
 | `cursor` | `<project>/.cursor/skills/` | `~/.cursor/skills/` |
 | `dsh` (DeepSeek Harness) | `<project>/.dsh/skills/` | `~/.dsh/skills/` |
-| `github-copilot` | `<project>/.github-copilot/skills/` | `~/.github-copilot/skills/` |
+| `github-copilot` | `<project>/.github/skills/` | `~/.copilot/skills/` |
 | `gemini-cli` | `<project>/.gemini/skills/` | `~/.gemini/skills/` |
-| `windsurf` | `<project>/.windsurf/skills/` | `~/.windsurf/skills/` |
+| `windsurf` | `<project>/.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 | `kiro-cli` | `<project>/.kiro/skills/` | `~/.kiro/skills/` |
 | `roo` | `<project>/.roo/skills/` | `~/.roo/skills/` |
 | `trae` | `<project>/.trae/skills/` | `~/.trae/skills/` |
 | `trae-cn` | `<project>/.trae-cn/skills/` | `~/.trae-cn/skills/` |
 | `openhands` | `<project>/.openhands/skills/` | `~/.openhands/skills/` |
 | `openclaw` | `<project>/.openclaw/skills/` | `~/.openclaw/skills/` |
-| `opencode` | `<project>/.opencode/skills/` | `~/.opencode/skills/` |
+| `opencode` | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `kilo` | `<project>/.kilo/skills/` | `~/.kilo/skills/` |
 | `pi` (Pi) | `<project>/.pi/skills/` | `~/.pi/agent/skills/` |
 | `zcode` | `<project>/.zcode/skills/` | `~/.zcode/skills/` |
@@ -280,6 +280,10 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 For a custom path or an unsupported Agent directory, use `--dir` to specify the installation path. In interactive user scope, the `generic` target is offered alongside detected Agent targets. AStudio appears in that selector when `~/.acode/skills/` exists. When `--scope user|project` finds no matching agent directory, the CLI falls back to the `_fallback_` row above.
 
 DeepSeek Harness resolves project skills from the nearest Git repository root, while SkillHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
+
+OpenCode resolves its global config directory from `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME/opencode`, falling back to `~/.config/opencode`. When either variable is set, install user-scope OpenCode skills with `--dir "$OPENCODE_CONFIG_DIR/skills"` or `--dir "$XDG_CONFIG_HOME/opencode/skills"`. The previous `~/.opencode/skills` user directory is not discovered by OpenCode and is not used as a fallback; existing installs there must be reinstalled with `--scope user --agent opencode` (or moved manually) to reach the supported location.
+
+Earlier CLI releases also used unsupported directories for GitHub Copilot (`.github-copilot/skills` for both scopes) and Windsurf (`~/.windsurf/skills` for user scope). OpenCode and GitHub Copilot discover skills in `.claude/skills` and `.agents/skills` as compatibility sources, and Windsurf discovers `.agents/skills` and `~/.agents/skills`; those paths are not used as migration fallbacks. Reinstall existing GitHub Copilot or Windsurf installs with `--scope user|project --agent <profile>` (or move them manually) to reach the supported locations above.
 
 ### File Structure After Installation
 

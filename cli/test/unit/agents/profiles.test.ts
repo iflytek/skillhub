@@ -43,11 +43,68 @@ describe('agent profiles', () => {
     expect(profile.projectRoots('/repo')).toEqual(['/repo/.cursor/skills'])
   })
 
+  test('github-copilot profile returns correct roots', () => {
+    const profile = profileMap.get('github-copilot')!
+    expect(profile.displayName).toBe('GitHub Copilot')
+    expect(profile.projectRoots('/repo')).toEqual(['/repo/.github/skills'])
+    expect(profile.userRoots('/home/user')).toEqual(['/home/user/.copilot/skills'])
+  })
+
+  test('windsurf profile returns correct roots', () => {
+    const profile = profileMap.get('windsurf')!
+    expect(profile.displayName).toBe('Windsurf')
+    expect(profile.projectRoots('/repo')).toEqual(['/repo/.windsurf/skills'])
+    expect(profile.userRoots('/home/user')).toEqual(['/home/user/.codeium/windsurf/skills'])
+  })
+
   test('zcode profile returns correct roots', () => {
     const profile = profileMap.get('zcode')!
     expect(profile.displayName).toBe('ZCode')
     expect(profile.projectRoots('/repo')).toEqual(['/repo/.zcode/skills'])
     expect(profile.userRoots('/home/user')).toEqual(['/home/user/.zcode/skills'])
+  })
+
+  test('OpenCode uses the global config directory for user scope and .opencode for project scope', async () => {
+    const base = await mkdtemp(join(tmpdir(), 'skillhub-opencode-profile-'))
+    const cwd = join(base, 'repo')
+    const home = join(base, 'home')
+    const projectRoot = `${cwd}/.opencode/skills`
+    const userRoot = `${home}/.config/opencode/skills`
+    const profile = profileMap.get('opencode')!
+
+    try {
+      await mkdir(cwd, { recursive: true })
+      await mkdir(home, { recursive: true })
+
+      expect(profile.displayName).toBe('OpenCode')
+      expect(profile.projectRoots(cwd)).toEqual([projectRoot])
+      expect(profile.userRoots(home)).toEqual([userRoot])
+      expect(await profile.detectInstalled(cwd, home)).toEqual([])
+
+      await mkdir(join(home, '.opencode', 'skills'), { recursive: true })
+      expect(await profile.detectInstalled(cwd, home)).toEqual([])
+
+      await rm(join(home, '.opencode'), { recursive: true })
+      await mkdir(projectRoot, { recursive: true })
+      await mkdir(userRoot, { recursive: true })
+
+      expect(await profile.detectInstalled(cwd, home)).toEqual([
+        {
+          agent: 'opencode',
+          rootDir: projectRoot,
+          scope: 'project',
+          source: 'detected'
+        },
+        {
+          agent: 'opencode',
+          rootDir: userRoot,
+          scope: 'user',
+          source: 'detected'
+        }
+      ])
+    } finally {
+      await rm(base, { recursive: true, force: true })
+    }
   })
 
   test('DeepSeek Harness exposes and detects its project and user skills directories', async () => {
