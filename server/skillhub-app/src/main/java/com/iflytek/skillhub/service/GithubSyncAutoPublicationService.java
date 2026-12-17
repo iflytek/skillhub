@@ -100,6 +100,10 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
         }
         return githubSourceRepository.findById(sourceId)
                 .filter(binding -> binding.getStatus() == GithubSourceStatus.ACTIVE)
+                .filter(binding -> namespaceRepository.findById(binding.getNamespaceId())
+                        .filter(namespace -> namespace.getType() == NamespaceType.CATALOG
+                                && namespace.getStatus() == NamespaceStatus.ACTIVE)
+                        .isPresent())
                 .filter(GithubSourceBinding::isAutoPublicationTrusted)
                 .map(GithubSourceBinding::getAutoPublishTrustGrantId)
                 .orElse(null);
@@ -241,11 +245,12 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
     }
 
     private Optional<Long> resolveSourceId(UUID ingestionId) {
-        return Optional.ofNullable(jdbc.queryForObject(
+        return Optional.ofNullable(jdbc.query(
                 "SELECT task.source_id FROM github_sync_task task "
                         + "JOIN github_sync_package_ingestion ingestion ON ingestion.task_id = task.id "
                         + "WHERE ingestion.id = ?",
-                Long.class, ingestionId));
+                result -> result.next() ? result.getObject(1, Long.class) : null,
+                ingestionId));
     }
 
     /**
@@ -255,17 +260,16 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
     private SyncContext syncContext(Long skillId, Long versionId, UUID ingestionId) {
         return jdbc.query("""
                 SELECT (binding.latest_ingestion_id = ingestion.id) AS latest,
-                       COALESCE(ingestion.license_evidence_json ->> 'status', 'UNKNOWN') <> 'MISSING'
+                       (ingestion.license_evidence_json ->> 'status') IN
+                           ('RECOGNIZED', 'PRESENT_UNCLASSIFIED', 'PRESENT_UNPREVIEWABLE')
                            AS license_present,
                        prev.license_json IS NOT NULL AS has_previous,
                        (prev.license_json IS NOT NULL
                            AND prev.license_json = ingestion.license_evidence_json) AS license_unchanged
                 FROM github_sync_package_ingestion ingestion
-                JOIN github_sync_task task ON task.id = ingestion.task_id
                 JOIN github_source_skill_binding binding
-                  ON binding.namespace_id = ingestion.namespace_id
-                 AND binding.repository_id = ingestion.repository_id
-                 AND binding.skill_path = ingestion.skill_path
+                  ON binding.skill_id = ?
+                 AND binding.latest_ingestion_id = ingestion.id
                 LEFT JOIN LATERAL (
                     SELECT previous_ingestion.license_evidence_json AS license_json
                     FROM skill_version previous
@@ -278,12 +282,13 @@ public class GithubSyncAutoPublicationService implements GithubSyncAutoPublicati
                     LIMIT 1
                 ) prev ON TRUE
                 WHERE ingestion.id = ?
+                FOR UPDATE OF binding
                 """, result -> result.next() ? new SyncContext(
                         result.getBoolean("latest"),
                         result.getBoolean("license_present"),
                         result.getBoolean("has_previous"),
                         result.getBoolean("license_unchanged")) : new SyncContext(false, false, false, false),
-                skillId, versionId, ingestionId);
+                skillId, skillId, versionId, ingestionId);
     }
 
     private void fallBack(ReviewTask task, String reason, String scanTaskId) {

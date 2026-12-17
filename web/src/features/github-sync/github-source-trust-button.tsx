@@ -15,19 +15,29 @@ export function GithubSourceTrustButton({ sourceId, visible }: { sourceId: numbe
   const trust = useGithubSyncTrust(visible ? sourceId : null, visible)
   const save = useUpdateGithubSyncTrust(sourceId)
   const trusted = trust.data?.trusted === true
+  const policyScope = trust.data?.policy?.scope
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (trusted) {
-      await save.mutateAsync({ granted: false })
-    } else if (reason.trim().length < 1) {
-      return
-    } else {
-      await save.mutateAsync({ granted: true, reason: reason.trim() })
+    try {
+      if (trusted) {
+        await save.mutateAsync({ granted: false })
+      } else if (reason.trim().length < 1) {
+        return
+      } else {
+        await save.mutateAsync({ granted: true, reason: reason.trim() })
+      }
+      setOpen(false)
+      setReason('')
+      toast.success(t(trusted ? 'githubSync.trustRevoked' : 'githubSync.trustGranted'))
+    } catch (error) {
+      console.error('github.source.trust.update failed', error)
+      toast.error(t('githubSync.trustFailed'))
     }
-    setOpen(false)
-    setReason('')
-    toast.success(t(trusted ? 'githubSync.trustRevoked' : 'githubSync.trustGranted'))
+  }
+
+  if (trust.error) {
+    return <p role="alert" className="text-sm text-destructive">{t('githubSync.trustError')}: {trust.error.message}</p>
   }
 
   return (
@@ -43,7 +53,7 @@ export function GithubSourceTrustButton({ sourceId, visible }: { sourceId: numbe
         {trusted ? <ShieldCheck className="h-4 w-4" /> : <ShieldOff className="h-4 w-4" />}
         {t(trusted ? 'githubSync.trustedBadge' : 'githubSync.grantTrust')}
       </Button>
-      {trust.data?.trustedAt ? (
+      {trusted && trust.data?.trustedAt ? (
         <p className="text-xs text-muted-foreground">
           {t('githubSync.trustedSince', { actor: trust.data.trustedBy ?? '—', time: formatLocalDateTime(trust.data.trustedAt, i18n.language) })}
         </p>
@@ -56,7 +66,21 @@ export function GithubSourceTrustButton({ sourceId, visible }: { sourceId: numbe
           </DialogHeader>
           <form data-analytics-id="github.source.trust.confirm" onSubmit={submit} className="space-y-4">
             {trusted ? (
-              <p className="text-sm text-muted-foreground">{t('githubSync.revokeTrustEffect')}</p>
+              <>
+                <p className="text-sm text-muted-foreground">{t('githubSync.revokeTrustEffect')}</p>
+                {trust.data?.trustReason ? (
+                  <dl className="space-y-1 rounded border p-3 text-sm">
+                    <dt className="text-xs text-muted-foreground">{t('githubSync.trustReason')}</dt>
+                    <dd className="break-words">{trust.data.trustReason}</dd>
+                    {policyScope ? (
+                      <>
+                        <dt className="text-xs text-muted-foreground">{t('githubSync.trustPolicy')}</dt>
+                        <dd>{t(`githubSync.trustPolicy.${policyScope}`, { defaultValue: policyScope })}</dd>
+                      </>
+                    ) : null}
+                  </dl>
+                ) : null}
+              </>
             ) : (
               <label className="block space-y-1 text-sm">{t('githubSync.trustReason')}
                 <Textarea required minLength={1} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} />

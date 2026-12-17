@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { GithubSyncRepositoryQuery } from '@/api/client'
 import { Pagination } from '@/shared/components/pagination'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
@@ -127,7 +127,7 @@ export function GithubSyncRepositories({ visible, search, onChange }: { visible:
       {repositories.error ? <p role="alert" className="p-5 text-sm text-destructive">{t('githubSync.loadFailed')}: {repositories.error.message}</p> : null}
       {!repositories.isLoading && !repositories.error && !repositories.data?.items?.length ? <p className="p-5 text-sm text-muted-foreground">{t('githubSync.empty')}</p> : null}
       {repositories.data?.items?.length ? <Table className="min-w-[720px]"><TableHeader><TableRow><TableHead>{t('githubSync.repository')}</TableHead><TableHead>{t('githubSync.discoveryMethod')}</TableHead><TableHead>{t('githubSync.repositoryStateLabel')}</TableHead><TableHead>{t('githubSync.firstSeen')}</TableHead><TableHead>{t('githubSync.details')}</TableHead></TableRow></TableHeader><TableBody>{repositories.data.items.map((item) => <TableRow key={item.repositoryId}>
-        <TableCell className="min-w-44 break-all font-medium">{item.owner}/{item.name}<span className="mt-1 block font-mono text-xs text-muted-foreground">#{item.repositoryId}</span></TableCell>
+        <TableCell className="min-w-44 break-all font-medium">{item.owner}/{item.name}<span className="mt-1 block font-mono text-xs text-muted-foreground">#{item.repositoryId}</span>{item.autoPublishTrusted ? <span className="mt-1 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs" data-tone="trusted"><ShieldCheck className="h-3.5 w-3.5" />{t('githubSync.trustedBadge')}</span> : null}</TableCell>
         <TableCell className="min-w-36"><div className="flex flex-wrap gap-1">{item.originTypes?.map((type) => <span className="rounded border px-2 py-0.5 text-xs" key={type}>{t(`githubSync.repositoryFilter.${type}`, { defaultValue: type })}</span>)}</div></TableCell>
         <TableCell><span className="sync-state" data-tone={item.state === 'REGISTERED' ? 'blue' : item.state === 'VALIDATION_FAILED' || item.state === 'UNREACHABLE' ? 'red' : 'amber'}>{t(`githubSync.repositoryState.${item.state}`, { defaultValue: item.state ?? '—' })}</span>{item.sourceStatus ? <span className="mt-1 block text-xs text-muted-foreground">{t(`githubSync.sourceStatus.${item.sourceStatus}`, { defaultValue: item.sourceStatus })}</span> : null}</TableCell>
         <TableCell>{formatLocalDateTime(item.firstSeenAt, i18n.language)}</TableCell>

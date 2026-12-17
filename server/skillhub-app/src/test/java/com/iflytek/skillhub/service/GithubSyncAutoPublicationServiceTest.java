@@ -126,13 +126,13 @@ class GithubSyncAutoPublicationServiceTest {
         when(reviewService.approveAutomatically(task, skill, version, SCAN)).thenReturn(true);
         when(tasks.existsBySkillIdAndRequestedVisibilityIsNotNullAndStatus(SKILL_ID, ReviewTaskStatus.PENDING))
                 .thenReturn(false);
-        when(jdbc.queryForObject(anyString(), eq(Long.class), any(UUID.class))).thenReturn(SOURCE_ID);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(UUID.class))).thenReturn(SOURCE_ID);
         stubSync(true, true, true, true);
     }
-
+ 
     private void stubSync(boolean latest, boolean licensePresent, boolean hasPrevious, boolean licenseUnchanged) {
         when(jdbc.query(anyString(), any(ResultSetExtractor.class),
-                any(Long.class), any(Long.class), any(UUID.class)))
+                any(Long.class), any(Long.class), any(Long.class), any(UUID.class)))
                 .thenAnswer(invocation -> new GithubSyncAutoPublicationService.SyncContext(
                         latest, licensePresent, hasPrevious, licenseUnchanged));
     }
@@ -149,6 +149,28 @@ class GithubSyncAutoPublicationServiceTest {
         assertThat(service.grantForSubmission(SOURCE_ID, skill, false, SkillVisibility.NAMESPACE_ONLY)).isNull();
         binding.revokeAutoPublication();
         assertThat(service.grantForSubmission(SOURCE_ID, skill, false, SkillVisibility.PUBLIC)).isNull();
+    }
+
+    @Test
+    void captureRejectsNonCatalogNamespaceAndFirstPublicationWithoutBaseline() throws Exception {
+        Namespace team = new Namespace("team", "Team", "owner");
+        setId(team, 99L);
+        team.setType(NamespaceType.TEAM);
+        team.setStatus(NamespaceStatus.ACTIVE);
+        when(namespaces.findById(99L)).thenReturn(Optional.of(team));
+        binding = new GithubSourceBinding(99L, 42L, "octocat", "hello-world", SkillVisibility.PUBLIC);
+        setId(binding, SOURCE_ID);
+        binding.grantAutoPublication("admin-1", "trusted", Instant.now());
+        when(sources.findById(SOURCE_ID)).thenReturn(Optional.of(binding));
+        assertThat(service.grantForSubmission(SOURCE_ID, skill, false, SkillVisibility.PUBLIC)).isNull();
+
+        // An active, non-hidden Skill without a published baseline (latestVersionId == null) is a
+        // first publication, not a routine update.
+        Skill first = new Skill(NAMESPACE_ID, "first", "github-sync-publisher", SkillVisibility.PUBLIC);
+        setId(first, 700L);
+        first.setGithubSyncManaged(true);
+        first.setLatestVersionId(null);
+        assertThat(service.isEligibleUpdate(first, false, SkillVisibility.PUBLIC)).isFalse();
     }
 
     @Test

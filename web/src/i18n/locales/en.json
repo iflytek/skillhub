@@ -1618,7 +1618,11 @@
     "confirmGrant": "Grant trust",
     "confirmRevoke": "Revoke trust",
     "trustGranted": "Auto-publish trust granted",
-    "trustRevoked": "Auto-publish trust revoked"
+    "trustRevoked": "Auto-publish trust revoked",
+    "trustFailed": "Could not update auto-publish trust",
+    "trustError": "Could not load trust state",
+    "trustPolicy": "Policy",
+    "trustPolicy.UPDATE_ONLY": "Routine content updates only"
   },
   "organizations": {
     "overview": "Overview",

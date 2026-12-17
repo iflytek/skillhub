@@ -1607,7 +1607,11 @@
     "confirmGrant": "신뢰 부여",
     "confirmRevoke": "신뢰 해지",
     "trustGranted": "자동 게시 신뢰가 부여되었습니다",
-    "trustRevoked": "자동 게시 신뢰가 해지되었습니다"
+    "trustRevoked": "자동 게시 신뢰가 해지되었습니다",
+    "trustFailed": "자동 게시 신뢰를 변경할 수 없습니다",
+    "trustError": "신뢰 상태를 불러올 수 없습니다",
+    "trustPolicy": "정책",
+    "trustPolicy.UPDATE_ONLY": "정기 콘텐츠 업데이트만"
   },
   "organizations": {
     "overview": "개요",

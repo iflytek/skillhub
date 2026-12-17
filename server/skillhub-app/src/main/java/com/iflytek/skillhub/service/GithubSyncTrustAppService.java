@@ -3,6 +3,7 @@ package com.iflytek.skillhub.service;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.GithubSyncTrustResponse;
 import com.iflytek.skillhub.githubsync.GithubSourceBinding;
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Grants, mutates and revokes per-repository auto-publication trust for the platform {@code @github}
- * source. Revocation hands all in-flight work captured under the previous grant back to normal
- * review; a later grant always issues a fresh grant identity, so late scan callbacks can never
- * revive the old tasks.
+ * source. Only {@code CATALOG} ({@code @github}) sources are in scope; every other namespace is
+ * rejected as not found. Revocation hands all in-flight work captured under the previous grant back
+ * to normal review. Re-granting an already trusted source keeps its grant identity so its in-flight
+ * tasks stay traceable, while a revocation followed by a fresh grant issues a new identity that can
+ * never revive the old tasks.
  */
 @Service
 public class GithubSyncTrustAppService {
@@ -48,10 +51,21 @@ public class GithubSyncTrustAppService {
     public GithubSyncTrustResponse update(long sourceId, boolean granted, String reason,
                                           String actorId, AuditRequestContext context) {
         GithubSourceBinding binding = sources.findLockedById(sourceId)
+                .filter(candidate -> candidate.getNamespaceId().equals(management.platformNamespaceId()))
                 .orElseThrow(() -> new DomainNotFoundException("error.githubSync.source.notFound"));
         UUID before = binding.getAutoPublishTrustGrantId();
         if (granted) {
-            binding.grantAutoPublication(actorId, reason, Instant.now());
+            String trimmed = reason == null ? null : reason.trim();
+            if (trimmed == null || trimmed.isEmpty() || trimmed.length() > 2000) {
+                throw new DomainBadRequestException("error.githubSync.trust.reason");
+            }
+            if (before != null) {
+                binding.updateAutoPublicationTrust(actorId, trimmed, Instant.now());
+            } else {
+                binding.grantAutoPublication(actorId, trimmed, Instant.now());
+            }
+        } else if (before == null) {
+            return response(sourceId, binding);
         } else {
             binding.revokeAutoPublication();
         }
@@ -63,7 +77,7 @@ public class GithubSyncTrustAppService {
                 "GITHUB_SOURCE", sourceId,
                 requestIds.current(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder()
-                        .put("namespaceId", management.platformNamespaceId())
+                        .put("namespaceId", binding.getNamespaceId())
                         .put("repositoryId", saved.getRepositoryId())
                         .put("beforeGrantId", before == null ? null : before.toString())
                         .put("afterGrantId", after == null ? null : after.toString())
@@ -75,6 +89,7 @@ public class GithubSyncTrustAppService {
 
     private GithubSourceBinding source(long sourceId) {
         return sources.findById(sourceId)
+                .filter(candidate -> candidate.getNamespaceId().equals(management.platformNamespaceId()))
                 .orElseThrow(() -> new DomainNotFoundException("error.githubSync.source.notFound"));
     }
 

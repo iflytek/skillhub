@@ -73,4 +73,22 @@ class GithubSourceBindingTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(binding.isAutoPublicationTrusted()).isFalse();
     }
+
+    @Test
+    void reasonIsTrimmedOnGrantAndRefresh() {
+        GithubSourceBinding binding = binding();
+        Instant now = Instant.parse("2026-12-17T10:00:00Z");
+        binding.grantAutoPublication("admin-1", "  trusted upstream  ", now);
+        assertThat(binding.getAutoPublishTrustReason()).isEqualTo("trusted upstream");
+        java.util.UUID first = binding.getAutoPublishTrustGrantId();
+
+        binding.updateAutoPublicationTrust("admin-2", "  refreshed  ", now.plusSeconds(1));
+        assertThat(binding.getAutoPublishTrustGrantId()).isEqualTo(first);
+        assertThat(binding.getAutoPublishTrustedBy()).isEqualTo("admin-2");
+        assertThat(binding.getAutoPublishTrustReason()).isEqualTo("refreshed");
+
+        binding.revokeAutoPublication();
+        assertThatThrownBy(() -> binding.updateAutoPublicationTrust("admin-2", "again", now))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -37,14 +37,14 @@ public class AdminGithubSyncTrustController extends BaseApiController {
 
     @GetMapping
     @Operation(summary = "读取平台 GitHub 来源的自动发布信任状态")
-    public ResponseEntity<ApiResponse<GithubSyncTrustResponse>> get(@PathVariable long sourceId) {
+    public ResponseEntity<ApiResponse<GithubSyncTrustResponse>> getSourceTrust(@PathVariable long sourceId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ok("response.success.read", trust.get(sourceId)));
     }
 
     @PutMapping
     @Operation(summary = "授信或撤销平台 GitHub 来源的自动发布信任")
-    public ResponseEntity<ApiResponse<GithubSyncTrustResponse>> update(
+    public ResponseEntity<ApiResponse<GithubSyncTrustResponse>> updateSourceTrust(
             @PathVariable long sourceId,
             @Valid @RequestBody GithubSyncTrustGrantRequest body,
             @AuthenticationPrincipal PlatformPrincipal principal,

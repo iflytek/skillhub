@@ -903,9 +903,9 @@ export interface paths {
             cookie?: never;
         };
         /** 读取平台 GitHub 来源的自动发布信任状态 */
-        get: operations["get"];
+        get: operations["getSourceTrust"];
         /** 授信或撤销平台 GitHub 来源的自动发布信任 */
-        put: operations["update_3"];
+        put: operations["updateSourceTrust"];
         post?: never;
         delete?: never;
         options?: never;
@@ -957,9 +957,9 @@ export interface paths {
             cookie?: never;
         };
         /** 读取平台技能采集控制状态 */
-        get: operations["get_1"];
+        get: operations["get"];
         /** 暂停或恢复平台技能采集 */
-        put: operations["update_4"];
+        put: operations["update_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1012,9 +1012,9 @@ export interface paths {
          * 读取官方 GitHub 深度探索配置
          * @description 配置启用与采集服务在线及执行状态独立
          */
-        get: operations["get_2"];
+        get: operations["get_1"];
         /** 按配置版本更新官方 GitHub 深度探索设置 */
-        put: operations["update_5"];
+        put: operations["update_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8150,7 +8150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8166,7 +8166,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_4"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15476,7 +15476,6 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             int?: boolean;
@@ -15486,18 +15485,19 @@ export interface components {
             bigDecimal?: boolean;
             bigInteger?: boolean;
             containerNode?: boolean;
+            pojo?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
-            pojo?: boolean;
+            object?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
-            empty?: boolean;
+            number?: boolean;
             array?: boolean;
+            empty?: boolean;
             null?: boolean;
-            object?: boolean;
             float?: boolean;
         };
         GithubCuratedRepositoryRequest: {
@@ -17120,12 +17120,6 @@ export interface components {
             failedPackages?: number;
             /** Format: int64 */
             trackedSkills?: number;
-            /** Format: uuid */
-            autoPublishTrustGrantId?: string;
-            autoPublishTrustedBy?: string;
-            /** Format: date-time */
-            autoPublishTrustedAt?: string;
-            autoPublishTrustReason?: string;
         };
         PageResponseGithubSyncSourceSummaryResponse: {
             items?: components["schemas"]["GithubSyncSourceSummaryResponse"][];
@@ -19397,6 +19391,7 @@ export interface components {
             sourceStatus?: "ACTIVE" | "PAUSED" | "UNREACHABLE";
             candidateStatus?: string;
             originTypes?: ("CURATED_REPOSITORY" | "CURATED_OWNER" | "SEARCH_RULE" | "OFFICIAL_DISCOVERY" | "TEAM_CONFIG")[];
+            autoPublishTrusted?: boolean;
         };
         PageGithubSyncRepositorySummary: {
             items?: components["schemas"]["GithubSyncRepositorySummary"][];
@@ -22469,7 +22464,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    getSourceTrust: {
         parameters: {
             query?: never;
             header?: never;
@@ -22491,7 +22486,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    updateSourceTrust: {
         parameters: {
             query?: never;
             header?: never;
@@ -22609,7 +22604,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22629,7 +22624,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -22705,7 +22700,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -22725,7 +22720,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -35144,7 +35139,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -35166,7 +35161,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;

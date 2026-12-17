@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
@@ -155,6 +156,8 @@ class GithubSyncAutoPublicationPostgresTest {
     @BeforeEach
     void setUp() {
         recorder.events.clear();
+        when(management.platformNamespaceId()).thenAnswer(invocation -> jdbc.queryForObject(
+                "SELECT id FROM namespace WHERE slug='github' AND type='CATALOG'", Long.class));
         fixture = new TransactionTemplate(transactions).execute(status -> createFixture());
     }
 
@@ -235,6 +238,43 @@ class GithubSyncAutoPublicationPostgresTest {
     }
 
     @Test
+    void emptyLicenseObjectFallsBackToManualReview() {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> jdbc.update(
+                "UPDATE github_sync_package_ingestion SET license_evidence_json = '{}'::jsonb WHERE id=?",
+                fixture.ingestionId()));
+        complete(SecurityVerdict.SAFE);
+
+        ReviewTask manual = reviews.findById(fixture.reviewId()).orElseThrow();
+        assertThat(manual.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        assertThat(manual.isAutoPublicationCancelled()).isTrue();
+        assertThat(recorder.count(SkillPublishedEvent.class)).isZero();
+    }
+
+    @Test
+    void changedLicenseFingerprintFallsBackToManualReview() {
+        String changed = LICENSE.replace("\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+                "\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> jdbc.update(
+                "UPDATE github_sync_package_ingestion SET license_evidence_json = ?::jsonb WHERE id=?",
+                changed, fixture.ingestionId()));
+        complete(SecurityVerdict.SAFE);
+
+        ReviewTask manual = reviews.findById(fixture.reviewId()).orElseThrow();
+        assertThat(manual.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        assertThat(manual.isAutoPublicationCancelled()).isTrue();
+        assertThat(recorder.count(SkillPublishedEvent.class)).isZero();
+    }
+
+    @Test
+    void trustedMachineActorDoesNotGetInAppNotifications() {
+        complete(SecurityVerdict.SAFE);
+        // The system decision still emits the publication and approval events used by subscribers;
+        // the machine actor's in-app notification skip is asserted in NotificationEventListenerTest.
+        assertThat(recorder.count(SkillPublishedEvent.class)).isEqualTo(1);
+        assertThat(recorder.count(ReviewApprovedEvent.class)).isEqualTo(1);
+    }
+
+    @Test
     void supersededIngestionFallsBackToManualReview() {
         UUID fresh = new TransactionTemplate(transactions).execute(status -> {
             UUID id = jdbc.queryForObject(
@@ -251,6 +291,60 @@ class GithubSyncAutoPublicationPostgresTest {
         assertThat(manual.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
         assertThat(manual.isAutoPublicationCancelled()).isTrue();
         assertThat(recorder.count(SkillPublishedEvent.class)).isZero();
+    }
+
+    @Test
+    void grantAfterSubmissionDoesNotAffectEarlierTask() {
+        // Clear the grant captured at submission so this task becomes a historical PENDING task.
+        new TransactionTemplate(transactions).executeWithoutResult(status -> jdbc.update(
+                "UPDATE review_task SET auto_publication_grant_id = NULL WHERE id=?",
+                fixture.reviewId()));
+        // Trust the source after submission; historical PENDING must not become auto-eligible.
+        new TransactionTemplate(transactions).executeWithoutResult(status ->
+                trust.update(fixture.sourceId(), false, null, "admin", new AuditRequestContext(null, null)));
+        new TransactionTemplate(transactions).executeWithoutResult(status ->
+                trust.update(fixture.sourceId(), true, "trust after", "admin", new AuditRequestContext(null, null)));
+
+        complete(SecurityVerdict.SAFE);
+
+        ReviewTask task = reviews.findById(fixture.reviewId()).orElseThrow();
+        assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        assertThat(task.getAutoPublicationGrantId()).isNull();
+        assertThat(status("skill_version", fixture.versionId())).isEqualTo("PENDING_REVIEW");
+        assertThat(recorder.count(SkillPublishedEvent.class)).isZero();
+    }
+
+    @Test
+    void revocationRacingSafeCompletionEitherPublishesFirstOrFallsBack() throws Exception {
+        UUID original = reviews.findById(fixture.reviewId()).orElseThrow().getAutoPublicationGrantId();
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var revoke = pool.submit(() -> {
+                start.await();
+                new TransactionTemplate(transactions).executeWithoutResult(status ->
+                        trust.update(fixture.sourceId(), false, null, "admin", new AuditRequestContext(null, null)));
+                return true;
+            });
+            var complete = pool.submit(() -> {
+                start.await();
+                complete(SecurityVerdict.SAFE);
+                return true;
+            });
+            start.countDown();
+            revoke.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            complete.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        }
+
+        ReviewTask task = reviews.findById(fixture.reviewId()).orElseThrow();
+        if (task.getStatus() == ReviewTaskStatus.APPROVED) {
+            assertThat(status("skill_version", fixture.versionId())).isEqualTo("PUBLISHED");
+            assertThat(task.getDecisionMethod()).isEqualTo(ReviewDecisionMethod.SYSTEM_AUTOMATIC);
+        } else {
+            assertThat(status("skill_version", fixture.versionId())).isEqualTo("PENDING_REVIEW");
+            assertThat(task.isAutoPublicationCancelled()).isTrue();
+            assertThat(task.getAutoPublicationGrantId()).isEqualTo(original);
+        }
+        assertThat(recorder.count(SkillPublishedEvent.class)).isLessThanOrEqualTo(1);
     }
 
     @Test

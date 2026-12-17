@@ -1617,7 +1617,11 @@
     "confirmGrant": "授予信任",
     "confirmRevoke": "撤销信任",
     "trustGranted": "已授予自动发布信任",
-    "trustRevoked": "已撤销自动发布信任"
+    "trustRevoked": "已撤销自动发布信任",
+    "trustFailed": "无法更新自动发布信任",
+    "trustError": "无法加载信任状态",
+    "trustPolicy": "策略",
+    "trustPolicy.UPDATE_ONLY": "仅常规内容更新"
   },
   "organizations": {
     "overview": "组织概览",

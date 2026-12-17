@@ -134,7 +134,24 @@ public class GithubSourceBinding {
         this.autoPublishTrustGrantId = UUID.randomUUID();
         this.autoPublishTrustedBy = actorUserId;
         this.autoPublishTrustedAt = now;
-        this.autoPublishTrustReason = reason;
+        this.autoPublishTrustReason = reason.trim();
+        this.autoPublishTrustPolicyJson = Map.of("scope", "UPDATE_ONLY");
+    }
+
+    /**
+     * Refreshes the rationale of an already trusted source without rotating its grant identity, so
+     * in-flight tasks captured under the existing grant remain traceable to this source.
+     */
+    public void updateAutoPublicationTrust(String actorUserId, String reason, Instant now) {
+        if (reason == null || reason.isBlank() || reason.length() > 2000) {
+            throw new IllegalArgumentException("Trust reason must be 1 to 2000 characters");
+        }
+        if (this.autoPublishTrustGrantId == null) {
+            throw new IllegalStateException("Cannot refresh trust on an untrusted source");
+        }
+        this.autoPublishTrustedBy = actorUserId;
+        this.autoPublishTrustedAt = now;
+        this.autoPublishTrustReason = reason.trim();
         this.autoPublishTrustPolicyJson = Map.of("scope", "UPDATE_ONLY");
     }
 

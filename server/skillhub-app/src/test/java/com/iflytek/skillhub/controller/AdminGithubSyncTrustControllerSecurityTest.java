@@ -96,6 +96,30 @@ class AdminGithubSyncTrustControllerSecurityTest {
         verify(trust).update(eq(7L), eq(true), eq("trusted upstream"), anyString(), any());
     }
 
+    @Test
+    void superAdminWithoutCsrfIsRejected() throws Exception {
+        mockMvc.perform(put(TRUST).with(authentication(auth("admin", "SUPER_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granted\":true,\"reason\":\"trusted upstream\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(trust);
+    }
+
+    @Test
+    void apiTokenWithSuperAdminRoleIsRejectedByScopeFilter() throws Exception {
+        var principal = new PlatformPrincipal("token", "token", null, null, "api_token",
+                Set.of("SUPER_ADMIN"), Set.of("skill:manage", "skill:submit", "skill:read"));
+        var tokenAuth = new UsernamePasswordAuthenticationToken(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"),
+                        new SimpleGrantedAuthority("SCOPE_skill:manage"),
+                        new SimpleGrantedAuthority("SCOPE_skill:submit"),
+                        new SimpleGrantedAuthority("SCOPE_skill:read")));
+
+        mockMvc.perform(get(TRUST).with(authentication(tokenAuth)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(trust);
+    }
+
     private UsernamePasswordAuthenticationToken auth(String userId, String role) {
         var principal = new PlatformPrincipal(userId, userId, null, null, null, Set.of(role));
         return new UsernamePasswordAuthenticationToken(principal, null,

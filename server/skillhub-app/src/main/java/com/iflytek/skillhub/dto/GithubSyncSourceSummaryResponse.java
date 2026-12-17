@@ -26,9 +26,5 @@ public record GithubSyncSourceSummaryResponse(
         long pendingReviewPackages,
         long blockedPackages,
         long failedPackages,
-        long trackedSkills,
-        UUID autoPublishTrustGrantId,
-        String autoPublishTrustedBy,
-        Instant autoPublishTrustedAt,
-        String autoPublishTrustReason) {
+        long trackedSkills) {
 }

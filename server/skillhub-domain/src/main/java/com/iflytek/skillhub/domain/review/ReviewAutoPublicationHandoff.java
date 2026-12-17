@@ -65,6 +65,9 @@ public class ReviewAutoPublicationHandoff {
      * the source binding row lock so this serializes with automatic approval.
      */
     public int handOffSource(UUID grantId) {
+        if (grantId == null) {
+            return 0;
+        }
         List<ReviewTask> pending = reviewTaskRepository.findByOriginTypeAndAutoPublicationGrantIdAndStatus(
                 ReviewOriginType.GITHUB_SYNC, grantId, ReviewTaskStatus.PENDING);
         int handedOff = 0;

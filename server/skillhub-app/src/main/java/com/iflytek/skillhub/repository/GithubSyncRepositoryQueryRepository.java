@@ -40,7 +40,8 @@ public class GithubSyncRepositoryQueryRepository {
         WITH repositories AS (
             SELECT s.repository_id,s.id source_id,c.id candidate_id,s.owner_login,s.repository_name,
                    LEAST(s.created_at,c.first_seen_at) first_seen_at,'REGISTERED' state,
-                   s.status source_status,c.status candidate_status,s.next_check_at,s.last_error_code
+                   s.status source_status,c.status candidate_status,s.next_check_at,s.last_error_code,
+                   s.auto_publish_trust_grant_id IS NOT NULL AS auto_publish_trusted
             FROM github_source_binding s LEFT JOIN github_discovery_candidate c
                 ON c.namespace_id=s.namespace_id AND c.repository_id=s.repository_id
             WHERE s.namespace_id=:ns
@@ -49,7 +50,7 @@ public class GithubSyncRepositoryQueryRepository {
                    CASE c.status WHEN 'BOUND' THEN 'BOUND_WITHOUT_SOURCE'
                        WHEN 'REJECTED' THEN CASE WHEN c.last_error_code='NO_VALID_SKILL' THEN 'NO_VALID_SKILL'
                            ELSE 'VALIDATION_FAILED' END ELSE c.status END,
-                   NULL::varchar,c.status,NULL::timestamptz,c.last_error_code
+                   NULL::varchar,c.status,NULL::timestamptz,c.last_error_code,FALSE AS auto_publish_trusted
             FROM github_discovery_candidate c WHERE c.namespace_id=:ns
                 AND NOT EXISTS (SELECT 1 FROM github_source_binding s
                     WHERE s.namespace_id=c.namespace_id AND s.repository_id=c.repository_id)
@@ -185,7 +186,8 @@ public class GithubSyncRepositoryQueryRepository {
         return new Summary(rs.getLong("repository_id"), rs.getObject("source_id", Long.class), rs.getObject("candidate_id", Long.class),
                 rs.getString("owner_login"), rs.getString("repository_name"), instant(rs, "first_seen_at"),
                 State.valueOf(rs.getString("state")), sourceStatus == null ? null : SourceStatus.valueOf(sourceStatus),
-                rs.getString("candidate_status"), Arrays.stream(origins).map(OriginType::valueOf).toList());
+                rs.getString("candidate_status"), Arrays.stream(origins).map(OriginType::valueOf).toList(),
+                rs.getBoolean("auto_publish_trusted"));
     }
     private static Instant validate(int page, int size, Instant asOf) {
         Instant now = Instant.now();

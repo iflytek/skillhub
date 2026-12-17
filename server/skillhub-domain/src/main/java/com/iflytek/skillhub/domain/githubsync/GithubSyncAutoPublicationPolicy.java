@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.domain.githubsync;
 
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillStatus;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import java.util.UUID;
 
@@ -32,6 +33,9 @@ public interface GithubSyncAutoPublicationPolicy {
         return !newSkill
                 && skill != null
                 && skill.isGithubSyncManaged()
+                && skill.getStatus() == SkillStatus.ACTIVE
+                && !skill.isHidden()
+                && skill.getLatestVersionId() != null
                 && skill.getVisibility() == targetVisibility;
     }
 }
