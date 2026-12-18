@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @ts-expect-error Development-only observer fixture has no TypeScript declarations.
-import { waitForAvailabilityRuntime, waitForAvailabilityWinner, withRenamedAvailabilityPath } from './integration/skill-availability-fixture.mjs';
+import { createAvailabilityProject, waitForAvailabilityRuntime, waitForAvailabilityWinner, withRenamedAvailabilityPath } from './integration/skill-availability-fixture.mjs';
 // @ts-expect-error Development-only Node script has no TypeScript declarations.
 import { safeAvailabilityCheckpoint } from '../scripts/smoke-native-host.mjs';
 
@@ -248,4 +248,16 @@ test('fixture elapsed waits survive wall-clock changes in an isolated process', 
   `;
   const result = spawnSync(process.execPath, ['--eval', script], { encoding: 'utf8', timeout: 10000 });
   expect(result.status, result.stderr).toBe(0);
+});
+
+
+test('availability fixture creates its own nearest Git root even under another project', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'availability-parent-'));
+  try {
+    await mkdir(join(root, '.git'));
+    const project = await createAvailabilityProject(root);
+    expect(project.startsWith(join(root, 'availability-'))).toBe(true);
+    expect((await stat(join(project, '.git'))).isDirectory()).toBe(true);
+    expect((await stat(join(root, '.git'))).isDirectory()).toBe(true);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
