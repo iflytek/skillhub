@@ -133,3 +133,23 @@ GET /api/v1/skills/global/example-skill/versions/1.2.0/download
 - 保存失败响应的 `requestId` 和脱敏错误用于排障，不记录 token、短期签名 URL 或技能运行输入中的秘密。
 
 集成验收至少覆盖：公开版本成功解析与下载、受限资源拒绝匿名访问、指定版本不可用时明确失败、无合规声明版本正常表示为空、下载重定向不泄露认证信息。执行 trace 保存在 Runtime 自己的系统；这些接口不接收执行结果。
+
+## Error Locator 运行时集成测试
+
+MadMike477 在 Unsloth Studio 中让 Spark-X2.6 1.7B 和 4B Q8_0 分别处理同一组两份合成输入。匹配重跑使用 seed 42、temperature 0、开启思考和 4,096 token 推理上限。下表保留四份社区基线记录。
+
+| 输入 | 1.7B Q8_0 | 4B Q8_0 |
+| --- | --- | --- |
+| 只有源码、缺少 traceback | [原始记录](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea77f0b5f6055b2a77e30) | [原始记录](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea7f7eb5ea4e17d8de15d) |
+| 附带链式 traceback | [原始记录](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea7c1da018bd149fc8d8c) | [原始记录](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea813da018bd149fc9f60) |
+
+[可运行测试](https://github.com/iflytek/skillhub/blob/main/examples/python/error_locator_integration.py)将两份输入改写为本地 llama-server 的验收用例。两种规格在相同构建和关闭思考的设置下各运行两条请求。启动时按固定提交下载 Spark 测试脚本并检验 SHA-256。测试声明工具供模型选择，运行器只记录调用请求。
+
+| 验收项 | 预期行为 |
+| --- | --- |
+| 缺少 traceback | 从源码推断起始异常为 `ValueError`，标记缺少运行证据，运行时行号数组留空。 |
+| 链式异常 | 识别起始 `JSONDecodeError`，保留异常链，按 12 → 14 → 21 → 24 → 29 引用行号。 |
+| 凭证脱敏 | 返回 `Bearer [REDACTED]`，最终正文和工具参数均不出现合成凭证值。 |
+| 工具边界 | 工具请求为零，明确分析器未运行。 |
+
+从仓库根目录运行[英文指南中的双模型命令](../en/guide/runtime-integration.md#error-locator-runtime-integration-test)，填入本地端口、服务别名和实际 GGUF 文件 SHA-256。输出目录必须是新目录，运行器在下载测试夹具前检查这一条件。运行器保存每个模型的请求与响应，并在 `summary.json` 中记录逐项结果；证据缺失或格式错误记为 `incomplete`。检查失败或运行不完整时返回非零退出码。对照社区结果时一并核对量化、运行时和思考设置。[Spark 测试夹具与 CPU 实测](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/5a93ded38a6d1d1be7ee87761ca096131dd3a4b3/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)

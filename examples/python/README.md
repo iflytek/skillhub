@@ -15,6 +15,7 @@ performs, without shelling out to the CLI.
 |------|------------|
 | [`skillhub_client.py`](./skillhub_client.py) | A small `SkillHubClient` class wrapping the REST API |
 | [`example_usage.py`](./example_usage.py) | Runnable script: search → resolve → download, and publish |
+| [`error_locator_integration.py`](./error_locator_integration.py) | Replay runner for local llama-server Error Locator checks; see [Runtime integration](../../docs/skillhub/en/guide/runtime-integration.md#error-locator-runtime-integration-test) |
 | [`requirements.txt`](./requirements.txt) | The only dependency: `requests` |
 
 ## Setup
@@ -98,7 +99,7 @@ crash-durable storage; abrupt process termination may leave a temporary file.
 From the repository root, after installing `examples/python/requirements.txt`:
 
 ```bash
-python -m unittest discover -s examples/python -p test_skillhub_client.py -v
+python -m unittest discover -s examples/python -p 'test_*.py' -v
 ```
 
-These tests mock HTTP responses and require no registry, token, or network access.
+These tests mock HTTP and llama-server interactions and require no registry, token, or network access.

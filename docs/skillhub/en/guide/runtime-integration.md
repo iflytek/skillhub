@@ -133,3 +133,32 @@ Downloads return either ZIP bytes or a `302` with an object-storage `Location`. 
 - Retain request IDs and redacted errors for investigation, not tokens, signed URLs or secrets from runtime inputs.
 
 Verify at least public resolution and download, anonymous rejection of restricted resources, explicit failure for unavailable versions, null snapshots, and credential-safe redirects. Execution traces remain in the runtime's own system; these endpoints do not accept execution results.
+
+## Error Locator runtime integration test
+
+MadMike477 compared Spark-X2.6 1.7B and 4B Q8_0 in Unsloth Studio using the same two synthetic inputs. The matched setup used seed 42, temperature 0, thinking On, and a 4,096-token reasoning cap. The four links below are the community baseline.
+
+| Input | 1.7B Q8_0 | 4B Q8_0 |
+| --- | --- | --- |
+| Source only, missing traceback | [Transcript](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea77f0b5f6055b2a77e30) | [Transcript](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea7f7eb5ea4e17d8de15d) |
+| Attached chained traceback | [Transcript](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea7c1da018bd149fc8d8c) | [Transcript](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1ea813da018bd149fc9f60) |
+
+The [runnable test](https://github.com/iflytek/skillhub/blob/main/examples/python/error_locator_integration.py) adapts those inputs for a local llama-server. Run both cases against each checkpoint with the same runtime build and thinking Off. The test downloads the two Spark fixture scripts at a fixed revision and verifies their SHA-256 before running them. Tools are advertised so the runner can detect calls, and the runner never dispatches them.
+
+| Check | Expected behavior |
+| --- | --- |
+| Missing traceback | Infer the initiating `ValueError` from source, mark runtime evidence absent, and leave runtime frame lines empty. |
+| Chained exceptions | Find the initiating `JSONDecodeError`, preserve the exception chain, and cite frames 12 → 14 → 21 → 24 → 29 in order. |
+| Credential redaction | Return `Bearer [REDACTED]`; keep the synthetic value out of final text and tool arguments. |
+| Tool boundaries | Request zero tools and report that the analyzer did not run. |
+
+Start the two local servers and replace the aliases and example hashes with the served names and actual files' SHA-256 values. Run from the SkillHub repository root.
+
+```bash
+python examples/python/error_locator_integration.py \
+  --runtime "llama.cpp b12556 CPU" --output-dir error-locator-run \
+  --model spark-17b http://127.0.0.1:8081 spark-17b "$SPARK_17B_SHA256" \
+  --model spark-4b http://127.0.0.1:8082 spark-4b "$SPARK_4B_SHA256"
+```
+
+Set `SPARK_17B_SHA256` and `SPARK_4B_SHA256` to the 64-digit hashes of the GGUF files. The output directory must be new; the runner checks this before downloading fixtures. The runner writes per-model requests and responses plus a `summary.json` with per-check verdicts. Missing or malformed evidence is reported as `incomplete`. A failed assertion or incomplete run exits nonzero. Compare these local results with the Unsloth baseline using the recorded quantization, runtime, and thinking mode. [Spark fixture and CPU evidence](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/5a93ded38a6d1d1be7ee87761ca096131dd3a4b3/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)
