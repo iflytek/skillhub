@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { GithubSyncRepositoryQuery } from '@/api/client'
 import { Pagination } from '@/shared/components/pagination'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
@@ -10,6 +10,7 @@ import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
+import { GithubSyncFilterSelect } from './github-sync-filter-select'
 import { GithubSyncSourceDetail } from './github-sync-source-detail'
 import { useGithubSyncRepository, useGithubSyncRepositoryOrigins, useGithubSyncRepositoryPaths, useGithubSyncRepositories } from './use-github-sync-admin'
 
@@ -21,13 +22,6 @@ const SOURCE_STATUSES = ['ACTIVE', 'PAUSED', 'UNREACHABLE'] as const
 type Search = { repositoryId?: number; page?: number; q?: string; originType?: GithubSyncRepositoryQuery['originType']; state?: GithubSyncRepositoryQuery['state']; sourceStatus?: GithubSyncRepositoryQuery['sourceStatus']; asOf?: string; runId?: string }
 type Change = (changes: Partial<Search>) => void
 
-function SelectFilter({ label, value, options, onChange, analyticsId }: { label: string; value?: string; options: readonly string[]; onChange: (value?: string) => void; analyticsId?: string }) {
-  const { t } = useTranslation()
-  return <label className="text-sm">{label}<select data-analytics-id={analyticsId} className="mt-1 block h-9 w-full rounded border bg-background px-2" value={value ?? ''} onChange={(event) => onChange(event.target.value || undefined)}>
-    <option value="">{t('githubSync.all')}</option>
-    {options.map((option) => <option value={option} key={option}>{t(`githubSync.repositoryFilter.${option}`, { defaultValue: option })}</option>)}
-  </select></label>
-}
 
 export function RepositoryDetail({ repositoryId, visible, onClose, onRun }: { repositoryId: number; visible: boolean; onClose: () => void; onRun: (id: string) => void }) {
   const { t, i18n } = useTranslation()
@@ -89,6 +83,7 @@ export function RepositoryDetail({ repositoryId, visible, onClose, onRun }: { re
 
 export function GithubSyncRepositories({ visible, search, onChange }: { visible: boolean; search: Search; onChange: Change }) {
   const { t, i18n } = useTranslation()
+  const filterId = useId()
   const [input, setInput] = useState(search.q ?? '')
   const [refreshVersion, setRefreshVersion] = useState(0)
   useEffect(() => setInput(search.q ?? ''), [search.q])
@@ -116,9 +111,9 @@ export function GithubSyncRepositories({ visible, search, onChange }: { visible:
     <div><h2 className="text-lg font-semibold">{t('githubSync.repositoriesTab')}</h2><p className="text-sm text-muted-foreground">{t('githubSync.repositoriesHelp')}</p></div>
     <form data-analytics-id="github.repository.search" onSubmit={submit} className="grid gap-3 rounded border p-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_repeat(3,minmax(145px,180px))_auto]">
       <label className="text-sm">{t('githubSync.searchRepository')}<Input className="mt-1" value={input} onChange={(event) => setInput(event.target.value)} maxLength={120} placeholder="owner/repository" /></label>
-      <SelectFilter analyticsId="github.repository.origin.filter" label={t('githubSync.discoveryMethod')} value={search.originType} options={ORIGIN_TYPES} onChange={(originType) => changeFilter({ originType: originType as GithubSyncRepositoryQuery['originType'] })} />
-      <SelectFilter analyticsId="github.repository.state.filter" label={t('githubSync.repositoryStateLabel')} value={search.state} options={STATES} onChange={(state) => changeFilter({ state: state as GithubSyncRepositoryQuery['state'] })} />
-      <SelectFilter analyticsId="github.repository.source.status.filter" label={t('githubSync.sourceState')} value={search.sourceStatus} options={SOURCE_STATUSES} onChange={(sourceStatus) => changeFilter({ sourceStatus: sourceStatus as GithubSyncRepositoryQuery['sourceStatus'] })} />
+      <GithubSyncFilterSelect analyticsId="github.repository.origin.filter" id={`${filterId}-origin`} label={t('githubSync.discoveryMethod')} value={search.originType} options={ORIGIN_TYPES} onChange={(originType) => changeFilter({ originType: originType as GithubSyncRepositoryQuery['originType'] })} />
+      <GithubSyncFilterSelect analyticsId="github.repository.state.filter" id={`${filterId}-state`} label={t('githubSync.repositoryStateLabel')} value={search.state} options={STATES} onChange={(state) => changeFilter({ state: state as GithubSyncRepositoryQuery['state'] })} />
+      <GithubSyncFilterSelect analyticsId="github.repository.source.status.filter" id={`${filterId}-source-status`} label={t('githubSync.sourceState')} value={search.sourceStatus} options={SOURCE_STATUSES} onChange={(sourceStatus) => changeFilter({ sourceStatus: sourceStatus as GithubSyncRepositoryQuery['sourceStatus'] })} />
       <Button type="submit" size="sm" className="self-end">{t('githubSync.search')}</Button>
     </form>
     {newResults ? <div role="status" className="flex items-center justify-between rounded border border-primary/30 bg-primary/5 p-3 text-sm"><span>{t('githubSync.newRepositoryResults')}</span><Button data-analytics-id="github.repository.refresh" size="sm" variant="outline" onClick={refresh}><RefreshCw className="h-4 w-4" />{t('githubSync.refreshResults')}</Button></div> : null}
@@ -127,7 +122,7 @@ export function GithubSyncRepositories({ visible, search, onChange }: { visible:
       {repositories.error ? <p role="alert" className="p-5 text-sm text-destructive">{t('githubSync.loadFailed')}: {repositories.error.message}</p> : null}
       {!repositories.isLoading && !repositories.error && !repositories.data?.items?.length ? <p className="p-5 text-sm text-muted-foreground">{t('githubSync.empty')}</p> : null}
       {repositories.data?.items?.length ? <Table className="min-w-[720px]"><TableHeader><TableRow><TableHead>{t('githubSync.repository')}</TableHead><TableHead>{t('githubSync.discoveryMethod')}</TableHead><TableHead>{t('githubSync.repositoryStateLabel')}</TableHead><TableHead>{t('githubSync.firstSeen')}</TableHead><TableHead>{t('githubSync.details')}</TableHead></TableRow></TableHeader><TableBody>{repositories.data.items.map((item) => <TableRow key={item.repositoryId}>
-        <TableCell className="min-w-44 break-all font-medium">{item.owner}/{item.name}<span className="mt-1 block font-mono text-xs text-muted-foreground">#{item.repositoryId}</span></TableCell>
+        <TableCell className="min-w-44 break-all font-medium">{item.owner}/{item.name}<span className="mt-1 block font-mono text-xs text-muted-foreground">#{item.repositoryId}</span>{item.autoPublishTrusted ? <span className="mt-1 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs" data-tone="trusted"><ShieldCheck className="h-3.5 w-3.5" />{t('githubSync.trustedBadge')}</span> : null}</TableCell>
         <TableCell className="min-w-36"><div className="flex flex-wrap gap-1">{item.originTypes?.map((type) => <span className="rounded border px-2 py-0.5 text-xs" key={type}>{t(`githubSync.repositoryFilter.${type}`, { defaultValue: type })}</span>)}</div></TableCell>
         <TableCell><span className="sync-state" data-tone={item.state === 'REGISTERED' ? 'blue' : item.state === 'VALIDATION_FAILED' || item.state === 'UNREACHABLE' ? 'red' : 'amber'}>{t(`githubSync.repositoryState.${item.state}`, { defaultValue: item.state ?? '—' })}</span>{item.sourceStatus ? <span className="mt-1 block text-xs text-muted-foreground">{t(`githubSync.sourceStatus.${item.sourceStatus}`, { defaultValue: item.sourceStatus })}</span> : null}</TableCell>
         <TableCell>{formatLocalDateTime(item.firstSeenAt, i18n.language)}</TableCell>

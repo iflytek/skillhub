@@ -179,6 +179,22 @@ class NotificationEventListenerTest {
     }
 
     @Test
+    void onSkillPublished_shouldSkipMachinePublisherNotification() {
+        listener.onSkillPublished(new SkillPublishedEvent(1L, 10L, "github-sync-publisher"));
+
+        verify(notificationService, never()).create(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(skillRepository);
+    }
+
+    @Test
+    void onReviewApproved_shouldSkipMachineSubmitterNotification() {
+        listener.onReviewApproved(new ReviewApprovedEvent(100L, 1L, 10L, null, "github-sync-publisher"));
+
+        verify(notificationService, never()).create(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(skillRepository);
+    }
+
+    @Test
     void onPromotionSubmitted_shouldDispatchToPlatformAdmins() throws Exception {
         Skill skill = mockSkill(1L);
         when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));

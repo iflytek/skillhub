@@ -144,8 +144,12 @@ public class TeamAutoPublicationService {
     }
 
     private Optional<ReviewTask> eligiblePendingTask(Long versionId) {
+        // Team-only automatic publication covers ordinary member submissions exclusively. GitHub-sync
+        // tasks carry their own per-binding grant and are handled by the sync auto-publication engine.
         return reviewTaskRepository.findBySkillVersionIdAndStatus(versionId, ReviewTaskStatus.PENDING)
-                .filter(task -> task.getAutoPublicationGrantId() != null);
+                .filter(task -> task.getAutoPublicationGrantId() != null)
+                .filter(task -> task.getOriginType() == ReviewOriginType.USER)
+                .filter(task -> task.getGithubSyncIngestionId() == null);
     }
 
     private Optional<String> approvalRejection(ReviewTask task, Long versionId, String scanTaskId) {

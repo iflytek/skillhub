@@ -61,6 +61,10 @@ public interface ReviewTaskJpaRepository extends JpaRepository<ReviewTask, Long>
             Long namespaceId, String submittedBy, ReviewTaskStatus status);
 
     @Override
+    List<ReviewTask> findByOriginTypeAndAutoPublicationGrantIdAndStatus(
+            ReviewOriginType originType, java.util.UUID grantId, ReviewTaskStatus status);
+
+    @Override
     @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE ReviewTask t

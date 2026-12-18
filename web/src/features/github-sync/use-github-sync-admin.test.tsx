@@ -10,11 +10,13 @@ const api = vi.hoisted(() => ({
   repository: vi.fn().mockResolvedValue({ repository: { repositoryId: 12 } }),
   repositoryOrigins: vi.fn().mockResolvedValue({ items: [], total: 0, page: 0, size: 20 }),
   repositoryPaths: vi.fn().mockResolvedValue({ items: [], total: 0, page: 0, size: 20 }),
+  sourceTrust: vi.fn().mockResolvedValue({ sourceId: 7, trusted: false, grantId: null, trustedBy: null, trustedAt: null, trustReason: null, policy: {} }),
+  updateSourceTrust: vi.fn().mockResolvedValue({ sourceId: 7, trusted: true, grantId: 'grant-1', trustedBy: 'admin', trustedAt: '2026-12-17T10:00:00Z', trustReason: 'trusted upstream', policy: { scope: 'UPDATE_ONLY' } }),
 }))
 
 vi.mock('@/api/client', () => ({ githubSyncAdminApi: api }))
 
-import { useGithubSyncRepositories, useGithubSyncRepository, useGithubSyncRepositoryOrigins, useGithubSyncRepositoryPaths } from './use-github-sync-admin'
+import { useGithubSyncRepositories, useGithubSyncRepository, useGithubSyncRepositoryOrigins, useGithubSyncRepositoryPaths, useGithubSyncTrust, useUpdateGithubSyncTrust } from './use-github-sync-admin'
 
 function wrapper(client: QueryClient) {
   return function Provider({ children }: { children: ReactNode }) {
@@ -68,6 +70,42 @@ describe('unified repository queries', () => {
       expect(api.repositoryOrigins).toHaveBeenCalledTimes(1)
       expect(api.repositoryPaths).toHaveBeenCalledTimes(1)
     })
+    unmount()
+    queryClient.clear()
+  })
+})
+
+describe('source trust hooks', () => {
+  it('loads trust only when visible and a source is selected', async () => {
+    api.sourceTrust.mockClear()
+    const queryClient = client()
+    const { rerender, unmount } = renderHook(
+      ({ sourceId, visible }) => useGithubSyncTrust(sourceId, visible),
+      { initialProps: { sourceId: null as number | null, visible: false }, wrapper: wrapper(queryClient) },
+    )
+    expect(api.sourceTrust).not.toHaveBeenCalled()
+    rerender({ sourceId: 7, visible: true })
+    await vi.waitFor(() => expect(api.sourceTrust).toHaveBeenCalledTimes(1))
+    expect(api.sourceTrust.mock.calls[0]?.[0]).toBe(7)
+    unmount()
+    queryClient.clear()
+  })
+
+  it('invalidates trust, sources, repositories and repository after a successful update', async () => {
+    api.updateSourceTrust.mockClear()
+    const queryClient = client()
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result, unmount } = renderHook(
+      () => useUpdateGithubSyncTrust(7),
+      { wrapper: wrapper(queryClient) },
+    )
+    await act(() => result.current.mutateAsync({ granted: true, reason: 'trusted upstream' }))
+    expect(api.updateSourceTrust).toHaveBeenCalledWith(7, true, 'trusted upstream')
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'source-trust', 7] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'sources'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'repositories'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['github-sync', 'repository'] })
+    invalidateSpy.mockRestore()
     unmount()
     queryClient.clear()
   })

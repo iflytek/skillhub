@@ -12,8 +12,12 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
 
 @Entity
 @Table(name = "github_source_binding", uniqueConstraints =
@@ -61,6 +65,22 @@ public class GithubSourceBinding {
     @Column(name = "last_error_code", length = 64)
     private String lastErrorCode;
 
+    @Column(name = "auto_publish_trust_grant_id")
+    private UUID autoPublishTrustGrantId;
+
+    @Column(name = "auto_publish_trusted_by", length = 128)
+    private String autoPublishTrustedBy;
+
+    @Column(name = "auto_publish_trusted_at")
+    private Instant autoPublishTrustedAt;
+
+    @Column(name = "auto_publish_trust_reason", columnDefinition = "TEXT")
+    private String autoPublishTrustReason;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "auto_publish_trust_policy_json", nullable = false, columnDefinition = "jsonb")
+    private Map<String, Object> autoPublishTrustPolicyJson = Map.of();
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -106,6 +126,48 @@ public class GithubSourceBinding {
         this.lastErrorCode = null;
     }
 
+    /** Activates per-binding auto-publication trust; every grant is a fresh identity. */
+    public void grantAutoPublication(String actorUserId, String reason, Instant now) {
+        if (reason == null || reason.isBlank() || reason.length() > 2000) {
+            throw new IllegalArgumentException("Trust reason must be 1 to 2000 characters");
+        }
+        this.autoPublishTrustGrantId = UUID.randomUUID();
+        this.autoPublishTrustedBy = actorUserId;
+        this.autoPublishTrustedAt = now;
+        this.autoPublishTrustReason = reason.trim();
+        this.autoPublishTrustPolicyJson = Map.of("scope", "UPDATE_ONLY");
+    }
+
+    /**
+     * Refreshes the rationale of an already trusted source without rotating its grant identity, so
+     * in-flight tasks captured under the existing grant remain traceable to this source.
+     */
+    public void updateAutoPublicationTrust(String actorUserId, String reason, Instant now) {
+        if (reason == null || reason.isBlank() || reason.length() > 2000) {
+            throw new IllegalArgumentException("Trust reason must be 1 to 2000 characters");
+        }
+        if (this.autoPublishTrustGrantId == null) {
+            throw new IllegalStateException("Cannot refresh trust on an untrusted source");
+        }
+        this.autoPublishTrustedBy = actorUserId;
+        this.autoPublishTrustedAt = now;
+        this.autoPublishTrustReason = reason.trim();
+        this.autoPublishTrustPolicyJson = Map.of("scope", "UPDATE_ONLY");
+    }
+
+    /** Clears the grant so late scan callbacks can never revive already-queued work. */
+    public void revokeAutoPublication() {
+        this.autoPublishTrustGrantId = null;
+        this.autoPublishTrustedBy = null;
+        this.autoPublishTrustedAt = null;
+        this.autoPublishTrustReason = null;
+        this.autoPublishTrustPolicyJson = Map.of();
+    }
+
+    public boolean isAutoPublicationTrusted() {
+        return autoPublishTrustGrantId != null;
+    }
+
     @PrePersist
     void prePersist() {
         createdAt = Instant.now();
@@ -130,4 +192,9 @@ public class GithubSourceBinding {
     public Instant getNextCheckAt() { return nextCheckAt; }
     public int getUnreachableAttempts() { return unreachableAttempts; }
     public String getLastErrorCode() { return lastErrorCode; }
+    public UUID getAutoPublishTrustGrantId() { return autoPublishTrustGrantId; }
+    public String getAutoPublishTrustedBy() { return autoPublishTrustedBy; }
+    public Instant getAutoPublishTrustedAt() { return autoPublishTrustedAt; }
+    public String getAutoPublishTrustReason() { return autoPublishTrustReason; }
+    public Map<String, Object> getAutoPublishTrustPolicyJson() { return autoPublishTrustPolicyJson; }
 }

@@ -18,7 +18,7 @@ public final class GithubSyncRepositoryResponse {
     @Schema(name = "GithubSyncRepositorySummary")
     public record Summary(long repositoryId, Long sourceId, Long candidateId, String owner, String name,
                           Instant firstSeenAt, State state, SourceStatus sourceStatus, String candidateStatus,
-                          List<OriginType> originTypes) {}
+                          List<OriginType> originTypes, boolean autoPublishTrusted) {}
     @Schema(name = "GithubSyncRepositoryDetail")
     public record Detail(Summary repository, UUID latestRunId, Instant lastCheckedAt,
                          Instant nextCheckAt, String lastErrorCode) {}

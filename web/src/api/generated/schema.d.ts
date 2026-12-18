@@ -895,6 +895,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/github-sync/sources/{sourceId}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取平台 GitHub 来源的自动发布信任状态 */
+        get: operations["getSourceTrust"];
+        /** 授信或撤销平台 GitHub 来源的自动发布信任 */
+        put: operations["updateSourceTrust"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/github-sync/sources/{sourceId}/ignore-patterns": {
         parameters: {
             query?: never;
@@ -12796,6 +12814,37 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        GithubSyncTrustGrantRequest: {
+            /** @description true to grant trust, false to revoke it */
+            granted: boolean;
+            /** @description Administrator rationale; required and persisted when granting */
+            reason?: string;
+        };
+        ApiResponseGithubSyncTrustResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["GithubSyncTrustResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        GithubSyncTrustResponse: {
+            /** Format: int64 */
+            sourceId?: number;
+            trusted?: boolean;
+            /** Format: uuid */
+            grantId?: string;
+            trustedBy?: string;
+            /** Format: date-time */
+            trustedAt?: string;
+            trustReason?: string;
+            policy?: {
+                [key: string]: Record<string, never>;
+            };
+        };
         GithubSyncSchedulePolicyRequest: {
             /** Format: int32 */
             repositoryHours?: number;
@@ -15427,11 +15476,6 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
-            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             int?: boolean;
@@ -15441,15 +15485,20 @@ export interface components {
             bigDecimal?: boolean;
             bigInteger?: boolean;
             containerNode?: boolean;
+            pojo?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
             object?: boolean;
-            pojo?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
+            number?: boolean;
+            array?: boolean;
+            empty?: boolean;
+            null?: boolean;
+            float?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -19342,6 +19391,7 @@ export interface components {
             sourceStatus?: "ACTIVE" | "PAUSED" | "UNREACHABLE";
             candidateStatus?: string;
             originTypes?: ("CURATED_REPOSITORY" | "CURATED_OWNER" | "SEARCH_RULE" | "OFFICIAL_DISCOVERY" | "TEAM_CONFIG")[];
+            autoPublishTrusted?: boolean;
         };
         PageGithubSyncRepositorySummary: {
             items?: components["schemas"]["GithubSyncRepositorySummary"][];
@@ -22410,6 +22460,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListLabelDefinitionResponse"];
+                };
+            };
+        };
+    };
+    getSourceTrust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGithubSyncTrustResponse"];
+                };
+            };
+        };
+    };
+    updateSourceTrust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GithubSyncTrustGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGithubSyncTrustResponse"];
                 };
             };
         };
@@ -38735,6 +38833,7 @@ export interface operations {
             query?: {
                 state?: string;
                 code?: string;
+                authCode?: string;
             };
             header?: never;
             path: {

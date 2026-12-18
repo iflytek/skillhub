@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { GithubRetryRejectedSkillButton } from './github-retry-rejected-skill-button'
 import { GithubSourceIgnoreEditor } from './github-source-ignore-editor'
 import { GithubSourceRescanButton } from './github-source-rescan-button'
+import { GithubSourceTrustButton } from './github-source-trust-button'
 import { GithubSyncConflictBinder } from './github-sync-conflict-binder'
 import { GithubSyncPathIdentity } from './github-sync-path-identity'
 import { githubSyncStatusLabel } from './status-label'
@@ -24,6 +25,7 @@ export function GithubSyncSourceDetail({ sourceId, status, visible }: { sourceId
       <h3 className="font-semibold">{t('githubSync.skillPaths')} · #{sourceId}</h3>
       <GithubSourceRescanButton sourceId={sourceId} status={status} />
     </div>
+    <GithubSourceTrustButton sourceId={sourceId} visible={visible} />
     <GithubSourceIgnoreEditor sourceId={sourceId} />
     {skills.isLoading ? <p className="text-sm text-muted-foreground">{t('githubSync.loading')}</p> : null}
     {skills.error ? <p role="alert" className="text-sm text-destructive">{t('githubSync.loadFailed')}: {skills.error.message}</p> : null}

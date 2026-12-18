@@ -95,7 +95,8 @@
 }
 
 .github-sync-surface input:not([type='checkbox']):not([type='radio']),
-.github-sync-surface select {
+.github-sync-surface select,
+.github-sync-surface .sync-select {
   height: 2.125rem;
   border: 1px solid var(--sync-line);
   border-radius: 0.2rem;
@@ -112,7 +113,9 @@
 
 .github-sync-surface input:focus-visible,
 .github-sync-surface select:focus-visible,
-.github-sync-surface textarea:focus-visible {
+.github-sync-surface textarea:focus-visible,
+.github-sync-surface .sync-select:focus-visible,
+.github-sync-surface .sync-select[data-state='open'] {
   border-color: var(--sync-teal);
   outline: 2px solid var(--sync-teal);
   outline-offset: 1px;

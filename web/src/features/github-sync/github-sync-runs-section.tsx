@@ -1,7 +1,12 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GithubSyncRunQuery } from '@/api/client'
+import { GithubSyncFilterSelect } from './github-sync-filter-select'
 import { GithubSyncRunList } from './github-sync-run-list'
 import { useGithubSyncRuns } from './use-github-sync-admin'
+
+const RUN_KINDS = ['DISCOVERY', 'REPOSITORY_SYNC'] as const
+const RUN_STATUSES = ['QUEUED', 'LEASED', 'RETRY_WAIT', 'PARTIAL', 'ACQUISITION_COMPLETE', 'FAILED'] as const
 
 export function GithubSyncRunsSection({ visible, search, onChange }: {
   visible: boolean
@@ -9,16 +14,13 @@ export function GithubSyncRunsSection({ visible, search, onChange }: {
   onChange: (changes: { runPage?: number; runId?: string; runKind?: GithubSyncRunQuery['kind']; runStatus?: GithubSyncRunQuery['status'] }) => void
 }) {
   const { t } = useTranslation()
+  const filterId = useId()
   const page = search.runPage ?? 0
   const runs = useGithubSyncRuns(page, 20, visible, search.runKind, search.runStatus)
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-3 rounded border p-3">
-      <label className="text-sm">{t('githubSync.runKind')}<select data-analytics-id="github.run.kind" className="mt-1 block h-9 min-w-40 rounded border bg-background px-2" value={search.runKind ?? ''} onChange={(event) => onChange({ runKind: event.target.value as GithubSyncRunQuery['kind'] || undefined, runPage: 0 })}>
-        <option value="">{t('githubSync.all')}</option><option value="DISCOVERY">{t('githubSync.codes.DISCOVERY')}</option><option value="REPOSITORY_SYNC">{t('githubSync.codes.REPOSITORY_SYNC')}</option>
-      </select></label>
-      <label className="text-sm">{t('githubSync.sourceState')}<select data-analytics-id="github.run.status" className="mt-1 block h-9 min-w-40 rounded border bg-background px-2" value={search.runStatus ?? ''} onChange={(event) => onChange({ runStatus: event.target.value as GithubSyncRunQuery['status'] || undefined, runPage: 0 })}>
-        <option value="">{t('githubSync.all')}</option>{['QUEUED', 'LEASED', 'RETRY_WAIT', 'PARTIAL', 'ACQUISITION_COMPLETE', 'FAILED'].map((status) => <option value={status} key={status}>{t(`githubSync.codes.${status}`)}</option>)}
-      </select></label>
+      <GithubSyncFilterSelect id={`${filterId}-kind`} triggerClassName="w-full min-w-40" analyticsId="github.run.kind" label={t('githubSync.runKind')} value={search.runKind} options={RUN_KINDS} labelKeyPrefix="codes" onChange={(runKind) => onChange({ runKind: runKind as GithubSyncRunQuery['kind'] || undefined, runPage: 0 })} />
+      <GithubSyncFilterSelect id={`${filterId}-status`} triggerClassName="w-full min-w-40" analyticsId="github.run.status" label={t('githubSync.sourceState')} value={search.runStatus} options={RUN_STATUSES} labelKeyPrefix="codes" onChange={(runStatus) => onChange({ runStatus: runStatus as GithubSyncRunQuery['status'] || undefined, runPage: 0 })} />
     </div>
     <GithubSyncRunList data={runs.data} loading={runs.isLoading} error={runs.error}
       page={page} onPageChange={(runPage) => onChange({ runPage })} onSelectRun={(runId) => onChange({ runId })} />

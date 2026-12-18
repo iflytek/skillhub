@@ -359,14 +359,16 @@ public class ReviewService {
         eventPublisher.publishEvent(new ReviewApprovedEvent(
                 task.getId(), skill.getId(), skillVersion.getId(),
                 null, task.getSubmittedBy(), snapshot, ReviewDecisionMethod.SYSTEM_AUTOMATIC));
-        governanceNotificationService.notifyUser(
-                task.getSubmittedBy(),
-                "REVIEW",
-                "REVIEW_TASK",
-                task.getId(),
-                "Review approved",
-                AuditDetail.of("status", "APPROVED", "decisionMethod", ReviewDecisionMethod.SYSTEM_AUTOMATIC.name())
-        );
+        if (!"github-sync-publisher".equals(task.getSubmittedBy())) {
+            governanceNotificationService.notifyUser(
+                    task.getSubmittedBy(),
+                    "REVIEW",
+                    "REVIEW_TASK",
+                    task.getId(),
+                    "Review approved",
+                    AuditDetail.of("status", "APPROVED", "decisionMethod", ReviewDecisionMethod.SYSTEM_AUTOMATIC.name())
+            );
+        }
         return true;
     }
 

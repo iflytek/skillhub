@@ -1604,7 +1604,24 @@
       "RATE_LIMIT": "GitHub 请求额度已用尽",
       "SOURCE_NOT_BOUND": "仓库来源尚未绑定",
       "SOURCE_PAUSED": "仓库来源已暂停"
-    }
+    },
+    "grantTrust": "授予自动发布信任",
+    "trustedBadge": "已信任",
+    "trustedSince": "由 {{actor}} 信任 · {{time}}",
+    "grantTrustTitle": "授予自动发布信任",
+    "grantTrustHelp": "该仓库的常规内容更新将在安全扫描通过、许可证证据不变且可见范围不变时自动发布。首次发布与可见性变更仍需人工审核。",
+    "revokeTrustTitle": "撤销自动发布信任",
+    "revokeTrustHelp": "在途的待更新将退回人工审核；已发布版本不受影响。",
+    "revokeTrustEffect": "撤销后立即将所有排队更新交回人工审核。",
+    "trustReason": "原因",
+    "confirmGrant": "授予信任",
+    "confirmRevoke": "撤销信任",
+    "trustGranted": "已授予自动发布信任",
+    "trustRevoked": "已撤销自动发布信任",
+    "trustFailed": "无法更新自动发布信任",
+    "trustError": "无法加载信任状态",
+    "trustPolicy": "策略",
+    "trustPolicy.UPDATE_ONLY": "仅常规内容更新"
   },
   "organizations": {
     "overview": "组织概览",
