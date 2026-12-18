@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="SkillHub 2026 年第 51 周开源进展，统计范围 2026-12-11 至 2026-12-17">
+<title>2026 年第 51 周</title>
+<script>document.documentElement.classList.add('js')</script>
+<style data-report-theme="notion-light">
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --paper: #ffffff;
+  --warm: #f6f5f4;
+  --ink: #0d0d0d;
+  --ink-soft: #31302e;
+  --muted: #615d59;
+  --faint: #76716c;
+  --line: #e5e3e1;
+  --line-soft: #efeeec;
+  --blue: #0075de;
+  --blue-active: #005bab;
+  --blue-soft: #f2f9ff;
+  --green: #147a33;
+  --green-soft: #e9f7ec;
+  --orange: #b84d00;
+  --orange-soft: #fdf0e3;
+  --red: #b52d25;
+  --red-soft: #fdecea;
+  --neutral-soft: #f1f0ef;
+  --focus: #097fe8;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --shadow: 0 2px 8px rgb(0 0 0 / 4%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.65 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--blue-active);
+  text-decoration: underline;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--neutral-soft);
+  color: var(--ink-soft);
+  font-size: .92em;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 30;
+  top: 8px;
+  left: -999px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--ink-soft);
+  color: #fff;
+}
+
+.skip-link:focus {
+  left: 8px;
+}
+
+.report {
+  width: min(1200px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--paper);
+}
+
+.masthead {
+  padding: 44px 28px 36px;
+  border-bottom: 1px solid var(--line);
+}
+
+.topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.brand-mark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ink-soft);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.brand-tag {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--neutral-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.utility-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 820px;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+
+.report-sub {
+  margin: 8px 0 24px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.header-grid {
+  display: grid;
+  grid-template-columns: 1.15fr .85fr;
+  gap: 16px;
+}
+
+.meta-card,
+.headline {
+  border-radius: var(--radius-sm);
+  padding: 20px 22px;
+}
+
+.meta-card {
+  background: var(--warm);
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+
+.meta-item .key,
+.headline-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .01em;
+}
+
+.meta-item .value {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.period {
+  margin: 0;
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  border: 0;
+  background: var(--orange-soft);
+  color: var(--ink-soft);
+}
+
+.headline-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.headline-status strong {
+  color: var(--orange);
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.headline p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+  border: 0;
+}
+
+.metric {
+  min-width: 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--warm);
+}
+
+.metric strong {
+  display: block;
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.tabs-wrap {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 97%);
+  backdrop-filter: saturate(1.1) blur(5px);
+}
+
+.tabs {
+  display: flex;
+  min-width: max-content;
+  padding: 0 28px;
+}
+
+.tab {
+  position: relative;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tab::after {
+  position: absolute;
+  right: 14px;
+  bottom: -1px;
+  left: 14px;
+  height: 2px;
+  background: transparent;
+  content: "";
+}
+
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.tab[aria-selected="true"]::after {
+  background: var(--ink-soft);
+}
+
+main {
+  padding: 0 28px 48px;
+}
+
+.tab-panel {
+  padding-top: 4px;
+}
+
+.js .tab-panel[hidden] {
+  display: none;
+}
+
+.panel-intro {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 30px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel-intro p {
+  margin: 0;
+}
+
+section.report-section {
+  margin: 0;
+  padding: 48px 0;
+  border: 0;
+}
+
+.tab-panel > section.report-section:nth-of-type(even) {
+  background: var(--warm);
+  box-shadow: 0 0 0 100vmax var(--warm);
+  clip-path: inset(0 -100vmax);
+}
+
+section.report-section:first-of-type {
+  padding-top: 42px;
+}
+
+h2 {
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+h3 {
+  margin: 30px 0 12px;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+p {
+  max-width: 75ch;
+  text-wrap: pretty;
+}
+
+.section-lead {
+  margin: -7px 0 18px;
+  color: var(--muted);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+caption {
+  padding: 10px 14px;
+  background: var(--warm);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  text-align: left;
+}
+
+th {
+  background: var(--warm);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: #faf9f8;
+}
+
+.number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status,
+.value-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 25px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.status.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.status.warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.status.risk {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.value-a {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.value-b {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.value-c {
+  background: var(--blue-soft);
+  color: var(--blue-active);
+}
+
+.value-d {
+  background: var(--neutral-soft);
+  color: var(--muted);
+}
+
+.risk-note {
+  margin: 16px 0 0;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--orange-soft);
+  color: var(--ink-soft);
+}
+
+.repo-visuals {
+  display: grid;
+  grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr);
+  gap: 18px;
+}
+
+.snapshot-list {
+  display: grid;
+  gap: 0;
+}
+
+.snapshot-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.snapshot-row:first-child {
+  padding-top: 0;
+}
+
+.snapshot-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.snapshot-row .snapshot-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.snapshot-row strong {
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.snapshot-row .snapshot-change {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.snapshot-row .snapshot-change.positive {
+  color: var(--green);
+}
+
+.snapshot-row .snapshot-change.missing {
+  color: var(--orange);
+}
+
+.snapshot-row .snapshot-change.negative {
+  color: var(--red);
+}
+
+.chart-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ecosystem-signals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ecosystem-signal {
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ecosystem-signal strong {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ecosystem-signal span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ecosystem-signal-note {
+  grid-column: 1 / -1;
+  margin: -3px 0 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.ecosystem-list,
+.method-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.ecosystem-list li,
+.method-list li {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.method-list li {
+  grid-template-columns: 180px 1fr;
+}
+
+.ecosystem-list strong,
+.method-list strong {
+  color: var(--ink);
+}
+
+.next-actions {
+  margin: 4px 0 30px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.next-actions h2 {
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.next-actions ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.next-actions li {
+  margin: 7px 0;
+}
+
+.health-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.health-card,
+.chart-box,
+.health-note {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.health-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px 22px;
+}
+
+.health-card .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.health-card .name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.health-card .health-metric {
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-card .health-metric small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.health-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.health-card .detail {
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.segbar {
+  display: flex;
+  height: 24px;
+  overflow: hidden;
+  margin: 15px 0 10px;
+  border-radius: 6px;
+  background: var(--neutral-soft);
+}
+
+.segbar > span {
+  min-width: 2px;
+  height: 100%;
+}
+
+.seg-success {
+  background: #1aae39;
+}
+
+.seg-failure {
+  background: #e16259;
+}
+
+.seg-auth {
+  background: #e8a94b;
+}
+
+.seg-skipped {
+  background: #d6d2cd;
+}
+
+.seg-cancelled {
+  background: #8e8984;
+}
+
+.seg-running {
+  background: var(--blue);
+}
+
+.seg-startup {
+  background: var(--orange);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chart-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.chart-legend b {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.chart-box {
+  padding: 20px 22px;
+}
+
+.chart-box h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+
+.bars {
+  display: grid;
+  gap: 11px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 88px 1fr 42px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.repo-visuals .bar-row {
+  grid-template-columns: 112px 1fr 36px;
+}
+
+.bar-label {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 16px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--neutral-soft);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 5px;
+  background: var(--blue);
+}
+
+.bar-fill.hot {
+  background: var(--orange);
+}
+
+.bar-value {
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-layout {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 22px;
+  align-items: center;
+}
+
+.donut {
+  position: relative;
+  width: 142px;
+  height: 142px;
+  border-radius: 50%;
+  background: conic-gradient(var(--orange) 0 var(--value), #d6d2cd var(--value) 100%);
+}
+
+.donut::after {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  background: var(--paper);
+  content: "";
+}
+
+.donut-center {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-center strong {
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.donut-center span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.donut-copy p {
+  margin: 0 0 9px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.donut-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.chart-box + .table-wrap {
+  margin-top: 18px;
+}
+
+.health-note {
+  padding: 18px;
+}
+
+.health-note h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+}
+
+.health-note p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.flow-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 24px;
+}
+
+.flow-item {
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--warm);
+}
+
+.flow-item strong {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-item span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+details {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+summary {
+  padding: 14px 18px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.details-body {
+  padding: 0 18px 16px;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 28px 28px;
+  border-top: 1px solid var(--line);
+  background: var(--warm);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .masthead,
+  main,
+  footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .topline,
+  footer,
+  .panel-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .header-grid,
+  .meta-grid,
+  .repo-visuals,
+  .chart-grid,
+  .health-grid,
+  .flow-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .header-grid > *,
+  .meta-item {
+    min-width: 0;
+  }
+
+  .meta-item .value {
+    overflow-wrap: anywhere;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .tabs {
+    padding: 0 6px;
+  }
+
+  section.report-section {
+    padding: 38px 0;
+  }
+
+  .ecosystem-list li,
+  .method-list li {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .ecosystem-signals {
+    grid-template-columns: 1fr;
+  }
+
+  .ecosystem-signal-note {
+    grid-column: auto;
+  }
+
+  .donut-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .donut-copy {
+    text-align: center;
+  }
+}
+
+@media (max-width: 430px) {
+  h1 {
+    font-size: 30px;
+    overflow-wrap: anywhere;
+  }
+
+  .bar-row {
+    grid-template-columns: 76px 1fr 32px;
+    gap: 7px;
+  }
+
+  .repo-visuals .bar-row {
+    grid-template-columns: 98px 1fr 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 13mm;
+  }
+
+  body {
+    background: #fff;
+    font-size: 10px;
+  }
+
+  .report {
+    width: 100%;
+  }
+
+  .masthead,
+  main,
+  footer {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .tabs-wrap,
+  .skip-link,
+  .utility-links {
+    display: none !important;
+  }
+
+  .tab-panel[hidden] {
+    display: block !important;
+  }
+
+  .tab-panel {
+    break-before: page;
+  }
+
+  .tab-panel:first-child {
+    break-before: auto;
+  }
+
+  .tab-panel > section.report-section:nth-of-type(even) {
+    background: #fff;
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  section.report-section {
+    padding: 16px 0;
+  }
+
+  h1 {
+    font-size: 27px;
+  }
+
+  h2,
+  h3,
+  tr,
+  .health-card,
+  .health-note,
+  .chart-box,
+  .next-actions {
+    break-inside: avoid;
+  }
+
+  table {
+    min-width: 0;
+    font-size: 8px;
+  }
+
+  th,
+  td {
+    padding: 5px 6px;
+  }
+
+  .health-card,
+  .health-note,
+  .chart-box {
+    box-shadow: none;
+  }
+
+  .segbar,
+  .bar-fill,
+  .donut,
+  .status,
+  .value-level,
+  .metric,
+  .headline {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+</style>
+<noscript><style>.tabs-wrap{display:none!important}.tab-panel[hidden]{display:block!important}</style></noscript>
+</head>
+<body>
+<a class="skip-link" href="#content">跳到报告正文</a>
+<article class="report"
+  data-period-start="2026-12-11T00:00:00+08:00"
+  data-period-end="2026-12-18T00:00:00+08:00"
+  data-period-boundary="[)"
+  data-period-status="complete"
+  data-snapshot-at="2026-12-18T20:25:07+08:00"
+  data-star-evidence="current-visible-arrivals"
+  data-star-api-status="success"
+  data-star-api-error=""
+  data-star-arrivals="29"
+  data-star-observed-total="5580"
+  data-star-observed-at="2026-12-18T20:25:07+08:00"
+  data-star-previous-observed-total="5568"
+  data-star-previous-observed-at="2026-12-11T08:50:46+08:00"
+  data-star-observation-delta="+12"
+  data-star-start-at="2026-12-11T00:00:00+08:00"
+  data-star-end-at="2026-12-18T00:00:00+08:00">
+  <header class="masthead">
+    <div class="topline">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SH</span>
+        <span class="brand-name">SkillHub</span>
+        <span class="brand-tag">开源周报</span>
+      </div>
+      <nav class="utility-links" aria-label="站点链接">
+        <a href="../../archive.html">历史周报</a>
+        <a href="https://iflytek.github.io/skillhub/">项目文档</a>
+        <a href="https://github.com/iflytek/skillhub">GitHub 仓库</a>
+      </nav>
+    </div>
+    <h1>2026 年第 51 周</h1>
+    <p class="report-sub">项目健康 · 版本交付 · 开源生态 · Issue/PR 流转与价值队列</p>
+    <div class="header-grid">
+      <div class="meta-card">
+        <div class="meta-grid">
+          <div class="meta-item"><span class="key">统计周期</span><span class="value">2026-12-11—2026-12-17 · Asia/Shanghai</span></div>
+          <div class="meta-item"><span class="key">当前状态快照</span><span class="value">2026-12-18 20:25 · Asia/Shanghai</span></div>
+          <div class="meta-item"><span class="key">项目仓库</span><span class="value"><a href="https://github.com/iflytek/skillhub">iflytek/skillhub</a></span></div>
+          <div class="meta-item"><span class="key">数据来源</span><span class="value">GitHub API（认证）· Actions · npm</span></div>
+        </div>
+      </div>
+      <div class="headline">
+        <span class="headline-label">总体状态</span>
+        <div class="headline-status">
+          <strong>企业身份登录能力进入发布版本</strong>
+          <span class="status ok">应用交付</span>
+        </div>
+        <p>v0.2.31 发布多协议企业登录与 Spring Boot 4.1；CLI 0.3.2/0.3.3 同期发布；Actions 有效成功率 90.4%，启动失败仍待收敛。</p>
+      </div>
+    </div>
+    <div class="metrics" role="group" aria-label="四项核心指标">
+      <div class="metric"><strong>5,580</strong><span>Stars · 较上次观测 +12；当前可见新增 29，不代表净增长</span></div>
+      <div class="metric"><strong>5 / 7</strong><span>Issue 新增 / 关闭 · 开放 16</span></div>
+      <div class="metric"><strong>35 / 33</strong><span>PR 新增 / 合并 · 开放 3</span></div>
+      <div class="metric"><strong>90.4%</strong><span>Actions 有效成功率 · 396 / 438</span></div>
+    </div>
+  </header>
+
+  <div class="tabs-wrap">
+    <nav class="tabs" role="tablist" aria-label="周报视图">
+      <button class="tab" id="tab-overview" type="button" role="tab" aria-selected="true"
+        aria-controls="panel-overview" tabindex="0" data-tab="overview">总览</button>
+      <button class="tab" id="tab-health" type="button" role="tab" aria-selected="false" aria-controls="panel-health" tabindex="-1" data-tab="health">项目健康</button>
+      <button class="tab" id="tab-flow" type="button" role="tab" aria-selected="false" aria-controls="panel-flow" tabindex="-1" data-tab="flow">Issue 与 PR</button>
+      <button class="tab" id="tab-method" type="button" role="tab" aria-selected="false"
+        aria-controls="panel-method" tabindex="-1" data-tab="method">数据说明</button>
+    </nav>
+  </div>
+
+  <main id="content">
+    <div class="tab-panel" id="panel-overview" role="tabpanel" tabindex="0"
+      aria-labelledby="tab-overview" data-panel="overview">
+      <p class="panel-intro">三分钟总览：仓库、迭代、生态与下周关注。</p>
+      <section class="report-section" data-module="repository-summary"><h2>一、仓库关键信息</h2>
+<p class="section-lead">v0.2.31 将多协议企业登录、默认命名空间加入与 Spring Boot 4.1 纳入正式版本；CLI 0.3.2/0.3.3 同期发布。Issue 关闭多于新增，PR 合并 33 个，开放队列降至 16 Issue / 3 PR。</p>
+<div class="repo-visuals">
+  <div class="chart-box" data-module="repository-scale"><h3>规模快照</h3><div class="snapshot-list">
+    <div class="snapshot-row"><span class="snapshot-label">Stars</span><strong>5,580</strong><span class="snapshot-change positive">较上次观测 +12（不代表净增长）</span></div>
+    <div class="snapshot-row"><span class="snapshot-label">Forks</span><strong>781</strong><span class="snapshot-change negative">较上次观测 -54</span></div>
+  </div></div>
+  <div class="chart-box" data-module="weekly-collaboration-chart"><h3>协作流转</h3>
+  <div class="bars" role="img" aria-label="Issue 新增 5，关闭 7；PR 新增 35，合并 33，关闭未合并 7">
+<div class="bar-row"><span class="bar-label">Issue 新增</span><div class="bar-track"><span class="bar-fill" style="width:14.29%"></span></div><strong>5</strong></div>
+<div class="bar-row"><span class="bar-label">Issue 关闭</span><div class="bar-track"><span class="bar-fill" style="width:20.00%"></span></div><strong>7</strong></div>
+<div class="bar-row"><span class="bar-label">PR 新增</span><div class="bar-track"><span class="bar-fill" style="width:100.00%"></span></div><strong>35</strong></div>
+<div class="bar-row"><span class="bar-label">PR 合并</span><div class="bar-track"><span class="bar-fill" style="width:94.29%"></span></div><strong>33</strong></div>
+<div class="bar-row"><span class="bar-label">PR 关闭未合并</span><div class="bar-track"><span class="bar-fill" style="width:20.00%"></span></div><strong>7</strong></div>
+</div>
+  </div>
+</div>
+<p class="section-lead">开放 Issue 16 个（needs-info 12 个）、PR 3 个。Actions 失败 42 次；Migration Preflight 146 次运行中 118 次启动失败，后端测试失败 11 次。风险：多协议企业登录与 CLI 能力门禁需在真实组织验证；启动失败需先于功能开发收敛。</p>
+</section>
+      <section class="report-section" data-module="feature-iterations"><h2>二、功能迭代信息</h2>
+<div class="table-wrap"><table><caption class="sr-only">本期功能交付与合并状态</caption><thead><tr><th>状态</th><th>事项</th><th>本期进展</th><th>依据</th></tr></thead><tbody>
+<tr><td>已发布 · v0.2.31</td><td>企业身份登录与默认命名空间</td><td>v0.2.31 发布组织级 OIDC、飞书、LDAP/AD、CAS、SAML 登录，支持邮箱域名验证、工作邮箱登录发现与默认团队命名空间加入；后台切换 Spring Boot 4.1.3 / Java 21，可选 Spring AI 2.0.3，并将本地密码限制为 72 UTF-8 字节（破坏性变更）。</td><td><a href="https://github.com/iflytek/skillhub/releases/tag/v0.2.31">Release</a> / <a href="https://github.com/iflytek/skillhub/pull/1215">#1215</a> / <a href="https://github.com/iflytek/skillhub/pull/1213">#1213</a> / <a href="https://github.com/iflytek/skillhub/pull/1216">#1216</a> / <a href="https://github.com/iflytek/skillhub/pull/1223">#1223</a> / <a href="https://github.com/iflytek/skillhub/pull/1232">#1232</a> / <a href="https://github.com/iflytek/skillhub/pull/1236">#1236</a> / <a href="https://github.com/iflytek/skillhub/pull/1238">#1238</a></td></tr>
+<tr><td>已发布 · CLI 0.3.2 / 0.3.3</td><td>任务发现与精确选择</td><td>CLI 0.3.2 新增 <code>discover &lt;task&gt;</code> 与 <code>--skill-id</code> 精确选择，并按注册表能力广告门禁新命令；0.3.3 修复 <code>list --dir</code> 前缀误匹配与 Windows 短路径规范化。</td><td><a href="https://github.com/iflytek/skillhub/releases/tag/cli-v0.3.2">cli-v0.3.2</a> / <a href="https://github.com/iflytek/skillhub/releases/tag/cli-v0.3.3">cli-v0.3.3</a> / <a href="https://github.com/iflytek/skillhub/pull/1250">#1250</a> / <a href="https://github.com/iflytek/skillhub/pull/1255">#1255</a></td></tr>
+<tr><td>已合入 main · 待 v0.2.32</td><td>智能体创作与校验</td><td>SKILL.md 资源引用校验与行号定位、校验事件凭证脱敏与负载上限、草稿修订历史/差异/恢复，以及 finding 修复闭环合入；开放 PR #1053 / #1003 继续推进前端工作台与运行时隔离。</td><td><a href="https://github.com/iflytek/skillhub/pull/1251">#1251</a> / <a href="https://github.com/iflytek/skillhub/pull/1252">#1252</a> / <a href="https://github.com/iflytek/skillhub/pull/1253">#1253</a> / <a href="https://github.com/iflytek/skillhub/pull/1260">#1260</a></td></tr>
+<tr><td>已合入 main · 待 v0.2.32</td><td>目录同步与钉钉登录</td><td>authentik LDAP Outpost、LDAP/AD 目录同步与批量员工注册、钉钉登录及审计边界（#1269）、企业身份平台收口合入；12 月 12 日 v0.2.31 之后合入，待下一应用版本发布。</td><td><a href="https://github.com/iflytek/skillhub/pull/1258">#1258</a> / <a href="https://github.com/iflytek/skillhub/pull/1261">#1261</a> / <a href="https://github.com/iflytek/skillhub/pull/1267">#1267</a> / <a href="https://github.com/iflytek/skillhub/pull/1273">#1273</a></td></tr>
+<tr><td>已合入 main · 待下一版本</td><td>智能体兼容与同步修复</td><td>OpenCode / GitHub Copilot 用户级技能目录修正与 <code>list</code> 内容漂移修复待下一 CLI 版本；GitHub 同步技能硬删除 500 修复待 v0.2.32。per-repository auto-publish 提案 #1262 于统计边界后关闭（12-18 10:25），不计入本期关闭数。</td><td><a href="https://github.com/iflytek/skillhub/pull/1272">#1272</a> / <a href="https://github.com/iflytek/skillhub/pull/1275">#1275</a> / <a href="https://github.com/iflytek/skillhub/pull/1268">#1268</a> / <a href="https://github.com/iflytek/skillhub/pull/1271">#1271</a> / <a href="https://github.com/iflytek/skillhub/pull/1265">#1265</a> / <a href="https://github.com/iflytek/skillhub/pull/1264">#1264</a></td></tr>
+</tbody></table></div></section>
+      <section class="report-section" data-module="ecosystem-progress"><h2>三、生态相关进展</h2>
+<div class="ecosystem-signals" role="img" aria-label="本期去重作者 11 人；Forks 781，较上次观测 -54；CLI 下载 2350 次">
+  <div class="ecosystem-signal"><strong>11</strong><span>本期去重作者</span></div>
+  <div class="ecosystem-signal"><strong>781</strong><span>Forks · 较上次观测 -54</span></div>
+  <div class="ecosystem-signal"><strong>2,350</strong><span>CLI 下载 · 12-11—12-16（UTC 六日）</span></div>
+</div>
+<p class="ecosystem-signal-note">三项信号相互独立，不构成转化漏斗；同期 DSH 下载 850 次，CLI 与 DSH 均覆盖六个完整 UTC 日。本期作者 11 人，社区贡献集中在文档、创作校验与同步修复；Fork 较上次观测减少 54，Fork 可被删除或转移，该值仅为观测差。</p>
+<ul class="ecosystem-list">
+  <li><strong>社区贡献</strong><span>FenjuFu 提交安全依赖修复、DSH 快速入门与日文 README（#1233/#1234/#1257）；zjncs 贡献 SKILL.md 校验、凭证脱敏与草稿修订（#1251/#1252/#1253）；martindissingmadsen、leon-test10、xiaoyaner0201 分别修复维护者交接、发布设置头像与 GitHub 同步硬删除（#1244/#1259/#1265）。</span></li>
+  <li><strong>需求闭环</strong><span>Agent 技能发现 API（#1083）、Spring Boot 4.1 + Spring AI（#1212）、Gooo 起始技能（#990）、OpenCode 路径（#1272）、内容漂移（#1268）、GitHub 同步硬删除 500（#1264）与媒体任务起始技能（#1248）共 7 个 Issue 关闭。</span></li>
+  <li><strong>文档与入口</strong><span>v0.2.31 发布说明列出本地密码 72 字节破坏性变更与发布包开关；CLI 0.3.2 在 README 与 help 中记录精确选择与能力门禁。</span></li>
+</ul></section>
+      <section class="report-section" data-module="next-actions"><div class="next-actions"><h2>下周关注</h2><ol><li>发布 v0.2.32，并验证 CLI 0.3.2/0.3.3 与服务端能力广告在至少两个真实 Registry 的端到端联通。</li><li>定位 Migration Preflight 118 次启动失败与 backend-tests 11 次失败，给出复现记录、修复责任人与完成时间点。</li><li>推进 3 个开放 PR（#1279/#1053/#1003），并为 16 个开放 Issue（12 个 needs-info）补充分流结论。</li></ol></div></section>
+    </div>
+
+    <div class="tab-panel" id="panel-health" role="tabpanel" tabindex="0" aria-labelledby="tab-health" data-panel="health" hidden>
+<section class="report-section" data-module="health-summary"><h2>项目健康状态</h2><div class="health-grid"><article class="health-card"><div class="top"><span class="name">工程稳定性</span><span class="status warn">启动失败需收敛</span></div><div class="health-metric">90.4% <small>有效成功率</small></div><p>成功 396、失败 42、启动失败 118。</p><div class="detail">Migration Preflight 146 次运行中 118 次启动失败（80.8%），后端测试失败 11 次。</div></article><article class="health-card"><div class="top"><span class="name">安全流水线</span><span class="status warn">3 次失败需排查</span></div><div class="health-metric">89 / 3 <small>成功 / 失败</small></div><p>Security：等待授权 1、跳过 6。</p><div class="detail">等待授权 1 次需跟进；执行结果不反映漏洞数量。</div></article><article class="health-card"><div class="top"><span class="name">自动化运营</span><span class="status ok">核心任务运行</span></div><div class="health-metric">28 <small>队列重评成功</small></div><p>Issue Triage 成功 6。</p><div class="detail">Issue Triage 38 次中 31 次跳过、1 次取消，自动化覆盖仍有边界。</div></article><article class="health-card"><div class="top"><span class="name">版本交付</span><span class="status ok">应用与 CLI 更新</span></div><div class="health-metric">1 / 2 / 0 <small>应用 / CLI / DSH GitHub Release</small></div><p>应用 v0.2.31（12 月 12 日 01:34），CLI 0.3.2 / 0.3.3（12 月 14 日）。</p><div class="detail">v0.2.31 收录企业身份与 Spring Boot 4.1；随后合入的目录同步与创作校验待 v0.2.32 发布。</div></article><article class="health-card"><div class="top"><span class="name">Issue 治理</span><span class="status ok">关闭多于新增</span></div><div class="health-metric">-2 <small>事件净变化</small></div><p>新增 5、关闭 7；开放 16。</p><div class="detail">开放项中 12 个标记为 triage/needs-info，需补充分流信息。</div></article><article class="health-card"><div class="top"><span class="name">PR 治理</span><span class="status warn">关闭未合并 7 个</span></div><div class="health-metric">-5 <small>事件净变化</small></div><p>新增 35、合并 33、关闭未合并 7；开放 3。</p><div class="detail">关闭未合并 <a href="https://github.com/iflytek/skillhub/pull/797">#797</a>、<a href="https://github.com/iflytek/skillhub/pull/1220">#1220</a>、<a href="https://github.com/iflytek/skillhub/pull/1222">#1222</a>、<a href="https://github.com/iflytek/skillhub/pull/1245">#1245</a>、<a href="https://github.com/iflytek/skillhub/pull/1246">#1246</a>、<a href="https://github.com/iflytek/skillhub/pull/1247">#1247</a>、<a href="https://github.com/iflytek/skillhub/pull/1254">#1254</a>；开放 3 个均以 main 为目标。</div></article></div></section>
+<section class="report-section" data-module="workflow-execution"><h2>CI 与自动化执行</h2>
+<p class="section-lead">共 631 条运行记录；有效成功率 90.41%（396 / 438）。启动失败 118 次单列，不计入分母。</p>
+<div class="chart-box" data-module="actions-outcome-chart"><h3>Actions 结果构成</h3><div class="segbar" role="img" aria-label="Actions 共 631 条：成功 396；失败 42；等待授权 5；运行中 0；启动失败 118；跳过 55；取消 15">
+<span class="seg-success" style="width:62.757528%"></span>
+<span class="seg-failure" style="width:6.656101%"></span>
+<span class="seg-auth" style="width:0.792393%"></span>
+<span class="seg-startup" style="width:18.700475%"></span>
+<span class="seg-skipped" style="width:8.716323%"></span>
+<span class="seg-cancelled" style="width:2.377179%"></span>
+</div>
+<div class="chart-legend">
+<span><i class="seg-success"></i>成功 <b>396</b></span>
+<span><i class="seg-failure"></i>失败 <b>42</b></span>
+<span><i class="seg-auth"></i>等待授权 <b>5</b></span>
+<span><i class="seg-startup"></i>启动失败 <b>118</b></span>
+<span><i class="seg-skipped"></i>跳过 <b>55</b></span>
+<span><i class="seg-cancelled"></i>取消 <b>15</b></span>
+</div><p class="chart-note">有效成功率仅按成功和失败记录计算；启动失败、等待授权、运行中、跳过及取消单列。</p></div>
+<details><summary>工作流执行明细</summary><div class="table-wrap"><table><caption class="sr-only">工作流结果逐项核对</caption><thead><tr><th>工作流</th><th>记录数</th><th>成功</th><th>失败</th><th>其他结果</th></tr></thead><tbody>
+<tr><td>Migration Preflight</td><td>146</td><td>28</td><td>0</td><td>启动失败 118</td></tr>
+<tr><td>Security</td><td>99</td><td>89</td><td>3</td><td>跳过 6；等待授权 1</td></tr>
+<tr><td>backend-tests</td><td>69</td><td>52</td><td>11</td><td>等待授权 1；取消 5</td></tr>
+<tr><td>PR Tests</td><td>65</td><td>42</td><td>10</td><td>跳过 6；取消 6；等待授权 1</td></tr>
+<tr><td>PR E2E Tests</td><td>46</td><td>37</td><td>1</td><td>跳过 5；取消 2；等待授权 1</td></tr>
+<tr><td>Issue Triage</td><td>38</td><td>6</td><td>0</td><td>跳过 31；取消 1</td></tr>
+<tr><td>RISC-V Images</td><td>38</td><td>37</td><td>0</td><td>等待授权 1</td></tr>
+<tr><td>Issue Backlog Rescore</td><td>28</td><td>28</td><td>0</td><td>—</td></tr>
+<tr><td>Agent Workflow</td><td>23</td><td>23</td><td>0</td><td>—</td></tr>
+<tr><td>PR CLI</td><td>15</td><td>9</td><td>6</td><td>—</td></tr>
+<tr><td>Check DSH Plugin</td><td>15</td><td>9</td><td>5</td><td>取消 1</td></tr>
+<tr><td>PR Scripts</td><td>14</td><td>14</td><td>0</td><td>—</td></tr>
+<tr><td>Deploy Docs</td><td>10</td><td>10</td><td>0</td><td>—</td></tr>
+<tr><td>Claim Issue Reward</td><td>7</td><td>0</td><td>0</td><td>跳过 7</td></tr>
+<tr><td>Watch DSH Compatibility</td><td>7</td><td>3</td><td>4</td><td>—</td></tr>
+<tr><td>PR Helm Chart</td><td>4</td><td>3</td><td>1</td><td>—</td></tr>
+<tr><td>Release CLI</td><td>2</td><td>2</td><td>0</td><td>—</td></tr>
+<tr><td>Publish Helm Chart</td><td>1</td><td>1</td><td>0</td><td>—</td></tr>
+<tr><td>DeepWiki Documentation Crawler</td><td>1</td><td>0</td><td>1</td><td>—</td></tr>
+<tr><td>Publish Images</td><td>1</td><td>1</td><td>0</td><td>—</td></tr>
+<tr><td>AI Release Notes</td><td>1</td><td>1</td><td>0</td><td>—</td></tr>
+<tr><td>Python Examples</td><td>1</td><td>1</td><td>0</td><td>—</td></tr>
+</tbody></table></div></details></section>
+<section class="report-section" data-module="release-delivery"><h2>版本交付</h2>
+<div class="table-wrap"><table><caption class="sr-only">版本发布情况</caption><thead><tr><th>产品</th><th>本期版本</th><th>发布时间（北京时间）</th><th>证据</th></tr></thead><tbody>
+<tr><td>SkillHub</td><td>v0.2.31</td><td>12 月 12 日 01:34</td><td><a href="https://github.com/iflytek/skillhub/releases/tag/v0.2.31">GitHub Release</a></td></tr>
+<tr><td>CLI</td><td>0.3.2 / 0.3.3</td><td>12 月 14 日 13:07 / 15:12</td><td><a href="https://github.com/iflytek/skillhub/releases/tag/cli-v0.3.2">cli-v0.3.2</a> / <a href="https://github.com/iflytek/skillhub/releases/tag/cli-v0.3.3">cli-v0.3.3</a></td></tr>
+<tr><td>DSH</td><td>无新版本</td><td>—</td><td>当前 npm 最新 0.7.0（11 月 25 日）；本期无 dsh-* Release</td></tr>
+</tbody></table></div>
+<p>v0.2.31 将多协议企业登录与 Spring Boot 4.1 纳入正式版本；12 月 12 日之后合入的目录同步、钉钉登录与创作校验待 v0.2.32 发布。</p></section></div>
+
+    <div class="tab-panel" id="panel-flow" role="tabpanel" tabindex="0" aria-labelledby="tab-flow" data-panel="flow" hidden>
+<section class="report-section" data-module="weekly-flow"><h2>Issue 与 PR 流转</h2><p>Issue 新增 5、关闭 7；PR 新增 35、合并 33、关闭未合并 7（<a href="https://github.com/iflytek/skillhub/pull/797">#797</a>、<a href="https://github.com/iflytek/skillhub/pull/1220">#1220</a>、<a href="https://github.com/iflytek/skillhub/pull/1222">#1222</a>、<a href="https://github.com/iflytek/skillhub/pull/1245">#1245</a>、<a href="https://github.com/iflytek/skillhub/pull/1246">#1246</a>、<a href="https://github.com/iflytek/skillhub/pull/1247">#1247</a>、<a href="https://github.com/iflytek/skillhub/pull/1254">#1254</a>）。表内 33 个合并 PR 均以 main 为目标；本期 42 个相关 PR 均以 main 为目标，无排除项。开放 PR 3 个为快照库存。</p></section>
+<section class="report-section" data-module="issues-created"><h2>新增 Issue</h2><div class="table-wrap"><table><caption class="sr-only">新增 Issue 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1248">#1248</a></td><td>[Feature] Starter skill proposal for recovering a media job after a status timeout</td><td>cooldk</td><td>12-12 16:35</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1262">#1262</a></td><td>[Feature] github-sync: per-repository trust to auto-publish validated updates from trusted upstreams</td><td>SAXEM1997</td><td>12-15 16:42</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1264">#1264</a></td><td>[Bug] Hard delete of GitHub-synced Skills fails with 500 (sync bookkeeping FKs have no ON DELETE)</td><td>xiaoyaner0201</td><td>12-16 00:55</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1268">#1268</a></td><td>[Feature] 智能体上的SKILL与skillhub服务端上的SKILL发生版本漂移</td><td>wangzhilu8668</td><td>12-16 16:10</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1272">#1272</a></td><td>[Bug] OpenCode user-scope skills are installed to the wrong directory</td><td>tony8382</td><td>12-16 19:40</td></tr>
+</tbody></table></div></section>
+<section class="report-section" data-module="issues-closed"><h2>关闭 Issue</h2><div class="table-wrap"><table><caption class="sr-only">关闭 Issue 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1083">#1083</a></td><td>[Feature] Add SkillHub agent skill discovery API and Web/DSH/CLI adapters</td><td>FenjuFu</td><td>12-11 15:09</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1212">#1212</a></td><td>Upgrade the backend to Spring Boot 4.1 and integrate Spring AI for skill discovery</td><td>XiaoSeS</td><td>12-11 17:04</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/990">#990</a></td><td>[Feature] Starter skill: edit, execute and replay a small Gooo program</td><td>kimjooyoon</td><td>12-15 15:48</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1268">#1268</a></td><td>[Feature] 智能体上的SKILL与skillhub服务端上的SKILL发生版本漂移</td><td>wangzhilu8668</td><td>12-17 09:51</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1264">#1264</a></td><td>[Bug] Hard delete of GitHub-synced Skills fails with 500 (sync bookkeeping FKs have no ON DELETE)</td><td>xiaoyaner0201</td><td>12-17 10:26</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1248">#1248</a></td><td>[Feature] Starter skill proposal for recovering a media job after a status timeout</td><td>cooldk</td><td>12-17 11:23</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/issues/1272">#1272</a></td><td>[Bug] OpenCode user-scope skills are installed to the wrong directory</td><td>tony8382</td><td>12-17 13:48</td></tr>
+</tbody></table></div></section>
+<section class="report-section" data-module="prs-created"><h2>新增 PR</h2><div class="table-wrap"><table><caption class="sr-only">新增 PR 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1237">#1237</a></td><td>docs(weekly): mirror 2026-W50 report</td><td>XiaoSeS</td><td>12-11 09:41</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1238">#1238</a></td><td>feat(identity): close out organization OIDC/Feishu deployment surface</td><td>XiaoSeS</td><td>12-11 10:38</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1239">#1239</a></td><td>refactor(db): consolidate unreleased enterprise migrations into five SQL steps</td><td>XiaoSeS</td><td>12-11 14:30</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1240">#1240</a></td><td>feat(search): run discovery selection and embeddings through Spring AI</td><td>XiaoSeS</td><td>12-11 15:46</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1241">#1241</a></td><td>fix(auth): accept the configured public origin for LDAP browser sign-in</td><td>XiaoSeS</td><td>12-11 15:56</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1242">#1242</a></td><td>fix(i18n): backfill Russian backend messages</td><td>XiaoSeS</td><td>12-11 17:40</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1243">#1243</a></td><td>fix(web): refresh newest skills after publication</td><td>XiaoSeS</td><td>12-11 17:40</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1244">#1244</a></td><td>fix(handover): let new maintainers update handed-over Skills</td><td>martindissingmadsen</td><td>12-12 00:08</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1245">#1245</a></td><td>docs(cli): show --skill-id in install and publish help</td><td>noxlys</td><td>12-12 08:04</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1246">#1246</a></td><td>fix(cli): filter list results by directory boundaries</td><td>noxlys</td><td>12-12 08:19</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1247">#1247</a></td><td>fix(cli): preserve exact skill IDs during install and publish</td><td>noxlys</td><td>12-12 08:21</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1249">#1249</a></td><td>fix(release): expose discovery and enrollment switches in the release bundle</td><td>XiaoSeS</td><td>12-12 17:33</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1250">#1250</a></td><td>feat(cli): gate new commands on registry capabilities</td><td>XiaoSeS</td><td>12-14 11:55</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1251">#1251</a></td><td>feat(authoring): validate SKILL.md resource references and report line locations</td><td>zjncs</td><td>12-14 12:02</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1252">#1252</a></td><td>feat(authoring): redact credentials and bound payloads in validation events</td><td>zjncs</td><td>12-14 12:02</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1253">#1253</a></td><td>feat(authoring): add draft revision history, diff and restore</td><td>zjncs</td><td>12-14 12:02</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1254">#1254</a></td><td>feat(authoring): add finding fix loop and validated draft submission</td><td>zjncs</td><td>12-14 12:03</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1255">#1255</a></td><td>fix(cli): match list directories by path instead of string prefix</td><td>XiaoSeS</td><td>12-14 13:42</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1256">#1256</a></td><td>fix(auth): isolate SCIM provisioning from browser sessions</td><td>XiaoSeS</td><td>12-14 13:47</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1257">#1257</a></td><td>docs: add Japanese SkillHub README and quickstart</td><td>FenjuFu</td><td>12-14 17:56</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1258">#1258</a></td><td>feat(auth): support authentik LDAP Outpost and staged employee checks</td><td>XiaoSeS</td><td>12-14 19:50</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1259">#1259</a></td><td>fix(web): keep staged avatars when editing publish settings</td><td>leon-test10</td><td>12-15 10:30</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1260">#1260</a></td><td>feat(authoring): add finding fix loop and validated draft submission (rebased #1254)</td><td>XiaoSeS</td><td>12-15 13:49</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1261">#1261</a></td><td>feat(identity): LDAP/AD directory sync and batch employee registration</td><td>XiaoSeS</td><td>12-15 15:25</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1263">#1263</a></td><td>ci: run the backend suite once per pull request</td><td>XiaoSeS</td><td>12-15 18:14</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1265">#1265</a></td><td>fix(github-sync): allow hard delete of GitHub-synced skills (#1264)</td><td>xiaoyaner0201</td><td>12-16 00:56</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1266">#1266</a></td><td>docs(openspec): add enterprise DingTalk login spec and sync CAS validation</td><td>XiaoSeS</td><td>12-16 09:00</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1267">#1267</a></td><td>feat(identity): add organization DingTalk login</td><td>XiaoSeS</td><td>12-16 12:31</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1269">#1269</a></td><td>fix(identity): harden DingTalk login audit and boundaries</td><td>XiaoSeS</td><td>12-16 16:27</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1270">#1270</a></td><td>refactor(identity): move login revision validation to application layer</td><td>XiaoSeS</td><td>12-16 17:49</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1271">#1271</a></td><td>feat(cli): surface skill content drift in list (#1268)</td><td>XiaoSeS</td><td>12-16 19:27</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1273">#1273</a></td><td>feat(identity): complete enterprise identity platform</td><td>XiaoSeS</td><td>12-16 20:59</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1274">#1274</a></td><td>fix(cli): install user-scoped OpenCode skills into the config directory</td><td>FenjuFu</td><td>12-17 10:54</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1275">#1275</a></td><td>fix(cli): correct user/project skill directories for opencode, github-copilot, windsurf (#1272)</td><td>XiaoSeS</td><td>12-17 11:29</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1276">#1276</a></td><td>test(integration): add Spark Error Locator replay</td><td>FenjuFu</td><td>12-17 11:41</td></tr>
+</tbody></table></div></section>
+<section class="report-section" data-module="prs-merged"><h2>合并 PR</h2><div class="table-wrap"><table><caption class="sr-only">合并 PR 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1232">#1232</a></td><td>feat(auth): add organization Feishu connection model (1/N)</td><td>XiaoSeS</td><td>12-11 08:51</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1237">#1237</a></td><td>docs(weekly): mirror 2026-W50 report</td><td>XiaoSeS</td><td>12-11 10:05</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1238">#1238</a></td><td>feat(identity): close out organization OIDC/Feishu deployment surface</td><td>XiaoSeS</td><td>12-11 12:36</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1239">#1239</a></td><td>refactor(db): consolidate unreleased enterprise migrations into five SQL steps</td><td>XiaoSeS</td><td>12-11 14:55</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1236">#1236</a></td><td>feat(search): task-based skill discovery for Web, DSH and CLI</td><td>XiaoSeS</td><td>12-11 14:58</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1241">#1241</a></td><td>fix(auth): accept the configured public origin for LDAP browser sign-in</td><td>XiaoSeS</td><td>12-11 16:49</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1240">#1240</a></td><td>feat(search): run discovery selection and embeddings through Spring AI</td><td>XiaoSeS</td><td>12-11 17:04</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1233">#1233</a></td><td>fix(security): update minimatch and restrict Feishu fixture redirects</td><td>FenjuFu</td><td>12-11 17:26</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1234">#1234</a></td><td>docs: add the DSH quickstart and Chinese contribution guide</td><td>FenjuFu</td><td>12-11 17:30</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1242">#1242</a></td><td>fix(i18n): backfill Russian backend messages</td><td>XiaoSeS</td><td>12-11 18:11</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1243">#1243</a></td><td>fix(web): refresh newest skills after publication</td><td>XiaoSeS</td><td>12-11 18:22</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1249">#1249</a></td><td>fix(release): expose discovery and enrollment switches in the release bundle</td><td>XiaoSeS</td><td>12-13 14:57</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1250">#1250</a></td><td>feat(cli): gate new commands on registry capabilities</td><td>XiaoSeS</td><td>12-14 12:59</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1256">#1256</a></td><td>fix(auth): isolate SCIM provisioning from browser sessions</td><td>XiaoSeS</td><td>12-14 14:47</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1255">#1255</a></td><td>fix(cli): match list directories by path instead of string prefix</td><td>XiaoSeS</td><td>12-14 15:03</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1251">#1251</a></td><td>feat(authoring): validate SKILL.md resource references and report line locations</td><td>zjncs</td><td>12-14 15:23</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1252">#1252</a></td><td>feat(authoring): redact credentials and bound payloads in validation events</td><td>zjncs</td><td>12-14 15:24</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1253">#1253</a></td><td>feat(authoring): add draft revision history, diff and restore</td><td>zjncs</td><td>12-14 15:24</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1244">#1244</a></td><td>fix(handover): let new maintainers update handed-over Skills</td><td>martindissingmadsen</td><td>12-14 15:25</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1258">#1258</a></td><td>feat(auth): support authentik LDAP Outpost and staged employee checks</td><td>XiaoSeS</td><td>12-15 09:59</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1257">#1257</a></td><td>docs: add Japanese SkillHub README and quickstart</td><td>FenjuFu</td><td>12-15 10:44</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1259">#1259</a></td><td>fix(web): keep staged avatars when editing publish settings</td><td>leon-test10</td><td>12-15 11:37</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1260">#1260</a></td><td>feat(authoring): add finding fix loop and validated draft submission (rebased #1254)</td><td>XiaoSeS</td><td>12-15 15:40</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1261">#1261</a></td><td>feat(identity): LDAP/AD directory sync and batch employee registration</td><td>XiaoSeS</td><td>12-15 18:12</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1263">#1263</a></td><td>ci: run the backend suite once per pull request</td><td>XiaoSeS</td><td>12-15 18:40</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1266">#1266</a></td><td>docs(openspec): add enterprise DingTalk login spec and sync CAS validation</td><td>XiaoSeS</td><td>12-16 09:32</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1267">#1267</a></td><td>feat(identity): add organization DingTalk login</td><td>XiaoSeS</td><td>12-16 14:06</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1269">#1269</a></td><td>fix(identity): harden DingTalk login audit and boundaries</td><td>XiaoSeS</td><td>12-16 17:32</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1270">#1270</a></td><td>refactor(identity): move login revision validation to application layer</td><td>XiaoSeS</td><td>12-16 18:19</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1273">#1273</a></td><td>feat(identity): complete enterprise identity platform</td><td>XiaoSeS</td><td>12-17 09:10</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1271">#1271</a></td><td>feat(cli): surface skill content drift in list (#1268)</td><td>XiaoSeS</td><td>12-17 09:51</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1265">#1265</a></td><td>fix(github-sync): allow hard delete of GitHub-synced skills (#1264)</td><td>xiaoyaner0201</td><td>12-17 10:26</td></tr>
+<tr><td><a href="https://github.com/iflytek/skillhub/pull/1275">#1275</a></td><td>fix(cli): correct user/project skill directories for opencode, github-copilot, windsurf (#1272)</td><td>XiaoSeS</td><td>12-17 13:48</td></tr>
+</tbody></table></div></section></div>
+
+    <div class="tab-panel" id="panel-method" role="tabpanel" tabindex="0"
+      aria-labelledby="tab-method" data-panel="method" hidden>
+      <p class="panel-intro">时间边界、数据来源、公式与缺失项。</p>
+      <section class="report-section" data-module="metric-definitions"><h2>统计口径</h2><ul class="method-list">
+<li><strong>统计边界</strong><span><code>[2026-12-11T00:00:00+08:00, 2026-12-18T00:00:00+08:00)</code>（Asia/Shanghai），周五至周四完整周期；统计时点 2026-12-18 20:25。较上次观测 +12 的观测窗口为 12-11 08:50—12-18 20:25，长于统计周期。</span></li>
+<li><strong>边界衔接</strong><span>上一期 Star 观测截至 2026-12-11 08:50:46；本期统计自 2026-12-11 00:00 开始。</span></li>
+<li><strong>Issue 与 PR</strong><span>Issue 按创建时间、关闭时间过滤并排除 PR 条目；PR 按创建时间、合并时间、关闭时间过滤，仅统计目标为 main 的记录，关闭未合并单列。</span></li>
+<li><strong>Actions</strong><span>按创建时间纳入并按 UTC 日分段核对；有效成功率 = success / (success + failure)，启动失败、等待授权、运行中、跳过及取消单列。</span></li>
+<li><strong>Stars 证据</strong><span>当前 5,580（2026-12-18 20:25）；上期于 2026-12-11 08:50 观测 5,568，较上次观测 +12。认证 Stargazer 清单 5,580 条与库存一致；本期可见新增 29，新增与取消并存，不代表净增长。</span></li>
+<li><strong>Forks 证据</strong><span>当前 781（2026-12-18 20:25）；上期于 2026-12-11 08:50 观测 835，较上次观测 -54。Fork 可被删除或转移，该值仅为两次观测差。</span></li>
+<li><strong>npm 下载</strong><span>CLI 2,350 次、DSH 850 次，覆盖 2026-12-11 至 2026-12-16 六个完整 UTC 日，12-17 计数尚未结算；CLI 当前最新 0.3.3、DSH 0.7.0。</span></li>
+<li><strong>PR 目标分支</strong><span>PR 流转仅统计目标为 main 的记录；本期 42 个相关 PR 均以 main 为目标，无排除项。</span></li>
+<li><strong>作者口径</strong><span>“本期去重作者”统计本期新增 Issue 与新增/合并（main）PR 的去重作者，不含仅关闭 Issue 的原作者。</span></li>
+<li><strong>事件净变化</strong><span>Issue = 新增 − 关闭（5 − 7 = -2）；PR = 新增 − 合并 − 关闭未合并（35 − 33 − 7 = -5）。</span></li>
+<li><strong>版本状态</strong><span>GitHub Release 按 published_at，草稿 Release 不计入；npm 按注册表发布时间；合并、发布与部署状态不可互换。</span></li>
+<li><strong>时点后进展</strong><span>Issue #1262（per-repository auto-publish trust）于 2026-12-18 10:25 关闭，位于统计边界（12-18 00:00）之后、快照（20:25）之前，不计入本期关闭合计。</span></li>
+</ul></section>
+<section class="report-section" data-module="source-coverage"><h2>核验记录</h2>
+<div class="table-wrap"><table><caption class="sr-only">数据核验依据</caption><thead><tr><th>项目</th><th>核验方式</th></tr></thead><tbody>
+<tr><td>Issue</td><td>按创建与关闭时间过滤，排除 Issue 列表中的 PR 条目；统计时点后关闭项单列。</td></tr>
+<tr><td>PR</td><td>按创建、合并与关闭时间过滤；仅计 main 目标，关闭未合并单列。</td></tr>
+<tr><td>Actions</td><td>按 UTC 日分段获取运行记录，去重后按创建时间过滤并逐工作流汇总。</td></tr>
+<tr><td>Stars</td><td>认证读取完整 Stargazer 清单并按加星时间统计可见新增。</td></tr>
+<tr><td>Forks</td><td>仓库快照观测并与上期观测比较；Fork 可被删除或转移。</td></tr>
+<tr><td>版本与下载</td><td>GitHub Releases、npm 注册表与下载 API 分别核对。</td></tr>
+</tbody></table></div></section>
+    </div>
+  </main>
+  <footer><span>SkillHub Open Source Weekly · 2026-W51</span><span>统计范围：12 月 11 日—12 月 17 日</span></footer>
+</article>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+  function activate(name, moveFocus, updateHash) {
+    var next = tabs.find(function (tab) { return tab.dataset.tab === name; }) || tabs[0];
+    tabs.forEach(function (tab) {
+      var selected = tab === next;
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== next.dataset.tab; });
+    if (moveFocus) next.focus();
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + next.dataset.tab);
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { activate(tab.dataset.tab, false, true); });
+    tab.addEventListener('keydown', function (event) {
+      var nextIndex = index;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      activate(tabs[nextIndex].dataset.tab, true, true);
+    });
+  });
+  window.addEventListener('hashchange', function () {
+    var requested = location.hash.replace('#', '');
+    if (!tabs.some(function (tab) { return tab.dataset.tab === requested; })) return;
+    activate(requested, false, false);
+  });
+  var printedDetails = [];
+  window.addEventListener('beforeprint', function () {
+    printedDetails = Array.prototype.slice.call(document.querySelectorAll('details'));
+    printedDetails.forEach(function (d) { d.dataset.wasOpen = d.open ? '1' : ''; d.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    printedDetails.forEach(function (d) { d.open = d.dataset.wasOpen === '1'; });
+  });
+  activate(location.hash.replace('#', ''), false, false);
+}());
+</script>
+</body>
+</html>
