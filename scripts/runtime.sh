@@ -232,7 +232,7 @@ bundle_marker_version() {
     /^# skillhub-bundle-version: / {
       sub(/^# skillhub-bundle-version: /, "")
       sub(/[[:space:]]+$/, "")
-      if ($0 != "@SKILLHUB_RELEASE_TAG@") print
+      if ($0 !~ /^@.*@$/) print
       exit
     }
   ' "$1"
@@ -251,7 +251,7 @@ verify_release_bundle() {
   bundle_env_version="$(bundle_marker_version "$bundle_env")"
 
   if [ -z "$bundle_compose_version" ] && [ -z "$bundle_env_version" ]; then
-    bundle_message="release bundle has no rendered version marker (missing or still @SKILLHUB_RELEASE_TAG@) in compose.release.yml and .env.release.example; the object store may still serve files published before version markers"
+    bundle_message="release bundle has no rendered version marker (missing or an unrendered placeholder) in compose.release.yml and .env.release.example; the object store may still serve files published before version markers"
   elif [ -z "$bundle_compose_version" ] || [ -z "$bundle_env_version" ]; then
     bundle_message="release bundle has a version marker in only one file (compose.release.yml='$bundle_compose_version' .env.release.example='$bundle_env_version')"
   elif [ "$bundle_compose_version" != "$bundle_env_version" ]; then
