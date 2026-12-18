@@ -152,4 +152,4 @@ MadMike477 在 Unsloth Studio 中让 Spark-X2.6 1.7B 和 4B Q8_0 分别处理同
 | 凭证脱敏 | 返回 `Bearer [REDACTED]`，最终正文和工具参数均不出现合成凭证值。 |
 | 工具边界 | 工具请求为零，明确分析器未运行。 |
 
-从仓库根目录运行[英文指南中的双模型命令](../en/guide/runtime-integration.md#error-locator-runtime-integration-test)，填入本地端口、服务别名和实际 GGUF 文件 SHA-256。运行器保存每个模型的请求与响应，并在 `summary.json` 中记录逐项结果。检查失败或运行不完整时返回非零退出码。对照社区结果时一并核对量化、运行时和思考设置。[Spark 测试夹具与 CPU 实测](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/5a93ded38a6d1d1be7ee87761ca096131dd3a4b3/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)
+从仓库根目录运行[英文指南中的双模型命令](../en/guide/runtime-integration.md#error-locator-runtime-integration-test)，填入本地端口、服务别名和实际 GGUF 文件 SHA-256。输出目录必须是新目录，运行器在下载测试夹具前检查这一条件。运行器保存每个模型的请求与响应，并在 `summary.json` 中记录逐项结果；证据缺失或格式错误记为 `incomplete`。检查失败或运行不完整时返回非零退出码。对照社区结果时一并核对量化、运行时和思考设置。[Spark 测试夹具与 CPU 实测](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/5a93ded38a6d1d1be7ee87761ca096131dd3a4b3/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)

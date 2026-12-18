@@ -30,6 +30,20 @@ def download_fixtures(directory):
         (directory / name).write_bytes(contents)
 
 
+def load_cases(evidence):
+    if not evidence.is_file():
+        return []
+    try:
+        cases = json.loads(evidence.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(cases, list) or not all(
+        isinstance(case, dict) and "case" in case and "checks" in case for case in cases
+    ):
+        return []
+    return cases
+
+
 def run_model(fixture_dir, output_dir, runtime, model):
     label, url, alias, checksum = model
     evidence = output_dir / f"{label}.json"
@@ -41,7 +55,7 @@ def run_model(fixture_dir, output_dir, runtime, model):
         ],
         check=False,
     )
-    cases = json.loads(evidence.read_text(encoding="utf-8")) if evidence.is_file() else []
+    cases = load_cases(evidence)
     coverage = [case["case"] for case in cases] == CASE_NAMES
     if coverage and completed.returncode in (0, 1):
         status = "passed" if completed.returncode == 0 else "failed"
@@ -86,6 +100,9 @@ def main():
         if not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
             parser.error("WEIGHTS_SHA256 must be the SHA-256 of the loaded weights")
         labels.add(label.casefold())
+
+    if args.output_dir.exists():
+        parser.error(f"--output-dir must be a new directory: {args.output_dir}")
 
     with TemporaryDirectory() as temp:
         fixtures = Path(temp)
