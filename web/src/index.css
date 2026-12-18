@@ -4,7 +4,12 @@
 
 @layer base {
   :root {
-    --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    /* Prefer Inter (self-hosted in /fonts) and system UI fonts so Latin and
+       Cyrillic stay readable. Chinese-first stacks (PingFang SC / YaHei) win on
+       many desktops and use wide advances for Cyrillic, which looks sparse in
+       RU/EN locales even though letter-spacing is normal. Inter currently ships
+       latin/latin-ext only; Cyrillic falls through to the system font. */
+    --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Monaco, Menlo, Consolas, monospace;
     /* ═══════════════════════════════════════════
        SkillHub — 白 + 近黑（ref: skillhub-clone, TabTin, skillhub.cn）
