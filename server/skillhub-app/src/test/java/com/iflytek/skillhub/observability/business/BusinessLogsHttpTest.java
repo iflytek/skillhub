@@ -49,8 +49,17 @@ class BusinessLogsHttpTest {
                         org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5))
                                 .untilAsserted(() -> assertThat(metrics.exportFailures.count()).isEqualTo(1));
                         for (int i = 0; i < 2; i++) {
+                            int expectedExported = i + 1;
                             context.publishEvent(event);
-                            pipeline.forceFlush().join(5, TimeUnit.SECONDS);
+                            // BatchLogRecordProcessor clears its flush handle after completing it; a
+                            // back-to-back forceFlush can observe the stale completed handle. Retry
+                            // until this event actually reached the receiver.
+                            org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5))
+                                    .untilAsserted(() -> {
+                                        pipeline.forceFlush().join(5, TimeUnit.SECONDS);
+                                        assertThat(metrics.exported.count()).isEqualTo(expectedExported);
+                                        assertThat(receiver.requests.get()).isEqualTo(expectedExported + 1);
+                                    });
                         }
                         assertThat(receiver.requests.get()).isEqualTo(3);
                         assertThat(metrics.enqueued.count()).isEqualTo(3);
