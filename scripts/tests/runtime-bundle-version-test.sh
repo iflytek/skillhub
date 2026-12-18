@@ -127,6 +127,22 @@ grep -q '@SKILLHUB_RELEASE_TAG@' "$render_dir/runtime.sh" && fail "render: runti
 grep -q '@SKILLHUB_RELEASE_TAG@' "$REPO_ROOT/compose.release.yml" || fail "render: source compose marker was modified"
 echo "ok: render substitutes the tag in all three files"
 
+rendered_functions="$run_dir/rendered-functions.sh"
+sed -n '/^# BEGIN release bundle version check$/,/^# END release bundle version check$/p' \
+  "$render_dir/runtime.sh" >"$rendered_functions"
+if ! rendered_out=$(sh -c '. "$1"; verify_release_bundle "$2" "$3" v9.9.9 true' _ \
+  "$rendered_functions" "$render_dir/compose.release.yml" "$render_dir/.env.release.example" 2>&1); then
+  fail "rendered runtime marker check: expected success, got: $rendered_out"
+fi
+case "$rendered_out" in
+  *"Release bundle version: v9.9.9"*) ;;
+  *) fail "rendered runtime marker check: missing version output: $rendered_out" ;;
+esac
+case "$rendered_out" in
+  *"WARN:"*|*"ERROR:"*) fail "rendered runtime marker check: unexpected warning/error: $rendered_out" ;;
+esac
+echo "ok: rendered runtime recognises its own bundle marker"
+
 for bad in latest edge '../escape'; do
   if sh "$RENDER" "$bad" "$run_dir/rejected" >/dev/null 2>&1; then
     fail "render: accepted unsupported tag $bad"
