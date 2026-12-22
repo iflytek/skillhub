@@ -3814,6 +3814,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/setup-links/{linkId}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reissue an enterprise setup link */
+        post: operations["reissueOrganizationSetupLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare": {
         parameters: {
             query?: never;
@@ -14420,6 +14437,8 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             lastUsedAt?: string;
+            /** Format: date-time */
+            redeemedAt?: string;
             createdBy?: string;
             status?: string;
             token?: string;
@@ -14881,6 +14900,7 @@ export interface components {
             samlAcsUrl?: string;
             wecomCallbackUrl?: string;
             gatewayCallbackUrl?: string;
+            oidcCallbackUrl?: string;
         };
         LoginConnectionRevisionResponse: {
             id?: string;
@@ -28137,6 +28157,29 @@ export interface operations {
         };
     };
     revokeOrganizationSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationSetupLinkResponse"];
+                };
+            };
+        };
+    };
+    reissueOrganizationSetupLink: {
         parameters: {
             query?: never;
             header?: never;

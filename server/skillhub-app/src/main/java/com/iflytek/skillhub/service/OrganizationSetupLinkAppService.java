@@ -105,13 +105,7 @@ public class OrganizationSetupLinkAppService {
     public OrganizationSetupLinkResponse create(String organizationId, String actorId,
                                                 OrganizationSetupLinkCreateRequest request) {
         Set<OrganizationSetupScope> scopes = parseScopes(request.scopes());
-        for (OrganizationSetupScope scope : scopes) {
-            for (OrganizationAdministrativeAction action : scope.actions()) {
-                if (action != VIEW_ORGANIZATION) {
-                    authorization.requireAllowed(organizationId, actorId, action);
-                }
-            }
-        }
+        requireScopePermissions(organizationId, actorId, scopes);
         Organization organization = activeOrganization(organizationId);
         int days = request.expiresInDays() == null ? DEFAULT_EXPIRY_DAYS : request.expiresInDays();
         if (days < 1 || days > MAX_EXPIRY_DAYS) {
@@ -143,6 +137,31 @@ public class OrganizationSetupLinkAppService {
         return links.findByOrganizationIdOrderByCreatedAtDesc(organizationId).stream()
                 .map(link -> response(link, null, now))
                 .toList();
+    }
+
+    @Transactional
+    public OrganizationSetupLinkResponse reissue(String organizationId, String linkId, String actorId) {
+        OrganizationSetupLink original = links.findByOrganizationIdAndId(organizationId, linkId)
+                .orElseThrow(() -> new DomainNotFoundException("error.setupLink.notFound"));
+        Set<OrganizationSetupScope> scopes = parseStoredScopes(original);
+        requireScopePermissions(organizationId, actorId, scopes);
+        Organization organization = activeOrganization(organizationId);
+        Instant now = clock.instant();
+        long days = Math.max(1, Math.min(MAX_EXPIRY_DAYS,
+                ChronoUnit.DAYS.between(original.getCreatedAt(), original.getExpiresAt())));
+        if (original.getRevokedAt() == null) {
+            original.revoke(now);
+            links.save(original);
+            audit(organizationId, actorId, "ORGANIZATION_SETUP_LINK_REVOKED", original.getId(), detail(original, null));
+        }
+        String token = newToken();
+        OrganizationSetupLink replacement = links.saveAndFlush(OrganizationSetupLink.create(
+                java.util.UUID.randomUUID().toString(), organizationId, hash(token),
+                canonicalScopes(scopes), now.plus(days, ChronoUnit.DAYS), actorId, now,
+                original.getRecipientLabel()));
+        audit(organizationId, actorId, "ORGANIZATION_SETUP_LINK_REISSUED", replacement.getId(),
+                detail(replacement, original.getId()));
+        return response(replacement, token);
     }
 
     @Transactional
@@ -320,6 +339,16 @@ public class OrganizationSetupLinkAppService {
         return scopes.stream().map(Enum::name).sorted().collect(Collectors.joining(","));
     }
 
+    private void requireScopePermissions(String organizationId, String actorId, Set<OrganizationSetupScope> scopes) {
+        for (OrganizationSetupScope scope : scopes) {
+            for (OrganizationAdministrativeAction action : scope.actions()) {
+                if (action != VIEW_ORGANIZATION) {
+                    authorization.requireAllowed(organizationId, actorId, action);
+                }
+            }
+        }
+    }
+
     private Organization activeOrganization(String organizationId) {
         Organization organization = organizations.findById(organizationId)
                 .orElseThrow(() -> new DomainNotFoundException("error.setupLink.organizationUnavailable"));
@@ -340,7 +369,7 @@ public class OrganizationSetupLinkAppService {
                 link.getId(), link.getOrganizationId(),
                 parseStoredScopes(link).stream().map(Enum::name).sorted().toList(),
                 link.getRecipientLabel(), link.getExpiresAt(), link.getRevokedAt(), link.getCreatedAt(),
-                link.getLastUsedAt(), link.getCreatedBy(), status, token);
+                link.getLastUsedAt(), link.getRedeemedAt(), link.getCreatedBy(), status, token);
     }
 
     private void audit(String organizationId, String actorId, String action, String targetRef, String detail) {
@@ -348,12 +377,15 @@ public class OrganizationSetupLinkAppService {
                 requestIds.current(), detail);
     }
 
-    private String detail(OrganizationSetupLink link, String ignored) {
+    private String detail(OrganizationSetupLink link, String previousLinkId) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("scopes", parseStoredScopes(link).stream().map(Enum::name).sorted().toList());
         detail.put("status", link.getRevokedAt() != null ? "REVOKED" : "ACTIVE");
         detail.put("expiresAt", link.getExpiresAt().toString());
         detail.put("recipientLabelPresent", link.getRecipientLabel() != null);
+        if (previousLinkId != null) {
+            detail.put("reissuedFrom", previousLinkId);
+        }
         try {
             return objectMapper.writeValueAsString(detail);
         } catch (JsonProcessingException failure) {

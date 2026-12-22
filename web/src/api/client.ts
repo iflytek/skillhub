@@ -1719,6 +1719,14 @@ export const organizationSetupLinkApi = {
       },
     )
   },
+  async reissue(organizationId: string, linkId: string) {
+    return fetchJson<OrganizationSetupLinkResponse>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/setup-links/${encodeURIComponent(linkId)}/reissue`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
 }
 
 export const enterpriseSetupApi = {

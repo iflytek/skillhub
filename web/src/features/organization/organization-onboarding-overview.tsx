@@ -143,6 +143,35 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
     firstLogin,
     entitlements,
   })
+  const extraActions: Array<{ key: string; view: View; label: string }> = []
+  const addAction = (key: string, view: View, label: string) => {
+    if (next && next.view === view && next.label === label) return
+    if (!extraActions.some((item) => item.key === key)) extraActions.push({ key, view, label })
+  }
+  if (login && canManageLogin && !login.unavailable) {
+    for (const connection of login.connections ?? []) {
+      if (connection.status !== 'ACTIVE') addAction(`activate-${connection.id}`, 'login', 'goActivateConnection')
+      else if (connection.activeRevisionNumber == null || connection.activeProbeStatus === 'UNTESTED') addAction(`probe-${connection.id}`, 'login', 'goProbeConnection')
+      else if (connection.activeProbeStatus === 'FAILED') addAction(`review-${connection.id}`, 'login', 'goReviewProbe')
+      else if (connection.publiclyAvailable && !connection.activeRevisionLastSuccessfulLoginAt) addAction(`trial-${connection.id}`, 'login', 'goTestLogin')
+    }
+  }
+  if (directory && directory.canManage && permissions?.canManageDirectoryConnections === true) {
+    const sources = directory.sources ?? []
+    if (sources.some((source) => source.status !== 'ACTIVE')) addAction('directory-inactive', 'directory', 'goDirectoryReview')
+    if (sources.some((source) => source.protocol === 'SCIM_2_0' ? !source.hasReceivedMembers
+      : source.latestRunStatus !== 'APPLIED' && source.latestRunStatus !== 'NO_CHANGES')) {
+      addAction('directory-review', 'directory', 'goDirectoryReview')
+    }
+  }
+  if (firstLogin && !firstLogin.unavailable && firstLogin.registrationEnabled && (firstLogin.eligibleCount ?? 0) > 0) {
+    addAction('first-login', 'first-login', 'goFirstLogin')
+  }
+  if (entitlements && !entitlements.unavailable && entitlements.mappings?.some((mapping) =>
+    mapping.manageable && mapping.status === 'ACTIVE' && mapping.latestRunStatus !== 'NO_CHANGES'
+      && (!mapping.lastAppliedAt || ['PREVIEWED', 'PENDING_APPLY', 'CONFLICT', 'FAILED'].includes(mapping.latestRunStatus ?? '')))) {
+    addAction('entitlements', 'entitlements', 'goReviewMappings')
+  }
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status)
   const refresh = () => { void query.refetch() }
   const summary = visible ? [
@@ -152,7 +181,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
     ...(entitlements ? [{ key: 'mappings', label: t(`${labels}.summaryMappings`), value: entitlements.unavailable ? '—' : String(entitlements.mappings?.filter((mapping) => mapping.status === 'ACTIVE').length ?? 0) }] : []),
   ] : []
 
-  const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' = 'ghost') => (
+  const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' | 'outline' = 'ghost') => (
     <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={view === 'first-login'
       ? { section: 'employees' } : { section: 'identity', view }}
       className={buttonVariants({ variant, size: 'sm', className: actionClassName })}>
@@ -203,9 +232,18 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
         <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
       ) : null}
       {next ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
-          <p className="text-sm font-semibold">{t(`${labels}.nextStep`)}</p>
-          {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
+        <div className="space-y-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold">{t(`${labels}.nextStep`)}</p>
+            {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
+          </div>
+          {extraActions.length ? (
+            <ul className="flex flex-wrap gap-2 border-t border-border pt-2">
+              {extraActions.slice(0, 3).map((action) => (
+                <li key={action.key}>{overviewLink(action.view, t(`${labels}.${action.label}`), 'outline')}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
       {summary.length ? (
@@ -272,6 +310,15 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                         && !connection.activeRevisionLastSuccessfulLoginAt && canManageLogin ? (
                         <p>{t(`${labels}.ldapTrialHelp`)}</p>
                       ) : null}
+                      {canManageLogin && 'step' in health ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }}
+                            search={{ section: 'identity', view: 'login' }}
+                            className={buttonVariants({ variant: 'outline', size: 'sm', className: actionClassName })}>
+                            {t(`${labels}.goConnectionAction`)}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      ) : null}
                     </li>
                     )
                   })}
@@ -331,20 +378,29 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
             </>, overviewLink('first-login', t(`${labels}.viewRegistrations`))) : null}
             {entitlements ? row(t('namespaceEntitlements.title'), entitlements.unavailable, <>
               {!entitlements.mappings?.length ? <p>{t('namespaceEntitlements.empty')}</p> : null}
-              {entitlements.mappings?.map((mapping) => (
-                <div key={mapping.id} className="space-y-1">
-                  <p><span className="font-medium text-foreground">{t(`${labels}.mapping`, {
-                    group: mapping.groupDisplayName || t(`${labels}.unknownGroup`),
-                    namespace: mapping.namespaceDisplayName || mapping.namespaceSlug,
-                  })}</span> {' · '}{status('namespaceEntitlements.mappingStatus', mapping.status)}</p>
-                  <p>{mapping.lastAppliedAt ? <>
-                    {t(`${labels}.lastApplied`)} {' '}{timestamp(mapping.lastAppliedAt)}
-                  </> : t(`${labels}.notApplied`)}</p>
-                  {mapping.latestRunStatus ? (
-                    <p>{t(`${labels}.latestRun`, { status: status('namespaceEntitlements.runStatus', mapping.latestRunStatus) })}</p>
-                  ) : null}
-                </div>
-              ))}
+              {entitlements.mappings?.length ? (
+                <details className="rounded-lg border border-border bg-muted/20 p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-foreground">
+                    {t(`${labels}.mappingsSummary`, { count: entitlements.mappings.length })}
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    {entitlements.mappings.map((mapping) => (
+                      <div key={mapping.id} className="space-y-1">
+                        <p><span className="font-medium text-foreground">{t(`${labels}.mapping`, {
+                          group: mapping.groupDisplayName || t(`${labels}.unknownGroup`),
+                          namespace: mapping.namespaceDisplayName || mapping.namespaceSlug,
+                        })}</span> {' · '}{status('namespaceEntitlements.mappingStatus', mapping.status)}</p>
+                        <p>{mapping.lastAppliedAt ? <>
+                          {t(`${labels}.lastApplied`)} {' '}{timestamp(mapping.lastAppliedAt)}
+                        </> : t(`${labels}.notApplied`)}</p>
+                        {mapping.latestRunStatus ? (
+                          <p>{t(`${labels}.latestRun`, { status: status('namespaceEntitlements.runStatus', mapping.latestRunStatus) })}</p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
               {entitlements.mappings?.length ? <p>{t(`${labels}.resourceAccess`)}</p> : null}
             </>, overviewLink('entitlements', t(`${labels}.viewMappings`))) : null}
             {canManageEnrollment ? row(t(labels + '.defaultTeams'), false, <p>{t(labels + '.defaultTeamsHelp')}</p>, (

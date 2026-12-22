@@ -51,6 +51,17 @@ public class OrganizationSetupLinkController extends BaseApiController {
         return ok("response.success.created", links.create(organizationId, principal.userId(), request));
     }
 
+    @PostMapping("/{linkId}/reissue")
+    @RateLimit(category = "organization-setup-link-reissue", authenticated = 10, windowSeconds = 60)
+    @Operation(operationId = "reissueOrganizationSetupLink", summary = "Reissue an enterprise setup link")
+    public ApiResponse<OrganizationSetupLinkResponse> reissue(
+            @PathVariable String organizationId,
+            @PathVariable String linkId,
+            @AuthenticationPrincipal PlatformPrincipal principal
+    ) {
+        return ok("response.success.created", links.reissue(organizationId, linkId, principal.userId()));
+    }
+
     @PostMapping("/{linkId}/revoke")
     @Operation(operationId = "revokeOrganizationSetupLink", summary = "Revoke an enterprise setup link")
     public ApiResponse<OrganizationSetupLinkResponse> revoke(

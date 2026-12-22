@@ -100,6 +100,25 @@ class OrganizationSetupLinkAppServiceTest {
     }
 
     @Test
+    void reissueRevokesOriginalAndKeepsScopesRecipientAndLifetime() {
+        OrganizationSetupLink original = OrganizationSetupLink.create("link-1", "org-1",
+                "a".repeat(64), "DOMAINS,LOGIN", now.plusSeconds(5 * 86400), "owner",
+                now.minusSeconds(2 * 86400), "IT admin");
+        when(links.findByOrganizationIdAndId("org-1", "link-1")).thenReturn(Optional.of(original));
+
+        OrganizationSetupLinkResponse response = service.reissue("org-1", "link-1", "owner");
+
+        assertThat(original.getRevokedAt()).isEqualTo(now);
+        assertThat(response.id()).isNotEqualTo("link-1");
+        assertThat(response.token()).isNotBlank();
+        assertThat(response.scopes()).containsExactly("DOMAINS", "LOGIN");
+        assertThat(response.recipientLabel()).isEqualTo("IT admin");
+        assertThat(response.expiresAt()).isEqualTo(now.plusSeconds(7 * 86400));
+        verify(audit).recordOrganizationAdministration(eq("owner"), eq("ORGANIZATION_SETUP_LINK_REISSUED"),
+                eq("org-1"), eq(response.id()), any(), anyString());
+    }
+
+    @Test
     void rejectsEmptyOrInvalidScopes() {
         assertThatThrownBy(() -> service.create("org-1", "owner",
                 new OrganizationSetupLinkCreateRequest(List.of(), null, 7)))

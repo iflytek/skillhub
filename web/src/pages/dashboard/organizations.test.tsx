@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrganizationDetailSearch } from '@/app/router'
+import { ApiError } from '@/api/client'
 
 const state = vi.hoisted(() => ({
   owner: false,
@@ -37,6 +38,7 @@ const state = vi.hoisted(() => ({
   query: vi.fn(),
   membersError: null as Error | null,
   mutate: vi.fn(),
+  detailError: null as Error | null,
 }))
 
 vi.mock('react-i18next', async () => ({
@@ -136,6 +138,7 @@ vi.mock('@tanstack/react-query', () => ({
         } }], total: 1 } }
     }
     if (queryKey.length === 4) {
+      if (state.detailError) return { data: undefined, error: state.detailError, isPending: false }
       return { data: {
         id: 'org-a', displayName: 'Team A', slug: 'team-a',
         roles: state.owner ? ['ORG_OWNER'] : ['ORG_AUDITOR'],
@@ -198,6 +201,17 @@ describe('OrganizationMembersPage permissions', () => {
     state.query.mockClear()
     state.membersError = null
     state.mutate.mockClear()
+    state.detailError = null
+  })
+
+  it('renders an enterprise-login guide instead of loading forever when required', () => {
+    state.detailError = new ApiError('需要企业登录', 403, undefined, undefined,
+      'error.auth.organization.enterpriseLoginRequired', { organizationSlug: 'acme' })
+    render(<OrganizationMembersPage />)
+    expect(screen.getByText('organizations.enterpriseLoginRequiredTitle')).toBeTruthy()
+    expect(screen.queryByText('organizations.loading')).toBeNull()
+    const link = screen.getByRole('link', { name: 'organizations.enterpriseLoginAction' })
+    expect(link.getAttribute('href')).toContain('/login?organization=acme')
   })
 
   it('keeps member and role actions hidden from a read-only member', () => {

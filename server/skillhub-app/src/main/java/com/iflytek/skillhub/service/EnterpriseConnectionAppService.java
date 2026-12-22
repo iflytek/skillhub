@@ -1105,6 +1105,16 @@ public class EnterpriseConnectionAppService {
         }
         Workplace provider = connection.workplace();
         String callback = provider == null ? null : workplace.callbackForDisplay(connection);
+        boolean oidc = !connection.isLdap() && !connection.isCas() && !connection.isSaml()
+                && !connection.isGateway() && !connection.isFeishu() && !connection.isDingtalk() && provider == null;
+        String oidcCallback = null;
+        if (oidc) {
+            try {
+                oidcCallback = rollout.callbackUri(connection.getPublicHandle()).toString();
+            } catch (RuntimeException unconfigured) {
+                // Keep management available when the OIDC callback base URI is not configured.
+            }
+        }
         return new LoginConnectionResponse(connection.getId(), connection.getDisplayName(),
                 connection.getStatus().name(), activeId, connection.getLastTestedRevisionId(),
                 active, latest, health, connection.getCreatedAt(), connection.getUpdatedAt(),
@@ -1117,7 +1127,8 @@ public class EnterpriseConnectionAppService {
                 connection.isDingtalk() ? dingtalkCallbackUrl(connection) : null,
                 entityId, acs,
                 provider == Workplace.WECOM ? callback : null,
-                connection.isGateway() ? gateway.callback(connection) : null);
+                connection.isGateway() ? gateway.callback(connection) : null,
+                oidcCallback);
     }
 
     private static LoginConnectionTestResponse checkResponse(String revisionId, ProbeOutcome check) {

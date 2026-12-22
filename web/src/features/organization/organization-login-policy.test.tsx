@@ -76,6 +76,24 @@ describe('OrganizationLoginPolicyCard', () => {
 })
 
 describe('OrganizationSetupLinksPanel', () => {
+  it('reissues a redeemed link and shows the new one-time URL', async () => {
+    const redeemed = { ...link, redeemedAt: '2026-12-22T10:00:00Z', token: undefined }
+    vi.spyOn(organizationSetupLinkApi, 'list').mockResolvedValue([redeemed])
+    const reissue = vi.spyOn(organizationSetupLinkApi, 'reissue').mockResolvedValue({
+      ...link, id: 'link-2', token: 'reissued-token', recipientLabel: 'IT admin',
+    })
+    renderWithClient(<OrganizationSetupLinksPanel organizationId="org-1" canManage />)
+
+    expect(await screen.findByText(en.organizationSetupLinks.status.USED)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.organizationSetupLinks.reissue }))
+    const confirm = screen.getByRole('dialog')
+    fireEvent.click(within(confirm).getByRole('button', { name: en.organizationSetupLinks.reissue }))
+
+    await waitFor(() => expect(reissue).toHaveBeenCalledWith('org-1', 'link-1'))
+    expect(await screen.findByText(en.organizationSetupLinks.generatedTitle)).toBeTruthy()
+    expect(screen.getByText(/enterprise-setup\?token=reissued-token/)).toBeTruthy()
+  })
+
   it('creates a setup link and shows the one-time URL', async () => {
     vi.spyOn(organizationSetupLinkApi, 'list').mockResolvedValue([])
     const create = vi.spyOn(organizationSetupLinkApi, 'create').mockResolvedValue(link)

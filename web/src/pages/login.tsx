@@ -358,13 +358,17 @@ function LoginEntry({ search }: { search: LoginSearch }) {
           </section>
         ) : null}
 
-        {showSignInMethods && localCapabilities?.registrationAvailable && !organizationRequiresEnterprise ? <p className="text-center text-sm text-muted-foreground">
-          {t('login.noAccount')}
-          {' '}
-          <Link data-analytics-id="auth.register.open" to="/register" search={{ returnTo }} className="font-medium text-sky-700 hover:underline dark:text-sky-300">
-            {t('login.register')}
-          </Link>
-        </p> : null}
+        {showSignInMethods && localCapabilities?.registrationAvailable && !organizationRequiresEnterprise ? (
+          organizationEntry ? <p className="text-center text-sm text-muted-foreground">{t('login.organizationJoinHelp')}</p> : (
+            <p className="text-center text-sm text-muted-foreground">
+              {t('login.noAccount')}
+              {' '}
+              <Link data-analytics-id="auth.register.open" to="/register" search={{ returnTo }} className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+                {t('login.register')}
+              </Link>
+            </p>
+          )
+        ) : null}
 
         <p className="mt-auto text-center text-xs text-muted-foreground">
           <Trans

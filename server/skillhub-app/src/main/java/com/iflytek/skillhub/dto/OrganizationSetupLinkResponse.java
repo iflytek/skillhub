@@ -14,6 +14,7 @@ public record OrganizationSetupLinkResponse(
         Instant revokedAt,
         Instant createdAt,
         Instant lastUsedAt,
+        Instant redeemedAt,
         String createdBy,
         String status,
         String token

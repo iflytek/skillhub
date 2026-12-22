@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -66,6 +66,28 @@ describe('EnterpriseSetupPage', () => {
 
     expect(await screen.findByText(en.enterpriseSetup.invalidTitle)).toBeTruthy()
     expect(screen.getByText(en.enterpriseSetup.backToLogin).closest('a')?.getAttribute('href')).toContain('/login')
+  })
+
+  it('shows the callback URL and handoff summary after creating a draft', async () => {
+    vi.spyOn(enterpriseSetupApi, 'redeem').mockResolvedValue({ ...context, scopes: ['LOGIN', 'LOGIN_SECRETS'] })
+    const createDraft = vi.spyOn(enterpriseSetupApi, 'createOidcConnection').mockResolvedValue({
+      id: 'conn-1', displayName: 'Acme SSO', status: 'DRAFT',
+      latestRevision: { id: 'rev-1', revision: 1 },
+      oidcCallbackUrl: 'https://skillhub.example/api/v1/auth/enterprise/abc/callback',
+    })
+    renderPage()
+
+    fireEvent.change(await screen.findByLabelText(en.enterpriseSetup.displayName), { target: { value: 'Acme SSO' } })
+    fireEvent.change(screen.getByLabelText(en.enterpriseSetup.issuer), { target: { value: 'https://idp.example.com/realms/main' } })
+    fireEvent.change(screen.getByLabelText(en.enterpriseSetup.clientId), { target: { value: 'skillhub-client' } })
+    fireEvent.click(screen.getByRole('button', { name: en.enterpriseSetup.createDraft }))
+
+    expect(await screen.findByText('https://skillhub.example/api/v1/auth/enterprise/abc/callback')).toBeTruthy()
+    expect(createDraft).toHaveBeenCalledWith('Acme SSO', 'https://idp.example.com/realms/main', 'skillhub-client')
+    expect(screen.getByText(en.enterpriseSetup.callbackTitle)).toBeTruthy()
+    expect(screen.getByText(en.enterpriseSetup.handoffTitle)).toBeTruthy()
+    expect(screen.getByText(new RegExp(en.enterpriseSetup.handoffProbePending))).toBeTruthy()
+    expect(screen.getByText(new RegExp(en.enterpriseSetup.handoffConnection))).toBeTruthy()
   })
 
   it('hides login and directory sections when only the domain scope is granted', async () => {

@@ -20,7 +20,8 @@ public record LoginConnectionResponse(
         String samlSpEntityId,
         String samlAcsUrl,
         String wecomCallbackUrl,
-        String gatewayCallbackUrl
+        String gatewayCallbackUrl,
+        String oidcCallbackUrl
 ) {
     public record LoginConnectionRevisionResponse(
             String id,

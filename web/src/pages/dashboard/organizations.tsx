@@ -1,9 +1,9 @@
 import { Link, useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldAlert, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
+import { ApiError, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
@@ -23,6 +23,8 @@ import { OrganizationOidcLink } from '@/features/organization/organization-oidc-
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { Pagination } from '@/shared/components/pagination'
+import { handleApiError } from '@/shared/lib/api-error'
+import { withBasePath } from '@/shared/lib/base-path'
 import { toast } from '@/shared/lib/toast'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -288,8 +290,24 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
     queryKey: ['organizations', viewerId, 'detail', organizationId],
     queryFn: () => organizationApi.get(organizationId),
     refetchOnWindowFocus: true,
+    meta: { skipGlobalErrorHandler: true },
   })
+  const enterpriseLoginError = detail.error instanceof ApiError
+    && detail.error.errorCode === 'error.auth.organization.enterpriseLoginRequired'
+    ? detail.error : undefined
+  const enterpriseLoginSlug = enterpriseLoginError
+    ? (enterpriseLoginError.data as { organizationSlug?: unknown } | undefined)?.organizationSlug
+    : undefined
+  const enterpriseLoginReturnTo = typeof window === 'undefined' ? '' : window.location.pathname + window.location.search
+  const enterpriseLoginHref = withBasePath(`/login?${new URLSearchParams({
+    ...(typeof enterpriseLoginSlug === 'string' && enterpriseLoginSlug ? { organization: enterpriseLoginSlug } : {}),
+    ...(enterpriseLoginReturnTo ? { returnTo: enterpriseLoginReturnTo } : {}),
+  }).toString()}`)
   const organization = detail.error ? undefined : detail.data
+  useEffect(() => {
+    if (!detail.error || enterpriseLoginError) return
+    handleApiError(detail.error)
+  }, [detail.error, enterpriseLoginError])
   const organizationStatus = organization?.status === 'ACTIVE' ? t('organizations.statusActive')
     : organization?.status === 'ARCHIVED' ? t('organizations.statusArchived') : organization?.status
   const permissions = organization?.permissions
@@ -379,7 +397,27 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
         )}
       </div>
       {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-      {detail.error ? (
+      {enterpriseLoginError ? (
+        <Card className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300" aria-hidden="true">
+            <ShieldAlert className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-base font-semibold text-foreground">{t('organizations.enterpriseLoginRequiredTitle')}</h2>
+            <p role="alert" className="text-sm text-muted-foreground">
+              {t('organizations.enterpriseLoginRequiredDescription', {
+                organization: typeof enterpriseLoginSlug === 'string' && enterpriseLoginSlug ? enterpriseLoginSlug : organizationId,
+              })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href={enterpriseLoginHref} className={buttonVariants({ size: 'sm' })}>{t('organizations.enterpriseLoginAction')}</a>
+            <Link to="/dashboard/organizations" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('organizations.enterpriseLoginBack')}
+            </Link>
+          </div>
+        </Card>
+      ) : detail.error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4">
           <p role="alert" className="min-w-0 break-words text-sm text-destructive">{detail.error.message}</p>
           <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
@@ -483,6 +521,7 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
                 <OrganizationSetupLinksPanel
                   organizationId={organizationId}
                   canManage={permissions?.canManageLoginConnections === true}
+                  canManageSecrets={permissions?.canRotateLoginSecrets === true}
                 />
               ) : null}
               {!showDirectoryOnly && canViewLogin ? (
