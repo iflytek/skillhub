@@ -2132,6 +2132,11 @@
       "google": "在 Google Cloud Console 创建 OAuth client ID，并添加下方回调地址作为 Authorized redirect URI。",
       "custom": "填写符合 OIDC Discovery 规范的 Issuer 地址，例如 https://idp.example.com/realms/main。"
     },
+    "metadataUrl": "Metadata URL",
+    "metadataPlaceholder": "https://idp.example.com/.well-known/openid-configuration",
+    "importMetadata": "导入元数据",
+    "metadataHint": "粘贴 IdP 的 OIDC Metadata URL，自动填入 Issuer。",
+    "metadataImported": "已导入 OIDC 元数据",
     "callbackTitle": "回调地址（在 IdP 中填写）",
     "callbackHint": "请在 IdP 应用配置中填写以下 Redirect URI / Callback URL。",
     "callbackPending": "创建连接草稿后会生成专属回调地址。",
@@ -2242,6 +2247,8 @@
     "goReviewMappings": "打开授权映射检查",
     "goConnectionAction": "处理此连接",
     "testConnectionLogin": "测试登录",
+    "connectionImpactTitle": "连接影响范围",
+    "connectionImpactSummary": "停用或修改登录连接会影响本组织员工登录。当前涉及 {{namespaces}} 个团队命名空间、{{mappings}} 条授权映射、{{members}} 名已登记成员；当前策略：{{policy}}。",
     "mappingsSummary": "已配置 {{count}} 条授权映射，展开查看"
   },
   "organizationConnections": {

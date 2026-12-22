@@ -27,6 +27,16 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError && error.message ? error.message : fallback
 }
 
+function probeFailureKey(reason?: string) {
+  switch (reason) {
+    case 'BLOCKED': return 'organizationConnections.probeFailure.blocked'
+    case 'TIMEOUT': return 'organizationConnections.probeFailure.timeout'
+    case 'UPSTREAM_UNAVAILABLE': return 'organizationConnections.probeFailure.unavailable'
+    case 'INVALID_METADATA': return 'organizationConnections.probeFailure.invalidMetadata'
+    default: return undefined
+  }
+}
+
 export function EnterpriseSetupPage() {
   const { token } = useSearch({ from: '/enterprise-setup' })
   const { t } = useTranslation()
@@ -40,6 +50,7 @@ export function EnterpriseSetupPage() {
   const [draft, setDraft] = useState<OrganizationLoginConnection | null>(null)
   const [provider, setProvider] = useState<ProviderKey>('custom')
   const [draftForm, setDraftForm] = useState({ displayName: '', issuer: '', clientId: '' })
+  const [metadataUrl, setMetadataUrl] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const [testResult, setTestResult] = useState<{ success?: boolean; failureReason?: string; requestId?: string } | null>(null)
   const handled = useRef<string | null>(null)
@@ -93,6 +104,14 @@ export function EnterpriseSetupPage() {
       setDomain('')
       queryClient.invalidateQueries({ queryKey: ['enterprise-setup', 'domains'] })
       toast.success(t('enterpriseSetup.domainCreated'))
+    },
+  })
+  const discoverMetadata = useMutation({
+    mutationFn: () => enterpriseSetupApi.discoverOidcMetadata(metadataUrl.trim()),
+    onSuccess: (result) => {
+      setDraftForm((current) => ({ ...current, issuer: result.issuer }))
+      setProvider('custom')
+      toast.success(t('enterpriseSetup.metadataImported'))
     },
   })
   const createDraft = useMutation({
@@ -373,6 +392,25 @@ export function EnterpriseSetupPage() {
                         placeholder={t('enterpriseSetup.displayNamePlaceholder')} />
                     </div>
                   </div>
+                  <div className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-3">
+                    <label className="text-sm font-medium" htmlFor="setup-oidc-metadata">{t('enterpriseSetup.metadataUrl')}</label>
+                    <div className="flex flex-wrap gap-2">
+                      <Input id="setup-oidc-metadata" value={metadataUrl}
+                        onChange={(event) => setMetadataUrl(event.target.value)}
+                        placeholder={t('enterpriseSetup.metadataPlaceholder')} className="min-w-[240px] flex-1" />
+                      <Button type="button" variant="outline"
+                        disabled={discoverMetadata.isPending || !metadataUrl.trim()}
+                        onClick={() => discoverMetadata.mutate()}>
+                        {t('enterpriseSetup.importMetadata')}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t('enterpriseSetup.metadataHint')}</p>
+                    {discoverMetadata.isError ? (
+                      <p className="text-sm text-destructive" role="alert">
+                        {errorMessage(discoverMetadata.error, t('enterpriseSetup.invalidDescription'))}
+                      </p>
+                    ) : null}
+                  </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium" htmlFor="setup-oidc-issuer">{t('enterpriseSetup.issuer')}</label>
                     <Input id="setup-oidc-issuer" value={draftForm.issuer}
@@ -453,12 +491,19 @@ export function EnterpriseSetupPage() {
                   <Button type="button" disabled={probeDraft.isPending || !draft.latestRevision?.id} onClick={() => probeDraft.mutate()}>
                     {t('enterpriseSetup.probe')}
                   </Button>
-                  {testResult ? (
-                    <span role="status" className={testResult.success ? 'text-xs text-emerald-700 dark:text-emerald-400' : 'text-xs text-destructive'}>
-                      {testResult.success ? t('enterpriseSetup.probeSuccess') : t('enterpriseSetup.probeFailed')}
-                    </span>
-                  ) : null}
                 </div>
+                {testResult ? (
+                  <div role="status" className={testResult.success
+                    ? 'rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300'
+                    : 'rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive'}>
+                    <p className="font-medium">
+                      {testResult.success ? t('enterpriseSetup.probeSuccess') : t('enterpriseSetup.probeFailed')}
+                    </p>
+                    {!testResult.success && probeFailureKey(testResult.failureReason) ? (
+                      <p className="mt-1">{t(probeFailureKey(testResult.failureReason) ?? '')}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {probeDraft.isError ? (
                   <p className="text-sm text-destructive" role="alert">
                     {errorMessage(probeDraft.error, t('enterpriseSetup.invalidDescription'))}

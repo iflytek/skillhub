@@ -180,6 +180,10 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   }
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status)
   const refresh = () => { void query.refetch() }
+  const policyState = visible?.policy?.state ?? 'OPTIONAL'
+  const mappingCount = entitlements?.mappings?.length ?? 0
+  const namespaceCount = new Set((entitlements?.mappings ?? []).map((mapping) => mapping.namespaceSlug).filter(Boolean)).size
+  const memberCount = firstLogin?.eligibleCount ?? 0
   const summary = visible ? [
     ...(login ? [{ key: 'login', label: t(`${labels}.summaryLogin`), value: login.unavailable ? '—' : String(login.connections?.filter((connection) => connection.status !== 'DISABLED').length ?? 0) }] : []),
     ...(domains ? [{ key: 'domains', label: t(`${labels}.summaryDomains`), value: domains.unavailable ? '—' : String(domains.enabledCount ?? 0) }] : []),
@@ -269,6 +273,19 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               {!login.available ? <p>{t(`${labels}.loginUnavailable`)}</p> : null}
               {!login.available && canManageLogin ? <p>{t(`${labels}.loginUnavailableHelp`)}</p> : null}
               {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
+              {login.connections?.length ? (
+                <div role="note" className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                  <p className="font-medium text-foreground">{t(`${labels}.connectionImpactTitle`)}</p>
+                  <p className="mt-1">
+                    {t(`${labels}.connectionImpactSummary`, {
+                      namespaces: namespaceCount,
+                      mappings: mappingCount,
+                      members: memberCount,
+                      policy: t(`organizationLoginPolicy.state.${policyState}`, { defaultValue: policyState }),
+                    })}
+                  </p>
+                </div>
+              ) : null}
               {login.connections?.length ? (
                 <ul className="divide-y divide-border">
                   {login.connections.map((connection) => {

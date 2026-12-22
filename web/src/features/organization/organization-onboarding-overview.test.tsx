@@ -107,6 +107,22 @@ const copyEmployeeSignIn = en.organizationOnboardingOverview.copyEmployeeSignIn
 const connectionRow = (name: string) => within(overview().getByRole('heading', { name }).closest('li')!)
 
 describe('Enterprise onboarding overview', () => {
+  it('shows the connection impact summary from current mappings, members and policy', async () => {
+    readOverview.mockResolvedValue({
+      login, domains: { unavailable: false, enabledCount: 1 }, directory, firstLogin, entitlements,
+      policy: { state: 'REQUIRED', required: true, version: 1 },
+    })
+    await setup()
+    await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
+
+    const note = await overview().findByRole('note')
+    expect(note.textContent).toContain(en.organizationOnboardingOverview.connectionImpactTitle)
+    expect(note.textContent).toContain('1 team namespaces')
+    expect(note.textContent).toContain('1 entitlement mappings')
+    expect(note.textContent).toContain('2 registered members')
+    expect(note.textContent).toContain(en.organizationLoginPolicy.state.REQUIRED)
+  })
+
   it('offers a direct test sign-in action for an available connection', async () => {
     readOverview.mockResolvedValue({ login })
     await setup()

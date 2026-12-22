@@ -1747,6 +1747,15 @@ export const enterpriseSetupApi = {
       headers: await ensureCsrfHeaders(),
     })
   },
+  async discoverOidcMetadata(metadataUrl: string) {
+    return fetchJson<components['schemas']['OidcMetadataDiscoveryResponse']>(
+      '/api/v1/enterprise-setup/connections/oidc/metadata', {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ metadataUrl }),
+      },
+    )
+  },
   async createOidcConnection(displayName: string, issuer: string, clientId: string) {
     return fetchJson<components['schemas']['LoginConnectionResponse']>('/api/v1/enterprise-setup/connections/oidc', {
       method: 'POST',

@@ -70,3 +70,10 @@ Orca 42.0 与 Chrome for Testing 145.0.7632.6，英文界面，键盘操作。�
 - 前端：`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；概览定向测试 26 项、analytics manifest 5 项通过。新增连接卡片“测试登录”入口，Ego 在真实模拟企业栈验证链接指向 `/login?organization=acme-cloud` 且在新标签页打开。
 - 真实模拟企业复验：Keycloak + Casdoor + SCIM 模拟栈的 API pilot 全部通过：首登、重复登录、组调岗、Namespace 权限、离职 401、连接暂停/恢复及同一员工身份保持。
 - 仍未完成的外部验收：真实企业 OIDC/SCIM 试点（6.6）、真实钉钉/企业微信/公共厂商凭据（2.4/4.5）、真实 OSS 发布 secrets 配置及 Helm/Kubernetes 隔离集群 smoke；这些不能由模拟服务替代，保留为发布前外部阻塞项。
+
+## 2026-12-22 企业登录体验后续优化
+
+- OIDC 设置工作区新增 Metadata URL 导入：后端只读取 HTTPS OIDC Discovery 文档并校验 issuer、授权、令牌、JWKS 端点；通过 `OidcConnectionProbeTest` 16 项验证。Ego 在真实 Keycloak 模拟栈导入 `https://keycloak.localhost:29964/realms/pilot-sim/.well-known/openid-configuration`，Issuer 自动填充为 `https://keycloak.localhost:29964/realms/pilot-sim`，截图见私有报告 `ux2-shots/metadata-imported.png`。
+- 组织概览新增连接影响范围摘要：展示当前策略、涉及的团队 Namespace、授权映射和已登记成员数量；前端测试覆盖。
+- 设置工作区探测失败增加本地化失败分类（BLOCKED / TIMEOUT / UPSTREAM_UNAVAILABLE / INVALID_METADATA），保留交接摘要与下一步说明。
+- 验证：后端 `OidcConnectionProbeTest` 16 项通过；前端 `enterprise-setup.test.tsx` 与 `organization-onboarding-overview.test.tsx` 32 项通过；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；OpenAPI schema 已重新生成。

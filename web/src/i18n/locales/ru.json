@@ -2128,6 +2128,11 @@
       "google": "Создайте OAuth client ID в Google Cloud Console и добавьте указанный ниже callback URL в Authorized redirect URI.",
       "custom": "Укажите Issuer URL по спецификации OIDC Discovery, например https://idp.example.com/realms/main."
     },
+    "metadataUrl": "Metadata URL",
+    "metadataPlaceholder": "https://idp.example.com/.well-known/openid-configuration",
+    "importMetadata": "Импортировать метаданные",
+    "metadataHint": "Вставьте OIDC Metadata URL вашего IdP, чтобы автоматически заполнить Issuer.",
+    "metadataImported": "Метаданные OIDC импортированы",
     "callbackTitle": "Callback URL (укажите в IdP)",
     "callbackHint": "Добавьте этот Redirect URI / Callback URL в настройки приложения IdP.",
     "callbackPending": "Отдельный callback URL будет создан после создания черновика подключения.",
@@ -2238,6 +2243,8 @@
     "goReviewMappings": "Открыть проверку сопоставлений",
     "goConnectionAction": "Разобрать подключение",
     "testConnectionLogin": "Тестовый вход",
+    "connectionImpactTitle": "Влияние подключения",
+    "connectionImpactSummary": "Отключение или изменение подключений для входа влияет на вход сотрудников этой организации. Текущий охват: командных пространств имён — {{namespaces}}, сопоставлений прав — {{mappings}}, зарегистрированных участников — {{members}}; текущая политика: {{policy}}.",
     "mappingsSummary": "Настроено сопоставлений доступа: {{count}} — разверните, чтобы просмотреть"
   },
   "organizationConnections": {

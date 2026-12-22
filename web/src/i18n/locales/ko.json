@@ -2122,6 +2122,11 @@
       "google": "Google Cloud Console에서 OAuth client ID를 만들고 아래 콜백 URL을 Authorized redirect URI에 추가하세요.",
       "custom": "OIDC Discovery 규격을 따르는 Issuer URL을 입력하세요. 예: https://idp.example.com/realms/main."
     },
+    "metadataUrl": "Metadata URL",
+    "metadataPlaceholder": "https://idp.example.com/.well-known/openid-configuration",
+    "importMetadata": "메타데이터 가져오기",
+    "metadataHint": "IdP의 OIDC Metadata URL을 붙여 넣으면 Issuer가 자동으로 채워집니다.",
+    "metadataImported": "OIDC 메타데이터를 가져왔습니다",
     "callbackTitle": "콜백 URL(IdP에 입력)",
     "callbackHint": "IdP 애플리케이션 설정에 아래 Redirect URI / Callback URL을 추가하세요.",
     "callbackPending": "연결 초안을 만든 후 전용 콜백 URL이 생성됩니다.",
@@ -2232,6 +2237,8 @@
     "goReviewMappings": "권한 매핑 검토 열기",
     "goConnectionAction": "이 연결 처리",
     "testConnectionLogin": "테스트 로그인",
+    "connectionImpactTitle": "연결 영향 범위",
+    "connectionImpactSummary": "로그인 연결을 비활성화하거나 변경하면 이 조직의 직원 로그인에 영향을 줍니다. 현재 범위: 팀 네임스페이스 {{namespaces}}개, 권한 매핑 {{mappings}}개, 등록된 구성원 {{members}}명; 현재 정책: {{policy}}.",
     "mappingsSummary": "권한 매핑 {{count}}개 구성됨 — 펼쳐서 보기"
   },
   "organizationConnections": {

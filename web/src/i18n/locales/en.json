@@ -2134,6 +2134,11 @@
       "google": "Create an OAuth client ID in Google Cloud Console and add the callback URL below as an Authorized redirect URI.",
       "custom": "Enter an OIDC Discovery-compliant Issuer URL, for example https://idp.example.com/realms/main."
     },
+    "metadataUrl": "Metadata URL",
+    "metadataPlaceholder": "https://idp.example.com/.well-known/openid-configuration",
+    "importMetadata": "Import metadata",
+    "metadataHint": "Paste your IdP's OIDC Metadata URL to fill in the issuer automatically.",
+    "metadataImported": "OIDC metadata imported",
     "callbackTitle": "Callback URL (configure in your IdP)",
     "callbackHint": "Add this Redirect URI / Callback URL to the IdP application configuration.",
     "callbackPending": "A dedicated callback URL is generated after the connection draft is created.",
@@ -2244,6 +2249,8 @@
     "goReviewMappings": "Open entitlement mapping review",
     "goConnectionAction": "Resolve this connection",
     "testConnectionLogin": "Test sign-in",
+    "connectionImpactTitle": "Connection impact",
+    "connectionImpactSummary": "Disabling or changing sign-in connections affects employee sign-in for this organization. Current scope: {{namespaces}} team namespaces, {{mappings}} entitlement mappings, {{members}} registered members; current policy: {{policy}}.",
     "mappingsSummary": "{{count}} entitlement mappings configured — expand to view"
   },
   "organizationConnections": {
