@@ -14,10 +14,15 @@ public record EnterpriseLoginDiscoveryResponse(
     public record OrganizationLoginOptions(
             String slug,
             String displayName,
-            List<LoginOption> loginOptions
+            List<LoginOption> loginOptions,
+            String loginPolicyState
     ) {
         public OrganizationLoginOptions {
             loginOptions = List.copyOf(loginOptions);
+        }
+
+        public OrganizationLoginOptions(String slug, String displayName, List<LoginOption> loginOptions) {
+            this(slug, displayName, loginOptions, "OPTIONAL");
         }
     }
 

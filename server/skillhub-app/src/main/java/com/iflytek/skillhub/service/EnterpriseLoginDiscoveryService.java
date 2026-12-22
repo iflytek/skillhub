@@ -3,6 +3,9 @@ package com.iflytek.skillhub.service;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnection;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionRepository;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicy;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicyRepository;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicyState;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
@@ -32,6 +35,7 @@ public class EnterpriseLoginDiscoveryService {
     private final OrganizationRepository organizations;
     private final OrganizationDomainLookupService domains;
     private final LoginConnectionRepository connections;
+    private final OrganizationLoginPolicyRepository loginPolicies;
     private final AuthMethodCatalog publicMethods;
     private final EnterpriseIdentityRolloutProperties rollout;
     private final IdentityCoreActivation core;
@@ -46,6 +50,7 @@ public class EnterpriseLoginDiscoveryService {
             OrganizationRepository organizations,
             OrganizationDomainLookupService domains,
             LoginConnectionRepository connections,
+            OrganizationLoginPolicyRepository loginPolicies,
             AuthMethodCatalog publicMethods,
             EnterpriseIdentityRolloutProperties rollout,
             IdentityCoreActivation core,
@@ -59,6 +64,7 @@ public class EnterpriseLoginDiscoveryService {
         this.organizations = organizations;
         this.domains = domains;
         this.connections = connections;
+        this.loginPolicies = loginPolicies;
         this.publicMethods = publicMethods;
         this.rollout = rollout;
         this.core = core;
@@ -87,9 +93,13 @@ public class EnterpriseLoginDiscoveryService {
         if (options.isEmpty()) {
             return new EnterpriseLoginDiscoveryResponse(fallback, List.of());
         }
+        String policyState = loginPolicies.findById(item.getId())
+                .map(OrganizationLoginPolicy::getState)
+                .orElse(OrganizationLoginPolicyState.OPTIONAL)
+                .name();
         return new EnterpriseLoginDiscoveryResponse(
                 fallback,
-                List.of(new OrganizationLoginOptions(item.getSlug(), item.getDisplayName(), options))
+                List.of(new OrganizationLoginOptions(item.getSlug(), item.getDisplayName(), options, policyState))
         );
     }
 

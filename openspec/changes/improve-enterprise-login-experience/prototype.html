@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillHub · 企业组织与身份原型</title>
+<style>
+/* Hallmark · prototype · system: SkillHub incumbent tokens (preserved) · scope: enterprise organization + login redesign */
+:root {
+  --font-sans: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 9%;
+  --primary: 0 0% 13%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 3% 94%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 240 3% 94%;
+  --muted-foreground: 0 0% 45%;
+  --accent: 214 70% 96%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 90%;
+  --input: 0 0% 100%;
+  --ring: 0 0% 9%;
+  --success: 160 60% 28%;
+  --warning: 38 90% 50%;
+  --info: 217 75% 45%;
+  --success-soft: 160 60% 96%;
+  --warning-soft: 38 90% 95%;
+  --danger-soft: 4 76% 96%;
+  --info-soft: 214 70% 96%;
+  --warning-text: 38 85% 30%;
+  --org-panel-bg: 0 0% 8%;
+  --org-panel-fg: 0 0% 98%;
+  --org-panel-muted: 0 0% 68%;
+  --control-radius: 6px;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / .04);
+  --shadow-pop: 0 18px 50px rgb(0 0 0 / .16), 0 2px 8px rgb(0 0 0 / .06);
+}
+[data-theme="dark"] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 98%;
+  --card: 0 0% 11%;
+  --card-foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 0 0% 10%;
+  --secondary: 0 0% 14%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 0 0% 15%;
+  --muted-foreground: 0 0% 58%;
+  --accent: 214 30% 18%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 4 70% 52%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 0 0% 18%;
+  --input: 0 0% 14%;
+  --ring: 0 0% 96%;
+  --success: 160 55% 52%;
+  --warning: 38 90% 58%;
+  --info: 217 75% 62%;
+  --success-soft: 160 35% 15%;
+  --warning-soft: 38 45% 16%;
+  --danger-soft: 4 45% 17%;
+  --info-soft: 217 40% 17%;
+  --warning-text: 38 90% 68%;
+  --org-panel-bg: 0 0% 6%;
+  --org-panel-fg: 0 0% 98%;
+  --org-panel-muted: 0 0% 66%;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / .28);
+  --shadow-pop: 0 18px 50px rgb(0 0 0 / .55), 0 2px 8px rgb(0 0 0 / .3);
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; overflow-x: clip; font-family: var(--font-sans); font-size: 14px; line-height: 1.5; color: hsl(var(--foreground)); background: hsl(var(--background)); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.skip-link { position: fixed; left: 12px; top: -48px; z-index: 200; padding: 8px 12px; background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: 6px; text-decoration: none; font-size: 13px; }
+.skip-link:focus { top: 12px; }
+:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.icon { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-sm { width: 14px; height: 14px; }
+.icon-lg { width: 20px; height: 20px; }
+.muted { color: hsl(var(--muted-foreground)); }
+.mono { font-family: var(--font-mono); }
+.hidden { display: none !important; }
+
+/* prototype chrome */
+.proto-bar { position: sticky; top: 0; z-index: 80; display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 16px; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border)); }
+.proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.brand-mark { width: 24px; height: 24px; display: grid; place-items: center; background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: 6px; font-weight: 700; font-size: 13px; flex: 0 0 auto; }
+.proto-tag { padding: 2px 7px; border-radius: 999px; background: hsl(var(--secondary)); color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 500; }
+.proto-nav { display: flex; align-items: center; gap: 4px; margin-left: 8px; flex-wrap: wrap; }
+.proto-nav button, .proto-nav a { border: 0; background: transparent; padding: 6px 10px; border-radius: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); text-decoration: none; white-space: nowrap; }
+.proto-nav button:hover, .proto-nav a:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.proto-nav button[aria-current="page"], .proto-nav button.active { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.proto-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.proto-link { font-size: 12px; color: hsl(var(--muted-foreground)); text-decoration: none; padding: 5px 8px; border-radius: 6px; white-space: nowrap; }
+.proto-link:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.theme-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: hsl(var(--muted-foreground)); padding: 5px 8px; border-radius: 6px; font-size: 12px; }
+.theme-btn:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--control-radius); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background .15s ease, border-color .15s ease, transform .1s ease; }
+.btn:hover { background: hsl(var(--secondary)); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.btn-primary:hover { background: hsl(var(--primary) / .88); border-color: hsl(var(--primary) / .88); }
+.btn-ghost { border-color: transparent; background: transparent; color: hsl(var(--muted-foreground)); }
+.btn-ghost:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+.btn-danger { color: hsl(var(--destructive)); border-color: hsl(var(--destructive) / .25); background: hsl(var(--card)); }
+.btn-danger:hover { background: hsl(var(--danger-soft)); }
+.btn-icon { width: 30px; padding: 0; }
+.btn-link { height: auto; padding: 0; border: 0; background: transparent; color: hsl(var(--foreground)); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
+
+/* badges */
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 1.6; border: 1px solid transparent; white-space: nowrap; }
+.badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.badge-neutral { background: hsl(var(--secondary)); color: hsl(var(--muted-foreground)); }
+.badge-success { background: hsl(var(--success-soft)); color: hsl(var(--success)); }
+.badge-warning { background: hsl(var(--warning-soft)); color: hsl(var(--warning-text)); }
+.badge-danger { background: hsl(var(--danger-soft)); color: hsl(var(--destructive)); }
+.badge-info { background: hsl(var(--info-soft)); color: hsl(var(--info)); }
+.badge-plain::before { display: none; }
+
+/* app shell */
+.app-shell { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: calc(100vh - 44px); }
+.sidebar { border-right: 1px solid hsl(var(--border)); background: hsl(var(--secondary) / .35); padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 44px; height: calc(100vh - 44px); overflow: auto; }
+.org-switcher { display: flex; align-items: center; gap: 10px; padding: 9px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); text-align: left; width: 100%; }
+.org-switcher:hover { border-color: hsl(var(--foreground) / .28); }
+.org-avatar { width: 36px; height: 36px; border-radius: 9px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-weight: 700; font-size: 15px; flex: 0 0 auto; }
+.org-avatar.lg { width: 56px; height: 56px; border-radius: 13px; font-size: 23px; }
+.org-switcher-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.org-switcher-meta { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 1px; }
+.side-label { padding: 0 8px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.side-nav { display: flex; flex-direction: column; gap: 2px; }
+.side-nav button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border: 0; border-radius: 7px; background: transparent; color: hsl(var(--muted-foreground)); text-align: left; font-size: 13px; }
+.side-nav button:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.side-nav button[aria-current="page"] { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); font-weight: 500; }
+.side-spacer { flex: 1; }
+.side-footer { border-top: 1px solid hsl(var(--border)); padding-top: 12px; display: flex; align-items: center; gap: 9px; }
+.user-avatar { width: 30px; height: 30px; border-radius: 50%; background: hsl(var(--secondary)); color: hsl(var(--foreground)); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
+.user-name { font-size: 12px; font-weight: 500; }
+.user-role { font-size: 11px; color: hsl(var(--muted-foreground)); }
+
+.main { min-width: 0; padding: 26px 32px 48px; }
+.page { display: none; max-width: 1180px; margin: 0 auto; }
+.page.active { display: block; }
+.breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); margin-bottom: 10px; flex-wrap: wrap; }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.page-title { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 650; }
+.page-sub { margin: 6px 0 0; color: hsl(var(--muted-foreground)); font-size: 13px; max-width: 680px; }
+.page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
+.section-title { margin: 0; font-size: 15px; font-weight: 600; }
+.section-desc { margin: 3px 0 0; font-size: 12px; color: hsl(var(--muted-foreground)); }
+
+/* cards */
+.card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; box-shadow: var(--shadow-card); }
+.card-pad { padding: 18px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-title { margin: 0; font-size: 14px; font-weight: 600; }
+.card-desc { margin: 4px 0 0; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+
+/* org masthead */
+.org-masthead { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.org-masthead-main { min-width: 0; flex: 1; }
+.org-name-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.org-name { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
+.org-meta-row { display: flex; align-items: center; gap: 10px; margin-top: 5px; font-size: 12px; color: hsl(var(--muted-foreground)); flex-wrap: wrap; }
+.domain-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 5px; background: hsl(var(--secondary)); color: hsl(var(--foreground)); font-size: 11px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.stat { padding: 14px 16px; border-right: 1px solid hsl(var(--border)); min-width: 0; }
+.stat:last-child { border-right: 0; }
+.stat-value { font-size: 20px; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; }
+.stat-label { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 4px; }
+.stat-note { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 2px; }
+
+/* next step */
+.next-step { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-radius: 12px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 16px; background-image: radial-gradient(hsl(var(--primary-foreground) / .14) .7px, transparent .7px); background-size: 13px 13px; }
+.next-step-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; opacity: .72; }
+.next-step-title { margin: 4px 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.next-step-desc { margin: 4px 0 0; font-size: 12px; opacity: .72; max-width: 680px; }
+.next-step .btn { background: hsl(var(--primary-foreground)); color: hsl(var(--primary)); border-color: transparent; flex: 0 0 auto; }
+.next-step .btn:hover { background: hsl(var(--primary-foreground) / .88); }
+
+/* rows and tables */
+.list { display: flex; flex-direction: column; }
+.list-row { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1px solid hsl(var(--border)); min-width: 0; }
+.list-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.list-row:first-child { padding-top: 0; }
+.row-icon { width: 32px; height: 32px; border-radius: 8px; background: hsl(var(--secondary)); display: grid; place-items: center; color: hsl(var(--foreground)); flex: 0 0 auto; }
+.row-main { min-width: 0; flex: 1; }
+.row-title { font-size: 13px; font-weight: 500; }
+.row-sub { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 1px; overflow-wrap: anywhere; }
+.row-side { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+.table-wrap { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
+table { width: 100%; border-collapse: collapse; min-width: 620px; }
+th { text-align: left; font-size: 11px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 0 10px 8px; white-space: nowrap; }
+td { padding: 11px 10px; border-top: 1px solid hsl(var(--border)); font-size: 12px; vertical-align: middle; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.member-cell { display: flex; align-items: center; gap: 9px; }
+.member-avatar { width: 28px; height: 28px; border-radius: 50%; background: hsl(var(--secondary)); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: 0 0 auto; }
+.member-name { font-weight: 500; font-size: 12px; }
+.member-mail { font-size: 11px; color: hsl(var(--muted-foreground)); }
+.code { font-family: var(--font-mono); font-size: 11px; }
+.request-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--secondary) / .5); font-family: var(--font-mono); font-size: 11px; }
+.copy-mini { border: 0; background: transparent; padding: 3px; border-radius: 4px; color: hsl(var(--muted-foreground)); display: inline-flex; }
+.copy-mini:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.url-box { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid hsl(var(--border)); border-radius: 7px; background: hsl(var(--secondary) / .5); }
+.url-box input { border: 0; background: transparent; width: 100%; min-width: 0; font-size: 12px; color: hsl(var(--foreground)); outline: none; font-family: var(--font-mono); }
+
+/* banners */
+.banner { display: flex; gap: 10px; padding: 11px 12px; border-radius: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary) / .55); font-size: 12px; }
+.banner-icon { flex: 0 0 auto; margin-top: 1px; }
+.banner-title { font-weight: 600; }
+.banner-desc { color: hsl(var(--muted-foreground)); margin-top: 2px; overflow-wrap: anywhere; }
+.banner-warning { background: hsl(var(--warning-soft)); border-color: hsl(var(--warning) / .25); }
+.banner-warning .banner-title { color: hsl(var(--warning-text)); }
+.banner-danger { background: hsl(var(--danger-soft)); border-color: hsl(var(--destructive) / .22); }
+.banner-danger .banner-title { color: hsl(var(--destructive)); }
+.banner-info { background: hsl(var(--info-soft)); border-color: hsl(var(--info) / .22); }
+.banner-info .banner-title { color: hsl(var(--info)); }
+.banner-success { background: hsl(var(--success-soft)); border-color: hsl(var(--success) / .22); }
+.banner-success .banner-title { color: hsl(var(--success)); }
+
+/* forms */
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.label { font-size: 12px; font-weight: 500; }
+.hint { font-size: 11px; color: hsl(var(--muted-foreground)); }
+.input, select, textarea { width: 100%; min-height: 34px; border: 1px solid hsl(var(--border)); border-radius: var(--control-radius); background: hsl(var(--input)); padding: 7px 9px; font-size: 13px; outline: none; }
+textarea { min-height: 74px; resize: vertical; }
+.input:focus, select:focus, textarea:focus { border-color: hsl(var(--ring)); box-shadow: 0 0 0 2px hsl(var(--ring) / .12); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field-full { grid-column: 1 / -1; }
+.check-row { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+.check-row input { margin: 2px 0 0; accent-color: hsl(var(--primary)); }
+.check-title { font-size: 12px; font-weight: 500; }
+.check-desc { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 1px; }
+
+/* modal */
+.modal-backdrop { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / .48); }
+.modal-backdrop.open { display: flex; }
+.modal { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 14px; box-shadow: var(--shadow-pop); }
+.modal.wide { width: min(880px, 100%); }
+.modal.narrow { width: min(460px, 100%); }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid hsl(var(--border)); }
+.modal-title { margin: 0; font-size: 17px; font-weight: 600; }
+.modal-sub { margin: 4px 0 0; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.modal-body { padding: 18px 20px; }
+.modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 20px; border-top: 1px solid hsl(var(--border)); flex-wrap: wrap; }
+.modal-close { border: 0; background: transparent; color: hsl(var(--muted-foreground)); padding: 4px; border-radius: 5px; display: inline-flex; }
+.modal-close:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+
+/* wizard */
+.steps { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+.step-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; border: 1px solid hsl(var(--border)); font-size: 11px; color: hsl(var(--muted-foreground)); background: hsl(var(--card)); }
+.step-chip .step-num { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--secondary)); color: hsl(var(--foreground)); font-size: 10px; font-weight: 600; }
+.step-chip.active { border-color: hsl(var(--foreground)); color: hsl(var(--foreground)); font-weight: 500; }
+.step-chip.active .step-num { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.step-chip.done { color: hsl(var(--success)); border-color: hsl(var(--success) / .25); background: hsl(var(--success-soft)); }
+.step-chip.done .step-num { background: hsl(var(--success)); color: hsl(var(--background)); }
+.provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.provider-card { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--card)); }
+.provider-card:hover { border-color: hsl(var(--foreground) / .32); background: hsl(var(--secondary) / .35); }
+.provider-card.selected { border-color: hsl(var(--foreground)); box-shadow: 0 0 0 1px hsl(var(--foreground)); }
+.provider-card .row-icon { width: 30px; height: 30px; }
+.provider-name { font-size: 13px; font-weight: 600; }
+.provider-meta { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 2px; }
+.more-providers { margin-top: 12px; border-top: 1px solid hsl(var(--border)); padding-top: 10px; }
+.more-providers summary { cursor: pointer; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 4px 0; }
+.more-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.more-grid button { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 6px; padding: 5px 8px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.more-grid button:hover { border-color: hsl(var(--foreground) / .3); color: hsl(var(--foreground)); }
+.more-grid button.selected { background: hsl(var(--foreground)); color: hsl(var(--background)); border-color: hsl(var(--foreground)); }
+.wizard-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; }
+.guide { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px; background: hsl(var(--secondary) / .35); }
+.guide-title { font-size: 13px; font-weight: 600; margin: 0 0 3px; }
+.guide-sub { font-size: 11px; color: hsl(var(--muted-foreground)); margin: 0 0 11px; }
+.guide-block { margin-top: 11px; }
+.guide-label { font-size: 11px; color: hsl(var(--muted-foreground)); margin-bottom: 4px; }
+.guide-value { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--card)); font-size: 11px; overflow-wrap: anywhere; }
+.guide-value .mono { font-size: 10px; }
+.guide-steps { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 11px; color: hsl(var(--muted-foreground)); display: grid; gap: 5px; }
+.verify-list { display: grid; gap: 10px; }
+.verify-row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+.verify-row.ok { border-color: hsl(var(--success) / .25); background: hsl(var(--success-soft) / .5); }
+.verify-row.fail { border-color: hsl(var(--destructive) / .25); background: hsl(var(--danger-soft) / .5); }
+.verify-main { flex: 1; min-width: 0; }
+.verify-title { font-size: 12px; font-weight: 500; }
+.verify-desc { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 1px; overflow-wrap: anywhere; }
+.summary-list { display: grid; gap: 9px; }
+.summary-row { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid hsl(var(--border)); font-size: 12px; }
+.summary-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.summary-row .muted { text-align: right; overflow-wrap: anywhere; }
+
+/* identity page */
+.policy-card { border-radius: 12px; }
+.policy-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.policy-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.health-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid hsl(var(--border)); font-size: 12px; }
+.health-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.health-label { color: hsl(var(--muted-foreground)); }
+.health-value { text-align: right; overflow-wrap: anywhere; }
+.mini-check { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+
+/* directory / audit */
+.source-card { display: flex; gap: 12px; align-items: flex-start; }
+.source-logo { width: 40px; height: 40px; border-radius: 9px; background: hsl(var(--secondary)); display: grid; place-items: center; flex: 0 0 auto; }
+.audit-list { display: grid; gap: 0; }
+.audit-row { display: grid; grid-template-columns: 100px 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid hsl(var(--border)); align-items: start; }
+.audit-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.audit-time { font-size: 11px; color: hsl(var(--muted-foreground)); font-family: var(--font-mono); padding-top: 1px; }
+.audit-title { font-size: 12px; font-weight: 500; }
+.audit-sub { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 2px; overflow-wrap: anywhere; }
+.audit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar .input { max-width: 240px; }
+
+/* employee login page */
+.employee-screen { display: none; min-height: calc(100vh - 44px); background: hsl(var(--background)); }
+.employee-screen.active { display: block; }
+.employee-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 28px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.employee-brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.employee-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); min-height: calc(100vh - 44px - 57px); }
+.org-panel { position: relative; background: hsl(var(--org-panel-bg)); color: hsl(var(--org-panel-fg)); padding: 48px 44px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; overflow: hidden; background-image: radial-gradient(hsl(var(--org-panel-fg) / .12) .7px, transparent .7px); background-size: 16px 16px; }
+.org-panel-top { display: flex; flex-direction: column; gap: 20px; }
+.org-panel .org-avatar { background: hsl(var(--org-panel-fg)); color: hsl(var(--org-panel-bg)); width: 60px; height: 60px; border-radius: 14px; font-size: 24px; }
+.org-panel-name { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: -0.03em; font-weight: 650; }
+.org-panel-sub { margin: 8px 0 0; color: hsl(var(--org-panel-muted)); font-size: 13px; max-width: 420px; }
+.org-panel-badge { display: inline-flex; align-items: center; gap: 5px; border: 1px solid hsl(var(--org-panel-fg) / .18); border-radius: 999px; padding: 3px 9px; font-size: 11px; color: hsl(var(--org-panel-fg) / .82); width: fit-content; }
+.org-panel-facts { display: grid; gap: 10px; margin-top: 4px; }
+.org-fact { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: hsl(var(--org-panel-muted)); }
+.org-fact .icon { color: hsl(var(--org-panel-fg) / .82); margin-top: 1px; }
+.org-panel-foot { font-size: 11px; color: hsl(var(--org-panel-muted)); }
+.login-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 28px; position: relative; background: hsl(var(--background)); }
+.preview-state { position: absolute; top: 18px; right: 24px; display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+.preview-state button { border: 0; background: transparent; padding: 4px 8px; border-radius: 5px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.preview-state button:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.preview-state button[aria-pressed="true"] { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.login-card { width: min(410px, 100%); margin-top: 26px; }
+.login-title { margin: 0; font-size: 25px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 650; }
+.login-sub { margin: 6px 0 20px; color: hsl(var(--muted-foreground)); font-size: 13px; }
+.method-list { display: grid; gap: 10px; }
+.method-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 13px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); text-align: left; transition: border-color .15s ease, background .15s ease, transform .1s ease; }
+.method-btn:hover { border-color: hsl(var(--foreground) / .38); background: hsl(var(--secondary) / .35); }
+.method-btn:active { transform: translateY(1px); }
+.method-icon { width: 38px; height: 38px; border-radius: 9px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; flex: 0 0 auto; }
+.method-main { min-width: 0; flex: 1; }
+.method-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.method-desc { font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 1px; }
+.method-arrow { color: hsl(var(--muted-foreground)); flex: 0 0 auto; }
+.login-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: hsl(var(--muted-foreground)); font-size: 11px; }
+.login-divider::before, .login-divider::after { content: ""; height: 1px; background: hsl(var(--border)); flex: 1; }
+.login-secondary { text-align: center; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.login-secondary button { border: 0; background: transparent; padding: 0; color: hsl(var(--foreground)); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.login-foot { margin-top: 22px; font-size: 11px; color: hsl(var(--muted-foreground)); line-height: 1.6; }
+.login-foot a { text-decoration: underline; text-underline-offset: 2px; }
+.login-confirm-box { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px; background: hsl(var(--card)); display: grid; gap: 12px; }
+.account-row { display: flex; align-items: center; gap: 10px; }
+.account-avatar { width: 36px; height: 36px; border-radius: 50%; background: hsl(var(--secondary)); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+.account-name { font-size: 13px; font-weight: 600; }
+.account-mail { font-size: 11px; color: hsl(var(--muted-foreground)); }
+.login-actions { display: grid; gap: 8px; margin-top: 4px; }
+.login-actions .btn { width: 100%; height: 36px; }
+.login-error-icon { width: 40px; height: 40px; border-radius: 10px; background: hsl(var(--danger-soft)); color: hsl(var(--destructive)); display: grid; place-items: center; margin-bottom: 14px; }
+.login-error-box { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px; background: hsl(var(--card)); }
+.login-error-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+.login-error-desc { margin: 0 0 12px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.login-error-box .request-box { margin-bottom: 12px; }
+
+/* toast */
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 220; max-width: min(360px, calc(100vw - 32px)); background: hsl(var(--foreground)); color: hsl(var(--background)); padding: 9px 13px; border-radius: 8px; font-size: 12px; box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .15s ease, transform .15s ease; }
+.toast.show { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 980px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid hsl(var(--border)); padding: 10px 14px; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .org-switcher { width: auto; padding: 5px 8px; }
+  .side-label { display: none; }
+  .side-nav { flex-direction: row; flex-wrap: wrap; gap: 3px; }
+  .side-nav button { width: auto; padding: 6px 9px; }
+  .side-spacer, .side-footer { display: none; }
+  .main { padding: 20px 16px 36px; }
+  .employee-layout { grid-template-columns: 1fr; min-height: 0; }
+  .org-panel { padding: 28px 24px; gap: 20px; }
+  .org-panel-name { font-size: 25px; }
+  .login-panel { padding: 44px 18px 36px; }
+  .preview-state { position: static; align-self: center; margin: 0 auto 14px; width: fit-content; }
+  .login-card { margin-top: 0; }
+}
+@media (max-width: 760px) {
+  .proto-bar { gap: 6px 8px; flex-wrap: wrap; row-gap: 4px; }
+  .proto-brand { flex: 1 1 auto; min-width: 0; }
+  .proto-brand .proto-tag { display: none; }
+  .proto-nav { order: 3; width: 100%; margin-left: 0; flex-wrap: wrap; gap: 3px; }
+  .page-head { flex-direction: column; }
+  .grid-2, .grid-3, .wizard-cols, .form-grid { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat:nth-child(2) { border-right: 0; }
+  .stat:nth-child(-n+2) { border-bottom: 1px solid hsl(var(--border)); }
+  .next-step { flex-direction: column; align-items: flex-start; }
+  .provider-grid { grid-template-columns: 1fr; }
+  .audit-row { grid-template-columns: 1fr; gap: 4px; }
+  .audit-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+  .modal-backdrop { padding: 8px; align-items: flex-end; }
+  .modal { max-height: calc(100vh - 16px); border-radius: 14px 14px 0 0; }
+  .modal-foot { padding-bottom: max(13px, env(safe-area-inset-bottom)); }
+  .org-masthead { align-items: flex-start; }
+  .org-panel { padding: 24px 20px; }
+  .employee-top { padding: 12px 16px; }
+  .preview-state { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 420px) {
+  .proto-bar { padding: 6px 10px; }
+  .method-btn { padding: 10px; gap: 10px; }
+  .method-icon { width: 34px; height: 34px; }
+  .method-name .badge { display: none; }
+  .proto-brand span:not(.brand-mark) { font-size: 12px; }
+  .proto-nav button, .proto-nav a { padding: 5px 7px; }
+  .stats { grid-template-columns: 1fr; }
+  .stat { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+  .stat:last-child { border-bottom: 0; }
+  .stat:nth-child(-n+2) { border-bottom: 1px solid hsl(var(--border)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M15 5l3 3M18 2l3 3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 12h8M8 16h5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.7 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+</svg>
+
+<div class="proto-bar">
+  <div class="proto-brand"><span class="brand-mark">S</span><span>SkillHub 原型 · 企业组织</span><span class="proto-tag">简化版</span></div>
+  <nav class="proto-nav" aria-label="原型页面">
+    <button type="button" data-screen="home">企业概览</button>
+    <button type="button" data-action="open-wizard">接入向导</button>
+    <button type="button" data-screen="employee">员工登录</button>
+  </nav>
+  <div class="proto-tools">
+    <a class="proto-link" href="prototype-detailed.html">详细版</a>
+    <button type="button" class="theme-btn" data-action="toggle-theme"><svg class="icon icon-sm"><use href="#i-moon"></use></svg><span>深色</span></button>
+  </div>
+</div>
+
+<div class="app-shell" id="app-shell">
+  <aside class="sidebar" aria-label="组织导航">
+    <button type="button" class="org-switcher" data-action="toast" data-message="原型中展示组织切换">
+      <span class="org-avatar">云</span>
+      <span><span class="org-switcher-name">云杉科技</span><br><span class="org-switcher-meta">企业组织 · 13 位成员</span></span>
+    </button>
+    <div class="side-label">组织管理</div>
+    <nav class="side-nav" aria-label="组织管理">
+      <button type="button" data-screen="home"><svg class="icon"><use href="#i-grid"></use></svg>企业概览</button>
+      <button type="button" data-screen="members"><svg class="icon"><use href="#i-users"></use></svg>成员与团队</button>
+      <button type="button" data-screen="identity"><svg class="icon"><use href="#i-shield"></use></svg>身份与登录</button>
+      <button type="button" data-screen="directory"><svg class="icon"><use href="#i-sync"></use></svg>目录同步</button>
+      <button type="button" data-screen="audit"><svg class="icon"><use href="#i-audit"></use></svg>审计与安全</button>
+    </nav>
+    <div class="side-spacer"></div>
+    <div class="side-footer">
+      <span class="user-avatar">林</span>
+      <span><span class="user-name">林夏</span><br><span class="user-role">组织管理员</span></span>
+    </div>
+  </aside>
+
+  <main class="main" id="main-content">
+    <!-- 企业概览 -->
+    <section class="page active" id="page-home" data-page="home" aria-labelledby="home-title">
+      <div class="breadcrumb">组织 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 云杉科技 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 企业概览</div>
+      <div class="org-masthead">
+        <span class="org-avatar lg">云</span>
+        <div class="org-masthead-main">
+          <div class="org-name-row"><h1 class="org-name" id="home-title">云杉科技</h1><span class="badge badge-neutral badge-plain">企业组织</span><span class="badge badge-success">运行正常</span></div>
+          <div class="org-meta-row"><span class="domain-chip"><svg class="icon icon-sm"><use href="#i-globe"></use></svg>yunshan.example · 已验证</span><span>你的角色：组织管理员</span><span>示例组织</span></div>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-sm" data-action="open-setup-link"><svg class="icon icon-sm"><use href="#i-link"></use></svg>邀请 IT 管理员</button>
+          <button type="button" class="btn btn-sm" data-action="toast" data-message="原型中展示组织设置">组织设置</button>
+        </div>
+      </div>
+      <div class="stats" aria-label="组织概览">
+        <div class="stat"><div class="stat-value">13</div><div class="stat-label">组织成员</div><div class="stat-note">12 位已绑定企业身份</div></div>
+        <div class="stat"><div class="stat-value">4</div><div class="stat-label">团队</div><div class="stat-note">2 个已映射 Namespace</div></div>
+        <div class="stat"><div class="stat-value">6</div><div class="stat-label">Namespace</div><div class="stat-note">3 个配置了访问策略</div></div>
+        <div class="stat"><div class="stat-value">2</div><div class="stat-label">企业登录方式</div><div class="stat-note">OIDC · 飞书</div></div>
+      </div>
+      <div class="next-step">
+        <div>
+          <div class="next-step-label"><svg class="icon icon-sm"><use href="#i-arrow-right"></use></svg>下一步</div>
+          <div class="next-step-title" id="home-next-title">配置强制企业登录</div>
+          <div class="next-step-desc" id="home-next-desc">企业登录已可用。开启后，成员访问组织资源前需要通过本组织企业身份登录。</div>
+        </div>
+        <button type="button" class="btn" id="home-next-btn" data-action="go-identity">查看身份与登录 <svg class="icon icon-sm"><use href="#i-arrow-right"></use></svg></button>
+      </div>
+      <div class="grid-2">
+        <div class="card card-pad">
+          <div class="card-head">
+            <div><h2 class="card-title">身份与登录</h2><p class="card-desc">企业登录方式、登录策略与连接状态。</p></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-screen="identity">管理</button>
+          </div>
+          <div class="list">
+            <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-building"></use></svg></span><div class="row-main"><div class="row-title">企业 OIDC · 主连接</div><div class="row-sub">最近试登通过 · 健康</div></div><div class="row-side"><span class="badge badge-success">已激活</span></div></div>
+            <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-login"></use></svg></span><div class="row-main"><div class="row-title">飞书登录</div><div class="row-sub">企业自建应用 · 已启用</div></div><div class="row-side"><span class="badge badge-success">已启用</span></div></div>
+            <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><div class="row-main"><div class="row-title">登录策略</div><div class="row-sub" id="home-policy-sub">企业登录可选 · 成员也可使用平台账号</div></div><div class="row-side"><span class="badge badge-neutral" id="home-policy-badge">可选</span></div></div>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="card-head">
+            <div><h2 class="card-title">成员与团队</h2><p class="card-desc">最近加入的成员和组织团队。</p></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-screen="members">查看全部</button>
+          </div>
+          <div class="list">
+            <div class="list-row"><span class="member-avatar">林</span><div class="row-main"><div class="row-title">林夏</div><div class="row-sub">lin.xia@yunshan.example · 组织管理员</div></div><div class="row-side"><span class="badge badge-neutral badge-plain">OIDC</span></div></div>
+            <div class="list-row"><span class="member-avatar">陈</span><div class="row-main"><div class="row-title">陈屿</div><div class="row-sub">chen.yu@yunshan.example · 平台组</div></div><div class="row-side"><span class="badge badge-neutral badge-plain">飞书</span></div></div>
+            <div class="list-row"><span class="member-avatar">周</span><div class="row-main"><div class="row-title">周宁</div><div class="row-sub">zhou.ning@yunshan.example · 设计组</div></div><div class="row-side"><span class="badge badge-neutral badge-plain">OIDC</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:16px">
+        <div class="card card-pad">
+          <div class="card-head">
+            <div><h2 class="card-title">目录同步</h2><p class="card-desc">从飞书通讯录同步成员和用户组。</p></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-screen="directory">查看</button>
+          </div>
+          <div class="list-row" style="padding-top:0;border-bottom:0;padding-bottom:0">
+            <span class="row-icon"><svg class="icon"><use href="#i-sync"></use></svg></span>
+            <div class="row-main"><div class="row-title">飞书通讯录</div><div class="row-sub">最近同步：今天 10:12 · 13 位用户 · 4 个用户组</div></div>
+            <div class="row-side"><span class="badge badge-success">已同步</span></div>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="card-head">
+            <div><h2 class="card-title">最近动态</h2><p class="card-desc">组织安全与身份相关审计事件。</p></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-screen="audit">审计日志</button>
+          </div>
+          <div class="list">
+            <div class="list-row"><div class="row-main"><div class="row-title">林夏 完成企业 OIDC 试登</div><div class="row-sub">今天 14:12 · 企业 OIDC 主连接</div></div></div>
+            <div class="list-row"><div class="row-main"><div class="row-title">目录同步应用了 0 项差异</div><div class="row-sub">今天 10:12 · 飞书通讯录</div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 成员与团队 -->
+    <section class="page" id="page-members" data-page="members" aria-labelledby="members-title">
+      <div class="breadcrumb">云杉科技 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 成员与团队</div>
+      <div class="page-head">
+        <div><h1 class="page-title" id="members-title">成员与团队</h1><p class="page-sub">查看组织成员、角色和团队归属；身份绑定状态来自企业登录与目录同步。</p></div>
+        <div class="page-actions"><button type="button" class="btn btn-sm" data-action="open-setup-link">邀请 IT 管理员</button><button type="button" class="btn btn-primary btn-sm" data-action="toast" data-message="原型中展示邀请成员">邀请成员</button></div>
+      </div>
+      <div class="card card-pad">
+        <div class="toolbar">
+          <input class="input" type="search" placeholder="搜索姓名或邮箱" aria-label="搜索成员">
+          <select aria-label="筛选角色"><option>全部角色</option><option>组织管理员</option><option>成员</option></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>成员</th><th>角色</th><th>登录方式</th><th>团队</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td><div class="member-cell"><span class="member-avatar">林</span><div><div class="member-name">林夏</div><div class="member-mail">lin.xia@yunshan.example</div></div></div></td><td>组织管理员</td><td>企业 OIDC</td><td>平台组</td><td><span class="badge badge-success">已绑定</span></td></tr>
+              <tr><td><div class="member-cell"><span class="member-avatar">陈</span><div><div class="member-name">陈屿</div><div class="member-mail">chen.yu@yunshan.example</div></div></div></td><td>成员</td><td>飞书</td><td>平台组</td><td><span class="badge badge-success">已绑定</span></td></tr>
+              <tr><td><div class="member-cell"><span class="member-avatar">周</span><div><div class="member-name">周宁</div><div class="member-mail">zhou.ning@yunshan.example</div></div></div></td><td>成员</td><td>企业 OIDC</td><td>设计组</td><td><span class="badge badge-success">已绑定</span></td></tr>
+              <tr><td><div class="member-cell"><span class="member-avatar">许</span><div><div class="member-name">许知</div><div class="member-mail">xu.zhi@yunshan.example</div></div></div></td><td>成员</td><td>待绑定</td><td>平台组</td><td><span class="badge badge-warning">待绑定企业身份</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section-head"><div><h2 class="section-title">团队与 Namespace</h2><p class="section-desc">团队和 Namespace 的权限仍由现有组织授权模型决定。</p></div></div>
+      <div class="grid-3">
+        <div class="card card-pad"><div class="card-title">平台组</div><p class="card-desc">8 位成员 · 映射到 platform</p></div>
+        <div class="card card-pad"><div class="card-title">设计组</div><p class="card-desc">4 位成员 · 映射到 design</p></div>
+        <div class="card card-pad"><div class="card-title">安全组</div><p class="card-desc">3 位成员 · 无 Namespace 映射</p></div>
+      </div>
+    </section>
+
+    <!-- 身份与登录 -->
+    <section class="page" id="page-identity" data-page="identity" aria-labelledby="identity-title">
+      <div class="breadcrumb">云杉科技 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 身份与登录</div>
+      <div class="page-head">
+        <div><h1 class="page-title" id="identity-title">身份与登录</h1><p class="page-sub">管理企业登录方式、登录策略和连接健康。策略不改变成员角色或 Namespace 权限。</p></div>
+        <div class="page-actions"><button type="button" class="btn btn-sm" data-action="open-setup-link"><svg class="icon icon-sm"><use href="#i-link"></use></svg>邀请 IT 管理员</button><button type="button" class="btn btn-primary btn-sm" data-action="open-wizard"><svg class="icon icon-sm"><use href="#i-building"></use></svg>添加登录方式</button></div>
+      </div>
+      <div class="grid-2">
+        <div class="card card-pad">
+          <div class="card-head"><div><h2 class="card-title">登录方式</h2><p class="card-desc">员工可以通过以下方式登录组织。</p></div><span class="badge badge-neutral badge-plain">2 种</span></div>
+          <div class="list">
+            <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-building"></use></svg></span><div class="row-main"><div class="row-title">企业 OIDC · 主连接</div><div class="row-sub">Microsoft Entra ID · 最近试登通过</div></div><div class="row-side"><span class="badge badge-success">已激活</span><button type="button" class="btn btn-ghost btn-sm" data-action="toast" data-message="原型中展示连接配置">管理</button></div></div>
+            <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-login"></use></svg></span><div class="row-main"><div class="row-title">飞书登录</div><div class="row-sub">企业自建应用 · 最近试登通过</div></div><div class="row-side"><span class="badge badge-success">已启用</span><button type="button" class="btn btn-ghost btn-sm" data-action="toast" data-message="原型中展示连接配置">管理</button></div></div>
+          </div>
+        </div>
+        <div class="card card-pad policy-card">
+          <div class="policy-head"><div><h2 class="card-title">登录策略</h2><p class="card-desc">控制成员访问组织资源时是否需要企业身份会话。</p></div><span class="badge badge-neutral" id="policy-badge">可选</span></div>
+          <p class="muted" id="policy-desc" style="margin:12px 0 0;font-size:12px">成员可以使用企业登录或平台账号；访问组织资源不强制企业会话。</p>
+          <div class="policy-actions" id="policy-actions"></div>
+        </div>
+      </div>
+      <div class="card card-pad" style="margin-top:16px">
+        <div class="card-head"><div><h2 class="card-title">连接健康</h2><p class="card-desc">健康信息来自已保存的探测、试登和登录记录，不会在打开页面时访问上游。</p></div><span class="badge badge-success" id="health-badge">健康</span></div>
+        <div id="health-body"></div>
+      </div>
+    </section>
+
+    <!-- 目录同步 -->
+    <section class="page" id="page-directory" data-page="directory" aria-labelledby="directory-title">
+      <div class="breadcrumb">云杉科技 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 目录同步</div>
+      <div class="page-head"><div><h1 class="page-title" id="directory-title">目录同步</h1><p class="page-sub">从企业通讯录同步成员和用户组；同步与 Namespace 授权分别管理。</p></div><div class="page-actions"><button type="button" class="btn btn-primary btn-sm" data-action="toast" data-message="原型中展示添加目录来源">添加目录来源</button></div></div>
+      <div class="grid-2">
+        <div class="card card-pad">
+          <div class="source-card">
+            <span class="source-logo"><svg class="icon icon-lg"><use href="#i-sync"></use></svg></span>
+            <div style="min-width:0;flex:1">
+              <div class="card-head" style="margin-bottom:6px"><div><h2 class="card-title">飞书通讯录</h2><p class="card-desc">用户和普通用户组</p></div><span class="badge badge-success">已同步</span></div>
+              <div class="health-row"><span class="health-label">最近同步</span><span class="health-value">今天 10:12 · 成功</span></div>
+              <div class="health-row"><span class="health-label">同步范围</span><span class="health-value">13 位用户 · 4 个用户组</span></div>
+              <div class="health-row"><span class="health-label">待处理差异</span><span class="health-value">0 项</span></div>
+              <div class="policy-actions"><button type="button" class="btn btn-sm" data-action="toast" data-message="原型中展示差异预览">预览差异</button><button type="button" class="btn btn-ghost btn-sm" data-action="toast" data-message="原型中展示立即同步">立即同步</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="source-card">
+            <span class="source-logo"><svg class="icon icon-lg"><use href="#i-globe"></use></svg></span>
+            <div style="min-width:0;flex:1">
+              <div class="card-head" style="margin-bottom:6px"><div><h2 class="card-title">LDAP / Active Directory</h2><p class="card-desc">企业目录服务</p></div><span class="badge badge-neutral">未配置</span></div>
+              <p class="muted" style="font-size:12px;margin:8px 0 12px">接入只读目录账号，按用户组同步成员关系。凭据由密钥管理员录入，只写不读。</p>
+              <button type="button" class="btn btn-sm" data-action="toast" data-message="原型中展示目录配置">配置目录来源</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 审计与安全 -->
+    <section class="page" id="page-audit" data-page="audit" aria-labelledby="audit-title">
+      <div class="breadcrumb">云杉科技 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg> 审计与安全</div>
+      <div class="page-head"><div><h1 class="page-title" id="audit-title">审计与安全</h1><p class="page-sub">组织身份、登录策略和成员变更的最近记录。</p></div><div class="page-actions"><button type="button" class="btn btn-sm" data-action="toast" data-message="原型中展示筛选审计">筛选</button></div></div>
+      <div class="card card-pad">
+        <div class="card-head"><div><h2 class="card-title">安全状态</h2><p class="card-desc">当前组织的关键安全设置。</p></div></div>
+        <div class="list">
+          <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-globe"></use></svg></span><div class="row-main"><div class="row-title">域名验证</div><div class="row-sub">yunshan.example</div></div><div class="row-side"><span class="badge badge-success">已验证</span></div></div>
+          <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><div class="row-main"><div class="row-title">强制企业登录</div><div class="row-sub" id="audit-policy-sub">当前为可选登录</div></div><div class="row-side"><span class="badge badge-neutral" id="audit-policy-badge">可选</span></div></div>
+          <div class="list-row"><span class="row-icon"><svg class="icon"><use href="#i-link"></use></svg></span><div class="row-main"><div class="row-title">临时设置链接</div><div class="row-sub" id="audit-link-sub">当前没有活动链接</div></div><div class="row-side"><span class="badge badge-neutral badge-plain" id="audit-link-badge">未创建</span></div></div>
+        </div>
+      </div>
+      <div class="section-head"><div><h2 class="section-title">最近事件</h2><p class="section-desc">示例审计记录；敏感数据不写入详情。</p></div></div>
+      <div class="card card-pad"><div class="audit-list" id="audit-list"></div></div>
+    </section>
+  </main>
+</div>
+
+<!-- 员工登录页 -->
+<section class="employee-screen" id="screen-employee" aria-label="员工登录页">
+  <div class="employee-top">
+    <div class="employee-brand"><span class="brand-mark">S</span> SkillHub</div>
+    <div class="muted" style="font-size:12px">企业身份登录 · 帮助</div>
+  </div>
+  <div class="employee-layout">
+    <div class="org-panel">
+      <div class="org-panel-top">
+        <span class="org-panel-badge"><svg class="icon icon-sm"><use href="#i-shield"></use></svg> 企业组织</span>
+        <span class="org-avatar">云</span>
+        <div>
+          <h1 class="org-panel-name">云杉科技</h1>
+          <p class="org-panel-sub">使用企业账号登录 SkillHub 企业工作区，访问组织内的技能、团队和共享资源。</p>
+        </div>
+        <div class="org-panel-facts">
+          <div class="org-fact"><svg class="icon"><use href="#i-globe"></use></svg><span>组织域名：yunshan.example</span></div>
+          <div class="org-fact"><svg class="icon"><use href="#i-users"></use></svg><span>仅限本组织成员登录</span></div>
+          <div class="org-fact"><svg class="icon"><use href="#i-lock"></use></svg><span>登录方式由组织管理员统一管理</span></div>
+        </div>
+      </div>
+      <div class="org-panel-foot">遇到登录问题？请联系云杉科技组织管理员，并提供请求 ID。</div>
+    </div>
+    <div class="login-panel">
+      <div class="preview-state" aria-label="原型页面状态">
+        <button type="button" data-employee-state="login" aria-pressed="true">登录</button>
+        <button type="button" data-employee-state="confirm" aria-pressed="false">确认</button>
+        <button type="button" data-employee-state="error" aria-pressed="false">错误</button>
+        <button type="button" data-employee-state="logout" aria-pressed="false">退出</button>
+      </div>
+      <div class="login-card" id="employee-content"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 接入向导 -->
+<div class="modal-backdrop" id="wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+  <div class="modal wide">
+    <div class="modal-head">
+      <div><h2 class="modal-title" id="wizard-title">接入企业登录</h2><p class="modal-sub">四步完成：选择身份源 → 配置 → 验证 → 激活。模板只提供配置建议，不会自动激活连接。</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="steps" id="wizard-steps"></div>
+      <div id="wizard-body"></div>
+    </div>
+    <div class="modal-foot" id="wizard-foot"></div>
+  </div>
+</div>
+
+<!-- 设置链接 -->
+<div class="modal-backdrop" id="setup-link-modal" role="dialog" aria-modal="true" aria-labelledby="setup-link-title">
+  <div class="modal narrow">
+    <div class="modal-head">
+      <div><h2 class="modal-title" id="setup-link-title">邀请企业 IT 管理员</h2><p class="modal-sub">生成一个临时的受限设置链接，让企业 IT 完成域名验证和登录连接配置。</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </div>
+    <div class="modal-body" id="setup-link-body"></div>
+    <div class="modal-foot" id="setup-link-foot"></div>
+  </div>
+</div>
+
+<!-- 强制策略影响预览 -->
+<div class="modal-backdrop" id="policy-preview-modal" role="dialog" aria-modal="true" aria-labelledby="policy-preview-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h2 class="modal-title" id="policy-preview-title">开启强制企业登录</h2><p class="modal-sub">只影响组织范围的交互式访问，不改变成员角色、团队或 Namespace 权限。</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </div>
+    <div class="modal-body" id="policy-preview-body"></div>
+    <div class="modal-foot" id="policy-preview-foot"></div>
+  </div>
+</div>
+
+<!-- 通用确认 -->
+<div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal narrow">
+    <div class="modal-head"><div><h2 class="modal-title" id="confirm-title">确认操作</h2><p class="modal-sub" id="confirm-sub"></p></div><button type="button" class="modal-close" data-action="close-modal" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" id="confirm-action">确认</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const state = {
+  screen: 'home',
+  policy: 'optional',
+  employeeState: 'login',
+  healthError: false,
+  wizardStep: 1,
+  provider: 'entra',
+  probe: 'idle',
+  trial: 'pending',
+  wizardSuccess: false,
+  reauth: false,
+  setupGenerated: false,
+  pendingConfirm: null,
+  auditEvents: [
+    { time: '14:12', title: '林夏 完成企业 OIDC 试登', sub: '企业 OIDC 主连接 · 修订 r3 · 脱敏主体 l***@yunshan.example', result: '成功', tone: 'success', req: 'req_01J8F3A2K9' },
+    { time: '10:12', title: '飞书通讯录同步完成', sub: '13 位用户 · 4 个用户组 · 待处理差异 0 项', result: '成功', tone: 'success', req: 'req_01J8F3A1C4' },
+    { time: '昨天', title: '飞书登录连接已启用', sub: '操作人：林夏 · 企业自建应用', result: '成功', tone: 'success', req: 'req_01J8E9T7M2' },
+    { time: '昨天', title: '域名 yunshan.example 验证通过', sub: 'DNS TXT 记录验证', result: '成功', tone: 'success', req: 'req_01J8E9T1Q8' }
+  ]
+};
+
+const providers = {
+  entra: { name: 'Microsoft Entra ID', protocol: 'OIDC', desc: '企业应用注册', icon: 'i-building', issuer: 'https://login.microsoftonline.com/{tenant-id}/v2.0', client: '应用（客户端）ID', scopes: 'openid profile email', steps: ['在 Microsoft Entra 管理中心创建应用注册。', '登记右侧回调地址并开启 ID Token。', '复制应用（客户端）ID，由密钥管理员录入客户端密钥。'] },
+  okta: { name: 'Okta', protocol: 'OIDC', desc: '组织授权服务器', icon: 'i-building', issuer: 'https://{your-domain}.okta.com/oauth2/default', client: 'Client ID', scopes: 'openid profile email', steps: ['在 Okta 创建 OIDC Web 应用。', '将右侧回调地址加入 Sign-in redirect URIs。', '复制 Client ID 和 Client Secret。'] },
+  keycloak: { name: 'Keycloak', protocol: 'OIDC', desc: '自建或私有化', icon: 'i-key', issuer: 'https://{host}/realms/{realm}', client: 'Client ID', scopes: 'openid profile email', steps: ['在目标 Realm 创建 OIDC 客户端。', '配置回调地址与 Web Origins。', '复制客户端凭据并由密钥管理员保存。'] },
+  feishu: { name: '飞书', protocol: 'FEISHU', desc: '企业自建应用 · 组织登录', icon: 'i-login', appId: 'App ID', secret: 'App Secret', corpId: '企业 tenant_key', callback: '/api/v1/auth/enterprise/yunshan/callback', scopes: 'contact:user.base:readonly', mapping: 'open_id → 稳定主体；tenant_key → 企业归属', steps: ['在飞书开放平台创建企业自建应用。', '登记右侧回调地址并开启登录所需权限。', '复制 App ID 和 App Secret。'] },
+  dingtalk: { name: '钉钉', protocol: 'DINGTALK', desc: '企业内部应用 · 组织登录', icon: 'i-login', appId: 'AppKey', secret: 'AppSecret', corpId: 'CorpId', callback: '/api/v1/auth/enterprise/yunshan/callback', scopes: '成员信息读权限 · 通讯录个人信息读权限', mapping: 'unionId → 稳定主体；corpId → 企业归属', steps: ['在钉钉开发者后台创建企业内部应用。', '登记右侧回调地址并申请成员信息权限。', '发布应用并复制 AppKey / AppSecret。'] },
+  wecom: { name: '企业微信', protocol: 'WECOM', desc: '企业内部应用 · 组织登录', icon: 'i-login', appId: 'CorpId', secret: 'Secret', corpId: 'AgentId', callback: '/api/v1/auth/enterprise/yunshan/callback', scopes: '企业成员基础信息读取', mapping: 'userid → 稳定主体；corpid → 企业归属', steps: ['在企业微信管理后台创建自建应用。', '配置可见范围与右侧回调地址。', '复制 CorpId、AgentId 和 Secret。'] },
+  authing: { name: 'Authing', protocol: 'OIDC', desc: '国内身份云 · OIDC', icon: 'i-shield', issuer: 'https://{app}.authing.cn/oidc', client: 'App ID', scopes: 'openid profile email', steps: ['在 Authing 应用创建 OIDC 应用。', '登记右侧回调地址。', '复制 App ID 与 App Secret。'] },
+  aliyun: { name: '阿里云 IDaaS', protocol: 'OIDC', desc: '企业应用身份服务', icon: 'i-shield', issuer: 'https://{instance}.idaas.aliyuncs.com/oidc', client: '应用 ID', scopes: 'openid profile email', steps: ['在阿里云 IDaaS 创建标准 OIDC 应用。', '配置回调地址和授权范围。', '复制应用 ID 和密钥。'] },
+  huawei: { name: '华为云 OneAccess', protocol: 'SAML', desc: '企业应用身份管理', icon: 'i-shield', issuer: 'https://{tenant}.oneaccess.cn/saml/metadata', client: 'SP Entity ID（只读）', scopes: 'SAML 2.0 · 签名断言', steps: ['在 OneAccess 应用管理添加应用。', '导入 SkillHub SP 元数据或手动填写 ACS / Entity ID。', '配置属性映射并上传签名证书。'] },
+  casdoor: { name: 'Casdoor', protocol: 'OIDC', desc: '开源身份接入', icon: 'i-key', issuer: 'https://{host}/.well-known/openid-configuration', client: 'Client ID', scopes: 'openid profile email', steps: ['在 Casdoor 创建应用并启用 OIDC。', '登记右侧回调地址。', '复制 Client ID 与 Client Secret。'] },
+  oidc: { name: '通用 OIDC', protocol: 'OIDC', desc: '任意标准身份提供商', icon: 'i-globe', issuer: 'https://idp.example.com/.well-known/openid-configuration', client: 'Client ID', scopes: 'openid profile email', steps: ['填写 OIDC Issuer 或发现文档地址。', '登记右侧回调地址。', '配置稳定的主体声明（sub）。'] },
+  saml: { name: '通用 SAML 2.0', protocol: 'SAML', desc: '企业身份提供商', icon: 'i-globe', issuer: 'https://idp.example.com/saml/metadata', client: 'SP Entity ID（只读）', scopes: 'SAML 2.0 · 签名断言', steps: ['填写 IdP 元数据地址或证书。', '导入 SP 元数据并配置 ACS 地址。', '确认 NameID 与属性映射。'] }
+};
+const providerGroups = { common: ['entra','okta','keycloak','feishu','dingtalk','wecom'], more: ['authing','aliyun','huawei','casdoor','oidc','saml'] };
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const icon = (id, cls = '') => `<svg class="icon ${cls}"><use href="#${id}"></use></svg>`;
+let toastTimer;
+
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+function copyText(text) {
+  if (!text) return;
+  const done = () => toast('已复制到剪贴板');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch { toast('复制失败，请手动选择文本'); }
+  ta.remove();
+}
+function addAudit(title, sub, req = 'req_' + Math.random().toString(36).slice(2, 10).toUpperCase()) {
+  state.auditEvents.unshift({ time: '刚刚', title, sub, result: '成功', tone: 'success', req });
+  renderAudit();
+}
+function policyLabel() {
+  return state.policy === 'required' ? '强制' : state.policy === 'suspended' ? '自动暂停' : '可选';
+}
+function policyBadgeClass() {
+  return state.policy === 'required' ? 'badge-success' : state.policy === 'suspended' ? 'badge-warning' : 'badge-neutral';
+}
+function setScreen(name) {
+  state.screen = name;
+  closeAllModals();
+  const isEmployee = name === 'employee';
+  $('#app-shell').classList.toggle('hidden', isEmployee);
+  $('#screen-employee').classList.toggle('active', isEmployee);
+  $$('.proto-nav button[data-screen]').forEach(b => {
+    if (b.dataset.screen === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $$('.side-nav button[data-screen]').forEach(b => {
+    if (b.dataset.screen === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (!isEmployee) $$('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
+  renderAll();
+}
+function renderAll() {
+  renderHome();
+  renderIdentity();
+  renderEmployee();
+  renderAudit();
+}
+function renderHome() {
+  const titles = {
+    optional: ['配置强制企业登录', '企业登录已可用。开启后，成员访问组织资源前需要通过本组织企业身份登录。'],
+    required: ['强制企业登录已开启', '成员访问组织资源时需要使用企业身份会话；策略不会改变成员角色或 Namespace 权限。'],
+    suspended: ['强制登录已自动暂停', '连接修订发生变化，已回退可选登录；请重新验证后开启强制登录。']
+  };
+  const [title, desc] = titles[state.policy];
+  $('#home-next-title').textContent = title;
+  $('#home-next-desc').textContent = desc;
+  $('#home-next-btn').innerHTML = state.policy === 'optional' ? '查看身份与登录 ' + icon('i-arrow-right', 'icon-sm') : '查看身份与登录 ' + icon('i-arrow-right', 'icon-sm');
+  const badge = $('#home-policy-badge');
+  badge.textContent = policyLabel();
+  badge.className = 'badge ' + policyBadgeClass();
+  $('#home-policy-sub').textContent = state.policy === 'required' ? '成员必须使用企业身份会话访问组织资源' : state.policy === 'suspended' ? '自动暂停，等待管理员重新验证' : '企业登录可选 · 成员也可使用平台账号';
+}
+function renderIdentity() {
+  const badge = $('#policy-badge');
+  badge.textContent = policyLabel();
+  badge.className = 'badge ' + policyBadgeClass();
+  const desc = $('#policy-desc');
+  const actions = $('#policy-actions');
+  if (state.policy === 'optional') {
+    desc.textContent = '成员可以使用企业登录或平台账号；访问组织资源不强制企业会话。';
+    actions.innerHTML = `<button type="button" class="btn btn-primary btn-sm" data-action="open-policy-preview">配置强制企业登录</button>`;
+  } else if (state.policy === 'required') {
+    desc.textContent = '成员访问组织资源时需要使用本组织企业身份会话；平台账号和其他组织会话不能替代。';
+    actions.innerHTML = `<button type="button" class="btn btn-sm" data-action="disable-policy">关闭强制企业登录</button><button type="button" class="btn btn-ghost btn-sm" data-action="simulate-connection-change">模拟连接修订变更</button>`;
+  } else {
+    desc.textContent = '连接修订发生变化，已自动回退为可选登录，避免组织被锁死；需要重新验证后开启。';
+    actions.innerHTML = `<button type="button" class="btn btn-primary btn-sm" data-action="open-policy-preview">重新验证并开启</button>`;
+  }
+  const healthBadge = $('#health-badge');
+  healthBadge.textContent = state.healthError ? '需处理' : '健康';
+  healthBadge.className = 'badge ' + (state.healthError ? 'badge-warning' : 'badge-success');
+  const body = $('#health-body');
+  if (!state.healthError) {
+    body.innerHTML = `
+      <div class="health-row"><span class="health-label">连接</span><span class="health-value">企业 OIDC · 主连接（修订 r3）</span></div>
+      <div class="health-row"><span class="health-label">最近探测</span><span class="health-value">2026-12-20 14:08 · 通过</span></div>
+      <div class="health-row"><span class="health-label">最近试登</span><span class="health-value">2026-12-20 14:12 · 通过 · 脱敏主体 l***@yunshan.example</span></div>
+      <div class="health-row"><span class="health-label">最近登录</span><span class="health-value">今天 10:24 · 成功</span></div>
+      <div class="policy-actions"><button type="button" class="btn btn-sm" data-action="toggle-health-error">模拟探测失败</button><button type="button" class="btn btn-ghost btn-sm" data-screen="audit">查看审计</button></div>`;
+  } else {
+    body.innerHTML = `
+      <div class="banner banner-warning" style="margin-bottom:12px">${icon('i-alert', 'icon-sm banner-icon')}<div><div class="banner-title">最近探测失败：上游元数据不可达</div><div class="banner-desc">检查身份提供商元数据地址和出站网络后重试；已有会话和登录方式不受影响。</div></div></div>
+      <div class="health-row"><span class="health-label">最近成功探测</span><span class="health-value">2026-12-20 14:08</span></div>
+      <div class="health-row"><span class="health-label">请求 ID</span><span class="health-value"><span class="request-box" style="display:inline-flex;padding:3px 6px">req_01J8F4Q2M7 <button type="button" class="copy-mini" data-action="copy-text" data-copy="req_01J8F4Q2M7" aria-label="复制请求 ID">${icon('i-copy', 'icon-sm')}</button></span></span></div>
+      <div class="policy-actions"><button type="button" class="btn btn-sm" data-action="toggle-health-error">恢复正常</button><button type="button" class="btn btn-ghost btn-sm" data-screen="audit">查看审计</button></div>`;
+  }
+}
+function renderAudit() {
+  const badge = $('#audit-policy-badge');
+  badge.textContent = policyLabel();
+  badge.className = 'badge ' + policyBadgeClass();
+  $('#audit-policy-sub').textContent = state.policy === 'required' ? '成员必须使用企业身份会话访问组织资源' : state.policy === 'suspended' ? '自动暂停，等待管理员重新验证' : '当前为可选登录';
+  const linkSub = $('#audit-link-sub');
+  const linkBadge = $('#audit-link-badge');
+  if (state.setupGenerated) { linkSub.textContent = '1 个活动链接 · 7 天后过期'; linkBadge.textContent = '活动'; linkBadge.className = 'badge badge-info badge-plain'; }
+  else { linkSub.textContent = '当前没有活动链接'; linkBadge.textContent = '未创建'; linkBadge.className = 'badge badge-neutral badge-plain'; }
+  const list = $('#audit-list');
+  list.innerHTML = state.auditEvents.map(e => `<div class="audit-row"><div class="audit-time">${e.time}</div><div><div class="audit-title">${e.title}</div><div class="audit-sub">${e.sub}</div></div><div class="audit-side"><span class="badge badge-${e.tone}">${e.result}</span><button type="button" class="copy-mini" data-action="copy-text" data-copy="${e.req}" aria-label="复制请求 ID" title="${e.req}">${icon('i-copy', 'icon-sm')}</button></div></div>`).join('');
+}
+function renderEmployee() {
+  $$('.preview-state button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.employeeState === state.employeeState)));
+  const c = $('#employee-content');
+  const required = state.policy === 'required';
+  if (state.employeeState === 'login') {
+    c.innerHTML = `
+      <h2 class="login-title">登录云杉科技</h2>
+      <p class="login-sub">${required ? '该组织要求使用企业账号登录' : '选择企业登录方式继续'}</p>
+      <div class="method-list">
+        <button type="button" class="method-btn" data-action="employee-continue"><span class="method-icon">${icon('i-building', 'icon-lg')}</span><span class="method-main"><span class="method-name">使用企业 OIDC 登录 <span class="badge badge-info badge-plain">推荐</span></span><span class="method-desc">通过 Microsoft Entra ID 企业账号继续</span></span>${icon('i-chevron-right', 'method-arrow')}</button>
+        <button type="button" class="method-btn" data-action="employee-continue"><span class="method-icon">${icon('i-login', 'icon-lg')}</span><span class="method-main"><span class="method-name">使用飞书登录</span><span class="method-desc">通过云杉科技飞书企业账号继续</span></span>${icon('i-chevron-right', 'method-arrow')}</button>
+      </div>
+      ${required
+        ? `<div class="banner banner-info" style="margin-top:16px">${icon('i-info', 'icon-sm banner-icon')}<div><div class="banner-title">企业登录是唯一登录方式</div><div class="banner-desc">平台账号无法访问该组织的管理页、Namespace 和受保护资源。</div></div></div>`
+        : `<div class="login-divider">或</div><div class="login-secondary">已经是 SkillHub 用户？<button type="button" data-action="toast" data-message="原型中展示平台账号登录">使用平台账号登录</button></div>`}
+      <div class="login-foot">登录即表示同意 SkillHub 的服务条款与隐私政策。遇到问题请联系云杉科技组织管理员。</div>`;
+  } else if (state.employeeState === 'confirm') {
+    c.innerHTML = `
+      <h2 class="login-title">确认企业账号</h2>
+      <p class="login-sub">你正在登录云杉科技组织。登录后仍按组织成员、团队和 Namespace 权限访问资源。</p>
+      <div class="login-confirm-box">
+        <div class="account-row"><span class="account-avatar">林</span><div><div class="account-name">林夏</div><div class="account-mail">lin.xia@yunshan.example</div></div></div>
+        <div class="health-row" style="padding:0;border:0"><span class="health-label">登录组织</span><span class="health-value">云杉科技</span></div>
+        <div class="health-row" style="padding:0;border:0"><span class="health-label">登录方式</span><span class="health-value">企业 OIDC · 主连接</span></div>
+        <div class="login-actions"><button type="button" class="btn btn-primary" data-action="toast" data-message="原型中展示登录成功">继续登录</button><button type="button" class="btn btn-ghost" data-employee-state="login">换一个账号</button></div>
+      </div>`;
+  } else if (state.employeeState === 'error') {
+    c.innerHTML = `
+      <div class="login-error-icon">${icon('i-alert', 'icon-lg')}</div>
+      <div class="login-error-box">
+        <h2 class="login-error-title">无法完成企业登录</h2>
+        <p class="login-error-desc">企业身份提供商返回了无效的登录状态。请重新发起登录；如果问题持续，请把请求 ID 提供给组织管理员。</p>
+        <div class="request-box"><span>req_01J8F4Q2M7</span><button type="button" class="copy-mini" data-action="copy-text" data-copy="req_01J8F4Q2M7" aria-label="复制请求 ID">${icon('i-copy', 'icon-sm')}</button></div>
+        <div class="login-actions"><button type="button" class="btn btn-primary" data-employee-state="login">重新登录</button><button type="button" class="btn btn-ghost" data-employee-state="login">换一个账号</button></div>
+      </div>`;
+  } else {
+    c.innerHTML = `
+      <div class="login-error-icon" style="background:hsl(var(--success-soft));color:hsl(var(--success))">${icon('i-check', 'icon-lg')}</div>
+      <div class="login-error-box">
+        <h2 class="login-error-title">已退出 SkillHub 会话</h2>
+        <p class="login-error-desc">你已退出当前 SkillHub 会话。企业身份提供商可能仍保持登录状态；下次进入组织登录页时可能直接再次登录，如需切换账号请先退出企业账号或选择其他登录方式。</p>
+        <div class="login-actions"><button type="button" class="btn btn-primary" data-employee-state="login">重新登录</button><button type="button" class="btn btn-ghost" data-employee-state="login">切换企业账号</button></div>
+      </div>`;
+  }
+}
+
+/* modals */
+function openModal(id) {
+  closeAllModals();
+  const m = $(id);
+  m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  const focusable = $('button, input, select, textarea, a[href]', m);
+  if (focusable) focusable.focus();
+}
+function closeAllModals() {
+  $$('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+  document.body.style.overflow = '';
+}
+function openWizard() {
+  state.wizardStep = 1; state.wizardSuccess = false; state.probe = 'idle'; state.trial = 'pending';
+  renderWizard();
+  openModal('#wizard-modal');
+}
+function renderWizard() {
+  const steps = $('#wizard-steps');
+  const labels = ['选择身份源', '配置连接', '验证连接', '激活连接'];
+  steps.innerHTML = labels.map((l, i) => {
+    const n = i + 1;
+    const cls = n === state.wizardStep ? 'active' : n < state.wizardStep ? 'done' : '';
+    return `<span class="step-chip ${cls}"><span class="step-num">${n < state.wizardStep ? '✓' : n}</span>${l}</span>`;
+  }).join('');
+  const body = $('#wizard-body');
+  const foot = $('#wizard-foot');
+  if (state.wizardSuccess) {
+    body.innerHTML = `<div style="text-align:center;padding:22px 0"><div class="login-error-icon" style="margin:0 auto 14px;background:hsl(var(--success-soft));color:hsl(var(--success))">${icon('i-check', 'icon-lg')}</div><h3 style="margin:0 0 6px;font-size:18px">连接已激活</h3><p class="muted" style="margin:0;font-size:12px">${providers[state.provider].name} 已加入云杉科技的企业登录方式。下一步可以复制员工登录链接，或按需配置强制企业登录。</p></div>`;
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="close-modal">完成</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-action="wizard-copy-link">复制员工登录链接</button><button type="button" class="btn btn-primary" data-action="wizard-next-action" data-next="identity">查看身份与登录</button></div>`;
+    return;
+  }
+  if (state.wizardStep === 1) {
+    body.innerHTML = `
+      <div class="banner banner-info" style="margin-bottom:14px">${icon('i-info', 'icon-sm banner-icon')}<div><div class="banner-title">先选身份源</div><div class="banner-desc">模板只提供公开配置建议，仍需探测和实时试登，不会自动激活连接。</div></div></div>
+      <div class="provider-grid">${providerGroups.common.map(id => providerCard(id)).join('')}</div>
+      <details class="more-providers"><summary>更多身份源（Authing、阿里云 IDaaS、华为云 OneAccess、Casdoor、通用协议）</summary><div class="more-grid">${providerGroups.more.map(id => `<button type="button" data-action="select-provider" data-provider="${id}" class="${state.provider === id ? 'selected' : ''}">${providers[id].name} · ${providers[id].protocol}</button>`).join('')}</div></details>`;
+    foot.innerHTML = `<span class="muted" style="font-size:11px">${providers[state.provider].name} · ${providers[state.provider].protocol}</span><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="wizard-next">下一步：配置连接 ${icon('i-arrow-right', 'icon-sm')}</button></div>`;
+  } else if (state.wizardStep === 2) {
+    const p = providers[state.provider];
+    body.innerHTML = `<div class="wizard-cols"><div id="wizard-form"></div><div id="wizard-guide"></div></div>`;
+    renderProviderForm();
+    renderProviderGuide();
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="wizard-back">${icon('i-arrow-left', 'icon-sm')} 上一步</button><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="wizard-next">保存并验证 ${icon('i-arrow-right', 'icon-sm')}</button></div>`;
+  } else if (state.wizardStep === 3) {
+    const p = providers[state.provider];
+    const canNext = state.probe === 'success' && state.trial === 'passed';
+    body.innerHTML = `
+      <div class="banner banner-info" style="margin-bottom:14px">${icon('i-info', 'icon-sm banner-icon')}<div><div class="banner-title">先验证，再激活</div><div class="banner-desc">探测检查配置与上游可达性；实时试登验证员工身份与成员归属。两者都通过后才能激活。</div></div></div>
+      <div class="verify-list">
+        <div class="verify-row ${state.probe === 'success' ? 'ok' : ''}"><span class="row-icon">${state.probe === 'success' ? icon('i-check') : icon('i-globe')}</span><div class="verify-main"><div class="verify-title">连接探测</div><div class="verify-desc">${state.probe === 'idle' ? '尚未运行' : state.probe === 'running' ? '正在检查上游元数据、证书与端点…' : '可访问，元数据与 JWKS 正常 · 2026-12-21 14:08'}</div></div><button type="button" class="btn btn-sm" data-action="wizard-probe" ${state.probe === 'running' ? 'disabled' : ''}>${state.probe === 'success' ? '重新探测' : state.probe === 'running' ? '探测中…' : '开始探测'}</button></div>
+        <div class="verify-row ${state.trial === 'passed' ? 'ok' : ''}"><span class="row-icon">${state.trial === 'passed' ? icon('i-check') : icon('i-login')}</span><div class="verify-main"><div class="verify-title">实时试登</div><div class="verify-desc">${state.trial === 'pending' ? '尚未开始 · 将使用一名企业员工账号完成登录' : state.trial === 'running' ? '等待企业账号完成登录…' : '试登通过 · 脱敏主体 l***@yunshan.example · 修订 r4'}</div></div><button type="button" class="btn btn-sm" data-action="wizard-trial" ${state.trial === 'running' ? 'disabled' : ''}>${state.trial === 'passed' ? '重新试登' : state.trial === 'running' ? '等待中…' : '启动实时试登'}</button></div>
+      </div>`;
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="wizard-back">${icon('i-arrow-left', 'icon-sm')} 上一步</button><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="wizard-next" ${canNext ? '' : 'disabled'}>下一步：确认激活 ${icon('i-arrow-right', 'icon-sm')}</button></div>`;
+  } else if (state.wizardStep === 4) {
+    const p = providers[state.provider];
+    body.innerHTML = `
+      <h3 style="margin:0 0 4px;font-size:15px">激活前确认</h3><p class="muted" style="margin:0 0 14px;font-size:12px">激活后，员工可以通过 ${p.name} 登录云杉科技组织。激活不会自动开启强制企业登录。</p>
+      <div class="summary-list">
+        <div class="summary-row"><span class="muted">身份源</span><span>${p.name} · ${p.protocol}</span></div>
+        <div class="summary-row"><span class="muted">连接名称</span><span>${p.name} · 主连接</span></div>
+        <div class="summary-row"><span class="muted">验证结果</span><span>探测通过 · 试登通过（修订 r4）</span></div>
+        <div class="summary-row"><span class="muted">影响范围</span><span>云杉科技成员；不改变成员角色与 Namespace 权限</span></div>
+      </div>
+      <div class="banner banner-info" style="margin-top:14px">${icon('i-info', 'icon-sm banner-icon')}<div><div class="banner-title">密钥只写不读</div><div class="banner-desc">已保存的连接密钥不会在页面、修订历史或审计详情中再次显示。</div></div></div>`;
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="wizard-back">${icon('i-arrow-left', 'icon-sm')} 上一步</button><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="wizard-activate">激活连接</button></div>`;
+  }
+}
+function providerCard(id) {
+  const p = providers[id];
+  return `<button type="button" class="provider-card ${state.provider === id ? 'selected' : ''}" data-action="select-provider" data-provider="${id}"><span class="row-icon">${icon(p.icon)}</span><span><span class="provider-name">${p.name}</span><span class="provider-meta" style="display:block">${p.protocol} · ${p.desc}</span></span></button>`;
+}
+function renderProviderForm() {
+  const p = providers[state.provider];
+  const form = $('#wizard-form');
+  if (p.protocol === 'OIDC') {
+    form.innerHTML = `<div class="form-grid">
+      <div class="field field-full"><label class="label" for="w-issuer">Issuer / 发现文档地址</label><input class="input" id="w-issuer" value="${p.issuer}" placeholder="https://"></div>
+      <div class="field"><label class="label" for="w-client">${p.client}</label><input class="input" id="w-client" value="skillhub-yunshan" placeholder="客户端 ID"></div>
+      <div class="field"><label class="label" for="w-secret">客户端密钥 <span class="muted">（只写不读）</span></label><input class="input" id="w-secret" type="password" placeholder="输入密钥（只写不读）"></div>
+      <div class="field field-full"><label class="label" for="w-scopes">Scopes</label><input class="input" id="w-scopes" value="${p.scopes}"></div>
+      <div class="field field-full"><label class="label">连接名称</label><input class="input" value="${p.name} · 主连接"></div>
+    </div>`;
+  } else if (p.protocol === 'SAML') {
+    form.innerHTML = `<div class="form-grid">
+      <div class="field field-full"><label class="label" for="w-issuer">IdP 元数据地址</label><input class="input" id="w-issuer" value="${p.issuer}" placeholder="https://"></div>
+      <div class="field"><label class="label" for="w-client">SP Entity ID <span class="muted">（只读）</span></label><input class="input" id="w-client" value="https://hub.skillhub.example/saml/yunshan" readonly></div>
+      <div class="field"><label class="label" for="w-secret">签名证书 <span class="muted">（只写不读）</span></label><input class="input" id="w-secret" type="password" placeholder="粘贴 PEM 证书"></div>
+      <div class="field field-full"><label class="label">连接名称</label><input class="input" value="${p.name} · 主连接"></div>
+    </div>`;
+  } else {
+    form.innerHTML = `<div class="form-grid">
+      <div class="field"><label class="label" for="w-client">${p.appId}</label><input class="input" id="w-client" value="dingyunshananppkey" placeholder="${p.appId}"></div>
+      <div class="field"><label class="label" for="w-secret">${p.secret} <span class="muted">（只写不读）</span></label><input class="input" id="w-secret" type="password" placeholder="输入密钥（只写不读）"></div>
+      <div class="field field-full"><label class="label" for="w-corp">${p.corpId}</label><input class="input" id="w-corp" value="dingyunshancorpid" placeholder="${p.corpId}"></div>
+      <div class="field field-full"><label class="label">连接名称</label><input class="input" value="${p.name} · 主连接"></div>
+    </div>`;
+  }
+}
+function renderProviderGuide() {
+  const p = providers[state.provider];
+  const callback = `https://hub.skillhub.example/api/v1/auth/enterprise/yunshan/callback`;
+  const guide = $('#wizard-guide');
+  const callbackBlock = p.protocol === 'SAML'
+    ? `<div class="guide-block"><div class="guide-label">SP Entity ID / ACS 地址</div><div class="guide-value"><span class="mono">https://hub.skillhub.example/saml/yunshan</span><button type="button" class="copy-mini" data-action="copy-text" data-copy="https://hub.skillhub.example/saml/yunshan" aria-label="复制 SP Entity ID">${icon('i-copy', 'icon-sm')}</button></div></div>`
+    : `<div class="guide-block"><div class="guide-label">回调 / ACS 地址</div><div class="guide-value"><span class="mono">${callback}</span><button type="button" class="copy-mini" data-action="copy-text" data-copy="${callback}" aria-label="复制回调地址">${icon('i-copy', 'icon-sm')}</button></div></div>`;
+  const scope = p.scopes || '成员信息读取权限';
+  guide.innerHTML = `<div class="guide-title">给企业 IT 管理员的配置说明</div><p class="guide-sub">复制以下值到企业身份提供商。</p>${callbackBlock}
+    <div class="guide-block"><div class="guide-label">所需 scopes / 权限</div><div class="guide-value"><span>${scope}</span><button type="button" class="copy-mini" data-action="copy-text" data-copy="${scope}" aria-label="复制所需权限">${icon('i-copy', 'icon-sm')}</button></div></div>
+    <div class="guide-block"><div class="guide-label">主体与声明映射</div><div class="guide-value"><span>${p.mapping || 'sub → 稳定主体；email → 邮箱；name → 显示名'}</span></div></div>
+    <ol class="guide-steps">${p.steps.map(s => `<li>${s}</li>`).join('')}</ol>`;
+}
+function renderSetupLinkModal() {
+  const body = $('#setup-link-body');
+  const foot = $('#setup-link-foot');
+  if (state.setupGenerated) {
+    body.innerHTML = `<div class="banner banner-success" style="margin-bottom:12px">${icon('i-check', 'icon-sm banner-icon')}<div><div class="banner-title">设置链接已生成</div><div class="banner-desc">链接只显示这一次，请复制并发送给企业 IT 管理员。它不能激活连接或开启强制登录。</div></div></div>
+      <div class="url-box"><input readonly id="setup-link-url" value="https://hub.skillhub.example/enterprise-setup/setup_7xK2mQ9aYb"><button type="button" class="copy-mini" data-action="copy-setup-link" aria-label="复制设置链接">${icon('i-copy', 'icon-sm')}</button></div>
+      <div class="summary-list" style="margin-top:14px"><div class="summary-row"><span class="muted">范围</span><span>验证域名 · 配置登录 · 提交密钥（只写）</span></div><div class="summary-row"><span class="muted">有效期</span><span>7 天后过期</span></div><div class="summary-row"><span class="muted">限制</span><span>不能激活连接、开启强制登录或查看其他数据</span></div></div>`;
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="close-modal">关闭</button><button type="button" class="btn btn-primary" data-action="copy-setup-link">复制链接</button>`;
+  } else {
+    body.innerHTML = `<div class="stack" style="gap:10px">
+      <label class="check-row"><input type="checkbox" checked><span><span class="check-title">验证域名</span><span class="check-desc" style="display:block">添加并验证组织域名，开启工作邮箱查找组织。</span></span></label>
+      <label class="check-row"><input type="checkbox" checked><span><span class="check-title">配置企业登录</span><span class="check-desc" style="display:block">填写身份提供商信息并运行连接探测。</span></span></label>
+      <label class="check-row"><input type="checkbox" checked><span><span class="check-title">提交连接密钥（只写）</span><span class="check-desc" style="display:block">企业 IT 可以录入或轮换密钥，保存后不会再次显示。</span></span></label>
+      <div class="field"><label class="label" for="setup-expiry">链接有效期</label><select id="setup-expiry"><option>7 天</option><option>14 天</option><option>30 天</option></select></div>
+      <div class="banner banner-info">${icon('i-info', 'icon-sm banner-icon')}<div><div class="banner-title">链接持有人可代表本组织完成以上配置</div><div class="banner-desc">请只发送给企业 IT 管理员，并可随时撤销。</div></div></div>
+    </div>`;
+    foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="generate-setup-link">生成设置链接</button>`;
+  }
+}
+function renderPolicyPreview() {
+  const body = $('#policy-preview-body');
+  const foot = $('#policy-preview-foot');
+  const verified = state.reauth;
+  body.innerHTML = `
+    <div class="banner ${verified ? 'banner-success' : 'banner-warning'}" style="margin-bottom:14px">${icon(verified ? 'i-check' : 'i-lock', 'icon-sm banner-icon')}<div><div class="banner-title">${verified ? '当前会话已由企业 OIDC 验证' : '开启前需要验证当前会话'}</div><div class="banner-desc">${verified ? '验证通过，可以开启强制企业登录。' : '当前是本地密码会话。请先用本组织企业身份登录，避免把无法验证的企业登录策略开启。'}</div></div></div>
+    ${verified ? '' : `<button type="button" class="btn btn-sm" data-action="reauth-session" style="margin-bottom:14px">使用企业登录验证当前会话</button>`}
+    <div class="grid-2" style="gap:12px;margin-bottom:14px">
+      <div class="card card-pad" style="box-shadow:none"><div class="stat-value" style="font-size:18px">13</div><div class="stat-label">组织成员</div></div>
+      <div class="card card-pad" style="box-shadow:none"><div class="stat-value" style="font-size:18px">1</div><div class="stat-label">已通过试登的活动连接</div></div>
+    </div>
+    <div class="summary-list">
+      <div class="summary-row"><span class="muted">受影响范围</span><span>组织管理页、团队 Namespace 与受保护资源的交互式访问</span></div>
+      <div class="summary-row"><span class="muted">不受影响</span><span>成员角色、团队、Namespace 权限和目录同步结果</span></div>
+      <div class="summary-row"><span class="muted">机器凭证</span><span>API Token / CLI 不会被本策略自动撤销；请先核对并撤销不再需要的凭证</span></div>
+    </div>
+    <div class="banner banner-warning" style="margin-top:14px">${icon('i-alert', 'icon-sm banner-icon')}<div><div class="banner-title">连接修订变化时会自动暂停</div><div class="banner-desc">暂停、停用或激活新修订后，策略会回退为可选登录并等待重新验证，避免组织被锁死。</div></div></div>`;
+  foot.innerHTML = `<button type="button" class="btn btn-ghost" data-action="close-modal">取消</button><button type="button" class="btn btn-primary" data-action="confirm-policy" ${verified ? '' : 'disabled'}>确认开启强制企业登录</button>`;
+}
+
+/* events */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action], [data-screen], [data-employee-state]');
+  if (!el) return;
+  if (el.dataset.screen) { setScreen(el.dataset.screen); return; }
+  if (el.dataset.employeeState) { state.employeeState = el.dataset.employeeState; renderEmployee(); return; }
+  const action = el.dataset.action;
+  if (action === 'toggle-theme') {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    el.querySelector('use').setAttribute('href', next === 'dark' ? '#i-sun' : '#i-moon');
+    el.querySelector('span').textContent = next === 'dark' ? '浅色' : '深色';
+  } else if (action === 'open-wizard') { openWizard(); }
+  else if (action === 'close-modal') { closeAllModals(); }
+  else if (action === 'toast') { toast(el.dataset.message || '原型交互'); }
+  else if (action === 'go-identity') { setScreen('identity'); }
+  else if (action === 'open-setup-link') { state.setupGenerated = false; renderSetupLinkModal(); openModal('#setup-link-modal'); }
+  else if (action === 'generate-setup-link') {
+    state.setupGenerated = true;
+    addAudit('创建临时设置链接', '范围：验证域名、配置登录、提交密钥（只写）· 7 天后过期');
+    renderSetupLinkModal(); renderAudit(); toast('设置链接已生成');
+  } else if (action === 'copy-setup-link') { copyText($('#setup-link-url')?.value || 'https://hub.skillhub.example/enterprise-setup/setup_7xK2mQ9aYb'); }
+  else if (action === 'copy-text') { copyText(el.dataset.copy || ''); }
+  else if (action === 'select-provider') { state.provider = el.dataset.provider; renderWizard(); }
+  else if (action === 'wizard-next') {
+    if (state.wizardStep === 3 && !(state.probe === 'success' && state.trial === 'passed')) return;
+    state.wizardStep = Math.min(4, state.wizardStep + 1); renderWizard();
+  } else if (action === 'wizard-back') { state.wizardStep = Math.max(1, state.wizardStep - 1); renderWizard(); }
+  else if (action === 'wizard-probe') {
+    state.probe = 'running'; renderWizard();
+    setTimeout(() => { if (state.wizardStep === 3) { state.probe = 'success'; renderWizard(); toast('探测通过'); } }, 800);
+  } else if (action === 'wizard-trial') {
+    state.trial = 'running'; renderWizard();
+    setTimeout(() => { if (state.wizardStep === 3) { state.trial = 'passed'; renderWizard(); toast('实时试登通过'); } }, 800);
+  } else if (action === 'wizard-activate') {
+    state.wizardSuccess = true; renderWizard();
+    addAudit('激活企业登录连接', `${providers[state.provider].name} · 主连接 · 修订 r4`); toast('连接已激活');
+  } else if (action === 'wizard-copy-link') { copyText('https://hub.skillhub.example/login?organization=yunshan'); }
+  else if (action === 'wizard-next-action') { closeAllModals(); if (el.dataset.next === 'identity') setScreen('identity'); }
+  else if (action === 'open-policy-preview') { state.reauth = false; renderPolicyPreview(); openModal('#policy-preview-modal'); }
+  else if (action === 'reauth-session') { state.reauth = true; renderPolicyPreview(); toast('当前会话已由企业 OIDC 验证'); }
+  else if (action === 'confirm-policy') {
+    state.policy = 'required'; closeAllModals(); renderAll(); toast('已开启强制企业登录');
+    addAudit('开启强制企业登录', '操作人：林夏 · 当前会话已由企业 OIDC 验证');
+  } else if (action === 'disable-policy') {
+    openConfirm('关闭强制企业登录', '关闭后，成员可以使用平台账号访问组织资源。确认关闭？', '确认关闭', () => {
+      state.policy = 'optional'; renderAll(); toast('已关闭强制企业登录');
+      addAudit('关闭强制企业登录', '操作人：林夏 · 策略回退为可选登录');
+    });
+  } else if (action === 'simulate-connection-change') {
+    state.policy = 'suspended'; renderAll(); toast('连接修订变更，策略已自动暂停');
+    addAudit('强制企业登录自动暂停', '连接修订发生变化，策略回退为可选登录');
+  } else if (action === 'toggle-health-error') {
+    state.healthError = !state.healthError; renderIdentity();
+    toast(state.healthError ? '已模拟探测失败' : '已恢复正常状态');
+  } else if (action === 'employee-continue') { state.employeeState = 'confirm'; renderEmployee(); }
+});
+
+function openConfirm(title, sub, label, fn) {
+  $('#confirm-title').textContent = title;
+  $('#confirm-sub').textContent = sub;
+  $('#confirm-action').textContent = label;
+  state.pendingConfirm = fn;
+  openModal('#confirm-modal');
+}
+$('#confirm-action').addEventListener('click', () => {
+  const fn = state.pendingConfirm; state.pendingConfirm = null; closeAllModals(); if (fn) fn();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllModals();
+});
+$$('.modal-backdrop').forEach(m => m.addEventListener('click', (e) => { if (e.target === m) closeAllModals(); }));
+
+setScreen('home');
+</script>
+</body>
+</html>

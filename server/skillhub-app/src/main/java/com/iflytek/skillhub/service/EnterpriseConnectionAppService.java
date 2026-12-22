@@ -113,6 +113,7 @@ public class EnterpriseConnectionAppService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final TransactionTemplate transactions;
+    private final OrganizationLoginPolicyAppService loginPolicy;
 
     public EnterpriseConnectionAppService(
             OrganizationAuthorizationService authorization, OrganizationRepository organizations,
@@ -128,7 +129,8 @@ public class EnterpriseConnectionAppService {
             EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust,
             EnterpriseGatewayConnectionService gateway,
             FeishuProtocolClient feishuProtocol, WorkplaceConnections workplace, WorkplaceProtocolClient workplaceClient,
-            DingTalkProtocolClient dingtalkProtocol, EnterpriseIdentityRolloutProperties rollout
+            DingTalkProtocolClient dingtalkProtocol, EnterpriseIdentityRolloutProperties rollout,
+            OrganizationLoginPolicyAppService loginPolicy
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
@@ -160,6 +162,7 @@ public class EnterpriseConnectionAppService {
         this.mapper = mapper;
         this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
+        this.loginPolicy = loginPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -769,6 +772,8 @@ public class EnterpriseConnectionAppService {
             connection.activate(revisionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_ACTIVATED", revisionId,
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, revisionId,
+                    "CONNECTION_ACTIVATED", actorId);
         }
         return response(connection, connection.isLdap() || connection.isCas() ? latestRevision(connectionId) : revision);
     }
@@ -783,6 +788,8 @@ public class EnterpriseConnectionAppService {
             sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_SUSPENDED", connection.getActiveRevisionId(),
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, connection.getActiveRevisionId(),
+                    "CONNECTION_SUSPENDED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }
@@ -812,6 +819,8 @@ public class EnterpriseConnectionAppService {
         if (connection.resume(revisionId, clock.instant())) {
             recordAudit(connection, actorId, "LOGIN_CONNECTION_RESUMED", revisionId,
                     LoginConnectionStatus.SUSPENDED.name(), LoginConnectionStatus.ACTIVE.name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, revisionId,
+                    "CONNECTION_RESUMED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }
@@ -827,6 +836,8 @@ public class EnterpriseConnectionAppService {
             sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_DISABLED", activeRevisionId,
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, activeRevisionId,
+                    "CONNECTION_DISABLED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }
@@ -1094,6 +1105,16 @@ public class EnterpriseConnectionAppService {
         }
         Workplace provider = connection.workplace();
         String callback = provider == null ? null : workplace.callbackForDisplay(connection);
+        boolean oidc = !connection.isLdap() && !connection.isCas() && !connection.isSaml()
+                && !connection.isGateway() && !connection.isFeishu() && !connection.isDingtalk() && provider == null;
+        String oidcCallback = null;
+        if (oidc) {
+            try {
+                oidcCallback = rollout.callbackUri(connection.getPublicHandle()).toString();
+            } catch (RuntimeException unconfigured) {
+                // Keep management available when the OIDC callback base URI is not configured.
+            }
+        }
         return new LoginConnectionResponse(connection.getId(), connection.getDisplayName(),
                 connection.getStatus().name(), activeId, connection.getLastTestedRevisionId(),
                 active, latest, health, connection.getCreatedAt(), connection.getUpdatedAt(),
@@ -1106,7 +1127,8 @@ public class EnterpriseConnectionAppService {
                 connection.isDingtalk() ? dingtalkCallbackUrl(connection) : null,
                 entityId, acs,
                 provider == Workplace.WECOM ? callback : null,
-                connection.isGateway() ? gateway.callback(connection) : null);
+                connection.isGateway() ? gateway.callback(connection) : null,
+                oidcCallback);
     }
 
     private static LoginConnectionTestResponse checkResponse(String revisionId, ProbeOutcome check) {

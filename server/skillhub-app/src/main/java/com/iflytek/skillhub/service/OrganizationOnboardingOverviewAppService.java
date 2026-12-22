@@ -16,6 +16,9 @@ import com.iflytek.skillhub.auth.connection.ldap.LdapAccessProperties;
 import com.iflytek.skillhub.auth.connection.persistence.LoginConnectionStatus;
 import com.iflytek.skillhub.auth.connection.workplace.Workplace;
 import com.iflytek.skillhub.auth.connection.oidc.EnterpriseOidcProperties;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicy;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicyRepository;
+import com.iflytek.skillhub.auth.policy.OrganizationLoginPolicyState;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
 import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
@@ -31,14 +34,27 @@ import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.ActiveProbeStatus;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Connection;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Goal;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Directory;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Domains;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Entitlements;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.FirstLogin;
 import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Login;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse.Policy;
 import com.iflytek.skillhub.repository.OidcPreauthorizationQueryRepository;
 import com.iflytek.skillhub.repository.OrganizationOnboardingOverviewQueryRepository;
 import com.iflytek.skillhub.service.directory.FeishuDirectoryReconciliationService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -60,6 +76,8 @@ public class OrganizationOnboardingOverviewAppService {
     private final OrganizationAuthorizationService authorization;
     private final OrganizationAuthorizationPolicy policy;
     private final OrganizationOnboardingOverviewQueryRepository overview;
+    private final OrganizationLoginPolicyRepository loginPolicies;
+    private final ObjectMapper objectMapper;
     private final OidcPreauthorizationQueryRepository candidates;
     private final OidcPreauthorizationService preauthorization;
     private final EnterpriseOidcProperties oidc;
@@ -78,7 +96,9 @@ public class OrganizationOnboardingOverviewAppService {
 
     public OrganizationOnboardingOverviewAppService(
             OrganizationAuthorizationService authorization, OrganizationAuthorizationPolicy policy,
-            OrganizationOnboardingOverviewQueryRepository overview, OidcPreauthorizationQueryRepository candidates,
+            OrganizationOnboardingOverviewQueryRepository overview,
+            OrganizationLoginPolicyRepository loginPolicies, ObjectMapper objectMapper,
+            OidcPreauthorizationQueryRepository candidates,
             OidcPreauthorizationService preauthorization, EnterpriseOidcProperties oidc,
             LdapAccessProperties ldap, CasAccessProperties cas, SamlAccessProperties saml,
             OrganizationRepository organizations, EnterpriseLoginDiscoveryService discovery,
@@ -90,6 +110,8 @@ public class OrganizationOnboardingOverviewAppService {
         this.authorization = authorization;
         this.policy = policy;
         this.overview = overview;
+        this.loginPolicies = loginPolicies;
+        this.objectMapper = objectMapper;
         this.candidates = candidates;
         this.preauthorization = preauthorization;
         this.oidc = oidc;
@@ -154,7 +176,98 @@ public class OrganizationOnboardingOverviewAppService {
                     overview.entitlementMappings(organizationId, namespaceRoles, orgCanManage, superAdmin,
                             scimEnabled && directory.isGroupsEnabled(), feishuEnabled, feishuAppId));
         }, () -> new Entitlements(true, null, null)) : null;
-        return new OrganizationOnboardingOverviewResponse(login, domains, sources, firstLogin, entitlements);
+        OrganizationLoginPolicy policyRow = loginPolicies.findById(organizationId).orElse(null);
+        Policy policyProjection = policyRow == null
+                ? new Policy(OrganizationLoginPolicyState.OPTIONAL.name(), false, null, null, null, 0L)
+                : new Policy(policyRow.getState().name(),
+                policyRow.getState() == OrganizationLoginPolicyState.REQUIRED,
+                policyRow.getSuspendedReason(), policyRow.getSuspendedAt(),
+                policyRow.getUpdatedAt(), policyRow.getVersion());
+        List<Goal> goals = buildGoals(login, domains, sources, firstLogin, entitlements);
+        return new OrganizationOnboardingOverviewResponse(login, domains, sources, firstLogin, entitlements,
+                policyProjection, goals);
+    }
+
+    private List<Goal> buildGoals(Login login, Domains domains, Directory directory,
+                                  FirstLogin firstLogin, Entitlements entitlements) {
+        List<Goal> goals = new ArrayList<>();
+        if (login == null) {
+            goals.add(new Goal("EMPLOYEE_LOGIN", "UNAVAILABLE", "NO_PERMISSION", null, false));
+        } else {
+            boolean available = Boolean.TRUE.equals(login.available());
+            boolean hasConnection = login.connections() != null && !login.connections().isEmpty();
+            boolean publicReady = hasConnection && login.connections().stream().anyMatch(Connection::publiclyAvailable);
+            String status = !available ? "BLOCKED" : publicReady ? "READY" : "ACTION_REQUIRED";
+            String blocker = !available ? "ENTERPRISE_LOGIN_UNAVAILABLE"
+                    : !hasConnection ? "NO_ACTIVE_CONNECTION"
+                    : !publicReady ? "TRIAL_OR_ACTIVATION_REQUIRED" : null;
+            String next = publicReady ? "INVITE_EMPLOYEES" : !hasConnection ? "CREATE_CONNECTION" : "COMPLETE_TRIAL";
+            goals.add(new Goal("EMPLOYEE_LOGIN", status, blocker, next, Boolean.TRUE.equals(login.canManage())));
+        }
+        if (directory == null) {
+            goals.add(new Goal("DIRECTORY_SYNC", "UNAVAILABLE", "NO_PERMISSION", null, false));
+        } else {
+            List<OrganizationOnboardingOverviewResponse.Source> sources = directory.sources();
+            boolean hasSource = sources != null && !sources.isEmpty();
+            boolean failed = hasSource && sources.stream().anyMatch(source -> "FAILED".equals(String.valueOf(source.latestRunStatus())));
+            boolean inactive = hasSource && sources.stream().anyMatch(source -> !"ACTIVE".equals(String.valueOf(source.status())));
+            String status = !hasSource ? "ACTION_REQUIRED" : failed ? "BLOCKED" : inactive ? "ACTION_REQUIRED" : "READY";
+            String blocker = !hasSource ? "NO_DIRECTORY_SOURCE" : failed ? "DIRECTORY_RUN_FAILED"
+                    : inactive ? "DIRECTORY_SOURCE_INACTIVE" : null;
+            String next = !hasSource ? "ADD_DIRECTORY_SOURCE" : failed ? "REVIEW_DIRECTORY"
+                    : inactive ? "ACTIVATE_DIRECTORY_SOURCE" : "REVIEW_DIRECTORY";
+            goals.add(new Goal("DIRECTORY_SYNC", status, blocker, next,
+                    Boolean.TRUE.equals(directory.canManage())));
+        }
+        if (entitlements == null) {
+            goals.add(new Goal("TEAM_ACCESS", "UNAVAILABLE", "NO_PERMISSION", null, false));
+        } else {
+            boolean hasMapping = entitlements.mappings() != null && !entitlements.mappings().isEmpty();
+            boolean failed = hasMapping && entitlements.mappings().stream()
+                    .anyMatch(mapping -> "FAILED".equals(String.valueOf(mapping.latestRunStatus())));
+            String status = hasMapping && !failed ? "READY" : failed ? "BLOCKED" : "ACTION_REQUIRED";
+            String blocker = failed ? "ENTITLEMENT_RUN_FAILED" : !hasMapping ? "NO_ENTITLEMENT_MAPPING" : null;
+            String next = failed ? "REVIEW_MAPPING" : !hasMapping ? "CREATE_MAPPING" : "APPLY_MAPPING";
+            goals.add(new Goal("TEAM_ACCESS", status, blocker, next,
+                    Boolean.TRUE.equals(entitlements.canManage())));
+        }
+        return List.copyOf(goals);
+    }
+
+    private Instant certificateExpiry(OrganizationOnboardingOverviewQueryRepository.LoginConnectionEvidence row) {
+        List<String> certificates = new ArrayList<>();
+        if (row.samlSpCertificate() != null && !row.samlSpCertificate().isBlank()) {
+            certificates.add(row.samlSpCertificate());
+        }
+        if (row.samlIdpCertificates() != null && !row.samlIdpCertificates().isBlank()) {
+            try {
+                JsonNode array = objectMapper.readTree(row.samlIdpCertificates());
+                if (array != null && array.isArray()) {
+                    array.forEach(node -> {
+                        if (node != null && node.isTextual() && !node.asText().isBlank()) {
+                            certificates.add(node.asText());
+                        }
+                    });
+                }
+            } catch (Exception ignored) {
+                // Certificate metadata is advisory; malformed stored data must not fail the overview.
+            }
+        }
+        Instant earliest = null;
+        for (String certificate : certificates) {
+            try {
+                byte[] der = Base64.getDecoder().decode(certificate);
+                X509Certificate parsed = (X509Certificate) CertificateFactory.getInstance("X.509")
+                        .generateCertificate(new ByteArrayInputStream(der));
+                Instant expiresAt = parsed.getNotAfter().toInstant();
+                if (earliest == null || expiresAt.isBefore(earliest)) {
+                    earliest = expiresAt;
+                }
+            } catch (Exception ignored) {
+                // Ignore malformed certificate entries.
+            }
+        }
+        return earliest;
     }
 
     private Login loginOverview(String organizationId, boolean canManage, boolean canRotateSecrets) {
@@ -171,12 +284,18 @@ public class OrganizationOnboardingOverviewAppService {
                         || rollout.allowsWorkplace(Workplace.WECOM, organizationId)));
         boolean managementEnabled = oidc.isEnabled() || ldapAllowed || casAllowed || samlAllowed || gatewayAllowed;
         var discoverable = activeOrganization.map(discovery::publiclyDiscoverableRevisions).orElseGet(Map::of);
-        var connections = overview.loginConnections(organizationId).stream().map(row -> new Connection(
-                row.id(), row.displayName(), row.status(), row.activeProbeStatus() == ActiveProbeStatus.SUCCEEDED,
-                row.protocol(), row.status() == LoginConnectionStatus.ACTIVE && row.activeRevisionId() != null
-                        && row.activeRevisionId().equals(discoverable.get(row.id())),
-                row.activeRevisionNumber(), row.activeProbeStatus(), row.activeRevisionLastSuccessfulLoginAt(),
-                row.lastSuccessfulLoginAt())).toList();
+        Instant now = clock.instant();
+        var connections = overview.loginConnections(organizationId).stream().map(row -> {
+            Instant certificateExpiresAt = certificateExpiry(row);
+            return new Connection(
+                    row.id(), row.displayName(), row.status(), row.activeProbeStatus() == ActiveProbeStatus.SUCCEEDED,
+                    row.protocol(), row.status() == LoginConnectionStatus.ACTIVE && row.activeRevisionId() != null
+                            && row.activeRevisionId().equals(discoverable.get(row.id())),
+                    row.activeRevisionNumber(), row.activeProbeStatus(), row.activeRevisionLastSuccessfulLoginAt(),
+                    row.lastSuccessfulLoginAt(), row.activeProbeAt(), row.activeProbeRequestId(),
+                    row.activeProbeMaskedSubject(), certificateExpiresAt,
+                    certificateExpiresAt != null && certificateExpiresAt.isBefore(now.plus(30, ChronoUnit.DAYS)));
+        }).toList();
         String shareableSlug = canManage && connections.stream().anyMatch(Connection::publiclyAvailable)
                 ? activeOrganization.orElseThrow().getSlug() : null;
         return new Login(false, available, canManage && managementEnabled,

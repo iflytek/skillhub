@@ -22,6 +22,9 @@ const queryClient = new QueryClient({
       staleTime: 30 * 1000,
       retry: (failureCount, error) => {
         // Don't retry on 401/403/404
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+          return false
+        }
         if (error instanceof Error && /HTTP (401|403|404)/.test(error.message)) {
           return false
         }

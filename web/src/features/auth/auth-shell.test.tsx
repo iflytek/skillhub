@@ -23,4 +23,20 @@ describe('AuthShell', () => {
     expect(html).toContain('pt-20')
     expect(html).toContain('Login form')
   })
+
+  it('renders organization context instead of the generic product panel for enterprise sign-in', () => {
+    const html = renderToStaticMarkup(
+      <AuthShell organizationMode organization={{ displayName: 'Acme Corp', slug: 'acme' }}>
+        <div>Login form</div>
+      </AuthShell>,
+    )
+
+    expect(html).toContain('Acme Corp')
+    expect(html).toContain('acme')
+    expect(html).toContain('authShell.organizationBadge')
+    expect(html).toContain('authShell.memberOnly')
+    expect(html).toContain('authShell.adminManaged')
+    expect(html).toContain('Login form')
+    expect(html).not.toContain('login-skill-art-light.png')
+  })
 })

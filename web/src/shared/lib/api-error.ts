@@ -77,6 +77,15 @@ export function handleApiError(error: unknown): void {
     return
   }
 
+  if (status === 403 && error.errorCode === 'error.auth.organization.enterpriseLoginRequired') {
+    const organizationSlug = (error.data as { organizationSlug?: unknown } | undefined)?.organizationSlug
+    if (typeof organizationSlug === 'string' && organizationSlug) {
+      const returnTo = window.location.pathname + window.location.search
+      window.location.href = withBasePath(`/login?${new URLSearchParams({ organization: organizationSlug, returnTo })}`)
+      return
+    }
+  }
+
   if (status === 403) {
     toast.error(i18n.t('apiError.forbidden'))
     return

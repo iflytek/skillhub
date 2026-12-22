@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrganizationDetailSearch } from '@/app/router'
+import { ApiError } from '@/api/client'
 
 const state = vi.hoisted(() => ({
   owner: false,
@@ -37,6 +38,7 @@ const state = vi.hoisted(() => ({
   query: vi.fn(),
   membersError: null as Error | null,
   mutate: vi.fn(),
+  detailError: null as Error | null,
 }))
 
 vi.mock('react-i18next', async () => ({
@@ -136,6 +138,7 @@ vi.mock('@tanstack/react-query', () => ({
         } }], total: 1 } }
     }
     if (queryKey.length === 4) {
+      if (state.detailError) return { data: undefined, error: state.detailError, isPending: false }
       return { data: {
         id: 'org-a', displayName: 'Team A', slug: 'team-a',
         roles: state.owner ? ['ORG_OWNER'] : ['ORG_AUDITOR'],
@@ -198,6 +201,17 @@ describe('OrganizationMembersPage permissions', () => {
     state.query.mockClear()
     state.membersError = null
     state.mutate.mockClear()
+    state.detailError = null
+  })
+
+  it('renders an enterprise-login guide instead of loading forever when required', () => {
+    state.detailError = new ApiError('需要企业登录', 403, undefined, undefined,
+      'error.auth.organization.enterpriseLoginRequired', { organizationSlug: 'acme' })
+    render(<OrganizationMembersPage />)
+    expect(screen.getByText('organizations.enterpriseLoginRequiredTitle')).toBeTruthy()
+    expect(screen.queryByText('organizations.loading')).toBeNull()
+    const link = screen.getByRole('link', { name: 'organizations.enterpriseLoginAction' })
+    expect(link.getAttribute('href')).toContain('/login?organization=acme')
   })
 
   it('keeps member and role actions hidden from a read-only member', () => {
@@ -290,11 +304,13 @@ describe('OrganizationMembersPage permissions', () => {
     const overview = nav.getByRole('link', { name: 'organizations.overview', current: 'page' })
     expect(overview.getAttribute('href')).toBe('/dashboard/organizations/$organizationId')
     expect(nav.getAllByRole('link', { current: 'page' })).toEqual([overview])
-    expect(nav.getByRole('link', { name: 'organizations.members' }).getAttribute('href'))
+    expect(nav.getByRole('link', { name: 'organizations.membersAndTeams' }).getAttribute('href'))
       .toBe('/dashboard/organizations/$organizationId?section=members')
-    expect(nav.getByRole('link', { name: 'organizations.identityAccess' }).getAttribute('href'))
+    expect(nav.getByRole('link', { name: 'organizations.identityAndLogin' }).getAttribute('href'))
       .toBe('/dashboard/organizations/$organizationId?section=identity')
-    expect(nav.getAllByRole('link')).toHaveLength(3)
+    expect(nav.getByRole('link', { name: 'organizations.directorySync' }).getAttribute('href'))
+      .toBe('/dashboard/organizations/$organizationId?section=identity&view=directory')
+    expect(nav.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByText('Alice')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Directory sources' })).toBeNull()
     expect(state.query).toHaveBeenCalledExactlyOnceWith(['organizations', 'viewer-a', 'detail', 'org-a'])
@@ -334,7 +350,7 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.queryByText('organizations.noSectionAccess')).toBeNull()
     const nav = within(screen.getByRole('navigation', { name: 'organizations.sectionNavigation' }))
     const selected = nav.getByRole('link', {
-      name: 'organizations.identityAccess',
+      name: 'organizations.directorySync',
       current: 'page',
     })
     expect(nav.getAllByRole('link', { current: 'page' })).toEqual([selected])
@@ -382,7 +398,7 @@ describe('OrganizationMembersPage permissions', () => {
     render(<OrganizationMembersPage />)
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual([
-      'Login connections', 'Directory sources',
+      'Login connections',
     ])
     expect(document.activeElement).toBe(document.body)
   })
@@ -477,13 +493,15 @@ describe('OrganizationMembersPage permissions', () => {
 
     state.view = 'directory'
     rerender(<OrganizationMembersPage />)
-    expect(screen.getByRole('region', { name: 'Login connections' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Login connections' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Directory sources' })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Directory sources' }))
   })
 
   it('renders only the permitted directory panel and allows recovery from a denied login view', () => {
     state.section = 'identity'
     state.canViewDirectoryConnections = true
+    state.view = 'directory'
     const { rerender } = render(<OrganizationMembersPage />)
     expect(screen.getByRole('region', { name: 'Directory sources' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Login connections' })).toBeNull()
@@ -493,7 +511,7 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.getByText('organizations.noSectionAccess')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Login connections' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Directory sources' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'organizations.identityAccess' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'organizations.identityAndLogin' }).getAttribute('href'))
       .toBe('/dashboard/organizations/$organizationId?section=identity')
   })
 

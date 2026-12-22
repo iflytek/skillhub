@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, ChevronDown, Search } from 'lucide-react'
+import { ArrowRight, Building2, ChevronDown, KeyRound, Search, Users } from 'lucide-react'
 import { ApiError, authApi } from '@/api/client'
 import type { EnterpriseLoginOption } from '@/api/types'
 import { Button } from '@/shared/ui/button'
@@ -39,6 +39,7 @@ interface EnterpriseLoginEntryProps {
   organization?: string
   requiresSignOut?: boolean
   reauthenticateOidc?: boolean
+  onOrganizationResolved?: (organization: { displayName?: string; slug: string; loginPolicyState?: string }) => void
 }
 
 export function EnterpriseLoginEntry(props: EnterpriseLoginEntryProps) {
@@ -47,7 +48,7 @@ export function EnterpriseLoginEntry(props: EnterpriseLoginEntryProps) {
 
 function EnterpriseLookup({
   returnTo: destination, oidcEnabled = true, ldapEnabled = true, casEnabled = false, samlEnabled = false, gatewayEnabled = false, organization,
-  requiresSignOut = false, reauthenticateOidc = false,
+  requiresSignOut = false, reauthenticateOidc = false, onOrganizationResolved,
 }: EnterpriseLoginEntryProps) {
   const { t } = useTranslation()
   const returnTo = validateEnterpriseReturnTo(destination)
@@ -98,6 +99,16 @@ function EnterpriseLookup({
   useEffect(() => {
     if (reauthenticateOidc) identifierInput.current?.focus()
   }, [reauthenticateOidc])
+
+  useEffect(() => {
+    if (!linkedOrganization || !onOrganizationResolved || !submittedIdentifier) return
+    const resolved = discovery.data?.organizations.find((item) => item.slug === submittedIdentifier)
+    if (resolved) onOrganizationResolved({
+      displayName: resolved.displayName,
+      slug: resolved.slug,
+      loginPolicyState: resolved.loginPolicyState,
+    })
+  }, [discovery.data, linkedOrganization, onOrganizationResolved, submittedIdentifier])
 
   useEffect(() => {
     if (!focusResults.current || discovery.isFetching) return
@@ -170,7 +181,7 @@ function EnterpriseLookup({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 w-full gap-3 whitespace-normal py-2 text-left"
+                    className="h-auto min-h-14 w-full gap-3 whitespace-normal rounded-xl px-3.5 py-3 text-left"
                     aria-label={option.displayName}
                     aria-describedby={protocolId}
                     aria-expanded={isLdap ? expanded : undefined}
@@ -180,8 +191,14 @@ function EnterpriseLookup({
                       else startRedirect(organization.slug, option.actionUrl, option.protocol === 'OIDC' || option.protocol === undefined)
                     }}
                   >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true">
+                      {isLdap ? <Users className="size-4" />
+                        : option.protocol === 'FEISHU' || option.protocol === 'DINGTALK' || option.protocol === 'WECOM' ? <Users className="size-4" />
+                          : option.protocol === 'CAS' || option.protocol === 'SAML' ? <KeyRound className="size-4" />
+                            : <Building2 className="size-4" />}
+                    </span>
                     <span className="min-w-0 flex-1 break-words">
-                      <span className="block">{option.displayName}</span>
+                      <span className="block font-medium">{option.displayName}</span>
                       <span id={protocolId} className="block text-xs text-muted-foreground">
                         {t(isLdap ? 'login.ldapProtocol' : option.protocol === 'CAS' ? 'organizationCas.protocol'
                           : option.protocol === 'FEISHU' ? 'organizationFeishu.protocol'

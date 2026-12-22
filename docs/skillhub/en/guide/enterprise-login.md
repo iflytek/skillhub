@@ -118,6 +118,14 @@ Two common misunderstandings: being discoverable by email does not grant access,
 
 Preview existing accounts before confirming. A preview expires after 30 minutes, and unconfirmed previews and their details are purged after 24 hours. Manual, directory, and default-enrollment grants keep separate sources; suspending a member, a departure, rebinding, or removing a policy target revokes only the affected source. To replace a policy, create a successor and backfill instead of editing the old scope.
 
+## Enforced enterprise login and temporary setup links
+
+- **Enforced enterprise login**: After an organization administrator enables it in Identity & sign-in, members accessing organization APIs must use a session created by an active enterprise connection of that organization. Local passwords, public OAuth and other organization sessions are rejected. Enabling requires at least one active connection, a passed probe and a live trial on the active revision, and the administrator must verify the current session with enterprise login. Enforcement does not change member roles or Namespace permissions.
+- **Automatic and emergency suspension**: In the enforced state, activating a new revision, pausing, resuming or disabling a connection automatically suspends the policy and falls back to optional login; it is never automatically re-enabled. A platform `SUPER_ADMIN` can emergency-suspend or restore optional login with a reason on the Organization login emergency suspension page. All actions are audited.
+- **Machine credential boundary**: API tokens, CLI and service credentials are not covered by browser enterprise login enforcement. Review and revoke unneeded credentials separately; the UI and audit do not claim a machine-credential policy.
+- **Temporary setup links**: Organization administrators can create time-limited, organization-scoped links for domain verification, enterprise login configuration, write-only connection secrets, directory reads and reserved directory secret writes. Only one active link exists per organization and scope; only a SHA-256 digest is stored, the full link is shown once, and links support expiry, revocation and one-time exchange for a scoped session.
+- **Setup link boundary**: The setup workspace can read directory sources, create and verify domains, create and probe an OIDC draft and write a secret. It cannot activate connections, enable or disable enforcement, manage members or roles, read existing secrets, access audit history or reach another organization. The token is submitted only on exchange and then removed from the address bar; the setup session becomes invalid when the link expires or is revoked.
+
 ## Acceptance checklist
 
 Complete these before widening the pilot:
@@ -130,6 +138,9 @@ Complete these before widening the pilot:
 - [ ] Suspending a member or connection blocks new sign-ins and invalidates existing protected requests as intended.
 - [ ] Accounts outside the allowed organizations see no entry and cannot use one.
 - [ ] A private-skill sign-in returns to the original resource; a cancelled confirmation can be retried in the same tab.
+- [ ] Local or public-OAuth sessions are rejected on an enforced organization API and redirected to enterprise login with a safe return target.
+- [ ] Changing a connection revision, pausing or disabling an active connection auto-suspends enforcement without automatic re-enable; platform administrators can emergency-suspend and restore with a reason.
+- [ ] A setup link shows its full URL once; expired, revoked, replayed and cross-organization use are rejected, and it cannot activate connections or read existing secrets.
 - [ ] Audit and logs locate the event by organization, connection, and request ID without exposing secrets, codes, assertions, or full identity claims.
 
 ## Troubleshooting order
