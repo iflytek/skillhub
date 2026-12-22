@@ -52,7 +52,13 @@ public class OrganizationOnboardingOverviewQueryRepository {
                         WHERE s.organization_id = c.organization_id AND s.login_connection_id = c.id
                           AND s.login_connection_revision_id = r.id
                         ORDER BY s.authenticated_at DESC LIMIT 1) AS revision_authenticated_at,
-                       COALESCE(p.status, 'UNTESTED') AS active_probe_status
+                       COALESCE(p.status, 'UNTESTED') AS active_probe_status,
+                       p.completed_at AS active_probe_at,
+                       p.request_id AS active_probe_request_id,
+                       p.masked_subject_preview AS active_probe_masked_subject,
+                       p.error_code AS active_probe_error_code,
+                       r.saml_config ->> 'spCertificate' AS saml_sp_certificate,
+                       r.saml_config -> 'idpCertificates' AS saml_idp_certificates
                 FROM login_connection c
                 LEFT JOIN login_connection_revision r ON r.connection_id = c.id AND r.id = c.active_revision_id
                 LEFT JOIN identity_operation p ON p.id = 'oidc-test-' || r.id
@@ -75,13 +81,27 @@ public class OrganizationOnboardingOverviewQueryRepository {
                             default -> LoginProtocol.valueOf(Workplace.fromKey(row.getString("adapter_key")).name());
                         }, row.getString("active_revision_id"), row.getObject("revision", Long.class),
                         ActiveProbeStatus.valueOf(row.getString("active_probe_status")),
-                        instant(row, "revision_authenticated_at"), instant(row, "authenticated_at")));
+                        instant(row, "revision_authenticated_at"), instant(row, "authenticated_at"),
+                        instant(row, "active_probe_at"), row.getString("active_probe_request_id"),
+                        row.getString("active_probe_masked_subject"), row.getString("active_probe_error_code"),
+                        row.getString("saml_sp_certificate"), row.getString("saml_idp_certificates")));
     }
 
     public record LoginConnectionEvidence(String id, String displayName, LoginConnectionStatus status,
                                           LoginProtocol protocol, String activeRevisionId, Long activeRevisionNumber,
                                           ActiveProbeStatus activeProbeStatus, Instant activeRevisionLastSuccessfulLoginAt,
-                                          Instant lastSuccessfulLoginAt) {}
+                                          Instant lastSuccessfulLoginAt, Instant activeProbeAt,
+                                          String activeProbeRequestId, String activeProbeMaskedSubject,
+                                          String activeProbeErrorCode, String samlSpCertificate,
+                                          String samlIdpCertificates) {
+        public LoginConnectionEvidence(String id, String displayName, LoginConnectionStatus status,
+                                       LoginProtocol protocol, String activeRevisionId, Long activeRevisionNumber,
+                                       ActiveProbeStatus activeProbeStatus, Instant activeRevisionLastSuccessfulLoginAt,
+                                       Instant lastSuccessfulLoginAt) {
+            this(id, displayName, status, protocol, activeRevisionId, activeRevisionNumber, activeProbeStatus,
+                    activeRevisionLastSuccessfulLoginAt, lastSuccessfulLoginAt, null, null, null, null, null, null);
+        }
+    }
 
     public List<Source> directorySources(String organizationId, boolean feishuEnabled, String feishuAppId,
                                          Instant feishuPreviewCutoff) {

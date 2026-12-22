@@ -33,6 +33,7 @@ export interface EnterpriseLoginOrganization {
   slug: string
   displayName: string
   loginOptions: EnterpriseLoginOption[]
+  loginPolicyState?: string
 }
 
 export interface EnterpriseLoginDiscovery {

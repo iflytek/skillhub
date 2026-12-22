@@ -745,6 +745,12 @@ services:
 
 Helm 设置 `server.directoryPull.profilesSecretName` 指向包含 `directory.yml` 的现有 Secret，按需启用 `server.directoryPull.schedulingEnabled`。原生 Kubernetes 使用同一 Secret 和文件路径，在后端 overlay 中挂载并声明上述导入变量。所有节点使用同一份配置，变更时按来源更新版本并重启后端，核对新预览后才批准。回退前先暂停相应计划并关闭调度。
 
+### 8.1.3 强制企业登录策略与设置链接
+
+强制企业登录由组织管理员在组织「身份与登录」页配置，默认保持可选登录。开启前须有活动企业连接、探测通过且当前修订完成实时试登，并使用本组织企业登录验证当前会话。平台 `SUPER_ADMIN` 可在「组织登录应急暂停」页录入原因执行应急暂停或恢复可选登录。连接激活新修订、暂停、恢复或停用会自动暂停强制策略并回退可选登录，不会自动恢复；回退镜像或恢复数据库前先确认策略状态和审计记录。
+
+临时设置链接只保存令牌 SHA-256 摘要，令牌只能换取一次设置会话，支持域名验证、OIDC 连接草稿与只写密钥、目录只读和预留目录密钥范围；不能激活连接、修改策略、管理成员或读取已有密钥。设置会话沿用共享 HTTP 会话基础设施，生产部署必须保证 Redis 会话命名空间与节点一致。V157 `organization_login_policy`、V158 `organization_setup_link` 和 V159 `organization_setup_link.redeemed_at` 只新增表和列，不改动既有连接、绑定、成员和授权表；回退镜像前先撤销活动设置链接并暂停强制策略，确认旧版本可读取迁移后的表结构，数据库迁移不通过换镜像回滚。
+
 ### 8.2 企业 OIDC 登录试点
 
 员工登录有独立试点开关和组织名单。后端的 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 使用外部 HTTPS 地址，子路径部署时包含与 Web 一致的前缀。身份源登记该公开地址下的 `/api/v1/auth/enterprise/{publicHandle}/callback`。

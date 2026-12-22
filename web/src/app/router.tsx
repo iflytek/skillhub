@@ -105,6 +105,7 @@ const LandingPage = createLazyRouteComponent(() => import('@/pages/landing'), 'L
 const HomePage = createLazyRouteComponent(() => import('@/pages/home'), 'HomePage')
 const LoginPage = createLazyRouteComponent(() => import('@/pages/login'), 'LoginPage')
 const OrganizationLoginConfirmationPage = createLazyRouteComponent(() => import('@/pages/organization-login-confirmation'), 'OrganizationLoginConfirmationPage')
+const EnterpriseSetupPage = createLazyRouteComponent(() => import('@/pages/enterprise-setup'), 'EnterpriseSetupPage')
 const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 'DeviceAuthPage')
 const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 'RegisterPage')
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
@@ -258,6 +259,11 @@ const AdminNamespaceEnrollmentPage = createRoleProtectedRouteComponent(
   'AdminNamespaceEnrollmentPage',
   ['SUPER_ADMIN'],
 )
+const AdminOrganizationLoginPolicyPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/organization-login-policy'),
+  'AdminOrganizationLoginPolicyPage',
+  ['SUPER_ADMIN'],
+)
 const AdminNamespacesPage = createRoleProtectedRouteComponent(
   () => import('@/pages/admin/namespaces'),
   'AdminNamespacesPage',
@@ -321,6 +327,15 @@ const organizationLoginConfirmationRoute = createRoute({
       : undefined,
   }),
   component: OrganizationLoginConfirmationPage,
+})
+
+const enterpriseSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'enterprise-setup',
+  validateSearch: (search: Record<string, unknown>): { token?: string } => ({
+    token: typeof search.token === 'string' && search.token ? search.token : undefined,
+  }),
+  component: EnterpriseSetupPage,
 })
 
 const registerRoute = createRoute({
@@ -969,6 +984,13 @@ const adminNamespaceEnrollmentRoute = createRoute({
   component: AdminNamespaceEnrollmentPage,
 })
 
+const adminOrganizationLoginPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/organization-login-policy',
+  beforeLoad: requireAuth,
+  component: AdminOrganizationLoginPolicyPage,
+})
+
 const adminNamespacesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'admin/namespaces',
@@ -986,6 +1008,7 @@ const routeTree = rootRoute.addChildren([
   skillsRoute,
   loginRoute,
   organizationLoginConfirmationRoute,
+  enterpriseSetupRoute,
   registerRoute,
   resetPasswordRoute,
   privacyRoute,
@@ -1042,6 +1065,7 @@ const routeTree = rootRoute.addChildren([
   adminLabelsRoute,
   systemConfigRoute,
   adminNamespaceEnrollmentRoute,
+  adminOrganizationLoginPolicyRoute,
   adminNamespacesRoute,
 ])
 

@@ -113,6 +113,7 @@ public class EnterpriseConnectionAppService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final TransactionTemplate transactions;
+    private final OrganizationLoginPolicyAppService loginPolicy;
 
     public EnterpriseConnectionAppService(
             OrganizationAuthorizationService authorization, OrganizationRepository organizations,
@@ -128,7 +129,8 @@ public class EnterpriseConnectionAppService {
             EnterpriseSamlConnectionService saml, EnterpriseSamlTrust samlTrust,
             EnterpriseGatewayConnectionService gateway,
             FeishuProtocolClient feishuProtocol, WorkplaceConnections workplace, WorkplaceProtocolClient workplaceClient,
-            DingTalkProtocolClient dingtalkProtocol, EnterpriseIdentityRolloutProperties rollout
+            DingTalkProtocolClient dingtalkProtocol, EnterpriseIdentityRolloutProperties rollout,
+            OrganizationLoginPolicyAppService loginPolicy
     ) {
         this.authorization = authorization;
         this.organizations = organizations;
@@ -160,6 +162,7 @@ public class EnterpriseConnectionAppService {
         this.mapper = mapper;
         this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
+        this.loginPolicy = loginPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -769,6 +772,8 @@ public class EnterpriseConnectionAppService {
             connection.activate(revisionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_ACTIVATED", revisionId,
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, revisionId,
+                    "CONNECTION_ACTIVATED", actorId);
         }
         return response(connection, connection.isLdap() || connection.isCas() ? latestRevision(connectionId) : revision);
     }
@@ -783,6 +788,8 @@ public class EnterpriseConnectionAppService {
             sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_SUSPENDED", connection.getActiveRevisionId(),
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, connection.getActiveRevisionId(),
+                    "CONNECTION_SUSPENDED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }
@@ -812,6 +819,8 @@ public class EnterpriseConnectionAppService {
         if (connection.resume(revisionId, clock.instant())) {
             recordAudit(connection, actorId, "LOGIN_CONNECTION_RESUMED", revisionId,
                     LoginConnectionStatus.SUSPENDED.name(), LoginConnectionStatus.ACTIVE.name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, revisionId,
+                    "CONNECTION_RESUMED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }
@@ -827,6 +836,8 @@ public class EnterpriseConnectionAppService {
             sessionOrigins.revokeForConnection(organizationId, connectionId, now);
             recordAudit(connection, actorId, "LOGIN_CONNECTION_DISABLED", activeRevisionId,
                     before, connection.getStatus().name(), true);
+            loginPolicy.autoSuspendIfRequired(organizationId, connectionId, activeRevisionId,
+                    "CONNECTION_DISABLED", actorId);
         }
         return response(connection, latestRevision(connectionId));
     }

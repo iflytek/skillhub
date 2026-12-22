@@ -46,6 +46,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/local/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/enterprise/**"),
+            RouteAuthorizationPolicy.permitAll(null, "/api/v1/enterprise-setup/**"),
             RouteAuthorizationPolicy.roles(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**", "SCIM_DIRECTORY"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/cas-self-link/options"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/cas-self-link/*/prepare"),

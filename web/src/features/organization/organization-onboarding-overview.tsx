@@ -54,6 +54,27 @@ function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOn
   }
 }
 
+function connectionHealthKey(connection: {
+  status: string
+  activeRevisionNumber?: number | null
+  activeProbeStatus: string
+  activeRevisionLastSuccessfulLoginAt?: string | null
+}) {
+  if (connection.status !== 'ACTIVE') {
+    return { key: 'healthNeedsAttention', tone: 'warning', step: 'healthStepActivateConnection' } as const
+  }
+  if (connection.activeRevisionNumber == null || connection.activeProbeStatus === 'UNTESTED') {
+    return { key: 'healthAwaitingProbe', tone: 'muted', step: 'healthStepProbe' } as const
+  }
+  if (connection.activeProbeStatus === 'FAILED') {
+    return { key: 'healthNeedsAttention', tone: 'warning', step: 'healthStepReviewProbe' } as const
+  }
+  if (!connection.activeRevisionLastSuccessfulLoginAt) {
+    return { key: 'healthAwaitingTrial', tone: 'warning', step: 'healthStepTrial' } as const
+  }
+  return { key: 'healthHealthy', tone: 'success' } as const
+}
+
 function EmployeeSignInActions({ slug }: { slug: string }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -124,6 +145,12 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   })
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status)
   const refresh = () => { void query.refetch() }
+  const summary = visible ? [
+    ...(login ? [{ key: 'login', label: t(`${labels}.summaryLogin`), value: login.unavailable ? '—' : String(login.connections?.filter((connection) => connection.status !== 'DISABLED').length ?? 0) }] : []),
+    ...(domains ? [{ key: 'domains', label: t(`${labels}.summaryDomains`), value: domains.unavailable ? '—' : String(domains.enabledCount ?? 0) }] : []),
+    ...(directory ? [{ key: 'directory', label: t(`${labels}.summaryDirectory`), value: directory.unavailable ? '—' : String(directory.sources?.filter((source) => source.status === 'ACTIVE').length ?? 0) }] : []),
+    ...(entitlements ? [{ key: 'mappings', label: t(`${labels}.summaryMappings`), value: entitlements.unavailable ? '—' : String(entitlements.mappings?.filter((mapping) => mapping.status === 'ACTIVE').length ?? 0) }] : []),
+  ] : []
 
   const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' = 'ghost') => (
     <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={view === 'first-login'
@@ -158,7 +185,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   return (
     <section aria-labelledby="organization-onboarding-overview-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="organization-onboarding-overview-heading" className="text-xl font-semibold">{t(`${labels}.title`)}</h2>
+        <h2 id="organization-onboarding-overview-heading" className="text-xl font-semibold">{t('organizations.enterpriseOverview')}</h2>
         {visible ? (
           <Button variant="outline" size="sm" onClick={refresh} disabled={query.isFetching}>
             <RefreshCw className="size-4" aria-hidden="true" />{t(`${labels}.refresh`)}
@@ -181,6 +208,16 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
           {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
         </div>
       ) : null}
+      {summary.length ? (
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {summary.map((item) => (
+            <div key={item.key} className="min-w-0 rounded-lg border border-border bg-muted/20 px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{item.label}</dt>
+              <dd className="mt-1 text-xl font-semibold text-foreground">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {login || domains || directory || firstLogin || entitlements || canManageEnrollment ? (
         <Card className="py-0">
           <ul className="divide-y divide-border">
@@ -190,10 +227,18 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
               {login.connections?.length ? (
                 <ul className="divide-y divide-border">
-                  {login.connections.map((connection) => (
+                  {login.connections.map((connection) => {
+                    const health = connectionHealthKey(connection)
+                    return (
                     <li key={connection.id} className="space-y-2 py-3 first:pt-0">
                       <div>
-                        <h4 className="font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</h4>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</h4>
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${health.tone === 'success' ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : health.tone === 'warning' ? 'border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-300' : 'border-border bg-muted text-muted-foreground'}`}>
+                            {t(`${labels}.${health.key}`)}
+                          </span>
+                        </div>
+                        {'step' in health ? <p className="text-xs text-muted-foreground">{t(`${labels}.${health.step}`)}</p> : null}
                         <p>
                           {status(`${labels}.protocol`, connection.protocol)} {' · '}
                           {status('organizationConnections.status', connection.status)} {' · '}
@@ -216,12 +261,20 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                         <dt>{t(`${labels}.lastLogin`)}</dt>
                         <dd>{connection.lastSuccessfulLoginAt ? timestamp(connection.lastSuccessfulLoginAt) : t(`${labels}.noLogin`)}</dd>
                       </dl>
+                      {connection.certificateExpiringSoon ? (
+                        <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
+                          {t(`${labels}.certificateExpiringSoon`, {
+                            value: connection.certificateExpiresAt ? timestamp(connection.certificateExpiresAt) : '—',
+                          })}
+                        </p>
+                      ) : null}
                       {connection.protocol === 'LDAP' && connection.publiclyAvailable && connection.activeRevisionNumber != null
                         && !connection.activeRevisionLastSuccessfulLoginAt && canManageLogin ? (
                         <p>{t(`${labels}.ldapTrialHelp`)}</p>
                       ) : null}
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
               ) : <p>{t('organizationConnections.empty')}</p>}
             </>, overviewLink('login', t(login.canRotateSecrets && permissions?.canRotateLoginSecrets

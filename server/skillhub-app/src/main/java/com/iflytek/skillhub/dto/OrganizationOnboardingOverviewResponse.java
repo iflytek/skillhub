@@ -17,8 +17,40 @@ public record OrganizationOnboardingOverviewResponse(
         Domains domains,
         Directory directory,
         FirstLogin firstLogin,
-        Entitlements entitlements
+        Entitlements entitlements,
+        Policy policy,
+        List<Goal> goals
 ) {
+    public OrganizationOnboardingOverviewResponse(Login login, Domains domains, Directory directory,
+                                                   FirstLogin firstLogin, Entitlements entitlements) {
+        this(login, domains, directory, firstLogin, entitlements, null, List.of());
+    }
+
+    public OrganizationOnboardingOverviewResponse(Login login, Domains domains, Directory directory,
+                                                   FirstLogin firstLogin, Entitlements entitlements, Policy policy) {
+        this(login, domains, directory, firstLogin, entitlements, policy, List.of());
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(name = "OrganizationOnboardingOverviewGoal")
+    public record Goal(
+            @Schema(requiredMode = REQUIRED) String key,
+            @Schema(requiredMode = REQUIRED) String status,
+            String blocker,
+            String nextStep,
+            @Schema(requiredMode = REQUIRED) boolean canManage
+    ) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(name = "OrganizationOnboardingOverviewPolicy")
+    public record Policy(
+            @Schema(requiredMode = REQUIRED) String state,
+            @Schema(requiredMode = REQUIRED) boolean required,
+            String suspendedReason,
+            Instant suspendedAt,
+            Instant updatedAt,
+            @Schema(requiredMode = REQUIRED) long version
+    ) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "OrganizationOnboardingOverviewDomains")
     public record Domains(@Schema(requiredMode = REQUIRED) boolean unavailable, Long enabledCount) {}
@@ -46,8 +78,22 @@ public record OrganizationOnboardingOverviewResponse(
             Long activeRevisionNumber,
             @Schema(requiredMode = REQUIRED) ActiveProbeStatus activeProbeStatus,
             Instant activeRevisionLastSuccessfulLoginAt,
-            Instant lastSuccessfulLoginAt
-    ) {}
+            Instant lastSuccessfulLoginAt,
+            Instant activeProbeAt,
+            String activeProbeRequestId,
+            String activeProbeMaskedSubject,
+            Instant certificateExpiresAt,
+            Boolean certificateExpiringSoon
+    ) {
+        public Connection(String id, String displayName, LoginConnectionStatus status,
+                          boolean activeRevisionTested, LoginProtocol protocol, boolean publiclyAvailable,
+                          Long activeRevisionNumber, ActiveProbeStatus activeProbeStatus,
+                          Instant activeRevisionLastSuccessfulLoginAt, Instant lastSuccessfulLoginAt) {
+            this(id, displayName, status, activeRevisionTested, protocol, publiclyAvailable, activeRevisionNumber,
+                    activeProbeStatus, activeRevisionLastSuccessfulLoginAt, lastSuccessfulLoginAt,
+                    null, null, null, null, false);
+        }
+    }
 
     public enum LoginProtocol { OIDC, LDAP, CAS, SAML, DINGTALK, WECOM, GATEWAY }
 

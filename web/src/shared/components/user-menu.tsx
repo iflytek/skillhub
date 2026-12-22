@@ -207,6 +207,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
                 {t('namespaceEnrollment.title')}
               </Link>
             ) : null}
+            {isSuperAdmin ? (
+              <Link to="/admin/organization-login-policy" className={menuItemClassName} onClick={closeMenu}>
+                {t('adminOrganizationLoginPolicy.title')}
+              </Link>
+            ) : null}
             {isAuditor ? (
               <Link data-analytics-id="admin.audit.open" to="/admin/audit-log" className={menuItemClassName} onClick={closeMenu}>
                 {t('user.menu.auditLog')}

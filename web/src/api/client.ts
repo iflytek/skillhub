@@ -1354,6 +1354,13 @@ export type OrganizationDetail = components['schemas']['OrganizationDetailRespon
   permissions?: components['schemas']['OrganizationPermissionsResponse'] & DirectoryOrganizationPermissions
 }
 export type OrganizationOnboardingOverviewResponse = components['schemas']['OrganizationOnboardingOverviewResponse']
+export type OrganizationLoginPolicyResponse = components['schemas']['OrganizationLoginPolicyResponse']
+export type OrganizationLoginPolicyUpdateRequest = components['schemas']['OrganizationLoginPolicyUpdateRequest']
+export type OrganizationSetupLinkResponse = components['schemas']['OrganizationSetupLinkResponse']
+export type OrganizationSetupLinkCreateRequest = components['schemas']['OrganizationSetupLinkCreateRequest']
+export type EnterpriseSetupContextResponse = components['schemas']['EnterpriseSetupContextResponse']
+export type EnterpriseSetupRedeemRequest = components['schemas']['EnterpriseSetupRedeemRequest']
+export type OrganizationSetupLinkScope = 'DOMAINS' | 'LOGIN' | 'LOGIN_SECRETS' | 'DIRECTORY' | 'DIRECTORY_SECRETS'
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
 export type OrganizationDirectoryEmployeeSummary = components['schemas']['OrganizationDirectoryEmployeeSummary']
 export type OrganizationDirectoryEmployee = components['schemas']['OrganizationDirectoryEmployeeResponse']
@@ -1644,6 +1651,168 @@ export const organizationApi = {
       `/api/v1/organizations/${encodeURIComponent(id)}/role-bindings/${encodeURIComponent(bindingId)}`, {
         method: 'DELETE',
         headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+}
+
+export const organizationLoginPolicyApi = {
+  get(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationLoginPolicyResponse>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/login-policy`, { cache: 'no-store', signal },
+    )
+  },
+  async update(organizationId: string, body: OrganizationLoginPolicyUpdateRequest, signal?: AbortSignal) {
+    return fetchJson<OrganizationLoginPolicyResponse>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/login-policy`, {
+        method: 'PUT',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
+export const platformOrganizationLoginPolicyApi = {
+  async suspend(organizationId: string, reason: string) {
+    return fetchJson<OrganizationLoginPolicyResponse>(
+      `/api/v1/admin/organizations/${encodeURIComponent(organizationId)}/login-policy/suspend`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ reason }),
+      },
+    )
+  },
+  async restore(organizationId: string, reason: string) {
+    return fetchJson<OrganizationLoginPolicyResponse>(
+      `/api/v1/admin/organizations/${encodeURIComponent(organizationId)}/login-policy/restore`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ reason }),
+      },
+    )
+  },
+}
+
+export const organizationSetupLinkApi = {
+  list(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationSetupLinkResponse[]>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/setup-links`, { cache: 'no-store', signal },
+    )
+  },
+  async create(organizationId: string, body: OrganizationSetupLinkCreateRequest) {
+    return fetchJson<OrganizationSetupLinkResponse>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/setup-links`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body),
+      },
+    )
+  },
+  async revoke(organizationId: string, linkId: string) {
+    return fetchJson<OrganizationSetupLinkResponse>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/setup-links/${encodeURIComponent(linkId)}/revoke`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+}
+
+export const enterpriseSetupApi = {
+  async redeem(token: string) {
+    return fetchJson<EnterpriseSetupContextResponse>('/api/v1/enterprise-setup/redeem', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ token } satisfies EnterpriseSetupRedeemRequest),
+      cache: 'no-store',
+    })
+  },
+  context(signal?: AbortSignal) {
+    return fetchJson<EnterpriseSetupContextResponse>('/api/v1/enterprise-setup/context', { cache: 'no-store', signal })
+  },
+  async logout() {
+    return fetchJson<void>('/api/v1/enterprise-setup/logout', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders(),
+    })
+  },
+  async createOidcConnection(displayName: string, issuer: string, clientId: string) {
+    return fetchJson<components['schemas']['LoginConnectionResponse']>('/api/v1/enterprise-setup/connections/oidc', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ displayName, issuer, clientId }),
+    })
+  },
+  async createOidcRevision(connectionId: string, expectedRevisionId: string, issuer: string, clientId: string) {
+    return fetchJson<components['schemas']['LoginConnectionResponse']>(
+      `/api/v1/enterprise-setup/connections/${encodeURIComponent(connectionId)}/revisions`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ expectedRevisionId, issuer, clientId }),
+      },
+    )
+  },
+  async writeOidcSecret(connectionId: string, revisionId: string, clientSecret: string) {
+    return fetchJson<components['schemas']['LoginConnectionResponse']>(
+      `/api/v1/enterprise-setup/connections/${encodeURIComponent(connectionId)}/revisions/${encodeURIComponent(revisionId)}/secret`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ clientSecret }),
+      },
+    )
+  },
+  async testOidcRevision(connectionId: string, revisionId: string) {
+    return fetchJson<components['schemas']['LoginConnectionTestResponse']>(
+      `/api/v1/enterprise-setup/connections/${encodeURIComponent(connectionId)}/revisions/${encodeURIComponent(revisionId)}/test`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+  async createDirectoryDraft() {
+    return fetchJson<components['schemas']['DirectoryConnectionResponse']>('/api/v1/enterprise-setup/directory-connections', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders(),
+    })
+  },
+  listDomains(signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationDomainResponse'][]>('/api/v1/enterprise-setup/domains', {
+      cache: 'no-store', signal,
+    })
+  },
+  async createDomain(domain: string) {
+    return fetchJson<components['schemas']['OrganizationDomainChallengeResponse']>('/api/v1/enterprise-setup/domains', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ domain }),
+    })
+  },
+  async reissueDomain(domainId: string, version: number) {
+    return fetchJson<components['schemas']['OrganizationDomainChallengeResponse']>(
+      `/api/v1/enterprise-setup/domains/${encodeURIComponent(domainId)}/reissue`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ version }),
+      },
+    )
+  },
+  async verifyDomain(domainId: string) {
+    return fetchJson<components['schemas']['OrganizationDomainResponse']>(
+      `/api/v1/enterprise-setup/domains/${encodeURIComponent(domainId)}/verify`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+  async setDomainDiscovery(domainId: string, enabled: boolean) {
+    return fetchJson<components['schemas']['OrganizationDomainResponse']>(
+      `/api/v1/enterprise-setup/domains/${encodeURIComponent(domainId)}/discovery`, {
+        method: 'PUT',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ enabled }),
       },
     )
   },

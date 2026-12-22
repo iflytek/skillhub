@@ -27,6 +27,12 @@ public class OrganizationAuthorizationService {
             String userId,
             OrganizationAdministrativeAction action
     ) {
+        SetupLinkAuthorizationContext.Grant setupGrant = SetupLinkAuthorizationContext.current();
+        if (setupGrant != null
+                && setupGrant.organizationId().equals(organizationId)
+                && setupGrant.allows(action)) {
+            return Set.of(OrganizationRole.ORG_OWNER);
+        }
         if (action == OrganizationAdministrativeAction.MANAGE_ORGANIZATION_LIFECYCLE) {
             accessGuard.requireCurrentForLifecycleRecovery(organizationId, userId);
         } else {

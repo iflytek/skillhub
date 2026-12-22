@@ -666,6 +666,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/login-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization enterprise login policy */
+        get: operations["getOrganizationLoginPolicy"];
+        /** Enable or disable enforced enterprise login */
+        put: operations["updateOrganizationLoginPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/domains/{domainId}/discovery": {
         parameters: {
             query?: never;
@@ -713,6 +731,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["patchGroup"];
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/domains/{domainId}/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set domain discovery in the setup workspace */
+        put: operations["setEnterpriseSetupDomainDiscovery"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/users/{userId}/status": {
@@ -3744,6 +3779,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/setup-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization enterprise setup links */
+        get: operations["listOrganizationSetupLinks"];
+        put?: never;
+        /** Create a temporary enterprise setup link */
+        post: operations["createOrganizationSetupLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/setup-links/{linkId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an enterprise setup link */
+        post: operations["revokeOrganizationSetupLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare": {
         parameters: {
             query?: never;
@@ -5371,6 +5441,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enterprise-setup/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem an enterprise setup link */
+        post: operations["redeemEnterpriseSetupLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the temporary enterprise setup session */
+        post: operations["closeEnterpriseSetupSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List domains in the setup workspace */
+        get: operations["listEnterpriseSetupDomains"];
+        put?: never;
+        /** Claim a domain in the setup workspace */
+        post: operations["createEnterpriseSetupDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/domains/{domainId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a domain in the setup workspace */
+        post: operations["verifyEnterpriseSetupDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/domains/{domainId}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reissue a domain challenge in the setup workspace */
+        post: operations["reissueEnterpriseSetupDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/directory-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List directory sources in the setup workspace */
+        get: operations["listEnterpriseSetupDirectoryConnections"];
+        put?: never;
+        /** Create a SCIM directory draft without exposing bootstrap secret */
+        post: operations["createEnterpriseSetupDirectoryDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/connections/{connectionId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an OIDC connection draft revision */
+        post: operations["createEnterpriseSetupOidcRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/connections/{connectionId}/revisions/{revisionId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe an OIDC connection revision */
+        post: operations["testEnterpriseSetupOidcRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/connections/{connectionId}/revisions/{revisionId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Store a write-only OIDC client secret */
+        post: operations["writeEnterpriseSetupOidcSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprise-setup/connections/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an OIDC connection draft */
+        post: operations["createEnterpriseSetupOidcConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device/authorize": {
         parameters: {
             query?: never;
@@ -5992,6 +6234,40 @@ export interface paths {
         put?: never;
         /** Create an organization with an initial owner */
         post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/organizations/{organizationId}/login-policy/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emergency suspend an organization's enforced enterprise login policy */
+        post: operations["emergencySuspendOrganizationLoginPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/organizations/{organizationId}/login-policy/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emergency restore optional login access for an organization */
+        post: operations["restoreOrganizationLoginPolicy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10540,6 +10816,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enterprise-setup/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the redeemed enterprise setup workspace */
+        get: operations["getEnterpriseSetupContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/download": {
         parameters: {
             query?: never;
@@ -12380,6 +12673,58 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        OrganizationLoginPolicyUpdateRequest: {
+            enabled: boolean;
+            /** Format: int64 */
+            expectedVersion: number;
+        };
+        ApiResponseOrganizationLoginPolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationLoginPolicyResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationLoginPolicyResponse: {
+            organizationId?: string;
+            state?: string;
+            required?: boolean;
+            eligible?: boolean;
+            blockedReason?: string;
+            canManage?: boolean;
+            enterpriseSessionVerified?: boolean;
+            suspendedReason?: string;
+            /** Format: date-time */
+            suspendedAt?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            activeMemberCount?: number;
+            /** Format: int64 */
+            unboundMemberCount?: number;
+            connections?: components["schemas"]["PolicyConnection"][];
+        };
+        PolicyConnection: {
+            id?: string;
+            displayName?: string;
+            protocol?: string;
+            status?: string;
+            activeRevisionId?: string;
+            /** Format: int64 */
+            activeRevisionNumber?: number;
+            activeProbeStatus?: string;
+            /** Format: date-time */
+            activeRevisionLastSuccessfulLoginAt?: string;
+            /** Format: date-time */
+            lastSuccessfulLoginAt?: string;
+        };
         OrganizationDomainDiscoveryRequest: {
             enabled: boolean;
         };
@@ -14045,6 +14390,40 @@ export interface components {
         WorkplaceOidcLinkStartRequest: {
             publicHandle: string;
         };
+        OrganizationSetupLinkCreateRequest: {
+            scopes?: string[];
+            recipientLabel?: string;
+            /** Format: int32 */
+            expiresInDays?: number;
+        };
+        ApiResponseOrganizationSetupLinkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationSetupLinkResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OrganizationSetupLinkResponse: {
+            id?: string;
+            organizationId?: string;
+            scopes?: string[];
+            recipientLabel?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            createdBy?: string;
+            status?: string;
+            token?: string;
+        };
         SamlPrepareRequest: {
             /** @enum {string} */
             method: "PASSWORD" | "OIDC";
@@ -15093,6 +15472,150 @@ export interface components {
         PrepareCasSelfLinkResponse: {
             authorizationUrl?: string;
         };
+        EnterpriseSetupRedeemRequest: {
+            token: string;
+        };
+        ApiResponseEnterpriseSetupContextResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EnterpriseSetupContextResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EnterpriseSetupContextResponse: {
+            organizationId?: string;
+            organizationSlug?: string;
+            organizationName?: string;
+            scopes?: string[];
+            /** Format: date-time */
+            expiresAt?: string;
+            overview?: components["schemas"]["OrganizationOnboardingOverviewResponse"];
+        };
+        OrganizationOnboardingOverviewConnection: {
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+            activeRevisionTested: boolean;
+            /** @enum {string} */
+            protocol: "OIDC" | "LDAP" | "CAS" | "SAML" | "DINGTALK" | "WECOM" | "GATEWAY";
+            publiclyAvailable: boolean;
+            /** Format: int64 */
+            activeRevisionNumber?: number;
+            /** @enum {string} */
+            activeProbeStatus: "SUCCEEDED" | "FAILED" | "UNTESTED";
+            /** Format: date-time */
+            activeRevisionLastSuccessfulLoginAt?: string;
+            /** Format: date-time */
+            lastSuccessfulLoginAt?: string;
+            /** Format: date-time */
+            activeProbeAt?: string;
+            activeProbeRequestId?: string;
+            activeProbeMaskedSubject?: string;
+            /** Format: date-time */
+            certificateExpiresAt?: string;
+            certificateExpiringSoon?: boolean;
+        };
+        OrganizationOnboardingOverviewDirectory: {
+            unavailable: boolean;
+            scimEnabled?: boolean;
+            feishuEnabled?: boolean;
+            canManage?: boolean;
+            canRotateSecrets?: boolean;
+            sources?: components["schemas"]["OrganizationOnboardingOverviewSource"][];
+        };
+        OrganizationOnboardingOverviewDomains: {
+            unavailable: boolean;
+            /** Format: int64 */
+            enabledCount?: number;
+        };
+        OrganizationOnboardingOverviewEntitlements: {
+            unavailable: boolean;
+            canManage?: boolean;
+            mappings?: components["schemas"]["OrganizationOnboardingOverviewMapping"][];
+        };
+        OrganizationOnboardingOverviewFirstLogin: {
+            unavailable: boolean;
+            registrationEnabled?: boolean;
+            /** Format: int64 */
+            eligibleCount?: number;
+            /** Format: int64 */
+            pendingCount?: number;
+        };
+        OrganizationOnboardingOverviewGoal: {
+            key: string;
+            status: string;
+            blocker?: string;
+            nextStep?: string;
+            canManage: boolean;
+        };
+        OrganizationOnboardingOverviewLogin: {
+            unavailable: boolean;
+            available?: boolean;
+            canManage?: boolean;
+            canRotateSecrets?: boolean;
+            shareableOrganizationSlug?: string;
+            connections?: components["schemas"]["OrganizationOnboardingOverviewConnection"][];
+        };
+        OrganizationOnboardingOverviewMapping: {
+            id: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+            groupDisplayName?: string;
+            namespaceDisplayName?: string;
+            namespaceSlug?: string;
+            latestRunStatus?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            manageable: boolean;
+        };
+        OrganizationOnboardingOverviewPolicy: {
+            state: string;
+            required: boolean;
+            suspendedReason?: string;
+            /** Format: date-time */
+            suspendedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        OrganizationOnboardingOverviewResponse: {
+            login?: components["schemas"]["OrganizationOnboardingOverviewLogin"];
+            domains?: components["schemas"]["OrganizationOnboardingOverviewDomains"];
+            directory?: components["schemas"]["OrganizationOnboardingOverviewDirectory"];
+            firstLogin?: components["schemas"]["OrganizationOnboardingOverviewFirstLogin"];
+            entitlements?: components["schemas"]["OrganizationOnboardingOverviewEntitlements"];
+            policy?: components["schemas"]["OrganizationOnboardingOverviewPolicy"];
+            goals?: components["schemas"]["OrganizationOnboardingOverviewGoal"][];
+        };
+        OrganizationOnboardingOverviewSource: {
+            id: string;
+            /** @enum {string} */
+            protocol: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
+            hasReceivedMembers?: boolean;
+            /** @enum {string} */
+            latestRunStatus?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
+            /** Format: date-time */
+            latestRunAt?: string;
+            pullEnabled?: boolean;
+            /** Format: date-time */
+            lastReadAt?: string;
+            /** Format: date-time */
+            lastAppliedAt?: string;
+            /** Format: date-time */
+            nextAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: int32 */
+            httpStatus?: number;
+        };
         AuthorizeRequest: {
             userCode?: string;
         };
@@ -15238,6 +15761,7 @@ export interface components {
             slug?: string;
             displayName?: string;
             loginOptions?: components["schemas"]["LoginOption"][];
+            loginPolicyState?: string;
         };
         ApiResponseEnterpriseLoginConfirmationActionResponse: {
             /** Format: int32 */
@@ -15418,6 +15942,9 @@ export interface components {
             /** Format: int64 */
             authorityVersion?: number;
         };
+        OrganizationLoginPolicyBreakGlassRequest: {
+            reason: string;
+        };
         AdminNamespaceDetailResponse: {
             /** Format: int64 */
             id?: number;
@@ -15476,6 +16003,12 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
+            empty?: boolean;
+            array?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
+            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             int?: boolean;
@@ -15488,17 +16021,11 @@ export interface components {
             pojo?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
-            object?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
-            number?: boolean;
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -18066,6 +18593,17 @@ export interface components {
         OrganizationOidcLinkOptionsResponse: {
             connections: components["schemas"]["Connection"][];
         };
+        ApiResponseListOrganizationSetupLinkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OrganizationSetupLinkResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
         ApiResponseListSamlSelfLinkOption: {
             /** Format: int32 */
             code?: number;
@@ -18093,100 +18631,6 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
-        };
-        OrganizationOnboardingOverviewConnection: {
-            id: string;
-            displayName: string;
-            /** @enum {string} */
-            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
-            activeRevisionTested: boolean;
-            /** @enum {string} */
-            protocol: "OIDC" | "LDAP" | "CAS" | "SAML" | "DINGTALK" | "WECOM" | "GATEWAY";
-            publiclyAvailable: boolean;
-            /** Format: int64 */
-            activeRevisionNumber?: number;
-            /** @enum {string} */
-            activeProbeStatus: "SUCCEEDED" | "FAILED" | "UNTESTED";
-            /** Format: date-time */
-            activeRevisionLastSuccessfulLoginAt?: string;
-            /** Format: date-time */
-            lastSuccessfulLoginAt?: string;
-        };
-        OrganizationOnboardingOverviewDirectory: {
-            unavailable: boolean;
-            scimEnabled?: boolean;
-            feishuEnabled?: boolean;
-            canManage?: boolean;
-            canRotateSecrets?: boolean;
-            sources?: components["schemas"]["OrganizationOnboardingOverviewSource"][];
-        };
-        OrganizationOnboardingOverviewDomains: {
-            unavailable: boolean;
-            /** Format: int64 */
-            enabledCount?: number;
-        };
-        OrganizationOnboardingOverviewEntitlements: {
-            unavailable: boolean;
-            canManage?: boolean;
-            mappings?: components["schemas"]["OrganizationOnboardingOverviewMapping"][];
-        };
-        OrganizationOnboardingOverviewFirstLogin: {
-            unavailable: boolean;
-            registrationEnabled?: boolean;
-            /** Format: int64 */
-            eligibleCount?: number;
-            /** Format: int64 */
-            pendingCount?: number;
-        };
-        OrganizationOnboardingOverviewLogin: {
-            unavailable: boolean;
-            available?: boolean;
-            canManage?: boolean;
-            canRotateSecrets?: boolean;
-            shareableOrganizationSlug?: string;
-            connections?: components["schemas"]["OrganizationOnboardingOverviewConnection"][];
-        };
-        OrganizationOnboardingOverviewMapping: {
-            id: string;
-            /** @enum {string} */
-            status: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
-            groupDisplayName?: string;
-            namespaceDisplayName?: string;
-            namespaceSlug?: string;
-            latestRunStatus?: string;
-            /** Format: date-time */
-            lastAppliedAt?: string;
-            manageable: boolean;
-        };
-        OrganizationOnboardingOverviewResponse: {
-            login?: components["schemas"]["OrganizationOnboardingOverviewLogin"];
-            domains?: components["schemas"]["OrganizationOnboardingOverviewDomains"];
-            directory?: components["schemas"]["OrganizationOnboardingOverviewDirectory"];
-            firstLogin?: components["schemas"]["OrganizationOnboardingOverviewFirstLogin"];
-            entitlements?: components["schemas"]["OrganizationOnboardingOverviewEntitlements"];
-        };
-        OrganizationOnboardingOverviewSource: {
-            id: string;
-            /** @enum {string} */
-            protocol: "SCIM_2_0" | "FEISHU" | "LDAP" | "AD" | "DINGTALK" | "WECOM";
-            /** @enum {string} */
-            status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
-            hasReceivedMembers?: boolean;
-            /** @enum {string} */
-            latestRunStatus?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
-            /** Format: date-time */
-            latestRunAt?: string;
-            pullEnabled?: boolean;
-            /** Format: date-time */
-            lastReadAt?: string;
-            /** Format: date-time */
-            lastAppliedAt?: string;
-            /** Format: date-time */
-            nextAt?: string;
-            /** Format: date-time */
-            receivedAt?: string;
-            /** Format: int32 */
-            httpStatus?: number;
         };
         ApiResponsePageResponseOidcPreauthorizationCandidateResponse: {
             /** Format: int32 */
@@ -21794,6 +22238,54 @@ export interface operations {
             };
         };
     };
+    getOrganizationLoginPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationLoginPolicyResponse"];
+                };
+            };
+        };
+    };
+    updateOrganizationLoginPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationLoginPolicyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationLoginPolicyResponse"];
+                };
+            };
+        };
+    };
     setOrganizationDomainDiscovery: {
         parameters: {
             query?: never;
@@ -22039,6 +22531,32 @@ export interface operations {
                 };
                 content: {
                     "application/scim+json": components["schemas"]["ScimGroupResource"];
+                };
+            };
+        };
+    };
+    setEnterpriseSetupDomainDiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
                 };
             };
         };
@@ -27570,6 +28088,77 @@ export interface operations {
             };
         };
     };
+    listOrganizationSetupLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListOrganizationSetupLinkResponse"];
+                };
+            };
+        };
+    };
+    createOrganizationSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationSetupLinkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationSetupLinkResponse"];
+                };
+            };
+        };
+    };
+    revokeOrganizationSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationSetupLinkResponse"];
+                };
+            };
+        };
+    };
     prepareSamlSelfLink: {
         parameters: {
             query?: never;
@@ -30724,6 +31313,282 @@ export interface operations {
             };
         };
     };
+    redeemEnterpriseSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseSetupRedeemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseSetupContextResponse"];
+                };
+            };
+        };
+    };
+    closeEnterpriseSetupSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    listEnterpriseSetupDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    createEnterpriseSetupDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    verifyEnterpriseSetupDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainResponse"];
+                };
+            };
+        };
+    };
+    reissueEnterpriseSetupDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDomainReissueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationDomainChallengeResponse"];
+                };
+            };
+        };
+    };
+    listEnterpriseSetupDirectoryConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDirectoryConnectionResponse"];
+                };
+            };
+        };
+    };
+    createEnterpriseSetupDirectoryDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
+                };
+            };
+        };
+    };
+    createEnterpriseSetupOidcRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginConnectionRevisionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    testEnterpriseSetupOidcRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionTestResponse"];
+                };
+            };
+        };
+    };
+    writeEnterpriseSetupOidcSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginConnectionSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    createEnterpriseSetupOidcConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginConnectionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
     authorizeDevice: {
         parameters: {
             query?: never;
@@ -31663,6 +32528,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOrganizationCreateResponse"];
+                };
+            };
+        };
+    };
+    emergencySuspendOrganizationLoginPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationLoginPolicyBreakGlassRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationLoginPolicyResponse"];
+                };
+            };
+        };
+    };
+    restoreOrganizationLoginPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationLoginPolicyBreakGlassRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOrganizationLoginPolicyResponse"];
                 };
             };
         };
@@ -38674,6 +39591,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    getEnterpriseSetupContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEnterpriseSetupContextResponse"];
                 };
             };
         };

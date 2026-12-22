@@ -101,7 +101,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const overview = () => within(screen.getByRole('region', { name: 'Enterprise onboarding' }))
+const overview = () => within(screen.getByRole('region', { name: en.organizations.enterpriseOverview }))
 const openEmployeeSignIn = /Open employee sign-in page/
 const copyEmployeeSignIn = en.organizationOnboardingOverview.copyEmployeeSignIn
 const connectionRow = (name: string) => within(overview().getByRole('heading', { name }).closest('li')!)
@@ -137,7 +137,7 @@ describe('Enterprise onboarding overview', () => {
     readOverview.mockImplementationOnce(() => new Promise((resolve) => { respond = resolve })).mockResolvedValue({ login })
     const { history } = await setup()
 
-    await screen.findByRole('region', { name: 'Enterprise onboarding' })
+    await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
     expect(overview().getByRole('status').textContent).toBe(en.organizations.loading)
     expect(overview().queryByText(en.organizationConnections.empty)).toBeNull()
     respond(empty)
@@ -152,7 +152,7 @@ describe('Enterprise onboarding overview', () => {
     await waitFor(() => expect(document.activeElement).toBe(destination))
 
     act(() => history.back())
-    const returned = await screen.findByRole('region', { name: 'Enterprise onboarding' })
+    const returned = await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
     await within(returned).findByText('Work accounts')
     expect(history.location.pathname).toBe('/dashboard/organizations/alpha')
     expect(document.activeElement).toBe(screen.getByRole('link', { name: en.organizations.overview }))
@@ -182,7 +182,7 @@ describe('Enterprise onboarding overview', () => {
       const destination = await screen.findByRole('heading', { name: title })
       await waitFor(() => expect(document.activeElement).toBe(destination))
       act(() => history.back())
-      await screen.findByRole('region', { name: 'Enterprise onboarding' })
+      await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
       await overview().findByText('Eligible to register: 2')
     }
   })
