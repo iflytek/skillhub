@@ -31,7 +31,8 @@ function employeeLabel(candidate: Candidate) {
     : candidate.displayName || candidate.userName || candidate.membershipId
 }
 
-export function OrganizationOidcPreauthorizations(scope: Scope) {
+export function OrganizationOidcPreauthorizations({ viewerId, organizationId, embedded = false }: Scope & { embedded?: boolean }) {
+  const scope = { viewerId, organizationId }
   const { t } = useTranslation()
   const [page, setPage] = useState(0)
   const [editing, setEditing] = useState<Candidate>()
@@ -53,8 +54,8 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
   return (
     <section aria-labelledby={titleId} className="space-y-3 pt-4">
       <div className="space-y-1">
-        <h2 ref={heading} id={titleId} data-organization-first-login-heading tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">{t(`${labels}.title`)}</h2>
-        <p className="text-sm text-muted-foreground">{t(`${labels}.description`)}</p>
+        <h2 ref={heading} id={titleId} data-organization-first-login-heading tabIndex={-1} className={embedded ? 'sr-only' : 'scroll-mt-24 text-xl font-semibold'}>{t(`${labels}.title`)}</h2>
+        {!embedded ? <p className="text-sm text-muted-foreground">{t(`${labels}.description`)}</p> : null}
       </div>
       {notice ? <p role="status" className="text-sm">{notice}</p> : null}
       {candidates.isPending ? <p role="status" className="text-sm">{t('organizations.loading')}</p> : null}
@@ -69,7 +70,7 @@ export function OrganizationOidcPreauthorizations(scope: Scope) {
             <div className="min-w-0 space-y-1 break-words">
               <p className="text-sm font-medium">{employeeLabel(candidate)}</p>
               <p className="text-sm text-muted-foreground">{item.claimId
-                ? t(`${labels}.registered`, { connection: item.loginConnectionId }) : t(`${labels}.unregistered`)}</p>
+                ? t(`${labels}.registered`, { connection: item.loginConnectionName || item.loginConnectionId }) : t(`${labels}.unregistered`)}</p>
             </div>
             <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={(event) => {
               trigger.current = event.currentTarget

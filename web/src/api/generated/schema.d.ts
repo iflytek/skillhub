@@ -14507,6 +14507,7 @@ export interface components {
             userName?: string;
             claimId?: string;
             loginConnectionId?: string;
+            loginConnectionName?: string;
         };
         EntitlementMappingRequest: {
             connectionId: string;

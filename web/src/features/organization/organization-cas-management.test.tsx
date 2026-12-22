@@ -76,7 +76,7 @@ describe('CAS management', () => {
     api.reviseCas.mockResolvedValue(connection)
     renderConnections()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'organizationCas.create' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'organizationConnections.wizardCas' }))
     const create = within(screen.getByRole('dialog'))
     fireEvent.change(create.getByLabelText('organizationConnections.name'), { target: { value: connection.displayName } })
     const { authority, serverUrl, subjectAttribute } = revision.casConfiguration
@@ -176,7 +176,7 @@ describe('CAS management', () => {
     renderConnections(canManage)
     fireEvent.click(await screen.findByRole('button', { name: 'organizationCasBinding.title' }))
     expect(await screen.findByText('CAS Employee')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'organizationCas.create' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'organizationConnections.wizardCas' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'organizationConnections.details' })).toBeNull()
     if (canManage) {
       await confirmAction('organizationLdapBinding.revoke')

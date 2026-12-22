@@ -1,7 +1,7 @@
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
-import { Plus, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { organizationConnectionApi, type CasConnectionConfiguration, type DingTalkConnectionConfiguration, type FeishuConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
@@ -339,68 +339,11 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
-        </div>
-        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || gatewayEnabled || feishuEnabled || dingtalkEnabled || wecomEnabled) ? (
-          <div className="flex flex-wrap gap-2">
-            {oidcEnabled ? (
-              <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationConnections.create')}
-              </Button>
-            ) : null}
-            {ldapEnabled ? (
-              <Button variant={oidcEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'LDAP' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationLdapConnection.create')}
-              </Button>
-            ) : null}
-            {casEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'CAS' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationCas.create')}
-              </Button>
-            ) : null}
-            {feishuEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'FEISHU' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationFeishu.create')}
-              </Button>
-            ) : null}
-            {dingtalkEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled || feishuEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'DINGTALK' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationDingtalk.create')}
-              </Button>
-            ) : null}
-            {wecomEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled || feishuEnabled || dingtalkEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'WECOM' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationWorkplace.wecom.create')}
-              </Button>
-            ) : null}
-            {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
-              setPage(0)
-              setSelected(id)
-              await refresh()
-            }} /> : null}
-            {gatewayEnabled ? <GatewayEditor organizationId={organizationId} onSaved={async (id) => {
-              setPage(0)
-              setSelected(id)
-              await refresh()
-            }} /> : null}
-          </div>
-        ) : null}
+      <div className="min-w-0 space-y-1">
+        <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
       </div>
-      {canManage && (oidcEnabled || ldapEnabled || casEnabled || feishuEnabled || dingtalkEnabled || wecomEnabled) ? (
+      {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || gatewayEnabled || feishuEnabled || dingtalkEnabled || wecomEnabled) ? (
         <Card className="p-4">
           <div className="min-w-0 space-y-1">
             <h3 className="text-sm font-semibold">{t('organizationConnections.wizardTitle')}</h3>
@@ -443,6 +386,16 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
                 {t('organizationConnections.wizardCas')}
               </Button>
             ) : null}
+            {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
+              setPage(0)
+              setSelected(id)
+              await refresh()
+            }} /> : null}
+            {gatewayEnabled ? <GatewayEditor organizationId={organizationId} onSaved={async (id) => {
+              setPage(0)
+              setSelected(id)
+              await refresh()
+            }} /> : null}
           </div>
         </Card>
       ) : null}

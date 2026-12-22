@@ -77,3 +77,11 @@ Orca 42.0 与 Chrome for Testing 145.0.7632.6，英文界面，键盘操作。�
 - 组织概览新增连接影响范围摘要：展示当前策略、涉及的团队 Namespace、授权映射和已登记成员数量；前端测试覆盖。
 - 设置工作区探测失败增加本地化失败分类（BLOCKED / TIMEOUT / UPSTREAM_UNAVAILABLE / INVALID_METADATA），保留交接摘要与下一步说明。
 - 验证：后端 `OidcConnectionProbeTest` 16 项通过；前端 `enterprise-setup.test.tsx` 与 `organization-onboarding-overview.test.tsx` 32 项通过；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；OpenAPI schema 已重新生成。
+
+## 2026-12-22 组织身份信息架构减法
+
+- 组织导航收敛为 4 个入口：组织概览、成员与团队、身份与登录、目录与授权；停止使用的“默认命名空间入会”退出顶级 Tab，移入目录与授权的“高级：默认命名空间入会”折叠入口。
+- 身份与登录页删除重复的 OIDC/飞书/钉钉创建按钮，只保留唯一的“添加登录方式”向导；设置链接按有效/已兑换与历史分组，已撤销/已过期链接折叠到“历史链接”。
+- 目录与授权页拆为“目录来源”和“Namespace 授权映射”子视图；OIDC 首次登录登记移入身份与登录页并默认折叠，首次登录行显示连接名称而非内部 UUID（后端新增 `loginConnectionName` 字段）。
+- 组织概览瘦身为统计卡、下一步动作和摘要行；删除完整连接卡和授权映射平铺，保留全局“测试员工登录”唯一入口。
+- 验证：`OidcConnectionProbeTest` 16 项通过；前端组织与身份功能测试 17 个文件、246 项通过；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；OpenAPI schema 已重新生成；Ego 在真实模拟企业栈验证 4 个顶级 Tab、折叠历史链接、唯一添加入口、目录两子视图和高级默认入会入口，截图见私有报告 `ia-final-shots/`。

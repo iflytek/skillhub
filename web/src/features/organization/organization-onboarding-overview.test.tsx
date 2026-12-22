@@ -16,14 +16,24 @@ vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: '
 vi.mock('./organization-login-connections', () => ({
   OrganizationLoginConnections: () => <h2 tabIndex={-1}>Login connection management</h2>,
 }))
+vi.mock('./organization-oidc-preauthorizations', () => ({
+  OrganizationOidcPreauthorizations: () => (
+    <h2 tabIndex={-1} data-organization-first-login-heading>First-login management</h2>
+  ),
+}))
 vi.mock('./organization-directory-workspace', () => ({
-  OrganizationDirectoryWorkspace: ({ view, canPreauthorize }: { view: 'runs' | 'sources'; canPreauthorize: boolean }) => (
+  OrganizationDirectoryWorkspace: ({ view, subview = 'sources', canManageEnrollment }: {
+    view: 'runs' | 'sources'
+    subview?: 'sources' | 'entitlements'
+    canManageEnrollment?: boolean
+  }) => (
     <>
-      <h2 tabIndex={-1}>{view === 'runs' ? 'Feishu run history' : 'Directory source management'}</h2>
-      {view === 'sources' && canPreauthorize ? (
-        <h2 tabIndex={-1} data-organization-first-login-heading>First-login management</h2>
-      ) : null}
-      {view === 'sources' ? <h3 id="namespace-entitlements-heading" tabIndex={-1}>Namespace mapping management</h3> : null}
+      {subview === 'entitlements' ? (
+        <>
+          <h2 id="namespace-entitlements-heading" tabIndex={-1}>Namespace mapping management</h2>
+          {canManageEnrollment ? <h2 tabIndex={-1}>Default namespace enrollment</h2> : null}
+        </>
+      ) : <h2 tabIndex={-1}>{view === 'runs' ? 'Feishu run history' : 'Directory source management'}</h2>}
     </>
   ),
 }))
@@ -102,9 +112,8 @@ afterEach(() => {
 })
 
 const overview = () => within(screen.getByRole('region', { name: en.organizations.enterpriseOverview }))
-const openEmployeeSignIn = /Open employee sign-in page/
+const openEmployeeSignIn = new RegExp(en.organizationOnboardingOverview.openEmployeeSignIn)
 const copyEmployeeSignIn = en.organizationOnboardingOverview.copyEmployeeSignIn
-const connectionRow = (name: string) => within(overview().getByRole('heading', { name }).closest('li')!)
 
 describe('Enterprise onboarding overview', () => {
   it('shows the connection impact summary from current mappings, members and policy', async () => {
@@ -123,29 +132,27 @@ describe('Enterprise onboarding overview', () => {
     expect(note.textContent).toContain(en.organizationLoginPolicy.state.REQUIRED)
   })
 
-  it('offers a direct test sign-in action for an available connection', async () => {
-    readOverview.mockResolvedValue({ login })
+  it('offers one test sign-in entry and keeps connections compact', async () => {
+    readOverview.mockResolvedValue({ login: { ...login, connections: [
+      connection,
+      { ...connection, id: 'draft', displayName: 'Draft accounts', status: 'DRAFT', publiclyAvailable: false },
+    ] } })
     await setup()
-
-    await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
-    const link = await overview().findByRole('link', { name: en.organizationOnboardingOverview.testConnectionLogin })
+    await screen.findByText('Work accounts')
+    expect(overview().getByText('Draft accounts')).toBeTruthy()
+    const link = overview().getByRole('link', { name: openEmployeeSignIn })
     expect(link.getAttribute('href')).toContain('/login?organization=work-org')
+    expect(overview().getAllByRole('link', { name: openEmployeeSignIn })).toHaveLength(1)
   })
-  it('opens the current organization’s default-team settings from the owner’s onboarding overview', async () => {
+
+  it('opens the owner default-team settings in the directory access view', async () => {
     readDetail.mockImplementation(async (id) => ({ id, displayName: 'Organization ' + id, roles: ['ORG_OWNER'], permissions: admin }))
     readOverview.mockResolvedValue({ login })
-    const fetcher = vi.fn(async (_input: string) => Response.json({ code: 0, data: { enabled: false, policies: [] } }))
-    vi.stubGlobal('fetch', fetcher)
     const { router } = await setup('alpha')
-
     await screen.findByRole('heading', { name: 'Default teams for new employees' })
     fireEvent.click(overview().getByTestId('organization-onboarding-default-teams'))
-    const heading = await screen.findByRole('heading', { name: 'Default namespace enrollment' })
-    expect(document.activeElement).toBe(heading)
-    expect(router.state.location.search).toMatchObject({ section: 'namespace-enrollment' })
-    expect(await screen.findByText(/New grants are disabled/)).toBeTruthy()
-    expect(fetcher.mock.calls.map(([input]) => new URL(input, 'https://skillhub.example').pathname))
-      .toEqual(['/api/v1/organizations/alpha/namespace-enrollment/policies'])
+    expect(router.state.location.search).toMatchObject({ section: 'identity', view: 'entitlements' })
+    expect(await screen.findByRole('heading', { name: 'Default namespace enrollment' })).toBeTruthy()
   })
 
   it('omits the default-team entry for an onboarding administrator without the organization-owner role', async () => {
@@ -160,14 +167,13 @@ describe('Enterprise onboarding overview', () => {
     const empty = { login: { ...login, shareableOrganizationSlug: undefined, connections: [] }, directory: { ...directory, sources: [] } }
     readOverview.mockImplementationOnce(() => new Promise((resolve) => { respond = resolve })).mockResolvedValue({ login })
     const { history } = await setup()
-
     await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
     expect(overview().getByRole('status').textContent).toBe(en.organizations.loading)
     expect(overview().queryByText(en.organizationConnections.empty)).toBeNull()
     respond(empty)
 
     const next = await overview().findByRole('link', { name: 'Set up enterprise sign-in' })
-    expect(overview().getAllByText(/Not configured/)).toHaveLength(2)
+    expect(overview().getByText('0 active of 0 sources')).toBeTruthy()
     expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
     expect(next.getAttribute('href')).toBe('/dashboard/organizations/alpha?section=identity&view=login')
     next.focus()
@@ -183,118 +189,61 @@ describe('Enterprise onboarding overview', () => {
     expect(readOverview).toHaveBeenCalledTimes(2)
   })
 
-  it('reports evidence separately and focuses each deep-linked management section', async () => {
+  it('keeps compact management links and focuses each deep-linked section', async () => {
     readOverview.mockResolvedValue({ login, directory, firstLogin, entitlements })
     const { history } = await setup()
-    await screen.findByText('Awaiting an employee test sign-in')
-    expect(connectionRow('Work accounts').getByText('Connection test for this version').nextElementSibling?.textContent).toBe('Passed')
-    expect(overview().getByText('No successful enterprise sign-in recorded.')).toBeTruthy()
-    expect(overview().getByText(/Directory members received/)).toBeTruthy()
-    expect(overview().getByText('Awaiting first application')).toBeTruthy()
-    expect(overview().getByText('Eligible to register: 2')).toBeTruthy()
-    expect(overview().getByText('Awaiting first sign-in: 1')).toBeTruthy()
+    await screen.findByText('Work accounts')
+    expect(overview().queryByText('Directory members received')).toBeNull()
+    expect(overview().getByText('2 active of 2 sources')).toBeTruthy()
+    expect(overview().getByText('1 entitlement mappings configured')).toBeTruthy()
 
-    for (const [label, view, title] of [
-      ['View directory sources', 'directory', 'Directory source management'],
-      [en.organizations.directoryRuns, 'feishu-history', 'Feishu run history'],
-      ['Manage first-login registrations', 'employees', 'Directory employees'],
-      ['View entitlement mappings', 'entitlements', 'Namespace mapping management'],
-    ]) {
+    for (const [label, search, title] of [
+      ['View directory sources', 'section=identity&view=directory', 'Directory source management'],
+      [en.organizations.directoryRuns, 'section=identity&view=feishu-history', 'Feishu run history'],
+      ['Manage first-login registrations', 'section=identity&view=first-login', 'First-login management'],
+      ['View entitlement mappings', 'section=identity&view=entitlements', 'Namespace mapping management'],
+    ] as const) {
       const link = overview().getByRole('link', { name: label })
-      expect(link.getAttribute('href')).toBe(`/dashboard/organizations/alpha?${view === 'employees' ? 'section=employees' : `section=identity&view=${view}`}`)
+      expect(link.getAttribute('href')).toBe(`/dashboard/organizations/alpha?${search}`)
       fireEvent.click(link)
       const destination = await screen.findByRole('heading', { name: title })
       await waitFor(() => expect(document.activeElement).toBe(destination))
       act(() => history.back())
       await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
-      await overview().findByText('Eligible to register: 2')
+      await overview().findByText('2 active of 2 sources')
     }
   })
 
-  it.each([['LDAP', 'LDAP/AD'], ['CAS', 'CAS'], ['DINGTALK', 'DingTalk'], ['WECOM', 'WeCom']] as const)('shows an organization using only %s and links to connection management', async (protocol, label) => {
+  it.each(['LDAP', 'CAS', 'DINGTALK', 'WECOM'] as const)('shows an organization using only %s and links to connection management', async (protocol) => {
     readOverview.mockResolvedValue({ login: { ...login, connections: [{ ...connection, protocol }] } })
     await setup()
-
     const management = await screen.findByRole('link', { name: 'Login connections' })
-    const row = connectionRow('Work accounts')
-    expect(row.getByText(new RegExp(`${label} · Active · Available to employees`))).toBeTruthy()
-    expect(row.getByText('Active version').nextElementSibling?.textContent).toBe('2')
-    expect(row.getByText('Awaiting an employee test sign-in')).toBeTruthy()
+    expect(overview().getByText('Work accounts')).toBeTruthy()
     expect(overview().getByRole('link', { name: openEmployeeSignIn })).toBeTruthy()
     fireEvent.click(management)
     expect(await screen.findByRole('heading', { name: 'Login connection management' })).toBeTruthy()
   })
 
-  it('reports each protocol’s availability, test result and sign-in history independently', async () => {
-    const revisionLogin = '2026-11-24T12:00:00Z'
+  it('keeps compact connection health independent per protocol', async () => {
     readOverview.mockResolvedValue({ login: { ...login, connections: [
-      { ...connection, lastSuccessfulLoginAt: date, activeRevisionLastSuccessfulLoginAt: revisionLogin },
-      { ...connection, id: 'ldap', displayName: 'Directory accounts', protocol: 'LDAP', activeRevisionNumber: 3,
-        lastSuccessfulLoginAt: date },
+      { ...connection, activeRevisionLastSuccessfulLoginAt: date },
+      { ...connection, id: 'ldap', displayName: 'Directory accounts', protocol: 'LDAP', activeRevisionNumber: 3 },
       { ...connection, id: 'cas', displayName: 'Campus accounts', protocol: 'CAS', publiclyAvailable: false,
         activeRevisionTested: false, activeProbeStatus: 'FAILED' },
       { ...connection, id: 'draft', displayName: 'Draft accounts', protocol: 'CAS', status: 'DRAFT', publiclyAvailable: false,
         activeRevisionNumber: undefined, activeRevisionTested: false, activeProbeStatus: 'UNTESTED' },
     ] } })
     await setup()
-    await screen.findByRole('heading', { name: 'Work accounts' })
-
-    const oidc = connectionRow('Work accounts')
-    expect(oidc.getByText(/OIDC · Active · Available to employees/)).toBeTruthy()
-    expect(oidc.getByText('Last successful sign-in on this version').nextElementSibling?.querySelector('time')?.dateTime).toBe(revisionLogin)
-    expect(oidc.getByText('Last successful sign-in on this connection').nextElementSibling?.querySelector('time')?.dateTime).toBe(date)
-    expect(oidc.queryByText('Awaiting an employee test sign-in')).toBeNull()
-
-    const ldap = connectionRow('Directory accounts')
-    expect(ldap.getByText('Active version').nextElementSibling?.textContent).toBe('3')
-    expect(ldap.getByText('Awaiting an employee test sign-in')).toBeTruthy()
-    expect(ldap.getByText('Last successful sign-in on this connection').nextElementSibling?.querySelector('time')?.dateTime).toBe(date)
-
-    const cas = connectionRow('Campus accounts')
-    expect(cas.getByText(/CAS · Active · Unavailable to employees/)).toBeTruthy()
-    expect(cas.getByText('Connection test for this version').nextElementSibling?.textContent).toBe('Failed')
-    expect(cas.getByText('No successful sign-in on this version')).toBeTruthy()
-
-    const draft = connectionRow('Draft accounts')
-    expect(draft.getByText('No active version')).toBeTruthy()
-    expect(draft.queryByText('Connection test for this version')).toBeNull()
+    await screen.findByText('Work accounts')
+    expect(overview().getByText('Directory accounts')).toBeTruthy()
+    expect(overview().getByText('Campus accounts')).toBeTruthy()
+    expect(overview().getByText('Draft accounts')).toBeTruthy()
     expect(overview().getAllByRole('link', { name: openEmployeeSignIn })).toHaveLength(1)
-  })
-
-  it('waits for an independent LDAP sign-in on the current version even after a check, account link or previous login', async () => {
-    const ldap = { ...connection, protocol: 'LDAP' as const, lastSuccessfulLoginAt: date }
-    readOverview.mockResolvedValueOnce({ login: { ...login, connections: [ldap] } })
-      .mockResolvedValueOnce({ login: { ...login, connections: [ldap] } })
-      .mockResolvedValue({ login: { ...login, connections: [{ ...ldap, activeRevisionLastSuccessfulLoginAt: date }] } })
-    await setup()
-    expect(await screen.findByText(en.organizationOnboardingOverview.ldapTrialHelp)).toBeTruthy()
-    const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh overview' })
-    fireEvent.click(refresh)
-    await waitFor(() => expect(readOverview).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(refresh.disabled).toBe(false))
-    expect(screen.getByText('Awaiting an employee test sign-in')).toBeTruthy()
-    fireEvent.click(refresh)
-    await waitFor(() => expect(screen.queryByText('Awaiting an employee test sign-in')).toBeNull())
-    expect(screen.queryByText(en.organizationOnboardingOverview.ldapTrialHelp)).toBeNull()
-    expect(connectionRow('Work accounts').getByText('Last successful sign-in on this version').nextElementSibling?.querySelector('time')?.dateTime).toBe(date)
-  })
-
-  it('guides a manager to review an untested active connection that employees cannot use', async () => {
-    readOverview.mockResolvedValue({ login: { ...login, shareableOrganizationSlug: undefined, connections: [
-      { ...connection, publiclyAvailable: false, activeRevisionTested: false, activeProbeStatus: 'UNTESTED' },
-    ] } })
-    await setup()
-    const review = await screen.findByRole('link', { name: 'Review login connection setup' })
-    expect(review.getAttribute('href')).toBe('/dashboard/organizations/alpha?section=identity&view=login')
-    expect(connectionRow('Work accounts').getByText('Not tested')).toBeTruthy()
-    expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
-    expect(overview().queryByRole('button', { name: copyEmployeeSignIn })).toBeNull()
   })
 
   it.each(['/', '/skillhub/'])('opens and copies the same stable organization URL at base path %s', async (basepath) => {
     readOverview.mockResolvedValue({ login: { ...login, shareableOrganizationSlug: '123' } })
     await setup('alpha', basepath)
-
     const link = await screen.findByRole('link', {
       name: en.organizationOnboardingOverview.openEmployeeSignIn,
       description: en.organizationOnboardingOverview.opensInNewTab,
@@ -316,7 +265,6 @@ describe('Enterprise onboarding overview', () => {
     readOverview.mockResolvedValue({ login })
     copyToClipboard.mockRejectedValueOnce(new Error('Clipboard denied'))
     await setup()
-
     const copy = await screen.findByRole('button', { name: copyEmployeeSignIn })
     fireEvent.click(copy)
     expect((await overview().findByRole('alert')).textContent).toBe(en.organizationOnboardingOverview.employeeSignInCopyFailed)
@@ -326,22 +274,20 @@ describe('Enterprise onboarding overview', () => {
     expect(overview().queryByRole('alert')).toBeNull()
   })
 
-  it('keeps connection evidence read-only and hides it entirely without view access', async () => {
+  it('keeps summary rows read-only and hides sections without view access', async () => {
     readDetail.mockImplementation(async (id) => ({ id, displayName: `Organization ${id}`, permissions: id === 'alpha'
       ? { canViewLoginConnections: true } : { canViewDirectoryConnections: true } }))
     readOverview.mockResolvedValue({ login, directory })
     const { router } = await setup()
-    expect(await screen.findByText('Awaiting an employee test sign-in')).toBeTruthy()
+    expect(await screen.findByText('Work accounts')).toBeTruthy()
     expect(overview().getByRole('link', { name: 'Login connections' })).toBeTruthy()
     expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
-    expect(overview().queryByRole('button', { name: copyEmployeeSignIn })).toBeNull()
 
     await act(() => router.navigate({ to: dashboardPath, params: { organizationId: 'beta' } }))
-    expect(await screen.findByText(/Directory members received/)).toBeTruthy()
-    expect(overview().queryByRole('heading', { name: 'Enterprise sign-in' })).toBeNull()
-    expect(overview().queryByRole('link', { name: 'Login connections' })).toBeNull()
-    expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
-    expect(overview().queryByRole('button', { name: copyEmployeeSignIn })).toBeNull()
+    const beta = within(await screen.findByRole('region', { name: en.organizations.enterpriseOverview }))
+    expect(await beta.findByText('2 active of 2 sources')).toBeTruthy()
+    expect(beta.queryByRole('heading', { name: 'Enterprise sign-in' })).toBeNull()
+    expect(beta.queryByRole('link', { name: 'Login connections' })).toBeNull()
   })
 
   it('keeps successful rows during a partial failure and retries the scoped summary', async () => {
@@ -351,9 +297,9 @@ describe('Enterprise onboarding overview', () => {
     const retry = await screen.findByRole('button', { name: 'Retry Directory sources' })
     expect(overview().getByRole('alert').textContent).toBe('Could not load this section.')
     expect(overview().getByRole('link', { name: 'Login connections' })).toBeTruthy()
-    expect(overview().getByText(/Engineering → Tooling/)).toBeTruthy()
+    expect(overview().getByText('1 entitlement mappings configured')).toBeTruthy()
     fireEvent.click(retry)
-    expect(await overview().findByText(/Directory members received/)).toBeTruthy()
+    expect(await overview().findByText('2 active of 2 sources')).toBeTruthy()
     expect(overview().queryByRole('alert')).toBeNull()
     expect(readOverview.mock.calls.map(([id]) => id)).toEqual(['alpha', 'alpha'])
   })
@@ -362,45 +308,39 @@ describe('Enterprise onboarding overview', () => {
     readOverview.mockResolvedValueOnce({ login: { unavailable: true }, directory })
       .mockResolvedValue({ login, directory })
     await setup()
-
     const retry = await screen.findByRole('button', { name: 'Retry Enterprise sign-in' })
-    expect(overview().getByText(/Directory members received/)).toBeTruthy()
+    expect(overview().getByText('2 active of 2 sources')).toBeTruthy()
     expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
-    expect(overview().queryByRole('button', { name: copyEmployeeSignIn })).toBeNull()
-
     fireEvent.click(retry)
     expect(await screen.findByRole('link', { name: openEmployeeSignIn })).toBeTruthy()
     expect(overview().queryByRole('alert')).toBeNull()
   })
 
-  it('shows newer Feishu run results after a manual refresh', async () => {
+  it('refreshes directory source counts from the manual refresh action', async () => {
     readOverview.mockResolvedValueOnce({ directory }).mockResolvedValue({
-      directory: { ...directory, sources: [directory.sources[0], { ...directory.sources[1], latestRunStatus: 'FAILED' }] },
+      directory: { ...directory, sources: [directory.sources[0], { ...directory.sources[1], status: 'DISABLED' }] },
     })
     await setup()
-    expect(await screen.findByText(/Ready to apply/)).toBeTruthy()
+    await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
+    expect(await overview().findByText('2 active of 2 sources')).toBeTruthy()
     fireEvent.click(overview().getByRole('button', { name: 'Refresh overview' }))
-    expect(await overview().findByText(/Failed/)).toBeTruthy()
-    expect(overview().queryByText(/Ready to apply/)).toBeNull()
+    expect(await overview().findByText('1 active of 2 sources')).toBeTruthy()
     expect(overview().getByRole('link', { name: en.organizations.directoryRuns })).toBeTruthy()
   })
 
-  it('preserves paused login and successful application history and keeps pending registrations manageable', async () => {
+  it('keeps first-login and entitlement summaries manageable', async () => {
     readOverview.mockResolvedValue({
       login: { ...login, shareableOrganizationSlug: undefined, connections: [
-        { ...connection, status: 'SUSPENDED', publiclyAvailable: false, lastSuccessfulLoginAt: date },
+        { ...connection, status: 'SUSPENDED', publiclyAvailable: false },
       ] },
-      firstLogin: { ...firstLogin, registrationEnabled: false, eligibleCount: 0 },
-      entitlements: { ...entitlements, mappings: [{ ...mapping, manageable: false, lastAppliedAt: date }] },
+      firstLogin,
+      entitlements,
     })
     await setup()
-    expect(await screen.findByText(/Paused · Unavailable to employees/)).toBeTruthy()
-    expect(connectionRow('Work accounts').getByText('No successful sign-in on this version')).toBeTruthy()
-    expect(connectionRow('Work accounts').getByText('Last successful sign-in on this connection').nextElementSibling?.querySelector('time')?.dateTime)
-      .toBe(date)
-    expect(overview().getByText(/Last successful application/).querySelector('time')?.dateTime).toBe(date)
-    expect(overview().getByText('Latest run: Ready to apply')).toBeTruthy()
+    await screen.findByText('Work accounts')
+    expect(overview().getByText('Eligible to register: 2')).toBeTruthy()
     expect(overview().getByText('Awaiting first sign-in: 1')).toBeTruthy()
+    expect(overview().getByText('1 entitlement mappings configured')).toBeTruthy()
     expect(overview().getByRole('link', { name: 'Manage first-login registrations' })).toBeTruthy()
     expect(overview().getByRole('link', { name: 'Review login connection setup' })).toBeTruthy()
     expect(overview().queryByRole('link', { name: openEmployeeSignIn })).toBeNull()
@@ -413,8 +353,7 @@ describe('Enterprise onboarding overview', () => {
     await setup()
     const next = await screen.findByRole('link', { name: en.organizationOnboardingOverview.reviewMappings })
     expect(next.getAttribute('href')).toBe('/dashboard/organizations/alpha?section=identity&view=entitlements')
-    expect(overview().getByText('Latest run: Changes pending preview')).toBeTruthy()
-    expect(overview().queryByText(/Last successful application/)?.querySelector('time')?.dateTime).toBe(lastAppliedAt)
+    expect(overview().getByText('1 entitlement mappings configured')).toBeTruthy()
   })
 
   it('separates a secret administrator from an auditor and does not guide either to writes they cannot perform', async () => {

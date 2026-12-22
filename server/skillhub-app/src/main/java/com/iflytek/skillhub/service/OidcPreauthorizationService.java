@@ -117,7 +117,7 @@ public class OidcPreauthorizationService {
                 organizationId, member.membershipId(), coordinate, clock.instant()));
         recordAudit(actorId, "OIDC_PREAUTHORIZATION_CREATED", claim);
         return new OidcPreauthorizationCandidateResponse(member.membershipId(), member.displayName(), member.userName(),
-                claim.getId(), claim.getLoginConnectionId());
+                claim.getId(), claim.getLoginConnectionId(), member.loginConnectionName());
     }
 
     @Transactional

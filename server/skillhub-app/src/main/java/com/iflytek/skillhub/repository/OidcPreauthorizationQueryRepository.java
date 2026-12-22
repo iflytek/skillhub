@@ -22,7 +22,8 @@ public class OidcPreauthorizationQueryRepository {
             AND s.status = 'ACTIVE' AND s.subject_type = 'oidc'
             """;
     private static final String PROJECTION = """
-            SELECT m.id, m.display_name, m.source_user_name, c.id AS claim_id, c.login_connection_id
+            SELECT m.id, m.display_name, m.source_user_name, c.id AS claim_id, c.login_connection_id,
+                   lc.display_name AS login_connection_name
             """;
     // Legacy OIDC claims block registration. Only first-login grants are visible for withdrawal.
     private static final String MEMBERS_WITH_CLAIMS = SCIM_MEMBERS + """
@@ -31,12 +32,14 @@ public class OidcPreauthorizationQueryRepository {
                 WHERE %s
                 ORDER BY s.first_login_only DESC, s.created_at, s.id LIMIT 1
             ) c ON TRUE
+            LEFT JOIN login_connection lc ON lc.id = c.login_connection_id AND lc.organization_id = m.organization_id
             """.formatted(ACTIVE_OIDC_CLAIM) + SCOPE;
     private static final String VISIBLE = MEMBERS_WITH_CLAIMS
             + " AND (c.first_login_only OR (? AND c.id IS NULL AND " + ELIGIBLE + "))";
     private static final RowMapper<OidcPreauthorizationCandidateResponse> CANDIDATE = (row, index) ->
             new OidcPreauthorizationCandidateResponse(row.getString("id"), row.getString("display_name"),
-                    row.getString("source_user_name"), row.getString("claim_id"), row.getString("login_connection_id"));
+                    row.getString("source_user_name"), row.getString("claim_id"), row.getString("login_connection_id"),
+                    row.getString("login_connection_name"));
 
     private final JdbcTemplate jdbc;
 
