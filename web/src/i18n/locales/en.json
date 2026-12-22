@@ -2243,6 +2243,7 @@
     "goFirstLogin": "Complete employee first sign-in",
     "goReviewMappings": "Open entitlement mapping review",
     "goConnectionAction": "Resolve this connection",
+    "testConnectionLogin": "Test sign-in",
     "mappingsSummary": "{{count}} entitlement mappings configured — expand to view"
   },
   "organizationConnections": {

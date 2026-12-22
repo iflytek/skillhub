@@ -107,6 +107,14 @@ const copyEmployeeSignIn = en.organizationOnboardingOverview.copyEmployeeSignIn
 const connectionRow = (name: string) => within(overview().getByRole('heading', { name }).closest('li')!)
 
 describe('Enterprise onboarding overview', () => {
+  it('offers a direct test sign-in action for an available connection', async () => {
+    readOverview.mockResolvedValue({ login })
+    await setup()
+
+    await screen.findByRole('region', { name: en.organizations.enterpriseOverview })
+    const link = await overview().findByRole('link', { name: en.organizationOnboardingOverview.testConnectionLogin })
+    expect(link.getAttribute('href')).toContain('/login?organization=work-org')
+  })
   it('opens the current organization’s default-team settings from the owner’s onboarding overview', async () => {
     readDetail.mockImplementation(async (id) => ({ id, displayName: 'Organization ' + id, roles: ['ORG_OWNER'], permissions: admin }))
     readOverview.mockResolvedValue({ login })

@@ -32,6 +32,59 @@ jobs:
         if: github.event_name == 'release'
         run: ./scripts/render-release-bundle.sh "${{ github.event.release.tag_name }}" "$RUNNER_TEMP/release-bundle"
 
+      - name: Upload rendered release bundle artifact
+        if: github.event_name == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle-${{ github.event.release.tag_name }}
+          path: ${{ runner.temp }}/release-bundle
+          retention-days: 7
+
+  publish-release-bundle:
+    name: Publish Release Bundle
+    if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'dsh-v')
+    runs-on: ubuntu-latest
+    needs: release-bundle
+    permissions:
+      contents: read
+    env:
+      OSS_ENDPOINT: ${{ secrets.ALIYUN_OSS_ENDPOINT }}
+      OSS_BUCKET: ${{ secrets.ALIYUN_OSS_BUCKET }}
+      OSS_ACCESS_KEY_ID: ${{ secrets.ALIYUN_OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_OSS_ACCESS_KEY_SECRET }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download rendered release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ github.event.release.tag_name }}
+          path: ${{ runner.temp }}/release-bundle
+
+      - name: Detect OSS configuration
+        id: oss
+        shell: bash
+        run: |
+          if [[ -n "${OSS_ENDPOINT}" && -n "${OSS_BUCKET}" && -n "${OSS_ACCESS_KEY_ID}" && -n "${OSS_ACCESS_KEY_SECRET}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ALIYUN_OSS_* secrets are not configured; release bundle was rendered but not uploaded to OSS."
+          fi
+
+      - name: Validate and publish release bundle to OSS
+        if: ${{ steps.oss.outputs.enabled == 'true' }}
+        run: |
+          python3 -m pip install --disable-pip-version-check oss2
+          python3 scripts/publish-release-bundle.py "$RUNNER_TEMP/release-bundle" "${{ github.event.release.tag_name }}"
+
+      - name: Skip OSS publication when secrets are not configured
+        if: ${{ steps.oss.outputs.enabled != 'true' }}
+        run: python3 scripts/publish-release-bundle.py --dry-run "$RUNNER_TEMP/release-bundle" "${{ github.event.release.tag_name }}"
+
   publish:
     # Native DSH packages have their own release lifecycle.
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'dsh-v')

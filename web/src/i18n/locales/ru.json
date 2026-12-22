@@ -2237,6 +2237,7 @@
     "goFirstLogin": "Завершить первый вход сотрудника",
     "goReviewMappings": "Открыть проверку сопоставлений",
     "goConnectionAction": "Разобрать подключение",
+    "testConnectionLogin": "Тестовый вход",
     "mappingsSummary": "Настроено сопоставлений доступа: {{count}} — разверните, чтобы просмотреть"
   },
   "organizationConnections": {

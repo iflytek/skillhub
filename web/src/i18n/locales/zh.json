@@ -2241,6 +2241,7 @@
     "goFirstLogin": "完成员工首登",
     "goReviewMappings": "打开授权映射检查",
     "goConnectionAction": "处理此连接",
+    "testConnectionLogin": "测试登录",
     "mappingsSummary": "已配置 {{count}} 条授权映射，展开查看"
   },
   "organizationConnections": {

@@ -2231,6 +2231,7 @@
     "goFirstLogin": "직원 최초 로그인 완료",
     "goReviewMappings": "권한 매핑 검토 열기",
     "goConnectionAction": "이 연결 처리",
+    "testConnectionLogin": "테스트 로그인",
     "mappingsSummary": "권한 매핑 {{count}}개 구성됨 — 펼쳐서 보기"
   },
   "organizationConnections": {

@@ -119,6 +119,7 @@ function EmployeeSignInActions({ slug }: { slug: string }) {
 
 export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions, canManageEnrollment }: Props) {
   const { t, i18n } = useTranslation()
+  const router = useRouter()
   const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true || permissions?.canManageDomains === true
   const query = useQuery({
     queryKey: onboardingOverviewKey(viewerId, organizationId),
@@ -134,6 +135,9 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   const domains = permissions?.canManageDomains ? visible?.domains : undefined
   const canManageLogin = login?.canManage && permissions?.canManageLoginConnections === true
   const shareableSlug = canManageLogin && !login?.unavailable ? login?.shareableOrganizationSlug : undefined
+  const connectionTestHref = shareableSlug
+    ? `${router.buildLocation({ to: '/login', search: {} }).publicHref}?${new URLSearchParams({ organization: shareableSlug })}`
+    : undefined
   const directory = permissions?.canViewDirectoryConnections ? visible?.directory : undefined
   const firstLogin = permissions?.canViewDirectoryConnections && permissions.canManageLoginConnections ? visible?.firstLogin : undefined
   const entitlements = permissions?.canViewDirectoryConnections ? visible?.entitlements : undefined
@@ -146,7 +150,9 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   const extraActions: Array<{ key: string; view: View; label: string }> = []
   const addAction = (key: string, view: View, label: string) => {
     if (next && next.view === view && next.label === label) return
-    if (!extraActions.some((item) => item.key === key)) extraActions.push({ key, view, label })
+    if (!extraActions.some((item) => item.key === key || (item.view === view && item.label === label))) {
+      extraActions.push({ key, view, label })
+    }
   }
   if (login && canManageLogin && !login.unavailable) {
     for (const connection of login.connections ?? []) {
@@ -310,13 +316,21 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
                         && !connection.activeRevisionLastSuccessfulLoginAt && canManageLogin ? (
                         <p>{t(`${labels}.ldapTrialHelp`)}</p>
                       ) : null}
-                      {canManageLogin && 'step' in health ? (
+                      {canManageLogin && ((connection.publiclyAvailable && connectionTestHref) || 'step' in health) ? (
                         <div className="flex flex-wrap gap-2">
-                          <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }}
-                            search={{ section: 'identity', view: 'login' }}
-                            className={buttonVariants({ variant: 'outline', size: 'sm', className: actionClassName })}>
-                            {t(`${labels}.goConnectionAction`)}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-                          </Link>
+                          {connection.publiclyAvailable && connectionTestHref ? (
+                            <a href={connectionTestHref} target="_blank" rel="noopener noreferrer"
+                              className={buttonVariants({ variant: connection.activeRevisionLastSuccessfulLoginAt ? 'outline' : 'default', size: 'sm', className: actionClassName })}>
+                              {t(`${labels}.testConnectionLogin`)}<ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+                            </a>
+                          ) : null}
+                          {'step' in health ? (
+                            <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }}
+                              search={{ section: 'identity', view: 'login' }}
+                              className={buttonVariants({ variant: 'outline', size: 'sm', className: actionClassName })}>
+                              {t(`${labels}.goConnectionAction`)}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                            </Link>
+                          ) : null}
                         </div>
                       ) : null}
                     </li>
