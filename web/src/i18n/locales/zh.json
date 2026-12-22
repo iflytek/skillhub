@@ -4110,12 +4110,14 @@
   "createToken": {
     "presetLabel": "能力预设",
     "presets": {
+      "default": "服务端默认",
       "readonly": "只读下载",
       "candidate": "候选提交",
       "private": "私有发布",
+      "full": "完整权限",
       "custom": "自定义"
     },
-    "capabilityHint": "仍受账号与空间权限约束。删除与令牌管理必须在自定义中显式授权。",
+    "capabilityHint": "仍受账号与空间权限约束。删除与令牌管理需要明确授权。",
     "title": "创建 API Token",
     "description": "选择所需权限，支持快捷组合。",
     "nameLabel": "Token 名称",
@@ -4158,9 +4160,11 @@
     "savedClose": "我已保存，关闭",
     "copied": "已复制",
     "presetDescriptions": {
+      "default": "沿用服务端默认权限集合",
       "readonly": "浏览、下载有权访问的技能",
       "candidate": "上传并提交候选，等待审核",
       "private": "额外允许 PRIVATE 确认发布",
+      "full": "包含当前可授予的技能、命名空间、通知和审核能力",
       "custom": "分别选择需要的能力"
     },
     "capabilityDescriptions": {
@@ -4171,7 +4175,11 @@
       "publishPrivate": "仅用于私有技能的确认发布",
       "manage": "在现有权限内管理技能",
       "delete": "执行允许的技能删除操作",
-      "tokenManage": "创建及管理 Token，需明确授权"
+      "tokenManage": "创建及管理 Token，需明确授权",
+      "notificationRead": "读取当前账号的站内通知",
+      "notificationManage": "标记和删除当前账号的站内通知",
+      "reviewRead": "读取当前账号可见的审核进度和审核队列",
+      "reviewDecide": "在已有审核权限内通过或驳回审核任务"
     }
   },
   "starButton": {
@@ -4697,7 +4705,11 @@
       "publishPrivate": "确认私有发布",
       "manage": "管理技能",
       "delete": "删除技能",
-      "tokenManage": "管理 API 令牌"
+      "tokenManage": "管理 API 令牌",
+      "notificationRead": "读取通知",
+      "notificationManage": "管理通知状态",
+      "reviewRead": "读取审核任务",
+      "reviewDecide": "处理审核任务"
     },
     "title": "API Tokens",
     "createNew": "创建新 Token",

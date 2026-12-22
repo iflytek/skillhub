@@ -39,7 +39,7 @@ it('browser login requests only read+submit once even under StrictMode and does 
 
 it('all existing locales provide presets, capability labels and legacy display text', () => {
   for (const locale of [en, zh, ko, ru]) {
-    expect(Object.keys(locale.createToken.presets).sort()).toEqual(['candidate', 'custom', 'private', 'readonly'])
+    expect(Object.keys(locale.createToken.presets).sort()).toEqual(['candidate', 'custom', 'default', 'full', 'private', 'readonly'])
     expect(Object.values(locale.token.capabilityLabels).every(value => value.length > 0)).toBe(true)
     expect(locale.token.legacyCompat.length).toBeGreaterThan(0)
   }

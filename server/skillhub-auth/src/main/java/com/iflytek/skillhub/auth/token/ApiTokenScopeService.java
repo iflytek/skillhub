@@ -20,7 +20,9 @@ public class ApiTokenScopeService {
     private static final Set<String> ISSUABLE_SCOPES = Set.of(
             ApiTokenScopes.READ, ApiTokenScopes.SUBMIT, ApiTokenScopes.PUBLISH_PRIVATE,
             ApiTokenScopes.MANAGE, ApiTokenScopes.DELETE, ApiTokenScopes.TOKEN_MANAGE,
-            ApiTokenScopes.LEGACY_PUBLISH, "namespace:read", "namespace:manage");
+            ApiTokenScopes.LEGACY_PUBLISH, ApiTokenScopes.NOTIFICATION_READ,
+            ApiTokenScopes.NOTIFICATION_MANAGE, ApiTokenScopes.REVIEW_READ,
+            ApiTokenScopes.REVIEW_DECIDE, "namespace:read", "namespace:manage");
 
     private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {
     };

@@ -82,6 +82,12 @@ Token 与会话共享资源／治理权限检查，但账号或空间角色不�
 | 删除技能或内容版本 | `skill:delete` |
 | `PUT/DELETE .../subscription`、我的空间及角色 | `skill:read` |
 | `/api/v1/tokens` 创建／列表、吊销和续期 | `token:manage` |
+| `GET /api/{v1,web}/notifications`、`GET .../unread-count` | `notification:read` |
+| `PUT /api/{v1,web}/notifications/*/read`、`PUT .../read-all`、`DELETE .../*` | `notification:manage` |
+| `GET /api/{v1,web}/reviews` 及审核详情、文件、同步资料读取接口 | `review:read` |
+| `POST /api/{v1,web}/reviews/*/approve`、`reject`、`batch-preview`、`batch-decide` | `review:decide` |
+| `POST /api/{v1,web}/reviews` 提交审核任务 | `skill:submit` |
+| `POST /api/{v1,web}/reviews/*/withdraw` | `skill:manage` |
 | 原要求 publish 的 Suite／Bundle 路由（含 Suite 标签和 Bundle operation GET） | 兼容 publish 展开 |
 | Suite 删除 | `skill:delete`，不改变既有授权 |
 

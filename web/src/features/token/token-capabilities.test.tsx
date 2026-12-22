@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { CreateTokenDialog } from './create-token-dialog'
 import { TokenList } from './token-list'
+import { TOKEN_PRESETS } from './token-capabilities'
 
 const copy = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/lib/clipboard', () => ({
@@ -84,6 +85,21 @@ describe('token capabilities UI', () => {
     fireEvent.click(screen.getByText('open'))
     expect(screen.queryByRole('group', { name: 'token.permissionsTitle' })).toBeNull()
     expect((screen.getByLabelText('createToken.nameLabel') as HTMLInputElement).value).toBe('')
+  })
+
+  it('can create a full modern token with notification and review permissions', async () => {
+    api.createToken.mockResolvedValue({ token: 'full-value', name: 'full', capabilities: TOKEN_PRESETS.full })
+    mount(<CreateTokenDialog><button>open</button></CreateTokenDialog>)
+    fireEvent.click(screen.getByText('open'))
+    fireEvent.change(screen.getByLabelText('createToken.nameLabel'), { target: { value: 'full' } })
+    fireEvent.change(screen.getByLabelText('default'), { target: { value: 'full' } })
+    fireEvent.click(screen.getByText('createToken.create'))
+    await waitFor(() => expect(api.createToken).toHaveBeenCalledWith({
+      name: 'full',
+      expiresAt: undefined,
+      scopes: TOKEN_PRESETS.full,
+    }))
+    expect(await screen.findByText('full-value')).toBeDefined()
   })
 
   it('renders expanded capabilities and the legacy marker from the server', async () => {

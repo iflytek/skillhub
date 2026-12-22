@@ -39,12 +39,14 @@ import {
   resolveTokenExpiresAt,
   type TokenExpirationMode,
 } from './token-expiration'
+import { TOKEN_CAPABILITIES, TOKEN_PRESETS, type TokenPreset } from './token-capabilities'
 
 interface CreateTokenDialogProps {
   children: React.ReactNode
   existingNames?: string[]
 }
 const MAX_TOKEN_NAME_LENGTH = 64
+type CreateTokenPreset = TokenPreset | 'default'
 
 export function CreateTokenDialog({
   children,
@@ -61,6 +63,9 @@ export function CreateTokenDialog({
     useState<TokenExpirationMode>('never')
   const [customExpiresAt, setCustomExpiresAt] = useState('')
   const [expiresAtError, setExpiresAtError] = useState<string | null>(null)
+  const [preset, setPreset] = useState<CreateTokenPreset>('default')
+  const [scopes, setScopes] = useState<string[]>([])
+  const [scopeError, setScopeError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const pendingRef = useRef(false)
   const successTitleRef = useRef<HTMLHeadingElement>(null)
@@ -96,6 +101,9 @@ export function CreateTokenDialog({
     setExpirationMode('never')
     setCustomExpiresAt('')
     setExpiresAtError(null)
+    setPreset('default')
+    setScopes([])
+    setScopeError(null)
     createMutation.reset()
   }
   const handleOpenChange = (next: boolean) => {
@@ -132,11 +140,20 @@ export function CreateTokenDialog({
       setExpiresAtError(t('createToken.expiresAtFuture'))
       return
     }
+    if (preset === 'custom' && scopes.length === 0) {
+      setScopeError(t('createToken.selectCapability'))
+      return
+    }
     const expiresAt = resolveTokenExpiresAt(expirationMode, customExpiresAt)
     setNameError(null)
     setExpiresAtError(null)
+    setScopeError(null)
     pendingRef.current = true
-    createMutation.mutate({ name: normalizedName, expiresAt })
+    createMutation.mutate({
+      name: normalizedName,
+      expiresAt,
+      ...(preset === 'default' ? {} : { scopes }),
+    })
   }
   const handleCopyToken = async () => {
     if (!createdToken) return
@@ -160,6 +177,22 @@ export function CreateTokenDialog({
   const duplicateMessage =
     nameError ??
     (hasDuplicateName && normalizedName ? t('createToken.nameDuplicate') : null)
+  const choosePreset = (value: CreateTokenPreset) => {
+    setPreset(value)
+    setScopeError(null)
+    if (value === 'default') {
+      setScopes([])
+    } else if (value !== 'custom') {
+      setScopes([...TOKEN_PRESETS[value]])
+    }
+  }
+  const toggleScope = (scope: string) => {
+    setPreset('custom')
+    setScopeError(null)
+    setScopes((current) => current.includes(scope)
+      ? current.filter((item) => item !== scope)
+      : [...current, scope])
+  }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -340,6 +373,80 @@ export function CreateTokenDialog({
                     </p>
                   )}
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="token-preset">
+                    {t('createToken.presetLabel')}
+                  </Label>
+                  <Select
+                    value={preset}
+                    disabled={busy}
+                    onValueChange={(value) => choosePreset(value as CreateTokenPreset)}
+                  >
+                    <SelectTrigger
+                      id="token-preset"
+                      className="h-9 w-full text-xs sm:h-8"
+                      aria-label={t('createToken.presetLabel')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent density="compact">
+                      {(['default', 'readonly', 'candidate', 'private', 'full', 'custom'] as const).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(`createToken.presets.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {t(`createToken.presetDescriptions.${preset}`)}
+                  </p>
+                </div>
+                {preset === 'custom' && (
+                  <fieldset
+                    className="space-y-2 rounded-lg border p-3"
+                    aria-label={t('token.permissionsTitle')}
+                  >
+                    <legend className="px-1 text-sm font-medium">
+                      {t('createToken.skillCapabilities')}
+                    </legend>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {t('createToken.capabilityHint')}
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {TOKEN_CAPABILITIES.map(({ scope, label }) => (
+                        <label
+                          key={scope}
+                          className="flex min-h-9 items-start gap-2 rounded-md border p-2 text-xs hover:bg-muted/50"
+                        >
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-4 shrink-0 accent-primary"
+                            checked={scopes.includes(scope)}
+                            disabled={busy}
+                            onChange={() => toggleScope(scope)}
+                            aria-label={t(`token.capabilityLabels.${label}`)}
+                          />
+                          <span className="min-w-0">
+                            <span className="block font-medium">
+                              {t(`token.capabilityLabels.${label}`)}
+                            </span>
+                            <code className="mt-0.5 block break-all text-[11px] text-muted-foreground">
+                              {scope}
+                            </code>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className={cn('text-xs leading-5', scopeError ? 'text-destructive' : 'text-muted-foreground')}>
+                      {scopeError ?? t('createToken.selectedCount', { count: scopes.length })}
+                    </p>
+                  </fieldset>
+                )}
+                {preset !== 'default' && preset !== 'custom' && (
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {t('createToken.selectedCount', { count: scopes.length })}
+                  </p>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="token-expiration">
                     {t('createToken.expirationLabel')}

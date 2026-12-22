@@ -49,7 +49,8 @@ class ApiTokenScopeServiceTest {
     void issuanceAcceptsKnownScopesAndEmptyListButRejectsUnknownAndInternalScopes() {
         scopeService.validateScopes(List.of());
         scopeService.validateScopes(List.of("skill:read", "skill:submit", "skill:publish-private",
-                "skill:manage", "skill:delete", "token:manage", "skill:publish"));
+                "skill:manage", "skill:delete", "token:manage", "skill:publish",
+                "notification:read", "notification:manage", "review:read", "review:decide"));
         for (String unknown : List.of("no-such:scope", "suite:legacy-write", " skill:read", "")) {
             var exception = assertThrows(DomainBadRequestException.class,
                     () -> scopeService.validateScopes(List.of(unknown)));
