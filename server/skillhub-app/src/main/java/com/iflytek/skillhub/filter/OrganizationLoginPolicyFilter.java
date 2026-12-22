@@ -37,7 +37,7 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
     private static final Pattern ORGANIZATION_PATH =
             Pattern.compile("^/api/v1/organizations/([^/]+)(?:/|$)");
     private static final Pattern NAMESPACE_PATH =
-            Pattern.compile("^/(?:api/v1|api/web)/namespaces/([^/]+)(?:/|$)");
+            Pattern.compile("^/(?:api/v1|api/web)/(?:namespaces|skills|suites)/([^/]+)(?:/|$)");
 
     private final OrganizationLoginPolicyRepository policies;
     private final OrganizationRepository organizations;
@@ -67,7 +67,7 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
         }
         Matcher matcher = ORGANIZATION_PATH.matcher(path);
         PlatformPrincipal principal = resolvePrincipal(request);
-        if (principal == null) {
+        if (principal == null || "api_token".equals(principal.oauthProvider())) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -116,7 +116,7 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
                 JOIN organization_membership m ON m.organization_id = p.organization_id
                      AND m.user_id = :userId AND m.status = 'ACTIVE'
                 JOIN organization_namespace_entitlement_mapping map
-                     ON map.organization_id = p.organization_id
+                     ON map.organization_id = p.organization_id AND map.status = 'ACTIVE'
                 JOIN namespace n ON n.id = map.namespace_id
                 WHERE p.state = 'REQUIRED'
                   AND (n.slug = :namespaceReference OR CAST(n.id AS VARCHAR) = :namespaceReference)

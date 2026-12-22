@@ -195,12 +195,54 @@ class OrganizationSetupLinkAppServiceTest {
                 Set.of(OrganizationSetupScope.DOMAINS), link.getExpiresAt(), "setup-link:link-1");
         when(overview.get(eq("org-1"), eq("setup-link:link-1"), any(), any())).thenAnswer(invocation -> {
             assertThat(SetupLinkAuthorizationContext.current()).isNotNull();
-            return new OrganizationOnboardingOverviewResponse(null, null, null, null, null);
+            return new OrganizationOnboardingOverviewResponse(
+                    new OrganizationOnboardingOverviewResponse.Login(false, true, true, false, "acme", List.of()),
+                    new OrganizationOnboardingOverviewResponse.Domains(false, 1L),
+                    new OrganizationOnboardingOverviewResponse.Directory(false, false, false, false, false, List.of()),
+                    new OrganizationOnboardingOverviewResponse.FirstLogin(false, true, 1L, 2L),
+                    new OrganizationOnboardingOverviewResponse.Entitlements(false, true, List.of()),
+                    new OrganizationOnboardingOverviewResponse.Policy("OPTIONAL", false, null, null, null, 0L),
+                    List.of(new OrganizationOnboardingOverviewResponse.Goal("EMPLOYEE_LOGIN", "READY", null, null, false),
+                            new OrganizationOnboardingOverviewResponse.Goal("DIRECTORY_SYNC", "READY", null, null, false)));
         });
 
         var context = service.context(session);
 
         assertThat(context.organizationSlug()).isEqualTo("acme");
         assertThat(context.scopes()).containsExactly("DOMAINS");
+        assertThat(context.overview().domains()).isNotNull();
+        assertThat(context.overview().login()).isNull();
+        assertThat(context.overview().directory()).isNull();
+        assertThat(context.overview().firstLogin()).isNull();
+        assertThat(context.overview().entitlements()).isNull();
+        assertThat(context.overview().policy()).isNull();
+        assertThat(context.overview().goals()).isEmpty();
+    }
+
+    @Test
+    void contextOnlyReturnsOverviewSectionsGrantedByScopes() {
+        OrganizationSetupLink link = OrganizationSetupLink.create("link-1", "org-1",
+                "a".repeat(64), "LOGIN,LOGIN_SECRETS", now.plusSeconds(3600), "owner", now.minusSeconds(60), "IT");
+        var session = new OrganizationSetupLinkAppService.SetupSession("link-1", "org-1",
+                Set.of(OrganizationSetupScope.LOGIN, OrganizationSetupScope.LOGIN_SECRETS), link.getExpiresAt(),
+                "setup-link:link-1");
+        when(overview.get(eq("org-1"), eq("setup-link:link-1"), any(), any())).thenReturn(
+                new OrganizationOnboardingOverviewResponse(
+                        new OrganizationOnboardingOverviewResponse.Login(false, true, true, true, "acme", List.of()),
+                        new OrganizationOnboardingOverviewResponse.Domains(false, 1L),
+                        new OrganizationOnboardingOverviewResponse.Directory(false, false, false, false, false, List.of()),
+                        new OrganizationOnboardingOverviewResponse.FirstLogin(false, true, 1L, 2L),
+                        new OrganizationOnboardingOverviewResponse.Entitlements(false, true, List.of()),
+                        new OrganizationOnboardingOverviewResponse.Policy("OPTIONAL", false, null, null, null, 0L),
+                        List.of(new OrganizationOnboardingOverviewResponse.Goal("EMPLOYEE_LOGIN", "READY", null, null, true),
+                                new OrganizationOnboardingOverviewResponse.Goal("DIRECTORY_SYNC", "READY", null, null, true))));
+
+        var context = service.context(session);
+
+        assertThat(context.overview().login()).isNotNull();
+        assertThat(context.overview().directory()).isNull();
+        assertThat(context.overview().domains()).isNull();
+        assertThat(context.overview().goals()).extracting(OrganizationOnboardingOverviewResponse.Goal::key)
+                .containsExactly("EMPLOYEE_LOGIN");
     }
 }

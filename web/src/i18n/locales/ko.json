@@ -2050,6 +2050,7 @@
     "saveSecret": "비밀 저장",
     "secretSaved": "비밀이 저장되었습니다",
     "secretWriteOnly": "비밀은 쓰기 전용으로 저장되며 다시 표시되지 않습니다.",
+    "secretScopeRequired": "이 설정 링크에는 쓰기 전용 비밀 범위가 없어 Client Secret을 저장할 수 없습니다.",
     "probe": "연결 검증",
     "probeSuccess": "검증 통과. 조직 관리자의 활성화를 기다립니다.",
     "probeFailed": "검증에 실패했습니다. 구성을 확인하고 다시 시도하세요.",

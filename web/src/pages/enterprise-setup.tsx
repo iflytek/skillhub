@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -29,8 +29,12 @@ export function EnterpriseSetupPage() {
   const [draftForm, setDraftForm] = useState({ displayName: '', issuer: '', clientId: '' })
   const [clientSecret, setClientSecret] = useState('')
   const [testResult, setTestResult] = useState<{ success?: boolean; failureReason?: string; requestId?: string } | null>(null)
-
+  const handled = useRef<string | null>(null)
+ 
   useEffect(() => {
+    const key = token ?? ''
+    if (handled.current === key) return
+    handled.current = key
     let active = true
     setLoading(true)
     setError(null)
@@ -52,6 +56,9 @@ export function EnterpriseSetupPage() {
 
   const scopes = context?.scopes ?? []
   const domainsEnabled = scopes.includes('DOMAINS')
+  const loginVisible = scopes.includes('LOGIN') || scopes.includes('LOGIN_SECRETS')
+  const directoryVisible = scopes.includes('DIRECTORY') || scopes.includes('DIRECTORY_SECRETS')
+  const secretWritable = scopes.includes('LOGIN_SECRETS')
   const domainsQuery = useQuery({
     queryKey: ['enterprise-setup', 'domains'],
     queryFn: ({ signal }) => enterpriseSetupApi.listDomains(signal),
@@ -219,23 +226,27 @@ export function EnterpriseSetupPage() {
                     {draft.id} · {t('enterpriseSetup.revision')} {draft.latestRevision?.revision ?? '—'}
                   </p>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium" htmlFor="setup-oidc-secret">{t('enterpriseSetup.clientSecret')}</label>
-                  <div className="flex flex-wrap gap-2">
-                    <Input id="setup-oidc-secret" type="password" value={clientSecret}
-                      onChange={(event) => setClientSecret(event.target.value)}
-                      placeholder={t('enterpriseSetup.secretPlaceholder')} autoComplete="off" className="min-w-[220px] flex-1" />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={saveSecret.isPending || !clientSecret.trim() || !draft.latestRevision?.id}
-                      onClick={() => saveSecret.mutate()}
-                    >
-                      {t('enterpriseSetup.saveSecret')}
-                    </Button>
+                {secretWritable ? (
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium" htmlFor="setup-oidc-secret">{t('enterpriseSetup.clientSecret')}</label>
+                    <div className="flex flex-wrap gap-2">
+                      <Input id="setup-oidc-secret" type="password" value={clientSecret}
+                        onChange={(event) => setClientSecret(event.target.value)}
+                        placeholder={t('enterpriseSetup.secretPlaceholder')} autoComplete="off" className="min-w-[220px] flex-1" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={saveSecret.isPending || !clientSecret.trim() || !draft.latestRevision?.id}
+                        onClick={() => saveSecret.mutate()}
+                      >
+                        {t('enterpriseSetup.saveSecret')}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t('enterpriseSetup.secretWriteOnly')}</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">{t('enterpriseSetup.secretWriteOnly')}</p>
-                </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t('enterpriseSetup.secretScopeRequired')}</p>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" disabled={probeDraft.isPending || !draft.latestRevision?.id} onClick={() => probeDraft.mutate()}>
                     {t('enterpriseSetup.probe')}
@@ -336,11 +347,11 @@ export function EnterpriseSetupPage() {
           </Card>
         ) : null}
 
-        <Card className="p-5">
+        {loginVisible || directoryVisible ? <Card className="p-5">
           <h2 className="text-base font-semibold">{t('enterpriseSetup.connectionsTitle')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('enterpriseSetup.connectionsDescription')}</p>
           <div className="mt-4 space-y-3">
-            {context.overview?.login?.connections?.length ? (
+            {loginVisible && context.overview?.login?.connections?.length ? (
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {context.overview.login.connections.map((connection) => (
                   <li key={connection.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
@@ -351,10 +362,10 @@ export function EnterpriseSetupPage() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : loginVisible ? (
               <p className="text-sm text-muted-foreground">{t('enterpriseSetup.noConnections')}</p>
-            )}
-            {scopes.includes('DIRECTORY') ? (
+            ) : null}
+            {directoryVisible ? (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-medium">{t('enterpriseSetup.directoryTitle')}</h3>
@@ -373,7 +384,7 @@ export function EnterpriseSetupPage() {
               </div>
             ) : null}
           </div>
-        </Card>
+        </Card> : null}
 
         <a className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href={withBasePath('/login')}>
           <ArrowLeft className="size-4" aria-hidden="true" />

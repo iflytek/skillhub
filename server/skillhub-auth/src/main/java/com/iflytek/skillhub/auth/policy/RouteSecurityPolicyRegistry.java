@@ -369,6 +369,7 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/auth/enterprise/**",
+            "ANY /api/v1/enterprise-setup/**",
             "ANY /api/v1/organizations/*/directory-connections/*/scim/v2/**",
             "GET /api/v1/organizations/*/cas-self-link/options",
             "POST /api/v1/organizations/*/cas-self-link/*/prepare",

@@ -140,6 +140,37 @@ class OrganizationLoginPolicyFilterTest {
         assertThat(response.getContentAsString()).contains("enterpriseLoginRequired");
     }
 
+    @Test
+    void leavesApiTokenRequestsToExistingTokenAndMembershipRules() throws Exception {
+        when(policies.findById("org-1")).thenReturn(Optional.of(
+                OrganizationLoginPolicy.required("org-1", "owner", Instant.now())));
+        setPrincipal("api_token");
+        AtomicBoolean invoked = new AtomicBoolean(false);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request(new MockHttpSession()), response, (req, res) -> invoked.set(true));
+        assertThat(invoked).isTrue();
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void rejectsSkillAndSuiteNamespaceAccessForLocalSession() throws Exception {
+        when(jdbc.queryForList(anyString(), any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class)))
+                .thenReturn(java.util.List.of(java.util.Map.of(
+                        "organization_id", "org-1", "organization_slug", "acme")));
+        setPrincipal("local");
+        for (String path : java.util.List.of(
+                "/api/v1/skills/team-space/demo-skill",
+                "/api/web/skills/team-space/demo-skill/download",
+                "/api/v1/suites/team-space/demo-suite")) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            AtomicBoolean invoked = new AtomicBoolean(false);
+            filter.doFilter(request, response, (req, res) -> invoked.set(true));
+            assertThat(invoked).isFalse();
+            assertThat(response.getStatus()).isEqualTo(403);
+        }
+    }
+
     private MockHttpServletRequest request(MockHttpSession session) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET",
                 "/api/v1/organizations/org-1/onboarding-overview");

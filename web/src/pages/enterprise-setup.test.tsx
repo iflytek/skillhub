@@ -67,4 +67,31 @@ describe('EnterpriseSetupPage', () => {
     expect(await screen.findByText(en.enterpriseSetup.invalidTitle)).toBeTruthy()
     expect(screen.getByText(en.enterpriseSetup.backToLogin).closest('a')?.getAttribute('href')).toContain('/login')
   })
+
+  it('hides login and directory sections when only the domain scope is granted', async () => {
+    vi.spyOn(enterpriseSetupApi, 'redeem').mockResolvedValue({
+      ...context,
+      scopes: ['DOMAINS'],
+      overview: {
+        ...context.overview,
+        login: {
+          unavailable: false,
+          available: true,
+          canManage: true,
+          connections: [{
+            id: 'conn-1', displayName: 'Should not be visible', protocol: 'OIDC', status: 'ACTIVE',
+            activeRevisionTested: true, publiclyAvailable: false, activeProbeStatus: 'SUCCEEDED',
+          }],
+        },
+        directory: { unavailable: false, sources: [] },
+      },
+    })
+    vi.spyOn(enterpriseSetupApi, 'listDomains').mockResolvedValue([])
+
+    renderPage()
+
+    expect(await screen.findByText(en.enterpriseSetup.domainsTitle)).toBeTruthy()
+    expect(screen.queryByText(en.enterpriseSetup.connectionsTitle)).toBeNull()
+    expect(screen.queryByText('Should not be visible')).toBeNull()
+  })
 })

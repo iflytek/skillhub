@@ -18,6 +18,7 @@ import com.iflytek.skillhub.domain.shared.exception.DomainConflictException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.dto.EnterpriseSetupContextResponse;
+import com.iflytek.skillhub.dto.OrganizationOnboardingOverviewResponse;
 import com.iflytek.skillhub.dto.OrganizationLoginPolicyResponse;
 import com.iflytek.skillhub.dto.OrganizationSetupLinkCreateRequest;
 import com.iflytek.skillhub.dto.OrganizationSetupLinkResponse;
@@ -226,10 +227,47 @@ public class OrganizationSetupLinkAppService {
         Organization organization = activeOrganization(setup.organizationId());
         var overviewResponse = runScoped(setup, () -> overview.get(
                 setup.organizationId(), setup.actorId(), Map.of(), Set.of()));
+        boolean loginVisible = setup.scopes().contains(OrganizationSetupScope.LOGIN)
+                || setup.scopes().contains(OrganizationSetupScope.LOGIN_SECRETS);
+        boolean directoryVisible = setup.scopes().contains(OrganizationSetupScope.DIRECTORY)
+                || setup.scopes().contains(OrganizationSetupScope.DIRECTORY_SECRETS);
+        boolean domainsVisible = setup.scopes().contains(OrganizationSetupScope.DOMAINS);
+        var login = overviewResponse.login();
+        var scopedLogin = loginVisible && login != null
+                ? new OrganizationOnboardingOverviewResponse.Login(
+                        login.unavailable(), login.available(),
+                        setup.scopes().contains(OrganizationSetupScope.LOGIN),
+                        setup.scopes().contains(OrganizationSetupScope.LOGIN_SECRETS),
+                        setup.scopes().contains(OrganizationSetupScope.LOGIN)
+                                ? login.shareableOrganizationSlug() : null,
+                        login.connections())
+                : null;
+        var directory = overviewResponse.directory();
+        var scopedDirectory = directoryVisible && directory != null
+                ? new OrganizationOnboardingOverviewResponse.Directory(
+                        directory.unavailable(), directory.scimEnabled(), directory.feishuEnabled(),
+                        setup.scopes().contains(OrganizationSetupScope.DIRECTORY),
+                        setup.scopes().contains(OrganizationSetupScope.DIRECTORY_SECRETS),
+                        directory.sources())
+                : null;
+        var scopedOverview = new OrganizationOnboardingOverviewResponse(
+                scopedLogin,
+                domainsVisible ? overviewResponse.domains() : null,
+                scopedDirectory,
+                loginVisible ? overviewResponse.firstLogin() : null,
+                null,
+                null,
+                overviewResponse.goals() == null ? List.of() : overviewResponse.goals().stream()
+                        .filter(goal -> switch (goal.key()) {
+                            case "EMPLOYEE_LOGIN" -> loginVisible;
+                            case "DIRECTORY_SYNC" -> directoryVisible;
+                            default -> false;
+                        })
+                        .toList());
         return new EnterpriseSetupContextResponse(
                 organization.getId(), organization.getSlug(), organization.getDisplayName(),
                 setup.scopes().stream().map(Enum::name).sorted().toList(),
-                setup.expiresAt(), overviewResponse);
+                setup.expiresAt(), scopedOverview);
     }
 
     private Set<OrganizationSetupScope> parseScopes(List<String> raw) {

@@ -2060,6 +2060,7 @@
     "saveSecret": "保存密钥",
     "secretSaved": "密钥已保存",
     "secretWriteOnly": "密钥只写保存，保存后不会再次显示。",
+    "secretScopeRequired": "此设置链接未包含只写密钥范围，不能保存 Client Secret。",
     "probe": "探测连接",
     "probeSuccess": "探测通过，等待组织管理员激活。",
     "probeFailed": "探测失败，请检查配置后重试。",

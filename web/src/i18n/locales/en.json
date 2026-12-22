@@ -2062,6 +2062,7 @@
     "saveSecret": "Save secret",
     "secretSaved": "Secret saved",
     "secretWriteOnly": "The secret is stored write-only and is never shown again.",
+    "secretScopeRequired": "This setup link does not include the write-only secret scope, so a Client Secret cannot be saved.",
     "probe": "Probe connection",
     "probeSuccess": "Probe passed; waiting for the organization administrator to activate it.",
     "probeFailed": "Probe failed. Check the configuration and try again.",
