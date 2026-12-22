@@ -32,7 +32,7 @@ export function OrganizationLoginPolicyCard({ viewerId, organizationId, organiza
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [preview, setPreview] = useState<boolean | null>(null)
-  const key = ['organizations', organizationId, 'login-policy']
+  const key = ['organizations', organizationId, 'login-policy', viewerId]
   const policyQuery = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => organizationLoginPolicyApi.get(organizationId, signal),

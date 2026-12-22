@@ -37,7 +37,9 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
     private static final Pattern ORGANIZATION_PATH =
             Pattern.compile("^/api/v1/organizations/([^/]+)(?:/|$)");
     private static final Pattern NAMESPACE_PATH =
-            Pattern.compile("^/(?:api/v1|api/web)/(?:namespaces|skills|suites)/([^/]+)(?:/|$)");
+            Pattern.compile("^/(?:api/v1|api/web)/namespaces/([^/]+)(?:/|$)");
+    private static final Pattern NAMESPACE_RESOURCE_PATH =
+            Pattern.compile("^/(?:api/v1|api/web)/(?:skills|suites)/([^/]+)(?:/|$)");
 
     private final OrganizationLoginPolicyRepository policies;
     private final OrganizationRepository organizations;
@@ -74,7 +76,12 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
         if (!matcher.find()) {
             Matcher namespaceMatcher = NAMESPACE_PATH.matcher(path);
             if (namespaceMatcher.find()) {
-                enforceNamespace(namespaceMatcher.group(1), principal, request, response, filterChain);
+                enforceNamespace(namespaceMatcher.group(1), true, principal, request, response, filterChain);
+                return;
+            }
+            Matcher resourceMatcher = NAMESPACE_RESOURCE_PATH.matcher(path);
+            if (resourceMatcher.find()) {
+                enforceNamespace(resourceMatcher.group(1), false, principal, request, response, filterChain);
                 return;
             }
             filterChain.doFilter(request, response);
@@ -106,7 +113,7 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
                         "error.auth.organization.enterpriseLoginRequired", data));
     }
 
-    private void enforceNamespace(String namespaceReference, PlatformPrincipal principal,
+    private void enforceNamespace(String namespaceReference, boolean allowNumericId, PlatformPrincipal principal,
                                   HttpServletRequest request, HttpServletResponse response,
                                   FilterChain filterChain) throws IOException, ServletException {
         List<Map<String, Object>> required = jdbc.queryForList("""
@@ -119,10 +126,12 @@ public class OrganizationLoginPolicyFilter extends OncePerRequestFilter {
                      ON map.organization_id = p.organization_id AND map.status = 'ACTIVE'
                 JOIN namespace n ON n.id = map.namespace_id
                 WHERE p.state = 'REQUIRED'
-                  AND (n.slug = :namespaceReference OR CAST(n.id AS VARCHAR) = :namespaceReference)
+                  AND (n.slug = :namespaceReference
+                       OR (:allowNumericId AND CAST(n.id AS VARCHAR) = :namespaceReference))
                 ORDER BY p.organization_id
                 """, new MapSqlParameterSource("userId", principal.userId())
-                .addValue("namespaceReference", namespaceReference));
+                .addValue("namespaceReference", namespaceReference)
+                .addValue("allowNumericId", allowNumericId));
         if (required.isEmpty()) {
             filterChain.doFilter(request, response);
             return;

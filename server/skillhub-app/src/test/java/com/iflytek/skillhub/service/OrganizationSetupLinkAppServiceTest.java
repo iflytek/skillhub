@@ -15,6 +15,8 @@ import com.iflytek.skillhub.auth.policy.OrganizationSetupLinkRepository;
 import com.iflytek.skillhub.auth.policy.OrganizationSetupScope;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.Organization;
+import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
+import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationPolicy;
 import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
@@ -46,7 +48,8 @@ class OrganizationSetupLinkAppServiceTest {
     private final OrganizationSetupLinkAppService service;
 
     OrganizationSetupLinkAppServiceTest() {
-        service = new OrganizationSetupLinkAppService(links, organizations, authorization, overview, audit,
+        service = new OrganizationSetupLinkAppService(links, organizations, authorization,
+                new OrganizationAuthorizationPolicy(), overview, audit,
                 new RequestIdAccessor(), new ObjectMapper(), Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -83,6 +86,17 @@ class OrganizationSetupLinkAppServiceTest {
         assertThat(saved.getValue().getTokenHash()).hasSize(64);
         verify(audit).recordOrganizationAdministration(eq("owner"), eq("ORGANIZATION_SETUP_LINK_CREATED"),
                 eq("org-1"), anyString(), any(), anyString());
+    }
+
+    @Test
+    void createRequiresActorPermissionForEveryGrantedScopeAction() {
+        service.create("org-1", "owner",
+                new OrganizationSetupLinkCreateRequest(List.of("LOGIN_SECRETS"), "IT admin", 7));
+
+        verify(authorization).requireAllowed("org-1", "owner",
+                OrganizationAdministrativeAction.ROTATE_LOGIN_SECRETS);
+        verify(authorization).requireAllowed("org-1", "owner",
+                OrganizationAdministrativeAction.VIEW_LOGIN_CONNECTIONS);
     }
 
     @Test
@@ -145,7 +159,7 @@ class OrganizationSetupLinkAppServiceTest {
     @Test
     void requireScopeRejectsMissingScope() {
         var session = new OrganizationSetupLinkAppService.SetupSession("link-1", "org-1",
-                Set.of(OrganizationSetupScope.DOMAINS), now.plusSeconds(3600), "setup-link:link-1");
+                Set.of(OrganizationSetupScope.DOMAINS), now.plusSeconds(3600), "owner");
 
         assertThatThrownBy(() -> service.requireScope(session, OrganizationSetupScope.LOGIN))
                 .isInstanceOf(DomainForbiddenException.class);
@@ -174,7 +188,7 @@ class OrganizationSetupLinkAppServiceTest {
         OrganizationSetupLink link = OrganizationSetupLink.create("link-1", "org-1",
                 "a".repeat(64), "DOMAINS", now.plusSeconds(3600), "owner", now.minusSeconds(60), "IT");
         var session = new OrganizationSetupLinkAppService.SetupSession("link-1", "org-1",
-                Set.of(OrganizationSetupScope.DOMAINS), link.getExpiresAt(), "setup-link:link-1");
+                Set.of(OrganizationSetupScope.DOMAINS), link.getExpiresAt(), "owner");
 
         boolean allowed = service.runScoped(session, () -> {
             var context = SetupLinkAuthorizationContext.current();
@@ -192,8 +206,8 @@ class OrganizationSetupLinkAppServiceTest {
         OrganizationSetupLink link = OrganizationSetupLink.create("link-1", "org-1",
                 "a".repeat(64), "DOMAINS", now.plusSeconds(3600), "owner", now.minusSeconds(60), "IT");
         var session = new OrganizationSetupLinkAppService.SetupSession("link-1", "org-1",
-                Set.of(OrganizationSetupScope.DOMAINS), link.getExpiresAt(), "setup-link:link-1");
-        when(overview.get(eq("org-1"), eq("setup-link:link-1"), any(), any())).thenAnswer(invocation -> {
+                Set.of(OrganizationSetupScope.DOMAINS), link.getExpiresAt(), "owner");
+        when(overview.get(eq("org-1"), eq("owner"), any(), any())).thenAnswer(invocation -> {
             assertThat(SetupLinkAuthorizationContext.current()).isNotNull();
             return new OrganizationOnboardingOverviewResponse(
                     new OrganizationOnboardingOverviewResponse.Login(false, true, true, false, "acme", List.of()),
@@ -225,8 +239,8 @@ class OrganizationSetupLinkAppServiceTest {
                 "a".repeat(64), "LOGIN,LOGIN_SECRETS", now.plusSeconds(3600), "owner", now.minusSeconds(60), "IT");
         var session = new OrganizationSetupLinkAppService.SetupSession("link-1", "org-1",
                 Set.of(OrganizationSetupScope.LOGIN, OrganizationSetupScope.LOGIN_SECRETS), link.getExpiresAt(),
-                "setup-link:link-1");
-        when(overview.get(eq("org-1"), eq("setup-link:link-1"), any(), any())).thenReturn(
+                "owner");
+        when(overview.get(eq("org-1"), eq("owner"), any(), any())).thenReturn(
                 new OrganizationOnboardingOverviewResponse(
                         new OrganizationOnboardingOverviewResponse.Login(false, true, true, true, "acme", List.of()),
                         new OrganizationOnboardingOverviewResponse.Domains(false, 1L),

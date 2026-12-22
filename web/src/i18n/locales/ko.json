@@ -2028,6 +2028,7 @@
     "addDomain": "도메인 추가 및 검증 기록 생성",
     "domainCreated": "도메인 검증 기록이 생성되었습니다",
     "verified": "도메인이 확인되었습니다",
+    "verifyPending": "검증이 아직 통과되지 않았습니다. 잠시 후 다시 시도하세요.",
     "verify": "확인",
     "challengeTitle": "DNS TXT 검증 레코드",
     "recordName": "레코드 이름",

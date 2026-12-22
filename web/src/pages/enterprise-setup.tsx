@@ -30,6 +30,8 @@ export function EnterpriseSetupPage() {
   const [clientSecret, setClientSecret] = useState('')
   const [testResult, setTestResult] = useState<{ success?: boolean; failureReason?: string; requestId?: string } | null>(null)
   const handled = useRef<string | null>(null)
+  const translate = useRef(t)
+  translate.current = t
  
   useEffect(() => {
     const key = token ?? ''
@@ -40,19 +42,25 @@ export function EnterpriseSetupPage() {
     setError(null)
     const run = async () => {
       try {
-        const result = token ? await enterpriseSetupApi.redeem(token) : await enterpriseSetupApi.context()
+        let result
+        try {
+          result = token ? await enterpriseSetupApi.redeem(token) : await enterpriseSetupApi.context()
+        } catch (failure) {
+          if (!token) throw failure
+          result = await enterpriseSetupApi.context()
+        }
         if (!active) return
         setContext(result)
         if (token) window.history.replaceState({}, '', withBasePath('/enterprise-setup'))
       } catch (failure) {
-        if (active) setError(errorMessage(failure, t('enterpriseSetup.invalidDescription')))
+        if (active) setError(errorMessage(failure, translate.current('enterpriseSetup.invalidDescription')))
       } finally {
         if (active) setLoading(false)
       }
     }
     void run()
     return () => { active = false }
-  }, [t, token])
+  }, [token])
 
   const scopes = context?.scopes ?? []
   const domainsEnabled = scopes.includes('DOMAINS')
@@ -99,13 +107,16 @@ export function EnterpriseSetupPage() {
   })
   const createDirectoryDraft = useMutation({
     mutationFn: () => enterpriseSetupApi.createDirectoryDraft(),
-    onSuccess: () => toast.success(t('enterpriseSetup.directoryDraftCreated')),
+    onSuccess: async () => {
+      setContext(await enterpriseSetupApi.context())
+      toast.success(t('enterpriseSetup.directoryDraftCreated'))
+    },
   })
   const verifyDomain = useMutation({
     mutationFn: (domainId: string) => enterpriseSetupApi.verifyDomain(domainId),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['enterprise-setup', 'domains'] })
-      toast.success(t('enterpriseSetup.verified'))
+      toast.success(t(result.status === 'VERIFIED' ? 'enterpriseSetup.verified' : 'enterpriseSetup.verifyPending'))
     },
   })
 
@@ -286,11 +297,16 @@ export function EnterpriseSetupPage() {
                 {t('enterpriseSetup.addDomain')}
               </Button>
             </div>
-            {createDomain.isError ? (
-              <p className="mt-2 text-sm text-destructive" role="alert">
-                {errorMessage(createDomain.error, t('enterpriseSetup.invalidDescription'))}
-              </p>
-            ) : null}
+             {createDomain.isError ? (
+               <p className="mt-2 text-sm text-destructive" role="alert">
+                 {errorMessage(createDomain.error, t('enterpriseSetup.invalidDescription'))}
+               </p>
+             ) : null}
+             {verifyDomain.isError ? (
+               <p className="mt-2 text-sm text-destructive" role="alert">
+                 {errorMessage(verifyDomain.error, t('enterpriseSetup.invalidDescription'))}
+               </p>
+             ) : null}
             {challenge?.recordName || challenge?.recordValue ? (
               <div className="mt-4 rounded-lg border border-border bg-muted/30 p-3 text-sm">
                 <p className="font-medium">{t('enterpriseSetup.challengeTitle')}</p>
@@ -374,6 +390,11 @@ export function EnterpriseSetupPage() {
                     {t('enterpriseSetup.createDirectory')}
                   </Button>
                 </div>
+                {createDirectoryDraft.isError ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage(createDirectoryDraft.error, t('enterpriseSetup.invalidDescription'))}
+                  </p>
+                ) : null}
                 {context.overview?.directory?.sources?.length ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {context.overview.directory.sources.map((source) => `${source.protocol} · ${t(`organizationDirectoryWorkspace.status.${source.status}`, { defaultValue: source.status })}`).join(' / ')}

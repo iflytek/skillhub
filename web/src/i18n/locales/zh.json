@@ -2038,6 +2038,7 @@
     "addDomain": "添加并生成验证记录",
     "domainCreated": "域名验证记录已生成",
     "verified": "域名已验证",
+    "verifyPending": "验证尚未通过，请稍后重试。",
     "verify": "验证",
     "challengeTitle": "DNS TXT 验证记录",
     "recordName": "记录名",

@@ -1,6 +1,10 @@
 package com.iflytek.skillhub.service;
 
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DIRECTORY_CONNECTIONS;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_DOMAINS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.MANAGE_LOGIN_CONNECTIONS;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.ROTATE_DIRECTORY_SECRETS;
+import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.ROTATE_LOGIN_SECRETS;
 import static com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction.VIEW_ORGANIZATION;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -10,7 +14,10 @@ import com.iflytek.skillhub.auth.policy.OrganizationSetupLinkRepository;
 import com.iflytek.skillhub.auth.policy.OrganizationSetupScope;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.organization.Organization;
+import com.iflytek.skillhub.domain.organization.OrganizationAdministrativeAction;
+import com.iflytek.skillhub.domain.organization.OrganizationAuthorizationPolicy;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
+import com.iflytek.skillhub.domain.organization.OrganizationRole;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
 import com.iflytek.skillhub.domain.organization.SetupLinkAuthorizationContext;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
@@ -61,6 +68,7 @@ public class OrganizationSetupLinkAppService {
     private final OrganizationSetupLinkRepository links;
     private final OrganizationRepository organizations;
     private final com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService authorization;
+    private final OrganizationAuthorizationPolicy authorizationPolicy;
     private final OrganizationOnboardingOverviewAppService overview;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -71,6 +79,7 @@ public class OrganizationSetupLinkAppService {
             OrganizationSetupLinkRepository links,
             OrganizationRepository organizations,
             com.iflytek.skillhub.domain.organization.OrganizationAuthorizationService authorization,
+            OrganizationAuthorizationPolicy authorizationPolicy,
             OrganizationOnboardingOverviewAppService overview,
             AuditLogService audit,
             RequestIdAccessor requestIds,
@@ -80,6 +89,7 @@ public class OrganizationSetupLinkAppService {
         this.links = links;
         this.organizations = organizations;
         this.authorization = authorization;
+        this.authorizationPolicy = authorizationPolicy;
         this.overview = overview;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -94,9 +104,15 @@ public class OrganizationSetupLinkAppService {
     @Transactional
     public OrganizationSetupLinkResponse create(String organizationId, String actorId,
                                                 OrganizationSetupLinkCreateRequest request) {
-        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
-        Organization organization = activeOrganization(organizationId);
         Set<OrganizationSetupScope> scopes = parseScopes(request.scopes());
+        for (OrganizationSetupScope scope : scopes) {
+            for (OrganizationAdministrativeAction action : scope.actions()) {
+                if (action != VIEW_ORGANIZATION) {
+                    authorization.requireAllowed(organizationId, actorId, action);
+                }
+            }
+        }
+        Organization organization = activeOrganization(organizationId);
         int days = request.expiresInDays() == null ? DEFAULT_EXPIRY_DAYS : request.expiresInDays();
         if (days < 1 || days > MAX_EXPIRY_DAYS) {
             throw new DomainBadRequestException("error.setupLink.expiry.invalid");
@@ -131,7 +147,16 @@ public class OrganizationSetupLinkAppService {
 
     @Transactional
     public OrganizationSetupLinkResponse revoke(String organizationId, String linkId, String actorId) {
-        authorization.requireAllowed(organizationId, actorId, MANAGE_LOGIN_CONNECTIONS);
+        Set<OrganizationRole> roles = authorization.requireAllowed(organizationId, actorId, VIEW_ORGANIZATION);
+        boolean allowed = roles.contains(OrganizationRole.ORG_OWNER)
+                || authorizationPolicy.isAllowed(roles, MANAGE_LOGIN_CONNECTIONS)
+                || authorizationPolicy.isAllowed(roles, MANAGE_DOMAINS)
+                || authorizationPolicy.isAllowed(roles, MANAGE_DIRECTORY_CONNECTIONS)
+                || authorizationPolicy.isAllowed(roles, ROTATE_LOGIN_SECRETS)
+                || authorizationPolicy.isAllowed(roles, ROTATE_DIRECTORY_SECRETS);
+        if (!allowed) {
+            throw new DomainForbiddenException("error.organization.permission.denied");
+        }
         OrganizationSetupLink link = links.findByOrganizationIdAndId(organizationId, linkId)
                 .orElseThrow(() -> new DomainNotFoundException("error.setupLink.notFound"));
         if (link.getRevokedAt() == null) {
@@ -154,7 +179,7 @@ public class OrganizationSetupLinkAppService {
         link.markRedeemed(now);
         links.save(link);
         SetupSession session = new SetupSession(link.getId(), link.getOrganizationId(), parseStoredScopes(link),
-                link.getExpiresAt(), "setup-link:" + link.getId());
+                link.getExpiresAt(), link.getCreatedBy());
         audit(link.getOrganizationId(), session.actorId(), "ORGANIZATION_SETUP_LINK_REDEEMED", link.getId(), null);
         return session;
     }
@@ -182,7 +207,7 @@ public class OrganizationSetupLinkAppService {
             throw new DomainForbiddenException("error.setupLink.invalid");
         }
         return new SetupSession(link.getId(), link.getOrganizationId(), parseStoredScopes(link),
-                link.getExpiresAt(), "setup-link:" + link.getId());
+                link.getExpiresAt(), link.getCreatedBy());
     }
 
     public void bindSession(HttpSession session, SetupSession setup) {

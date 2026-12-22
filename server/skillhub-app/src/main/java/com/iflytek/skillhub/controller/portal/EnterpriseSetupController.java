@@ -156,6 +156,7 @@ public class EnterpriseSetupController extends BaseApiController {
     }
 
     @PostMapping("/connections/{connectionId}/revisions/{revisionId}/test")
+    @RateLimit(category = "enterprise-setup-connection-test", anonymous = 30, authenticated = 30, windowSeconds = 60)
     @Operation(operationId = "testEnterpriseSetupOidcRevision", summary = "Probe an OIDC connection revision")
     public ApiResponse<LoginConnectionTestResponse> testOidcRevision(
             @PathVariable String connectionId, @PathVariable String revisionId, HttpServletRequest httpRequest) {
@@ -166,6 +167,7 @@ public class EnterpriseSetupController extends BaseApiController {
     }
 
     @PostMapping("/connections/{connectionId}/revisions/{revisionId}/secret")
+    @RateLimit(category = "enterprise-setup-connection-secret", anonymous = 20, authenticated = 20, windowSeconds = 60)
     @Operation(operationId = "writeEnterpriseSetupOidcSecret", summary = "Store a write-only OIDC client secret")
     public ApiResponse<LoginConnectionResponse> writeOidcSecret(
             @PathVariable String connectionId, @PathVariable String revisionId,

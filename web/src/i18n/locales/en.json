@@ -2040,6 +2040,7 @@
     "addDomain": "Add domain and generate challenge",
     "domainCreated": "Domain challenge generated",
     "verified": "Domain verified",
+    "verifyPending": "Verification is still pending; try again later.",
     "verify": "Verify",
     "challengeTitle": "DNS TXT verification record",
     "recordName": "Record name",
