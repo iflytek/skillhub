@@ -2069,6 +2069,7 @@
     "probeFailed": "Probe failed. Check the configuration and try again.",
     "waitingActivation": "The connection draft and probe result are handed off to the organization administrator for trial and activation.",
     "directoryTitle": "Directory sources",
+    "directoryDescription": "View this organization's directory sources; drafts still require an organization administrator to activate them.",
     "createDirectory": "Create SCIM directory draft",
     "directoryDraftCreated": "Directory draft created",
     "noDirectory": "No directory sources configured yet."

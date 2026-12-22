@@ -2057,6 +2057,7 @@
     "probeFailed": "검증에 실패했습니다. 구성을 확인하고 다시 시도하세요.",
     "waitingActivation": "연결 초안과 검증 결과는 조직 관리자에게 전달되어 테스트 로그인과 활성화를 진행합니다.",
     "directoryTitle": "디렉터리 원본",
+    "directoryDescription": "현재 조직의 디렉터리 원본을 확인합니다. 초안은 조직 관리자가 활성화해야 합니다.",
     "createDirectory": "SCIM 디렉터리 초안 만들기",
     "directoryDraftCreated": "디렉터리 초안이 생성되었습니다",
     "noDirectory": "구성된 디렉터리 원본이 없습니다."

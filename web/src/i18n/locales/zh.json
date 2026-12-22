@@ -2067,6 +2067,7 @@
     "probeFailed": "探测失败，请检查配置后重试。",
     "waitingActivation": "连接草稿和探测结果会交给组织管理员完成试登和激活。",
     "directoryTitle": "目录来源",
+    "directoryDescription": "查看当前组织的目录来源；草稿仍需组织管理员激活。",
     "createDirectory": "创建 SCIM 目录草稿",
     "directoryDraftCreated": "目录草稿已创建",
     "noDirectory": "还没有已配置的目录来源。"

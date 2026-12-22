@@ -364,8 +364,12 @@ export function EnterpriseSetupPage() {
         ) : null}
 
         {loginVisible || directoryVisible ? <Card className="p-5">
-          <h2 className="text-base font-semibold">{t('enterpriseSetup.connectionsTitle')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('enterpriseSetup.connectionsDescription')}</p>
+          <h2 className="text-base font-semibold">
+            {t(loginVisible ? 'enterpriseSetup.connectionsTitle' : 'enterpriseSetup.directoryTitle')}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(loginVisible ? 'enterpriseSetup.connectionsDescription' : 'enterpriseSetup.directoryDescription')}
+          </p>
           <div className="mt-4 space-y-3">
             {loginVisible && context.overview?.login?.connections?.length ? (
               <ul className="divide-y divide-border rounded-lg border border-border">
@@ -384,7 +388,7 @@ export function EnterpriseSetupPage() {
             {directoryVisible ? (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium">{t('enterpriseSetup.directoryTitle')}</h3>
+                  {loginVisible ? <h3 className="text-sm font-medium">{t('enterpriseSetup.directoryTitle')}</h3> : <span />}
                   <Button type="button" size="sm" variant="outline" disabled={createDirectoryDraft.isPending}
                     onClick={() => createDirectoryDraft.mutate()}>
                     {t('enterpriseSetup.createDirectory')}
