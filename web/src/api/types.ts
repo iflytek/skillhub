@@ -99,6 +99,7 @@ export type ApiToken = Omit<components['schemas']['TokenSummaryResponse'], 'id' 
   createdAt: string
   expiresAt?: string
   lastUsedAt?: string
+  scopeProfile?: string
 }
 
 export type CreateTokenRequest = Omit<components['schemas']['TokenCreateRequest'], 'name'> & {
@@ -114,6 +115,7 @@ export type CreateTokenResponse = Omit<components['schemas']['TokenCreateRespons
   tokenPrefix: string
   createdAt: string
   expiresAt?: string
+  scopeProfile?: string
 }
 
 export interface LocalLoginRequest {

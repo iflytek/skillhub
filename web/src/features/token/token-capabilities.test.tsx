@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { CreateTokenDialog } from './create-token-dialog'
 import { TokenList } from './token-list'
-import { TOKEN_PRESETS } from './token-capabilities'
+import { getVisibleTokenCapabilityCount, TOKEN_PRESETS } from './token-capabilities'
 
 const copy = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/lib/clipboard', () => ({
@@ -70,6 +70,10 @@ afterEach(() => {
 })
 
 describe('token capabilities UI', () => {
+  it('does not count the hidden Suite compatibility marker as a selectable capability', () => {
+    expect(getVisibleTokenCapabilityCount(TOKEN_PRESETS.full)).toBe(12)
+  })
+
   it('uses server default permissions without a permission selection step', async () => {
     const capabilities = ['skill:read', 'skill:delete', 'namespace:manage', 'namespace:read']
     api.createToken.mockResolvedValue({ token: 'test-value', name: 'test', capabilities })
@@ -88,7 +92,7 @@ describe('token capabilities UI', () => {
   })
 
   it('can create a full modern token with notification and review permissions', async () => {
-    api.createToken.mockResolvedValue({ token: 'full-value', name: 'full', capabilities: TOKEN_PRESETS.full })
+    api.createToken.mockResolvedValue({ token: 'full-value', name: 'full', capabilities: [] })
     mount(<CreateTokenDialog><button>open</button></CreateTokenDialog>)
     fireEvent.click(screen.getByText('open'))
     fireEvent.change(screen.getByLabelText('createToken.nameLabel'), { target: { value: 'full' } })
@@ -100,6 +104,20 @@ describe('token capabilities UI', () => {
       scopes: TOKEN_PRESETS.full,
     }))
     expect(await screen.findByText('full-value')).toBeDefined()
+  })
+
+  it('exposes an accessible error for an empty custom selection', async () => {
+    mount(<CreateTokenDialog><button>open</button></CreateTokenDialog>)
+    fireEvent.click(screen.getByText('open'))
+    fireEvent.change(screen.getByLabelText('createToken.nameLabel'), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText('default'), { target: { value: 'custom' } })
+    fireEvent.click(screen.getByText('createToken.create'))
+
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toContain('createToken.selectCapability')
+    const group = screen.getByRole('group', { name: 'token.permissionsTitle' })
+    expect(group.getAttribute('aria-invalid')).toBe('true')
+    expect(group.getAttribute('aria-describedby')).toBe('token-capabilities-help token-capabilities-error')
   })
 
   it('renders expanded capabilities and the legacy marker from the server', async () => {
@@ -124,6 +142,26 @@ describe('token capabilities UI', () => {
     expect(screen.getByText('skill:submit')).toBeDefined()
     expect(screen.getByText('skill:publish-private')).toBeDefined()
     expect(screen.getByText('token.legacyBadge')).toBeDefined()
+  })
+
+  it('uses the server scope profile when displaying a token preset', async () => {
+    api.getTokens.mockResolvedValue({
+      items: [
+        {
+          id: 2,
+          name: 'default-token',
+          tokenPrefix: 'prefix',
+          createdAt: '2026-01-01T00:00:00Z',
+          scopeProfile: 'default',
+          capabilities: ['skill:read', 'skill:submit', 'skill:publish-private', 'skill:manage', 'skill:delete', 'namespace:read', 'namespace:manage', 'suite:legacy-write'],
+        },
+      ],
+      total: 1,
+      page: 0,
+      size: 10,
+    })
+    mount(<TokenList />)
+    expect(await screen.findByText('createToken.presets.default')).toBeDefined()
   })
 })
 

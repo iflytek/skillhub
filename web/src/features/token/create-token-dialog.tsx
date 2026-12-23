@@ -39,7 +39,12 @@ import {
   resolveTokenExpiresAt,
   type TokenExpirationMode,
 } from './token-expiration'
-import { TOKEN_CAPABILITIES, TOKEN_PRESETS, type TokenPreset } from './token-capabilities'
+import {
+  getVisibleTokenCapabilityCount,
+  TOKEN_CAPABILITIES,
+  TOKEN_PRESETS,
+  type TokenPreset,
+} from './token-capabilities'
 
 interface CreateTokenDialogProps {
   children: React.ReactNode
@@ -174,6 +179,7 @@ export function CreateTokenDialog({
     }
   }
   const busy = createMutation.isPending
+  const selectedCapabilityCount = getVisibleTokenCapabilityCount(scopes)
   const duplicateMessage =
     nameError ??
     (hasDuplicateName && normalizedName ? t('createToken.nameDuplicate') : null)
@@ -405,11 +411,13 @@ export function CreateTokenDialog({
                   <fieldset
                     className="space-y-2 rounded-lg border p-3"
                     aria-label={t('token.permissionsTitle')}
+                    aria-describedby="token-capabilities-help token-capabilities-error"
+                    aria-invalid={Boolean(scopeError)}
                   >
                     <legend className="px-1 text-sm font-medium">
-                      {t('createToken.skillCapabilities')}
+                      {t('createToken.tokenCapabilities')}
                     </legend>
-                    <p className="text-xs leading-5 text-muted-foreground">
+                    <p id="token-capabilities-help" className="text-xs leading-5 text-muted-foreground">
                       {t('createToken.capabilityHint')}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -437,14 +445,19 @@ export function CreateTokenDialog({
                         </label>
                       ))}
                     </div>
-                    <p className={cn('text-xs leading-5', scopeError ? 'text-destructive' : 'text-muted-foreground')}>
-                      {scopeError ?? t('createToken.selectedCount', { count: scopes.length })}
+                    <p
+                      id="token-capabilities-error"
+                      role={scopeError ? 'alert' : undefined}
+                      aria-live="polite"
+                      className={cn('text-xs leading-5', scopeError ? 'text-destructive' : 'text-muted-foreground')}
+                    >
+                      {scopeError ?? t('createToken.selectedCount', { count: selectedCapabilityCount })}
                     </p>
                   </fieldset>
                 )}
                 {preset !== 'default' && preset !== 'custom' && (
                   <p className="text-xs leading-5 text-muted-foreground">
-                    {t('createToken.selectedCount', { count: scopes.length })}
+                    {t('createToken.selectedCount', { count: selectedCapabilityCount })}
                   </p>
                 )}
                 <div className="space-y-2">

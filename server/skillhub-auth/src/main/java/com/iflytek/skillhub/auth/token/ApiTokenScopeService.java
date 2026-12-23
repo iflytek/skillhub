@@ -17,6 +17,28 @@ import java.util.Set;
 @Service
 public class ApiTokenScopeService {
 
+    public static final String PROFILE_DEFAULT = "default";
+    public static final String PROFILE_READONLY = "readonly";
+    public static final String PROFILE_CANDIDATE = "candidate";
+    public static final String PROFILE_PRIVATE = "private";
+    public static final String PROFILE_FULL = "full";
+    public static final String PROFILE_CUSTOM = "custom";
+
+    private static final Set<String> DEFAULT_PROFILE_SCOPES = Set.of(
+            ApiTokenScopes.READ, ApiTokenScopes.LEGACY_PUBLISH,
+            ApiTokenScopes.DELETE, "namespace:manage");
+    private static final Set<String> READONLY_PROFILE_SCOPES = Set.of(ApiTokenScopes.READ);
+    private static final Set<String> CANDIDATE_PROFILE_SCOPES = Set.of(
+            ApiTokenScopes.READ, ApiTokenScopes.SUBMIT);
+    private static final Set<String> PRIVATE_PROFILE_SCOPES = Set.of(
+            ApiTokenScopes.READ, ApiTokenScopes.SUBMIT, ApiTokenScopes.PUBLISH_PRIVATE);
+    private static final Set<String> FULL_PROFILE_SCOPES = Set.of(
+            ApiTokenScopes.READ, ApiTokenScopes.SUBMIT, ApiTokenScopes.PUBLISH_PRIVATE,
+            ApiTokenScopes.LEGACY_PUBLISH, ApiTokenScopes.MANAGE, "namespace:read",
+            "namespace:manage", ApiTokenScopes.DELETE, ApiTokenScopes.TOKEN_MANAGE,
+            ApiTokenScopes.NOTIFICATION_READ, ApiTokenScopes.NOTIFICATION_MANAGE,
+            ApiTokenScopes.REVIEW_READ, ApiTokenScopes.REVIEW_DECIDE);
+
     private static final Set<String> ISSUABLE_SCOPES = Set.of(
             ApiTokenScopes.READ, ApiTokenScopes.SUBMIT, ApiTokenScopes.PUBLISH_PRIVATE,
             ApiTokenScopes.MANAGE, ApiTokenScopes.DELETE, ApiTokenScopes.TOKEN_MANAGE,
@@ -79,6 +101,32 @@ public class ApiTokenScopeService {
 
     public Set<String> effectiveCapabilities(String scopeJson) {
         return expandScopes(parseScopes(scopeJson));
+    }
+
+    /**
+     * Identifies a user-facing preset from the persisted, pre-expansion scopes.
+     * Internal compatibility capabilities are deliberately excluded from the UI
+     * capability catalog and remain represented by the legacy publish alias.
+     */
+    public String profile(String scopeJson) {
+        return profile(parseScopes(scopeJson));
+    }
+
+    /**
+     * Identifies a profile using the capabilities that are actually issued to
+     * the token, preserving the restricted semantics of pre-migration tokens.
+     */
+    public String profile(com.iflytek.skillhub.auth.entity.ApiToken token) {
+        return profile(issuedScopes(token));
+    }
+
+    private String profile(Set<String> scopes) {
+        if (scopes.equals(DEFAULT_PROFILE_SCOPES)) return PROFILE_DEFAULT;
+        if (scopes.equals(READONLY_PROFILE_SCOPES)) return PROFILE_READONLY;
+        if (scopes.equals(CANDIDATE_PROFILE_SCOPES)) return PROFILE_CANDIDATE;
+        if (scopes.equals(PRIVATE_PROFILE_SCOPES)) return PROFILE_PRIVATE;
+        if (scopes.equals(FULL_PROFILE_SCOPES)) return PROFILE_FULL;
+        return PROFILE_CUSTOM;
     }
 
     /** Issuance is strict; the internal Suite marker is never directly issuable. */

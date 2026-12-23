@@ -6,6 +6,8 @@ export const TOKEN_PRESETS = {
     'skill:read',
     'skill:submit',
     'skill:publish-private',
+    // The legacy alias grants Suite write compatibility and is expanded by the server.
+    'skill:publish',
     'skill:manage',
     'namespace:read',
     'namespace:manage',
@@ -18,7 +20,38 @@ export const TOKEN_PRESETS = {
   ],
 } satisfies Record<string, string[]>
 
-export type TokenPreset = keyof typeof TOKEN_PRESETS | 'custom'
+const TOKEN_PRESET_EFFECTIVE_CAPABILITIES = {
+  default: [
+    'skill:read',
+    'skill:submit',
+    'skill:publish-private',
+    'skill:manage',
+    'skill:delete',
+    'namespace:read',
+    'namespace:manage',
+    'suite:legacy-write',
+  ],
+  readonly: ['skill:read'],
+  candidate: ['skill:read', 'skill:submit'],
+  private: ['skill:read', 'skill:submit', 'skill:publish-private'],
+  full: [
+    'skill:read',
+    'skill:submit',
+    'skill:publish-private',
+    'skill:manage',
+    'namespace:read',
+    'namespace:manage',
+    'skill:delete',
+    'token:manage',
+    'notification:read',
+    'notification:manage',
+    'review:read',
+    'review:decide',
+    'suite:legacy-write',
+  ],
+} satisfies Record<string, string[]>
+
+export type TokenPreset = keyof typeof TOKEN_PRESET_EFFECTIVE_CAPABILITIES | 'custom'
 
 export const TOKEN_CAPABILITIES = [
   { scope: 'skill:read', label: 'read' },
@@ -35,11 +68,31 @@ export const TOKEN_CAPABILITIES = [
   { scope: 'review:decide', label: 'reviewDecide' },
 ] as const
 
-export function getTokenPreset(scopes?: readonly string[]): TokenPreset | undefined {
+const VISIBLE_TOKEN_CAPABILITY_SCOPES = new Set<string>(
+  TOKEN_CAPABILITIES.map(({ scope }) => scope),
+)
+
+export function getVisibleTokenCapabilityCount(scopes: readonly string[]): number {
+  return scopes.filter((scope) => VISIBLE_TOKEN_CAPABILITY_SCOPES.has(scope)).length
+}
+
+export function getTokenPreset(
+  scopes?: readonly string[],
+  scopeProfile?: string,
+): TokenPreset | undefined {
+  if (
+    scopeProfile &&
+    Object.prototype.hasOwnProperty.call(
+      TOKEN_PRESET_EFFECTIVE_CAPABILITIES,
+      scopeProfile,
+    )
+  ) {
+    return scopeProfile as TokenPreset
+  }
   if (!scopes) return undefined
   const actual = new Set(scopes)
-  for (const preset of Object.keys(TOKEN_PRESETS) as (keyof typeof TOKEN_PRESETS)[]) {
-    const expected = TOKEN_PRESETS[preset]
+  for (const preset of Object.keys(TOKEN_PRESET_EFFECTIVE_CAPABILITIES) as (keyof typeof TOKEN_PRESET_EFFECTIVE_CAPABILITIES)[]) {
+    const expected = TOKEN_PRESET_EFFECTIVE_CAPABILITIES[preset]
     if (actual.size === expected.length && expected.every(scope => actual.has(scope))) return preset
   }
   return 'custom'

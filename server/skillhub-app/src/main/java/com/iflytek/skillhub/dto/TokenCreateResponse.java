@@ -10,6 +10,7 @@ public record TokenCreateResponse(
         String createdAt,
         String expiresAt,
         List<String> capabilities,
+        String scopeProfile,
         boolean legacyCompat,
         boolean deprecatedDefault
 ) {}

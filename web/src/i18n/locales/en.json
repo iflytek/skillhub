@@ -4124,7 +4124,7 @@
       "full": "Full access",
       "custom": "Custom"
     },
-    "capabilityHint": "Account and namespace permissions still apply. Delete and token management require explicit authorization.",
+    "capabilityHint": "Account and namespace permissions still apply. Full includes delete and token management, while Custom lets you select them explicitly.",
     "title": "Create API Token",
     "description": "Choose capabilities or start with a shortcut.",
     "nameLabel": "Token Name",
@@ -4159,6 +4159,7 @@
     "boundaryHint": "Account, namespace and resource-state restrictions still apply.",
     "scopeIdentifiers": "View capability identifiers",
     "skillCapabilities": "Skill capabilities",
+    "tokenCapabilities": "Token capabilities",
     "selectCapability": "Select at least one capability.",
     "expiresAtFuture": "Choose an expiration time in the future.",
     "oneTimeHint": "The full credential is shown only after creation",
@@ -4171,7 +4172,7 @@
       "readonly": "Browse and download accessible skills",
       "candidate": "Upload and submit candidates for review",
       "private": "Also allow PRIVATE confirmation and publication",
-      "full": "Include the currently issuable skill, namespace, notification and review capabilities",
+      "full": "Include skill, namespace, Suite write compatibility, delete, token management, notification and review capabilities",
       "custom": "Select each required capability"
     },
     "capabilityDescriptions": {
