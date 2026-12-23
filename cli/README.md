@@ -514,6 +514,62 @@ read-only inspection as `upgrade`/`outdated` and never repairs files. Applying a
 explicit `skillhub upgrade <coordinate>` (or a fresh `install --force`), matching the `--force`
 policy for local changes.
 
+### Verify Installed Skills
+
+`verify` is a read-only local content check for automation and CI. It reuses the same recorded file
+baseline and inspection as `list`/`upgrade`, compares raw file bytes with the SHA-256 hashes recorded
+at install time, and never repairs, downloads or executes a skill. Run it after an Agent may have
+edited installed files:
+
+```bash
+# Check every managed installation for the effective registry
+skillhub verify
+
+# Narrow the check like list
+skillhub verify --agent codex --agent claude-code
+skillhub verify --dir ./.agents/skills --registry https://skillhub.example.com
+
+# Machine-readable report for CI
+skillhub verify --json
+```
+
+Statuses are `matched`, `drifted`, `missing` and `unverified` per installation. `drifted` lists
+changed, added or removed files with `matched`, `drifted` or `missing` per file; `unverified` means
+there is no usable file baseline or the installation metadata is unsafe or inconsistent. The command
+exits `0` only when every selected installation is `matched` (including an empty selection), and
+exits `1` when any installation is `drifted`, `missing` or `unverified`. Usage errors keep the
+usual exit code.
+
+JSON shape (`--json`):
+
+```json
+{
+  "ok": false,
+  "registry": "https://skillhub.example.com",
+  "summary": { "checked": 1, "matched": 0, "drifted": 1, "missing": 0, "unverified": 0 },
+  "items": [
+    {
+      "coordinate": "@team/code-review",
+      "registry": "https://skillhub.example.com",
+      "namespace": "team",
+      "slug": "code-review",
+      "version": "1.0.0",
+      "agent": "codex",
+      "installDir": "/work/repo/.agents/skills/code-review",
+      "installedAt": "2026-04-28T06:00:00.000Z",
+      "status": "drifted",
+      "files": [
+        { "path": "SKILL.md", "status": "drifted" }
+      ]
+    }
+  ]
+}
+```
+
+Line-ending changes are reported as drift because bytes are authoritative: converting a script to
+CRLF can make it fail. To restore a managed installation, review the changes and use an explicit
+`skillhub upgrade <coordinate>` or `skillhub install --force`; no repair happens automatically.
+
 ### Remove Skills
 
 ```bash
@@ -670,6 +726,7 @@ Update mechanism:
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
+| `skillhub verify [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | Verify installed skills against recorded content hashes (read-only) |
 | `skillhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
 | `skillhub doctor [--json]` | Scan project metadata and merge into inventory, preserving entries outside the scan |
 | `skillhub doctor --health [--offline] [--registry <url>] [--token <token>] [--json]` | Read-only health diagnosis; does not repair inventory or start login |
@@ -695,7 +752,8 @@ Update mechanism:
   workspace states; `diff` shows changed entries; `pull --check` previews pulling the namespace.
   `publish` uploads one local package, while `sync push` also supports workspace selection and review
   submission. Server policy decides whether an upload is published or requires review.
-- `search` finds remote skills; `list` reads installed records; `doctor` scans local metadata and can
+- `search` finds remote skills; `list` reads installed records; `verify` checks them read-only against
+  their recorded content hashes with a nonzero exit code for automation; `doctor` scans local metadata and can
   write inventory. `remove` is local by default; `--remote` explicitly selects remote deletion.
   `login` stores a verified credential, `whoami` verifies the current identity, and `logout` removes
   that Registry's credential. `help` and `version` remain available offline.

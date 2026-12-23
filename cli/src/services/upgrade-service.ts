@@ -355,12 +355,14 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
   baselineMissing: boolean
   metadataCurrent: boolean
   currentFiles: Record<string, Record<string, string>>
+  baselineFiles: Record<string, Record<string, string>>
 }> {
   const hardConflicts: string[] = []
   const changedFiles = new Set<string>()
   let baselineMissing = false
   let metadataCurrent = true
   const currentFiles: Record<string, Record<string, string>> = {}
+  const baselineFiles: Record<string, Record<string, string>> = {}
 
   for (const target of targets) {
     if (!isAbsolute(target.rootDir) || !isAbsolute(target.installDir)) {
@@ -384,6 +386,7 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
     if (!result.metadata.files) {
       baselineMissing = true
     } else {
+      baselineFiles[target.installDir] = result.metadata.files
       const snapshot = target.installationState === 'disabled'
         ? await snapshotInstalledSkillDirectory(item, target)
         : await snapshotSkillDirectory(installDir)
@@ -402,7 +405,8 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
     changedFiles: [...changedFiles].sort(),
     baselineMissing,
     metadataCurrent,
-    currentFiles
+    currentFiles,
+    baselineFiles
   }
 }
 
