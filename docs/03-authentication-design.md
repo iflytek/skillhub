@@ -470,11 +470,13 @@ API Token 仍保留，但定位从“CLI 唯一认证方式”调整为“平台
 - 校验：从 `Authorization: Bearer <token>` 提取 → 哈希比对 → 加载关联用户 → 检查用户状态
 - 失败闭合与身份优先级：共享认证过滤器只识别 Bearer scheme。有效 Bearer 覆盖已加载的 Web Session 身份；Bearer 为空、格式错误、未知、过期、已吊销、用户缺失或用户禁用时立即返回 401，即使存在有效 Session 也不得回退。缺少 `Authorization` 头或使用 Basic/其他非 Bearer scheme 时保留有效 Session；若无 Session，公共读接口按匿名访问，`whoami` 返回 401
 - 技能能力：`skill:read`、`skill:submit`、`skill:publish-private`、`skill:manage`、`skill:delete`；
+  通知与审核中心能力：`notification:read`、`notification:manage`、`review:read`、`review:decide`；
   凭据管理另需 `token:manage`，不授予技能能力。
-- Web 创建个人 Token 时只需名称和有效期，不再选择权限。省略 scopes 时默认签发
-  `skill:read`、`skill:publish`、`skill:delete`、`namespace:manage`，包含成员读取能力。
-  默认权限用于 DSH 技能与团队管理，操作仍受账号身份、空间角色和资源状态约束；
-  不默认授予 `token:manage`，API 调用者仍可显式申请更小的 scopes。
+- Web 创建个人 Token 支持服务端默认、只读下载、候选提交、私有发布、完整权限和自定义能力预设。
+  省略 `scopes` 时默认签发 `skill:read`、`skill:publish`、`skill:delete`、`namespace:manage`，
+  包含成员读取能力。完整权限预设通过兼容性的 `skill:publish` 展开 Suite 写入能力，
+  同时包含删除、Token 管理、通知和审核能力。自定义模式只提交用户明确勾选的可发行 scope。
+  所有操作仍受账号身份、空间角色和资源状态约束。
 - CLI Device Flow 与浏览器回跳登录只签发 `skill:read + skill:submit`。
 - 拒绝原因：保留数字 `code`、本地化 `msg` 和 `requestId`，Token 错误另返回稳定
   `errorCode` 与字符串数组 `errorArgs`，不要解析翻译文案来判断能力。
@@ -492,10 +494,18 @@ Token 有效权限 = 账号／空间权限 ∩ Token 有效能力 ∩ 资源状�
 | `skill:publish-private` | 显式确认 PRIVATE 候选发布 |
 | `skill:manage` | 可见范围、归档、yank、撤回审核、标签、扫描重试等技能管理 |
 | `skill:delete` | 删除技能／版本；与标签删除、取消订阅的能力不同 |
+| `notification:read` | 读取当前账号的通知列表和未读数量 |
+| `notification:manage` | 标记已读、全部标记已读和删除当前账号的通知 |
+| `review:read` | 读取当前账号按业务角色可见的审核队列、详情和审核文件 |
+| `review:decide` | 执行当前账号按业务角色可执行的通过、驳回和批量审核操作 |
 
 read + submit 可以完成 PRIVATE 上传、送审、版本状态查询，但不能确认私有发布、管理或删除。
 上传改变已有技能可见性时还需 manage，在版本写入前拒绝；PRIVATE 重新发版保持 `UPLOADED`。
 Token 调用上传 PRIVATE 不再触发 SUPER_ADMIN 直发，必须显式确认；会话保留原直发行为。
+
+通知与审核 scope 只控制 API Token 的接口能力上限，不能替代账号平台角色、命名空间成员角色或审核资源级判定。
+审核队列的读取使用 `review:read`，提交审核仍使用 `skill:submit`，撤回审核使用 `skill:manage`。
+设备码和浏览器 CLI 登录固定签发 `skill:read + skill:submit`，不会默认包含通知或审核能力。
 
 保留存量 Token 的既有技能授权；迁移仅剔除旧签发器可写入但未授权的
 `namespace:read` / `namespace:manage` 占位值，不给旧 Token 自动增权。
@@ -509,7 +519,9 @@ Suite／Bundle 原要求 publish 的路由保持旧授权，Suite 删除仍需 d
 越权返回 403 `error.apiToken.scope.escalation`，不会吊销同名旧 Token。
 会话可请求合法能力组合；设备码不接受自定义 scope。
 
-省略 `scopes` 使用上述 DSH 默认权限，响应 `deprecatedDefault=false`；显式空数组不授予能力。
+省略 `scopes` 使用上述 DSH 默认权限，响应 `scopeProfile=default` 和 `deprecatedDefault=false`；
+显式空数组不授予能力。Token 列表返回 `scopeProfile`，用于稳定显示服务端默认和预设来源，
+不要求前端根据内部 `suite:legacy-write` 标记猜测来源。
 历史 Token 保持原授权，默认策略只影响新签发或明确轮换的 Token。
 
 `GET /api/cli/v1/auth/whoami` 返回排序后的 `capabilities`、`legacyCompat`、`expiresAt`；

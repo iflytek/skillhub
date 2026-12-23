@@ -145,6 +145,7 @@ class TokenControllerTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.expiresAt").value("2026-04-15T12:00:00Z"))
                 .andExpect(jsonPath("$.data.deprecatedDefault").value(false))
+                .andExpect(jsonPath("$.data.scopeProfile").value("default"))
                 .andExpect(jsonPath("$.data.capabilities", org.hamcrest.Matchers.hasItems(
                         "skill:read", "skill:delete", "namespace:manage", "namespace:read")));
     }

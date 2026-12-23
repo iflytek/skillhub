@@ -69,6 +69,7 @@ public class TokenController extends BaseApiController {
                 formatInstant(result.entity().getCreatedAt()),
                 formatInstant(result.entity().getExpiresAt()),
                 capabilities(result.entity()),
+                scopeProfile(result.entity()),
                 legacyCompat(result.entity()),
                 false
         ));
@@ -90,6 +91,7 @@ public class TokenController extends BaseApiController {
             formatInstant(t.getExpiresAt()),
             formatInstant(t.getLastUsedAt()),
             capabilities(t),
+            scopeProfile(t),
             legacyCompat(t)
         ));
         return ok("response.success.read", PageResponse.from(result));
@@ -119,6 +121,7 @@ public class TokenController extends BaseApiController {
                 formatInstant(token.getExpiresAt()),
                 formatInstant(token.getLastUsedAt()),
                 capabilities(token),
+                scopeProfile(token),
                 legacyCompat(token)
         ));
     }
@@ -129,6 +132,10 @@ public class TokenController extends BaseApiController {
 
     private boolean legacyCompat(ApiToken token) {
         return scopeService.parseScopes(token.getScopeJson()).contains(ApiTokenScopes.LEGACY_PUBLISH);
+    }
+
+    private String scopeProfile(ApiToken token) {
+        return scopeService.profile(token);
     }
 
     private String formatInstant(Instant value) {

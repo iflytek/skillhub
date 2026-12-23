@@ -38,6 +38,32 @@ class ApiTokenScopeServiceTest {
     }
 
     @Test
+    void identifiesUserFacingProfilesFromPersistedScopesWithoutExposingSuiteMarker() {
+        assertEquals(ApiTokenScopeService.PROFILE_DEFAULT,
+                scopeService.profile("[\"skill:read\",\"skill:publish\",\"skill:delete\",\"namespace:manage\"]"));
+        assertEquals(ApiTokenScopeService.PROFILE_READONLY, scopeService.profile("[\"skill:read\"]"));
+        assertEquals(ApiTokenScopeService.PROFILE_CANDIDATE,
+                scopeService.profile("[\"skill:read\",\"skill:submit\"]"));
+        assertEquals(ApiTokenScopeService.PROFILE_PRIVATE,
+                scopeService.profile("[\"skill:read\",\"skill:submit\",\"skill:publish-private\"]"));
+        assertEquals(ApiTokenScopeService.PROFILE_FULL, scopeService.profile(
+                "[\"skill:read\",\"skill:submit\",\"skill:publish-private\",\"skill:publish\","
+                        + "\"skill:manage\",\"namespace:read\",\"namespace:manage\",\"skill:delete\","
+                        + "\"token:manage\",\"notification:read\",\"notification:manage\","
+                        + "\"review:read\",\"review:decide\"]"));
+        assertEquals(ApiTokenScopeService.PROFILE_CUSTOM, scopeService.profile("[\"skill:read\",\"skill:delete\"]"));
+    }
+
+    @Test
+    void doesNotLabelPreMigrationTokenAsDefaultWhenNamespaceScopesWereNotIssued() {
+        var oldToken = new com.iflytek.skillhub.auth.entity.ApiToken(
+                "user", "legacy", "prefix", "hash", "[\"skill:read\",\"skill:publish\",\"skill:delete\",\"namespace:manage\"]");
+        org.springframework.test.util.ReflectionTestUtils.setField(oldToken, "namespaceScopesIssued", false);
+
+        assertEquals(ApiTokenScopeService.PROFILE_CUSTOM, scopeService.profile(oldToken));
+    }
+
+    @Test
     void emptyAndMalformedStoredScopesFailClosed() {
         for (String json : List.of("", "[]", "null", "not-json", "{}")) {
             assertEquals(Set.of(), scopeService.effectiveCapabilities(json));
@@ -49,7 +75,8 @@ class ApiTokenScopeServiceTest {
     void issuanceAcceptsKnownScopesAndEmptyListButRejectsUnknownAndInternalScopes() {
         scopeService.validateScopes(List.of());
         scopeService.validateScopes(List.of("skill:read", "skill:submit", "skill:publish-private",
-                "skill:manage", "skill:delete", "token:manage", "skill:publish"));
+                "skill:manage", "skill:delete", "token:manage", "skill:publish",
+                "notification:read", "notification:manage", "review:read", "review:decide"));
         for (String unknown : List.of("no-such:scope", "suite:legacy-write", " skill:read", "")) {
             var exception = assertThrows(DomainBadRequestException.class,
                     () -> scopeService.validateScopes(List.of(unknown)));
@@ -126,6 +153,19 @@ class ApiTokenScopeServiceTest {
 
         assertFalse(decision.allowed());
         assertEquals("token:manage", decision.requiredScope());
+    }
+
+    @Test
+    void fullPresetCompatibilityAliasAllowsSuiteWrites() {
+        ApiTokenScopeService.AuthorizationDecision decision = scopeService.authorize(
+                "POST",
+                "/api/v1/suites",
+                Set.of("skill:read", "skill:submit", "skill:publish-private", "skill:publish",
+                        "skill:manage", "namespace:read", "namespace:manage", "skill:delete",
+                        "token:manage", "notification:read", "notification:manage", "review:read",
+                        "review:decide"));
+
+        assertTrue(decision.allowed());
     }
 
     @Test

@@ -452,7 +452,7 @@ export function TokenList() {
               </TableHeader>
               <TableBody>
                 {tokens.map((token) => {
-                  const preset = getTokenPreset(token.capabilities)
+                  const preset = getTokenPreset(token.capabilities, token.scopeProfile)
                   const Icon =
                     preset === 'readonly'
                       ? Download

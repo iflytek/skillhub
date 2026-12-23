@@ -108,7 +108,7 @@ class ApiTokenCapabilityCatalogTest {
                     String required = ACCOUNT_ROUTES.entrySet().stream()
                             .filter(entry -> matchesRequest(entry.getKey(), parts[0], path))
                             .map(Map.Entry::getValue).findFirst().orElse("skill:read");
-                    assertEquals(stored.contains(required), after, request + " " + stored);
+                    assertEquals(scopes.expandScopes(stored).contains(required), after, request + " " + stored);
                 } else {
                     assertEquals(before, after, request + " " + stored);
                 }
@@ -154,13 +154,39 @@ class ApiTokenCapabilityCatalogTest {
         return "skill:submit";
     }
 
-    private static final Map<String, String> ACCOUNT_ROUTES = Map.of(
-            "GET /api/v1/me/skills", "skill:read",
-            "GET /api/v1/namespaces/*/members", "namespace:read",
-            "GET /api/v1/namespaces/*/member-candidates", "namespace:manage",
-            "POST /api/v1/namespaces/*/members", "namespace:manage",
-            "DELETE /api/v1/namespaces/*/members/*", "namespace:manage",
-            "PUT /api/v1/namespaces/*/members/*/role", "namespace:manage");
+    private static final Map<String, String> ACCOUNT_ROUTES = Map.ofEntries(
+            Map.entry("GET /api/v1/me/skills", "skill:read"),
+            Map.entry("GET /api/v1/namespaces/*/members", "namespace:read"),
+            Map.entry("GET /api/v1/namespaces/*/member-candidates", "namespace:manage"),
+            Map.entry("POST /api/v1/namespaces/*/members", "namespace:manage"),
+            Map.entry("DELETE /api/v1/namespaces/*/members/*", "namespace:manage"),
+            Map.entry("PUT /api/v1/namespaces/*/members/*/role", "namespace:manage"),
+            Map.entry("GET /api/v1/notifications", "notification:read"),
+            Map.entry("GET /api/v1/notifications/**", "notification:read"),
+            Map.entry("PUT /api/v1/notifications/*/read", "notification:manage"),
+            Map.entry("PUT /api/v1/notifications/read-all", "notification:manage"),
+            Map.entry("DELETE /api/v1/notifications/*", "notification:manage"),
+            Map.entry("GET /api/v1/reviews", "review:read"),
+            Map.entry("GET /api/v1/reviews/**", "review:read"),
+            Map.entry("POST /api/v1/reviews", "skill:submit"),
+            Map.entry("POST /api/v1/reviews/*/approve", "review:decide"),
+            Map.entry("POST /api/v1/reviews/*/reject", "review:decide"),
+            Map.entry("POST /api/v1/reviews/*/withdraw", "skill:manage"),
+            Map.entry("POST /api/v1/reviews/batch-preview", "review:decide"),
+            Map.entry("POST /api/v1/reviews/batch-decide", "review:decide"),
+            Map.entry("GET /api/web/notifications", "notification:read"),
+            Map.entry("GET /api/web/notifications/**", "notification:read"),
+            Map.entry("PUT /api/web/notifications/*/read", "notification:manage"),
+            Map.entry("PUT /api/web/notifications/read-all", "notification:manage"),
+            Map.entry("DELETE /api/web/notifications/*", "notification:manage"),
+            Map.entry("GET /api/web/reviews", "review:read"),
+            Map.entry("GET /api/web/reviews/**", "review:read"),
+            Map.entry("POST /api/web/reviews", "skill:submit"),
+            Map.entry("POST /api/web/reviews/*/approve", "review:decide"),
+            Map.entry("POST /api/web/reviews/*/reject", "review:decide"),
+            Map.entry("POST /api/web/reviews/*/withdraw", "skill:manage"),
+            Map.entry("POST /api/web/reviews/batch-preview", "review:decide"),
+            Map.entry("POST /api/web/reviews/batch-decide", "review:decide"));
 
     private Set<String> additions() {
         Set<String> keys = new HashSet<>();
@@ -174,6 +200,9 @@ class ApiTokenCapabilityCatalogTest {
         keys.add("GET /api/cli/v1/github-repositories/*/install-plan");
         keys.add("GET /api/web/github-repositories/*/install-plan");
         keys.add("POST /api/v1/skills/discover");
+        keys.addAll(ACCOUNT_ROUTES.keySet().stream()
+                .filter(key -> key.contains("/notifications") || key.contains("/reviews"))
+                .collect(Collectors.toSet()));
         return keys;
     }
 
