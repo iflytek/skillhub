@@ -64,7 +64,7 @@ function diffFileInspections(
 ): LocalFileInspection[] {
   if (!baseline || !current) return []
   return [...new Set([...Object.keys(baseline), ...Object.keys(current)])]
-    .sort((left, right) => left.localeCompare(right))
+    .sort()
     .map(path => {
       if (current[path] === undefined) return { path, status: 'missing' }
       if (baseline[path] === current[path]) return { path, status: 'matched' }

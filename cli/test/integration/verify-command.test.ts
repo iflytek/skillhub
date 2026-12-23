@@ -98,8 +98,8 @@ describe('verify command', () => {
       version: '1.0.0',
       status: 'matched',
       files: [
-        { path: 'scripts/run.sh', status: 'matched' },
-        { path: 'SKILL.md', status: 'matched' }
+        { path: 'SKILL.md', status: 'matched' },
+        { path: 'scripts/run.sh', status: 'matched' }
       ]
     })])
 
@@ -138,10 +138,10 @@ describe('verify command', () => {
     expect(report.items[0]).toMatchObject({
       status: 'drifted',
       files: [
+        { path: 'SKILL.md', status: 'drifted' },
         { path: 'added.txt', status: 'drifted' },
         { path: 'obsolete.txt', status: 'missing' },
-        { path: 'scripts/run.sh', status: 'matched' },
-        { path: 'SKILL.md', status: 'drifted' }
+        { path: 'scripts/run.sh', status: 'matched' }
       ]
     })
 
