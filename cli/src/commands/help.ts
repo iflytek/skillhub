@@ -107,6 +107,11 @@ export const commands = {
     usage: 'skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]',
     examples: ['skillhub list', 'skillhub list --agent codex']
   },
+  verify: {
+    summary: 'Verify installed skills against recorded content hashes (read-only)',
+    usage: 'skillhub verify [--agent <profile>] [--dir <path>] [--registry <url>] [--json]',
+    examples: ['skillhub verify', 'skillhub verify --json', 'skillhub verify --agent codex']
+  },
   remove: {
     summary: 'Remove local or remote skill',
     usage: 'skillhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]',

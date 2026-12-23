@@ -1,8 +1,8 @@
-import { stat } from 'node:fs/promises'
 import { ConfigStore } from '../stores/config-store'
 import { InventoryStore } from '../stores/inventory-store'
 import { resolveRegistry } from '../services/registry-service'
-import { inspectTargets, matchesTargetFilters } from '../services/upgrade-service'
+import { inspectInstalledTarget } from '../services/local-inspection'
+import { matchesTargetFilters } from '../services/upgrade-service'
 
 export interface ListCommandOptions {
   agent?: string[] | undefined
@@ -36,40 +36,10 @@ export async function listCommand(options: ListCommandOptions): Promise<string> 
     for (const target of item.targets) {
       if (!matchesTargetFilters(target, options.agent, options.dir)) continue
 
-      let status = 'ok'
-      let changedFiles: string[] | undefined
-      let reason: string | undefined
-
-      try {
-        await stat(target.installDir)
-      } catch {
-        status = 'missing'
-      }
-
-      // Reuse the same read-only local-change inspection as `upgrade`/`outdated`
-      // so `list` surfaces Agent-modified content instead of a bare existence check.
-      if (status !== 'missing') {
-        try {
-          const inspection = await inspectTargets(item, [target])
-          const hardConflict = inspection.hardConflicts[0]
-          if (hardConflict) {
-            status = 'unverified'
-            reason = hardConflict
-          } else if (inspection.baselineMissing) {
-            status = 'unverified'
-            reason = 'installed metadata has no file baseline'
-          } else if (inspection.changedFiles.length > 0) {
-            status = 'modified'
-            changedFiles = inspection.changedFiles
-          } else if (!inspection.metadataCurrent) {
-            status = 'unverified'
-            reason = 'installed metadata does not match the inventory record'
-          }
-        } catch {
-          status = 'unverified'
-          reason = 'local files could not be inspected'
-        }
-      }
+      const inspection = await inspectInstalledTarget(item, target)
+      const status = inspection.status
+      const changedFiles = inspection.changedFiles
+      const reason = inspection.reason
 
       flat.push({
         namespace: item.namespace,
