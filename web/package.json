@@ -27,6 +27,7 @@
       "brace-expansion@<1.1.21": "^1.1.21",
       "brace-expansion@>=2.0.0 <2.1.7": "^2.1.7",
       "cross-spawn@<7.1.0": "^7.1.0",
+      "es-toolkit@<1.53.1": "1.53.1",
       "dompurify@<3.5.0": "^3.5.0",
       "katex@<0.18.2": "0.18.10",
       "source-map-js@<1.2.2": "^1.2.2"
