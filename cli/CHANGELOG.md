@@ -2,6 +2,14 @@
 
 All notable CLI behavior changes are documented in this file.
 
+## Unreleased — multi-target Suite metadata
+
+### Fixed
+
+- Preserve all installed target directories and per-target Suite ownership when the same exact
+  Suite version is installed into additional Agent roots in separate commands. Suite check, remove,
+  and upgrade planning now see every managed target instead of only the most recent root.
+
 ## Unreleased — optional repository compatibility
 
 ### Fixed

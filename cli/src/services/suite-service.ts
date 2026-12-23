@@ -284,7 +284,7 @@ async function installSuiteTransaction(
 
       try {
         await store.mutateAtomic(inventory => commitInventory(
-          inventory, options.registry, plan, source, prepared, retired))
+          inventory, options.registry, plan, source, prepared, retired, lockedPreviousSuite))
       } catch (error) {
         await rollbackTransaction(prepared, retired, error, renameOperation)
         throw error
@@ -700,17 +700,65 @@ function commitInventory(
   plan: SuiteInstallPlan,
   source: string,
   prepared: PreparedTarget[],
-  retired: RetiredTarget[]
+  retired: RetiredTarget[],
+  previousSuite: InventorySuite | undefined
 ): void {
   const suitePrefix = `suite:@${plan.namespace}/${plan.slug}@`
-  for (const item of inventory.items) {
-    if (item.registry === registry) {
-      item.targets = item.targets.map(target => ({
-        ...target,
-        installedBy: targetInstalledBy(item, target)
-          .filter(candidate => !candidate.startsWith(suitePrefix))
-      }))
+  const retiredDirs = new Set(retired.map(item => resolve(item.target.installDir)))
+  const affectedDirs = new Set([
+    ...prepared.map(item => resolve(item.installDir)),
+    ...retiredDirs
+  ])
+  // A repeated install of the same immutable Suite version adds target locations; it must not
+  // replace the locations recorded by earlier installs.
+  const preservePrevious = previousSuite?.version === plan.version &&
+    previousSuite.fingerprint === plan.fingerprint
+  const previousMembers = preservePrevious ? previousSuite.members : []
+  const suiteMembers = plan.members.map(member => {
+    const previous = previousMembers.find(candidate =>
+      candidate.namespace === member.namespace &&
+      candidate.slug === member.slug &&
+      candidate.version === member.version &&
+      candidate.fingerprint === member.fingerprint)
+    const installDirs = new Set((previous?.installDirs ?? []).map(dir => resolve(dir)))
+    for (const item of prepared) {
+      if (item.member === member) installDirs.add(resolve(item.installDir))
     }
+    for (const dir of [...installDirs]) {
+      if (retiredDirs.has(resolve(dir))) installDirs.delete(dir)
+    }
+    return {
+      namespace: member.namespace,
+      slug: member.slug,
+      version: member.version,
+      fingerprint: member.fingerprint,
+      installDirs: [...installDirs].sort()
+    }
+  })
+  const suiteDirs = new Set(
+    suiteMembers.flatMap(member => member.installDirs).map(dir => resolve(dir)))
+  for (const item of inventory.items) {
+    if (item.registry !== registry) continue
+    item.targets = item.targets.map(target => {
+      const installDir = resolve(target.installDir)
+      const owners = targetInstalledBy(item, target)
+      if (suiteDirs.has(installDir)) {
+        return {
+          ...target,
+          installedBy: Array.from(new Set([
+            ...owners.filter(candidate => !candidate.startsWith(suitePrefix)),
+            source
+          ]))
+        }
+      }
+      if (!preservePrevious || affectedDirs.has(installDir)) {
+        return {
+          ...target,
+          installedBy: owners.filter(candidate => !candidate.startsWith(suitePrefix))
+        }
+      }
+      return target
+    })
   }
   for (const member of plan.members) {
     let item = inventory.items.find(candidate =>
@@ -751,19 +799,12 @@ function commitInventory(
     slug: plan.slug,
     version: plan.version,
     fingerprint: plan.fingerprint,
-    members: plan.members.map(member => ({
-      namespace: member.namespace,
-      slug: member.slug,
-      version: member.version,
-      fingerprint: member.fingerprint,
-      installDirs: prepared.filter(item => item.member === member).map(item => item.installDir)
-    }))
+    members: suiteMembers
   }
   inventory.suites = installedSuites(inventory).filter(candidate =>
     candidate.registry !== registry || candidate.namespace !== plan.namespace || candidate.slug !== plan.slug)
   inventory.suites.push(suite)
 
-  const retiredDirs = new Set(retired.map(item => resolve(item.target.installDir)))
   const preparedDirs = new Set(prepared.map(item => resolve(item.installDir)))
   for (const item of inventory.items) {
     item.targets = item.targets

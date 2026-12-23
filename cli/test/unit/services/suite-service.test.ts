@@ -598,6 +598,72 @@ describe('Suite local lifecycle', () => {
     expect(inventory.suites![0]!.members[0]!.installDirs).toHaveLength(2)
   })
 
+  test('preserves Suite metadata and ownership across sequential installs to different roots', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
+    const firstRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-first-root-'))
+    const secondRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-second-root-'))
+    const { plan, downloads } = makePlan()
+    const client = clientFor(plan, downloads)
+
+    await installSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      targets: [{ agent: 'codex', rootDir: firstRoot, scope: 'project', source: 'explicit' }],
+      force: false,
+      home,
+      client
+    })
+    await installSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      targets: [{ agent: 'claude', rootDir: secondRoot, scope: 'project', source: 'explicit' }],
+      force: false,
+      home,
+      client
+    })
+
+    const inventory = await new InventoryStore(home).read()
+    expect(inventory.suites).toHaveLength(1)
+    for (const member of inventory.suites![0]!.members) {
+      expect(member.installDirs.slice().sort()).toEqual([
+        join(firstRoot, member.slug),
+        join(secondRoot, member.slug)
+      ].sort())
+    }
+    for (const item of inventory.items) {
+      expect(item.targets).toHaveLength(2)
+      for (const target of item.targets) {
+        expect(target.installedBy).toEqual(['suite:@global/starter-pack@1.0.0'])
+      }
+    }
+
+    const checked = await checkSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      home,
+      client
+    })
+    expect(checked.current).toBe(true)
+    expect(checked.members).toHaveLength(4)
+    expect(checked.members.every(member => member.status === 'ok')).toBe(true)
+
+    const removed = await removeSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      home
+    })
+    expect(removed.removed.slice().sort()).toEqual([
+      join(firstRoot, 'alpha'),
+      join(firstRoot, 'beta'),
+      join(secondRoot, 'alpha'),
+      join(secondRoot, 'beta')
+    ].sort())
+  })
+
   test('rejects member coordinates that collide in the local directory layout', async () => {
     const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
     const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
