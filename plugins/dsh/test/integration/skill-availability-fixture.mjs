@@ -121,10 +121,16 @@ async function digest(directory) {
   return hash.digest('hex');
 }
 
+export async function createAvailabilityProject(root) {
+  const project = join(root, 'availability-' + randomUUID());
+  // Keep the fixture independent of any enclosing Git worktree (including tmpdir).
+  await mkdir(join(project, '.git'), { recursive: true });
+  return project;
+}
+
 async function run(ctx, root, signal, checkpoint) {
   const mark = (phase, assertion = 'none') => Object.assign(checkpoint, { checkpoint: phase, assertion });
-  const project = join(root, 'availability-' + randomUUID());
-  await mkdir(project);
+  const project = await createAvailabilityProject(root);
   const workspace = await ctx.workspaceRegistry.create(project);
   const created = await ctx.sessionController.create({ workspaceId: workspace.id, agentPreset: 'standard' });
   const resolved = await ctx.sessionController.resolveAgent(created.sessionId);
