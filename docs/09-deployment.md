@@ -287,6 +287,18 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
 # 上传 dist/release-bundle 下的三个文件后，回读对象存储内容并比对 release-bundle.json 的 SHA-256
 ```
 
+发布工作流 `publish-images.yml` 会在 release 事件中渲染并上传 `release-bundle-<tag>`
+制品；如果仓库配置了以下 OSS secrets，还会自动上传到 OSS 根目录和 `<tag>/` 目录，并
+逐个回读校验 SHA-256：
+
+- `ALIYUN_OSS_ENDPOINT`（例如 `https://oss-cn-beijing.aliyuncs.com`）
+- `ALIYUN_OSS_BUCKET`
+- `ALIYUN_OSS_ACCESS_KEY_ID`
+- `ALIYUN_OSS_ACCESS_KEY_SECRET`
+
+未配置 secrets 时工作流会保留制品并输出警告，不会把旧文件当作新版本静默发布。本地可用
+`python3 scripts/publish-release-bundle.py --dry-run dist/release-bundle <tag>` 校验渲染结果。
+
 `runtime.sh` 下载后比较 `compose.release.yml` 与 `.env.release.example` 的标记：两者不同时
 直接拒绝启动；标记与固定 `--version` 不一致时同样拒绝。标记缺失或仍是
 `@SKILLHUB_RELEASE_TAG@` 时只告警，表示对象存储仍是无标记的旧版文件，应先发布新三件套。

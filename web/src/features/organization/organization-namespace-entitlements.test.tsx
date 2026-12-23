@@ -233,7 +233,7 @@ describe('OrganizationNamespaceEntitlements', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <OrganizationDirectoryWorkspace viewerId="viewer-a" organizationId="org-a" canManage
-          canPreauthorize={false} canRotateSecret={false} view="sources" historyLink={null} backToSourcesLink={null} />
+          canPreauthorize={false} canRotateSecret={false} subview="entitlements" view="sources" historyLink={null} backToSourcesLink={null} />
       </QueryClientProvider>,
     )
 

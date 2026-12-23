@@ -61,6 +61,7 @@ import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.FeishuLoginConnectionRequest;
 import com.iflytek.skillhub.dto.DingTalkLoginConnectionRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
+import com.iflytek.skillhub.dto.OidcMetadataDiscoveryResponse;
 import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.repository.LoginConnectionProbeRepository;
@@ -549,9 +550,17 @@ public class EnterpriseConnectionAppService {
         return response(connection, revision);
     }
 
-    public LoginConnectionTestResponse testRevision(
-            String organizationId, String connectionId, String revisionId, String actorId
-    ) {
+    public OidcMetadataDiscoveryResponse discoverOidcMetadata(String metadataUrl) {
+        try {
+            var metadata = oidcProbe.discover(metadataUrl);
+            return new OidcMetadataDiscoveryResponse(metadata.issuer(), metadata.authorizationEndpoint(),
+                    metadata.tokenEndpoint(), metadata.jwksUri());
+        } catch (OidcConnectionProbe.Failure failure) {
+            throw new DomainBadRequestException("error.loginConnection.oidc.metadata");
+        }
+    }
+
+    public LoginConnectionTestResponse testRevision(String organizationId, String connectionId, String revisionId, String actorId) {
         return runCheck(organizationId, connectionId, revisionId, actorId, null);
     }
 

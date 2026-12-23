@@ -62,3 +62,26 @@ Orca 42.0 与 Chrome for Testing 145.0.7632.6，英文界面，键盘操作。�
 - 双节点 Docker 候选场景：首轮跑通 OIDC、LDAP、AD、CAS、SAML、飞书、企业微信，暴露钉钉回调只回传 `authCode` 和 Gateway 修订 JSON 校验缺少 JavaTime 模块两个问题；修复后用当前 jar 构造候选镜像复跑钉钉与网关，两者均 PASS，综合覆盖九条协议路径、跨节点会话、撤权、SCIM、调岗和再入职；验证结束清理专用容器、网络、卷和临时证书。
 - 本机完整后端套件在 30 分钟命令时限内执行 586 个测试类且无失败后超时，未将其记为完整通过；由 PR CI 完整运行，最终结果以 CI 为准。
 - 本机 Docker Hub 拉取超时无法重新 `docker build`，双节点场景使用缓存 JRE 基础镜像装入当前候选 jar，运行内容与 Dockerfile.dev 一致；真实厂商实登与真实企业试点仍不由参考服务代替。
+
+## 2026-12-22 发布前收口检查
+
+- `#1224` 仓库侧：新增 `scripts/publish-release-bundle.py` 与 `publish-images.yml` 的 OSS 发布 job，release 渲染后的三件套会同时上传到根目录和 `<tag>/`，逐个回读比对 SHA-256；缺少 OSS secrets 时保留制品并告警，不静默发布旧文件。补齐 `scripts/tests/test_publish_release_bundle.py` 与部署文档。真实 OSS 根目录覆盖仍需配置 `ALIYUN_OSS_*` secrets 后由发布事件执行。
+- 发布与配置检查：`make release-bundle-check` 通过（202 个 Compose 变量均在模板记录）；`scripts/tests/validate-release-config-test.sh` 通过；`scripts/tests/workflow-security-test.sh` 通过；`scripts/tests/test_publish_release_bundle.py` 3 项通过；`scripts/check-openapi-generated.sh` 通过；OpenSpec strict 校验通过。
+- 前端：`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；概览定向测试 26 项、analytics manifest 5 项通过。新增连接卡片“测试登录”入口，Ego 在真实模拟企业栈验证链接指向 `/login?organization=acme-cloud` 且在新标签页打开。
+- 真实模拟企业复验：Keycloak + Casdoor + SCIM 模拟栈的 API pilot 全部通过：首登、重复登录、组调岗、Namespace 权限、离职 401、连接暂停/恢复及同一员工身份保持。
+- 仍未完成的外部验收：真实企业 OIDC/SCIM 试点（6.6）、真实钉钉/企业微信/公共厂商凭据（2.4/4.5）、真实 OSS 发布 secrets 配置及 Helm/Kubernetes 隔离集群 smoke；这些不能由模拟服务替代，保留为发布前外部阻塞项。
+
+## 2026-12-22 企业登录体验后续优化
+
+- OIDC 设置工作区新增 Metadata URL 导入：后端只读取 HTTPS OIDC Discovery 文档并校验 issuer、授权、令牌、JWKS 端点；通过 `OidcConnectionProbeTest` 16 项验证。Ego 在真实 Keycloak 模拟栈导入 `https://keycloak.localhost:29964/realms/pilot-sim/.well-known/openid-configuration`，Issuer 自动填充为 `https://keycloak.localhost:29964/realms/pilot-sim`，截图见私有报告 `ux2-shots/metadata-imported.png`。
+- 组织概览新增连接影响范围摘要：展示当前策略、涉及的团队 Namespace、授权映射和已登记成员数量；前端测试覆盖。
+- 设置工作区探测失败增加本地化失败分类（BLOCKED / TIMEOUT / UPSTREAM_UNAVAILABLE / INVALID_METADATA），保留交接摘要与下一步说明。
+- 验证：后端 `OidcConnectionProbeTest` 16 项通过；前端 `enterprise-setup.test.tsx` 与 `organization-onboarding-overview.test.tsx` 32 项通过；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；OpenAPI schema 已重新生成。
+
+## 2026-12-22 组织身份信息架构减法
+
+- 组织导航收敛为 4 个入口：组织概览、成员与团队、身份与登录、目录与授权；停止使用的“默认命名空间入会”退出顶级 Tab，移入目录与授权的“高级：默认命名空间入会”折叠入口。
+- 身份与登录页删除重复的 OIDC/飞书/钉钉创建按钮，只保留唯一的“添加登录方式”向导；设置链接按有效/已兑换与历史分组，已撤销/已过期链接折叠到“历史链接”。
+- 目录与授权页拆为“目录来源”和“Namespace 授权映射”子视图；OIDC 首次登录登记移入身份与登录页并默认折叠，首次登录行显示连接名称而非内部 UUID（后端新增 `loginConnectionName` 字段）。
+- 组织概览瘦身为统计卡、下一步动作和摘要行；删除完整连接卡和授权映射平铺，保留全局“测试员工登录”唯一入口。
+- 验证：`OidcConnectionProbeTest` 16 项通过；前端组织与身份功能测试 17 个文件、246 项通过；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过；OpenAPI schema 已重新生成；Ego 在真实模拟企业栈验证 4 个顶级 Tab、折叠历史链接、唯一添加入口、目录两子视图和高级默认入会入口，截图见私有报告 `ia-final-shots/`。

@@ -68,6 +68,28 @@ describe('EnterpriseSetupPage', () => {
     expect(screen.getByText(en.enterpriseSetup.backToLogin).closest('a')?.getAttribute('href')).toContain('/login')
   })
 
+  it('imports OIDC metadata into the issuer field', async () => {
+    vi.spyOn(enterpriseSetupApi, 'redeem').mockResolvedValue({ ...context, scopes: ['LOGIN'] })
+    const discover = vi.spyOn(enterpriseSetupApi, 'discoverOidcMetadata').mockResolvedValue({
+      issuer: 'https://idp.example.com/realms/main',
+      authorizationEndpoint: 'https://idp.example.com/realms/main/auth',
+      tokenEndpoint: 'https://idp.example.com/realms/main/token',
+      jwksUri: 'https://idp.example.com/realms/main/jwks',
+    })
+    renderPage()
+
+    fireEvent.change(await screen.findByLabelText(en.enterpriseSetup.metadataUrl), {
+      target: { value: 'https://idp.example.com/.well-known/openid-configuration' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.enterpriseSetup.importMetadata }))
+
+    await vi.waitFor(() => {
+      expect((screen.getByLabelText(en.enterpriseSetup.issuer) as HTMLInputElement).value)
+        .toBe('https://idp.example.com/realms/main')
+    })
+    expect(discover).toHaveBeenCalledWith('https://idp.example.com/.well-known/openid-configuration')
+  })
+
   it('shows the callback URL and handoff summary after creating a draft', async () => {
     vi.spyOn(enterpriseSetupApi, 'redeem').mockResolvedValue({ ...context, scopes: ['LOGIN', 'LOGIN_SECRETS'] })
     const createDraft = vi.spyOn(enterpriseSetupApi, 'createOidcConnection').mockResolvedValue({

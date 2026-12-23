@@ -27,20 +27,24 @@ import {
   feishuDirectoryKey,
   safeDirectoryMessage,
 } from './organization-directory-reconciliation'
+import { NamespaceEnrollment } from '@/features/namespace-enrollment/namespace-enrollment'
 import { OrganizationNamespaceEntitlements } from './organization-namespace-entitlements'
-import { OrganizationOidcPreauthorizations } from './organization-oidc-preauthorizations'
 
 type Props = {
   viewerId: string
   organizationId: string
   organizationName?: string
   canManage: boolean
-  canPreauthorize: boolean
+  canPreauthorize?: boolean
   canRotateSecret: boolean
+  canManageEnrollment?: boolean
+  subview?: 'sources' | 'entitlements'
   view: 'sources' | 'runs'
   targetSourceId?: string
   historyLink: ReactNode | ((sourceId: string) => ReactNode)
   backToSourcesLink: ReactNode
+  sourcesLink?: ReactNode
+  entitlementsLink?: ReactNode
 }
 
 type AddStep = 'choose' | 'feishu' | 'scim' | 'ldap'
@@ -51,11 +55,11 @@ const scimLabels = 'organizationDirectoryConnections'
 
 export function OrganizationDirectoryWorkspace(props: Props) {
   return <DirectoryWorkspace key={JSON.stringify([
-    props.viewerId, props.organizationId, props.canManage, props.canRotateSecret, props.view,
+    props.viewerId, props.organizationId, props.canManage, props.canRotateSecret, props.view, props.subview,
   ])} {...props} />
 }
 
-function DirectoryWorkspace({ viewerId, organizationId, organizationName, canManage, canPreauthorize, canRotateSecret, view, targetSourceId, historyLink, backToSourcesLink }: Props) {
+function DirectoryWorkspace({ viewerId, organizationId, organizationName, canManage, canRotateSecret, canManageEnrollment = false, subview = 'sources', view, targetSourceId, historyLink, backToSourcesLink, sourcesLink = null, entitlementsLink = null }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -164,6 +168,12 @@ function DirectoryWorkspace({ viewerId, organizationId, organizationName, canMan
 
   const feishuFailure = feishu.error ? <DirectoryReadFailure label={t(`${feishuLabels}.sourceLoadFailed`)}
     retry={() => void feishu.refetch()} /> : null
+  const subnav = (
+    <nav aria-label={t('organizationDirectoryWorkspace.navigation')} className="flex flex-wrap gap-1 border-b border-border pb-2">
+      {sourcesLink}
+      {entitlementsLink}
+    </nav>
+  )
   if (view === 'runs') {
     return (
       <section className="space-y-4">
@@ -205,8 +215,25 @@ function DirectoryWorkspace({ viewerId, organizationId, organizationName, canMan
     : isFeishuStep ? t(`${feishuLabels}.createHint`)
       : t(`${labels}.scimMode`)
 
+  if (subview === 'entitlements') {
+    return (
+      <section className="space-y-4">
+        {subnav}
+        <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} sourceFilter={mappingSource}
+          onClearSource={() => setMappingSource(undefined)} />
+        {canManageEnrollment ? (
+          <details className="rounded-lg border border-border bg-muted/20 p-4">
+            <summary className="cursor-pointer text-sm font-medium">{t('organizations.advancedEnrollment')}</summary>
+            <div className="mt-4"><NamespaceEnrollment actorId={viewerId} organizationId={organizationId} /></div>
+          </details>
+        ) : null}
+      </section>
+    )
+  }
+
   return (
     <section className="space-y-4">
+      {subnav}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t(`${labels}.sourcesTitle`)}</h2>
@@ -249,9 +276,6 @@ function DirectoryWorkspace({ viewerId, organizationId, organizationName, canMan
           {!enabled ? <p>{t(`${labels}.feishuUnavailable`)}</p> : null}
         </Card>
       ) : null}
-      {canPreauthorize ? <OrganizationOidcPreauthorizations viewerId={viewerId} organizationId={organizationId} /> : null}
-      <OrganizationNamespaceEntitlements viewerId={viewerId} organizationId={organizationId} sourceFilter={mappingSource}
-        onClearSource={() => setMappingSource(undefined)} />
 
       <Dialog open={setupOpen} onOpenChange={(open) => { if (!open && !busy) closeSetup() }}>
         <DialogContent hideClose={busy} className={step === 'ldap' ? 'w-[min(calc(100vw-2rem),42rem)] grid-cols-1' : undefined} onCloseAutoFocus={(event) => {

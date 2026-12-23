@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n/config'
 import { ApiError } from '@/shared/lib/api-error'
-import { OrganizationDirectoryWorkspace } from './organization-directory-workspace'
+import { OrganizationOidcPreauthorizations } from './organization-oidc-preauthorizations'
 
 const api = vi.hoisted(() => ({ candidates: vi.fn(), register: vi.fn(), withdraw: vi.fn() }))
 const listConnections = vi.hoisted(() => vi.fn())
@@ -31,8 +31,9 @@ let client: QueryClient
 
 function workspace(canPreauthorize = true, organizationId = 'org-a') {
   return <QueryClientProvider client={client}>
-    <OrganizationDirectoryWorkspace viewerId="admin-a" organizationId={organizationId} canManage canRotateSecret
-      canPreauthorize={canPreauthorize} view="sources" historyLink={null} backToSourcesLink={null} />
+    {canPreauthorize
+      ? <OrganizationOidcPreauthorizations key={organizationId} viewerId="admin-a" organizationId={organizationId} />
+      : <h2>Directory sources</h2>}
   </QueryClientProvider>
 }
 

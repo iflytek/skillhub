@@ -111,6 +111,51 @@ export function OrganizationSetupLinksPanel({
     if (link.status === 'ACTIVE' && link.redeemedAt) return 'USED'
     return link.status ?? 'EXPIRED'
   }
+  const links = Array.isArray(linksQuery.data) ? linksQuery.data : []
+  const currentLinks = links.filter((link) => link.status === 'ACTIVE')
+  const historicalLinks = links.filter((link) => link.status !== 'ACTIVE')
+  const renderLink = (link: OrganizationSetupLinkResponse) => {
+    const status = linkStatus(link)
+    return (
+      <li key={link.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">{link.recipientLabel || t('organizationSetupLinks.unnamedRecipient')}</span>
+            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+              status === 'ACTIVE'
+                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                : status === 'USED'
+                  ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                  : 'border-border bg-muted text-muted-foreground'
+            }`}>{t(`organizationSetupLinks.status.${status}`)}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t('organizationSetupLinks.scopesLabel')}：{scopeLabel(link.scopes as OrganizationSetupLinkScope[] | undefined)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t('organizationSetupLinks.expiresAt')}：{formatDate(link.expiresAt)}
+            {link.redeemedAt ? ` · ${t('organizationSetupLinks.redeemedAt')}：${formatDate(link.redeemedAt)}` : ''}
+          </p>
+        </div>
+        {canManage ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {link.status !== 'REVOKED' ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setReissuing(link)}>
+                <RotateCcw className="size-4" aria-hidden="true" />
+                {t('organizationSetupLinks.reissue')}
+              </Button>
+            ) : null}
+            {link.status === 'ACTIVE' ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRevoking(link)}>
+                <Trash2 className="size-4" aria-hidden="true" />
+                {t('organizationSetupLinks.revoke')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </li>
+    )
+  }
   const scopeLabel = (scopes: OrganizationSetupLinkScope[] | undefined) => {
     const values = scopes ?? []
     if (values.length === 3 && values.includes('DOMAINS') && values.includes('LOGIN') && values.includes('LOGIN_SECRETS')) {
@@ -150,50 +195,23 @@ export function OrganizationSetupLinksPanel({
         ) : !linksQuery.data?.length ? (
           <p className="text-sm text-muted-foreground">{t('organizationSetupLinks.empty')}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {linksQuery.data.map((link) => {
-              const status = linkStatus(link)
-              return (
-                <li key={link.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{link.recipientLabel || t('organizationSetupLinks.unnamedRecipient')}</span>
-                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                        status === 'ACTIVE'
-                          ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                          : status === 'USED'
-                            ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-                            : 'border-border bg-muted text-muted-foreground'
-                      }`}>{t(`organizationSetupLinks.status.${status}`)}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('organizationSetupLinks.scopesLabel')}：{scopeLabel(link.scopes as OrganizationSetupLinkScope[] | undefined)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t('organizationSetupLinks.expiresAt')}：{formatDate(link.expiresAt)}
-                      {link.redeemedAt ? ` · ${t('organizationSetupLinks.redeemedAt')}：${formatDate(link.redeemedAt)}` : ''}
-                    </p>
-                  </div>
-                  {canManage ? (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {link.status !== 'REVOKED' ? (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setReissuing(link)}>
-                          <RotateCcw className="size-4" aria-hidden="true" />
-                          {t('organizationSetupLinks.reissue')}
-                        </Button>
-                      ) : null}
-                      {link.status === 'ACTIVE' ? (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setRevoking(link)}>
-                          <Trash2 className="size-4" aria-hidden="true" />
-                          {t('organizationSetupLinks.revoke')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
+          <div className="space-y-3">
+            {currentLinks.length ? (
+              <ul className="divide-y divide-border rounded-lg border border-border">{currentLinks.map(renderLink)}</ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('organizationSetupLinks.noActive')}</p>
+            )}
+            {historicalLinks.length ? (
+              <details className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium">
+                  {t('organizationSetupLinks.historyTitle', { count: historicalLinks.length })}
+                </summary>
+                <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-background">
+                  {historicalLinks.map(renderLink)}
+                </ul>
+              </details>
+            ) : null}
+          </div>
         )}
       </div>
 

@@ -22,6 +22,8 @@ public class OidcConnectionProbe {
         INVALID_METADATA
     }
 
+    public record Metadata(String issuer, String authorizationEndpoint, String tokenEndpoint, String jwksUri) {}
+
     public static final class Failure extends RuntimeException {
         private final Reason reason;
 
@@ -41,6 +43,27 @@ public class OidcConnectionProbe {
     OidcConnectionProbe(Function<URI, byte[]> fetch, ObjectMapper mapper) {
         this.fetch = fetch;
         this.json = mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    }
+
+    public Metadata discover(String metadataUrl) {
+        try {
+            URI uri = OidcConnectionConfiguration.requireHttpsEndpoint(metadataUrl);
+            JsonNode metadata = json.readTree(fetch.apply(uri));
+            if (metadata == null) {
+                throw new Failure(Reason.INVALID_METADATA);
+            }
+            String issuer = metadata.path("issuer").textValue();
+            OidcConnectionConfiguration.requireHttpsEndpoint(issuer);
+            String authorizationEndpoint = metadata.path("authorization_endpoint").textValue();
+            OidcConnectionConfiguration.requireHttpsEndpoint(authorizationEndpoint);
+            String tokenEndpoint = metadata.path("token_endpoint").textValue();
+            OidcConnectionConfiguration.requireHttpsEndpoint(tokenEndpoint);
+            String jwksUri = metadata.path("jwks_uri").textValue();
+            OidcConnectionConfiguration.requireHttpsEndpoint(jwksUri);
+            return new Metadata(issuer, authorizationEndpoint, tokenEndpoint, jwksUri);
+        } catch (IllegalArgumentException | IOException invalid) {
+            throw new Failure(Reason.INVALID_METADATA);
+        }
     }
 
     public void verify(OidcConnectionConfiguration configuration) {

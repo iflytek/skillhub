@@ -5630,6 +5630,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enterprise-setup/connections/oidc/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import OIDC metadata in the setup workspace */
+        post: operations["discoverEnterpriseSetupOidcMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device/authorize": {
         parameters: {
             query?: never;
@@ -14490,6 +14507,7 @@ export interface components {
             userName?: string;
             claimId?: string;
             loginConnectionId?: string;
+            loginConnectionName?: string;
         };
         EntitlementMappingRequest: {
             connectionId: string;
@@ -15635,6 +15653,26 @@ export interface components {
             receivedAt?: string;
             /** Format: int32 */
             httpStatus?: number;
+        };
+        OidcMetadataDiscoveryRequest: {
+            metadataUrl: string;
+        };
+        ApiResponseOidcMetadataDiscoveryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["OidcMetadataDiscoveryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        OidcMetadataDiscoveryResponse: {
+            issuer: string;
+            authorizationEndpoint: string;
+            tokenEndpoint: string;
+            jwksUri: string;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -31628,6 +31666,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
+                };
+            };
+        };
+    };
+    discoverEnterpriseSetupOidcMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcMetadataDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOidcMetadataDiscoveryResponse"];
                 };
             };
         };

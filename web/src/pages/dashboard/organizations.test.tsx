@@ -88,20 +88,29 @@ vi.mock('@/features/auth/use-auth', () => ({
   useAuth: () => ({ user: { userId: state.viewerId } }),
 }))
 vi.mock('@/features/organization/organization-directory-workspace', () => ({
-  OrganizationDirectoryWorkspace: ({ canManage, canPreauthorize, canRotateSecret, view, historyLink, backToSourcesLink }: {
+  OrganizationDirectoryWorkspace: ({ canManage, canManageEnrollment, canRotateSecret, subview = 'sources', view, historyLink, backToSourcesLink }: {
     canManage: boolean
-    canPreauthorize: boolean
+    canManageEnrollment?: boolean
     canRotateSecret: boolean
+    subview?: 'sources' | 'entitlements'
     view: 'sources' | 'runs'
     historyLink: (id: string) => React.ReactNode
     backToSourcesLink: React.ReactNode
   }) => (
-    <section aria-label={view === 'sources' ? 'Directory sources' : 'Directory runs'}>
-      <h2 tabIndex={-1}>{view === 'sources' ? 'Directory sources' : 'Directory runs'}</h2>
-      {canManage ? 'Manage source' : 'View source'}
-      {canRotateSecret ? ' · Rotate token' : ''}
-      {canPreauthorize && view === 'sources' ? ' · Register subject' : ''}
-      {view === 'sources' ? historyLink('source-a') : backToSourcesLink}
+    <section aria-label={subview === 'entitlements' ? 'Namespace access mappings' : view === 'sources' ? 'Directory sources' : 'Directory runs'}>
+      <h2 tabIndex={-1}>{subview === 'entitlements' ? 'Namespace access mappings' : view === 'sources' ? 'Directory sources' : 'Directory runs'}</h2>
+      {subview !== 'entitlements' && (canManage ? 'Manage source' : 'View source')}
+      {subview !== 'entitlements' && canRotateSecret ? ' · Rotate token' : ''}
+      {subview === 'entitlements' && canManageEnrollment ? <section aria-label="Enrollment">org-a</section> : null}
+      {subview !== 'entitlements' && (view === 'sources' ? historyLink('source-a') : backToSourcesLink)}
+    </section>
+  ),
+}))
+vi.mock('@/features/organization/organization-oidc-preauthorizations', () => ({
+  OrganizationOidcPreauthorizations: () => (
+    <section aria-label="OIDC first sign-in">
+      <h2 tabIndex={-1}>OIDC first sign-in</h2>
+      Register subject
     </section>
   ),
 }))
@@ -230,7 +239,7 @@ describe('OrganizationMembersPage permissions', () => {
     state.owner = true
     rerender(<OrganizationMembersPage />)
     expect(screen.getByRole('region', { name: 'Enrollment' }).textContent).toBe('org-a')
-    expect(screen.getByRole('link', { name: 'namespaceEnrollment.title' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'organizations.directorySync' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('links only directory-backed rows and carries the current members page', () => {
@@ -322,11 +331,11 @@ describe('OrganizationMembersPage permissions', () => {
     state.canViewDirectoryConnections = true
     const { rerender } = render(<OrganizationMembersPage />)
     expect(screen.getByText('organizations.noSectionAccess')).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Directory sources' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'OIDC first sign-in' })).toBeNull()
 
     state.canManageLoginConnections = true
     rerender(<OrganizationMembersPage />)
-    expect(screen.getByRole('region', { name: 'Directory sources' }).textContent).toContain('Register subject')
+    expect(screen.getByRole('region', { name: 'OIDC first sign-in' }).textContent).toContain('Register subject')
   })
 
   it.each(['directory', 'feishu-history'] as const)('gates the %s direct link and scopes management and secret access separately', (view) => {
@@ -365,7 +374,7 @@ describe('OrganizationMembersPage permissions', () => {
     expect(workspace.textContent).not.toContain('Register subject')
     state.canManageLoginConnections = true
     rerender(<OrganizationMembersPage />)
-    expect(workspace.textContent?.includes('Register subject')).toBe(view === 'directory')
+    expect(workspace.textContent).not.toContain('Register subject')
     expect(state.query.mock.calls.every(([key]) => key.length === 4)).toBe(true)
 
     state.canViewDirectoryConnections = false

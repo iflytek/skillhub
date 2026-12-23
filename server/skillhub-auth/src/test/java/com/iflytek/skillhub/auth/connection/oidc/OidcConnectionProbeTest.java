@@ -39,6 +39,31 @@ class OidcConnectionProbeTest {
                 URI.create(ISSUER + "/.well-known/openid-configuration"), URI.create(JWKS));
     }
 
+    @Test
+    void discoversValidMetadata() {
+        var probe = new OidcConnectionProbe(uri -> bytes("""
+                {"issuer":"https://idp.example.com","authorization_endpoint":"https://idp.example.com/auth",
+                 "token_endpoint":"https://idp.example.com/token","jwks_uri":"https://idp.example.com/jwks"}
+                """), new ObjectMapper());
+
+        var metadata = probe.discover("https://idp.example.com/.well-known/openid-configuration");
+
+        assertThat(metadata.issuer()).isEqualTo("https://idp.example.com");
+        assertThat(metadata.jwksUri()).isEqualTo("https://idp.example.com/jwks");
+    }
+
+    @Test
+    void rejectsMetadataDiscoveryWithInvalidEndpoint() {
+        var probe = new OidcConnectionProbe(uri -> bytes("""
+                {"issuer":"https://idp.example.com","authorization_endpoint":"http://idp.example.com/auth",
+                 "token_endpoint":"https://idp.example.com/token","jwks_uri":"https://idp.example.com/jwks"}
+                """), new ObjectMapper());
+
+        assertThatThrownBy(() -> probe.discover("https://idp.example.com/.well-known/openid-configuration"))
+                .isInstanceOfSatisfying(OidcConnectionProbe.Failure.class,
+                        failure -> assertThat(failure.getReason()).isEqualTo(OidcConnectionProbe.Reason.INVALID_METADATA));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "[]", "{} {}"})
     void rejectsInvalidMetadataWithAStableFailureReason(String document) {

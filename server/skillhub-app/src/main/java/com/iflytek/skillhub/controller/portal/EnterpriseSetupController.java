@@ -12,6 +12,8 @@ import com.iflytek.skillhub.dto.LoginConnectionResponse;
 import com.iflytek.skillhub.dto.LoginConnectionRevisionCreateRequest;
 import com.iflytek.skillhub.dto.LoginConnectionSecretRequest;
 import com.iflytek.skillhub.dto.LoginConnectionTestResponse;
+import com.iflytek.skillhub.dto.OidcMetadataDiscoveryRequest;
+import com.iflytek.skillhub.dto.OidcMetadataDiscoveryResponse;
 import com.iflytek.skillhub.dto.OrganizationDomainChallengeResponse;
 import com.iflytek.skillhub.dto.OrganizationDomainCreateRequest;
 import com.iflytek.skillhub.dto.OrganizationDomainDiscoveryRequest;
@@ -132,6 +134,16 @@ public class EnterpriseSetupController extends BaseApiController {
         links.requireScope(setup, OrganizationSetupScope.DOMAINS);
         return ok("response.success.updated", links.runScoped(setup,
                 () -> domains.setDiscovery(setup.organizationId(), domainId, request.enabled(), setup.actorId())));
+    }
+
+    @PostMapping("/connections/oidc/metadata")
+    @RateLimit(category = "enterprise-setup-oidc-metadata", anonymous = 10, authenticated = 10, windowSeconds = 60)
+    @Operation(operationId = "discoverEnterpriseSetupOidcMetadata", summary = "Import OIDC metadata in the setup workspace")
+    public ApiResponse<OidcMetadataDiscoveryResponse> discoverOidcMetadata(
+            @Valid @RequestBody OidcMetadataDiscoveryRequest request, HttpServletRequest httpRequest) {
+        var setup = session(httpRequest);
+        links.requireScope(setup, OrganizationSetupScope.LOGIN);
+        return ok("response.success.read", connections.discoverOidcMetadata(request.metadataUrl()));
     }
 
     @PostMapping("/connections/oidc")
