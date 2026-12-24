@@ -111,3 +111,48 @@ test('all-source projection keeps trusted source identity and default source fil
       .toEqual({ items: [], complete: false, issues: ['inventory-unreadable'] })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('records outside approved DSH targets do not make the projection incomplete', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-projection-foreign-')))
+  try {
+    const rootDir = join(root, 'skills')
+    const target = { version: '1.0.0', agent: 'dsh', rootDir, installDir: join(rootDir, 'writer'), installedAt: 'today' }
+    const item: InventoryItem = { registry, namespace: 'demo', slug: 'writer', targets: [target] }
+    await mkdir(join(target.installDir, '.skillhub'), { recursive: true })
+    await writeFile(join(target.installDir, '.skillhub/metadata.json'), JSON.stringify({ ...item, ...target }))
+    await writeFile(join(target.installDir, 'SKILL.md'), 'content')
+    const foreignAgent = { ...item, slug: '中文技能', targets: [{ ...target, agent: 'claude-code' }] }
+    const foreignRoot = { ...item, slug: '另外技能', targets: [
+      { ...target, rootDir: join(root, 'other'), installDir: join(root, 'other', '另外技能') },
+    ] }
+    const otherSource = { ...foreignAgent, registry: 'https://other.example' }
+    const inventory = { read: async () => ({ items: [item, foreignAgent, foreignRoot, otherSource] }) }
+    const targets = [{ scope: 'user' as const, root: rootDir }]
+    expect(await readAllInstalledProjection({ read: async () => ({ items: [foreignAgent, foreignRoot, otherSource] }) }, targets))
+      .toEqual({ items: [], complete: true, issues: [] })
+    expect(await readInstalledProjection(inventory, registry, targets)).toMatchObject({
+      complete: true, issues: [], items: [{ scope: 'user', slug: 'writer', state: 'present' }],
+    })
+    const all = await readAllInstalledProjection(inventory, targets)
+    expect(all.complete).toBe(true)
+    expect(all.issues).toEqual([])
+    expect(all.items.map(value => [value.registry, value.scope, value.slug])).toEqual([[registry, 'user', 'writer']])
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('DSH-scoped invalid slugs still make the projection incomplete', async () => {
+  const root = resolve('/trusted')
+  const item: InventoryItem = { registry, namespace: 'demo', slug: '../escape', targets: [
+    { version: '1', agent: 'dsh', rootDir: root, installDir: join(root, '../escape'), installedAt: 'today' },
+  ] }
+  const unicode: InventoryItem = { ...item, slug: '中文技能', targets: [
+    { ...item.targets[0]!, installDir: join(root, '中文技能') },
+  ] }
+  const targets = [{ scope: 'project' as const, root }]
+  for (const candidate of [item, unicode]) {
+    expect(await readInstalledProjection({ read: async () => ({ items: [candidate] }) }, registry, targets))
+      .toEqual({ items: [], complete: false, issues: ['invalid-record'] })
+  }
+  expect(await readAllInstalledProjection({ read: async () => ({ items: [unicode] }) }, targets))
+    .toEqual({ items: [], complete: false, issues: ['invalid-record'] })
+})
