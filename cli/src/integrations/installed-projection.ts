@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { z } from 'zod'
 import { readInstallationState, type InventoryStore } from '../stores/inventory-store'
 import { readInstalledSkillMetadata, sameInstalledSkillSource } from '../services/installed-skill-metadata'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 import type { InstalledProjection, InstalledProjectionItem, InstalledProjectionTarget, AllInstalledProjection } from './native-contract'
 export type { InstalledProjection, InstalledProjectionItem, InstalledProjectionTarget } from './native-contract'
@@ -70,7 +71,7 @@ export async function readInstalledProjectionRecords(records: readonly unknown[]
     if (!parsed.success) { issue('invalid-record'); continue }
     const item = parsed.data
     if (!sameInstalledSkillSource(item, { registry, namespace: item.namespace, slug: item.slug })) continue
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.slug)) { issue('invalid-record'); continue }
+    if (!isLocalSkillSlug(item.slug)) { issue('invalid-record'); continue }
     for (const entry of item.targets) {
       if (entry.agent !== 'dsh' || !isAbsolute(entry.rootDir)) continue
       for (const target of roots.filter(target => target.root === resolve(entry.rootDir))) {

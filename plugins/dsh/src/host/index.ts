@@ -40,6 +40,7 @@ import { ConfirmationPlans, UpgradePlans, RemovalPlans, TogglePlans } from './up
 import type { UpgradePlanView, UninstallPlanView, TogglePlanView, HostExecutePlanRequest, HostRecoveryRequest } from './types.js';
 import type { ResolvedInstallationTarget } from './installation-targets.js';
 import { assertInstallationMutation, assertRemovalMutation, resolveInstallationPath, resolveInstalledPath } from './installation-paths.js';
+import { isLocalSkillSlug } from './skill-slug.js';
 import { inspectDshSkill, observeDshInstallation, sameDshSkill } from './skill-discovery.js';
 import { inspectSkillAvailability, inspectDisabledSkillAvailability } from './skill-availability.js';
 import { selectUsableInstallation } from './skill-use-selection.js';
@@ -1851,7 +1852,7 @@ export class SkillHubService extends TypertRemoteService {
       if (!['install', 'upgrade', 'uninstall', 'remove-stale-record', 'enable', 'disable'].includes(operation.kind)
         || (operation.kind === 'upgrade' ? operation.targetPaths.length < 1 || operation.targetPaths.length > 2 : operation.targetPaths.length !== 1)
         || new Set(operation.targetPaths).size !== operation.targetPaths.length
-        || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(operation.slug)) throw new Error('Unsupported recovery target set');
+        || !isLocalSkillSlug(operation.slug)) throw new Error('Unsupported recovery target set');
       const resolve = async (scope: 'user' | 'project'): Promise<ResolvedInstallationTarget> => {
         const fs = agent.ctx.get('fs');
         if (!fs || serviceIdentity(fs) !== serviceIdentity(filesystem) || agent.session.header.cwd !== cwd

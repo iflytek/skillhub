@@ -9,7 +9,7 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import { OperationStore, operationRequestDigest } from '../../../src/integrations/operation-store'
 import type { NativeInstallExecution } from '../../../src/integrations/native-contract'
 
-async function fixture(downloadFailure = false) {
+async function fixture(downloadFailure = false, slug = 'writer') {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-execution-')))
   const content = '# Native fixture'
   const examples = '{invalid but preserved versioned examples}'
@@ -20,7 +20,7 @@ async function fixture(downloadFailure = false) {
   let releaseChanged = false
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(request) {
     if (new URL(request.url).pathname.endsWith('/resolve')) return Response.json({ data: {
-      namespace: 'team', slug: 'writer', version: '1.0.0', versionId: 1,
+      namespace: 'team', slug, version: '1.0.0', versionId: 1,
       fingerprint: releaseChanged ? 'changed' : fingerprint, downloadUrl: '/download'
     } })
     downloads++
@@ -32,13 +32,13 @@ async function fixture(downloadFailure = false) {
   const operations = await OperationStore.open(stateDirectory)
   const accept = () => operations.accept({ hostInstanceId: operations.hostInstanceId, ownerId: 'session',
     requestKey: randomUUID(), requestDigest: operationRequestDigest({ version: '1.0.0' }), mode: 'new' }, async () => ({
-    kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: 'Project', targetPaths: [join(root, 'skills/writer')],
+    kind: 'install', namespace: 'team', slug, version: '1.0.0', targetLabel: 'Project', targetPaths: [join(root, 'skills', slug)],
     context: { sourceIdentity: registry, sourceLabel: 'Fixture', sourceRevision: 'source', hostLabel: 'Host', initiatedFrom: 'plaza' }
   }))
   const accepted = (await accept())!
   const runtime = await openNativeRuntime({ stateDirectory, inventoryHome: join(root, 'home') })
   const request: NativeInstallExecution = { operationId: accepted.operationId, ownerId: accepted.ownerId,
-    registry, namespace: 'team', slug: 'writer', version: '1.0.0', versionId: 1, fingerprint,
+    registry, namespace: 'team', slug, version: '1.0.0', versionId: 1, fingerprint,
     root: join(root, 'skills'), scope: 'project', authorize: async () => {}, validateStaged: async () => {} }
   return { root, content, runtime, request, operations, downloads: () => downloads,
     freshRequest: async () => ({ ...request, operationId: (await accept())!.operationId }),
@@ -80,13 +80,13 @@ test.each(['content', 'metadata', 'symlink'] as const)('existing %s conflict nev
   } finally { await f.close() }
 })
 
-test('native accepted operation installs actual files, commits journal and rejects duplicate execution', async () => {
-  const f = await fixture()
+test.each(['writer', '中文技能'])('native accepted operation installs actual files for slug %s, commits journal and rejects duplicate execution', async slug => {
+  const f = await fixture(false, slug)
   try {
     const phases: string[] = []
     const result = await f.runtime.executeInstall({ ...f.request, authorize: async (_paths, phase) => { phases.push(phase) } })
     expect(result.outcome).toBe('committed')
-    expect(await readFile(join(f.root, 'skills/writer/SKILL.md'), 'utf8')).toBe(f.content)
+    expect(await readFile(join(f.root, 'skills', slug, 'SKILL.md'), 'utf8')).toBe(f.content)
     expect((await f.operations.get(f.request.operationId, 'session'))!.operation.status).toMatchObject({ phase: 'completed', files: 'installed' })
     expect(phases).toContain('replace')
     expect(await f.runtime.listPending()).toEqual([])
@@ -272,6 +272,18 @@ test('discovery is bound to an owned committed operation and rechecks content af
     expect(calls).toBe(1)
     expect(await f.runtime.getOperation(f.request.operationId, f.request.ownerId)).toEqual(before)
     expect(f.downloads()).toBe(1)
+  } finally { await f.close() }
+})
+
+test('discovery observes an installed Unicode slug in its trusted root', async () => {
+  const f = await fixture(false, '中文技能')
+  try {
+    await f.runtime.executeInstall(f.request)
+    expect(await f.runtime.observeInstallation(f.request.operationId, f.request.ownerId, [f.request.root], async paths => {
+      expect(paths).toEqual([join(f.request.root, '中文技能')])
+      return true
+    })).toBe(true)
+    expect(await f.runtime.observeInstallation(f.request.operationId, f.request.ownerId, [join(f.root, 'other')], async () => true)).toBe(false)
   } finally { await f.close() }
 })
 

@@ -10,14 +10,14 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import { OperationStore } from '../../../src/integrations/operation-store'
 import { executeNativeToggle, inspectToggle } from '../../../src/integrations/native-toggle'
 
-async function fixture() {
+async function fixture(slug = 'writer') {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-toggle-')))
   const root = join(home, 'skills')
-  const path = join(root, 'writer')
+  const path = join(root, slug)
   await mkdir(join(path, '.skillhub'), { recursive: true })
   await writeFile(join(path, 'SKILL.md'), '# Original\n')
   await writeFile(join(path, 'resource.txt'), 'keep bytes')
-  const selected = { registry: 'https://registry.example', namespace: 'demo', slug: 'writer', version: '1.0.0' }
+  const selected = { registry: 'https://registry.example', namespace: 'demo', slug, version: '1.0.0' }
   const snapshot = await snapshotSkillDirectory(path)
   const target = { agent: 'dsh', rootDir: root, installDir: path, installedAt: '2026-10-27', version: selected.version, fingerprint: snapshot.fingerprint }
   const inventory = new InventoryStore(home)
@@ -28,8 +28,8 @@ async function fixture() {
   return { home, path, selected, inventory, runtime, stateDirectory, target: { root, scope: 'user' as const } }
 }
 
-test('offline toggles rename only entry, preserve bytes, reject stale plans, and uninstall disabled', async () => {
-  const f = await fixture()
+test.each(['writer', '中文技能'])('offline toggles rename only entry for %s, preserve bytes, reject stale plans, and uninstall disabled', async slug => {
+  const f = await fixture(slug)
   try {
     const metadata = await readFile(join(f.path, '.skillhub/metadata.json'))
     for (const desired of ['disabled', 'enabled', 'disabled'] as const) {

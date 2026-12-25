@@ -8,6 +8,7 @@ import { reconcileCommittedInstallation, settleUnpreparedInstallationFailure } f
 import type { OperationStore } from './operation-store'
 import { createInstallTransactionObserver } from './transaction-journal'
 import { confirmExistingNativeInstall } from './native-installed'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 /** Claim an accepted operation exactly once before performing network or target writes. */
 export async function executeNativeInstall(operations: OperationStore, inventory: InventoryStore, request: NativeInstallExecution & { archive?: Uint8Array }): Promise<NativeRecoveryResult> {
@@ -15,7 +16,7 @@ export async function executeNativeInstall(operations: OperationStore, inventory
   const record = await operations.get(request.operationId, request.ownerId)
   if (!record || record.operation.kind !== 'install' || record.operation.status.phase !== 'accepted') throw new Error('Installation is not owned and accepted')
   const operation = record.operation
-  if (!isAbsolute(request.root) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(request.slug)
+  if (!isAbsolute(request.root) || !isLocalSkillSlug(request.slug)
     || operation.context.sourceIdentity !== request.registry || operation.namespace !== request.namespace
     || operation.slug !== request.slug || operation.version !== request.version
     || !request.fingerprint || !Number.isInteger(request.versionId) || request.versionId <= 0) throw new Error('Installation snapshot changed')

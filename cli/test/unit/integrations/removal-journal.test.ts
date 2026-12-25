@@ -70,3 +70,26 @@ test.each(['uninstall', 'remove-stale-record'] as const)('durable %s journal enf
     expect((await reopened.get(record.operationId, 'session'))?.removal?.inventoryCommit).toEqual({ ...commit, committed: true })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('removal journal records a Unicode target and rejects an escaping slug', async () => {
+  for (const [slug, accepted] of [['中文技能', true], ['../escape', false]] as const) {
+    const root = await mkdtemp(join(tmpdir(), 'skillhub-removal-journal-unicode-'))
+    try {
+      const store = await OperationStore.open(join(root, 'operations'))
+      const path = join(root, 'skills', slug)
+      const record = (await store.accept({ hostInstanceId: store.hostInstanceId, ownerId: 'session', requestKey: randomUUID(),
+        requestDigest: operationRequestDigest({ kind: 'uninstall' }), mode: 'new' }, async () => ({ kind: 'uninstall', namespace: 'demo', slug,
+        version: '1.0.0', targetLabel: 'Project', targetPaths: [path],
+        context: { sourceIdentity: 'https://registry.example', sourceLabel: 'SkillHub', sourceRevision: 'revision',
+          hostLabel: 'Host', initiatedFrom: 'plaza' } })))!
+      const current = await store.update(record.operationId, record.ownerId, record.revision, { ...record.operation.status, phase: 'revalidating' })
+      const item = { registry: 'https://registry.example', namespace: 'demo', slug,
+        targets: [{ version: '1.0.0', fingerprint: 'fp', agent: 'dsh', rootDir: join(root, 'skills'), installDir: path, installedAt: '2026-10-14' }] }
+      const intent = { inventoryItem: item, target: { root: join(root, 'skills'), path, scope: 'project' as const },
+        quarantine: join(root, '.skillhub-trash', record.operationId), files: { 'SKILL.md': 'hash' } }
+      const append = () => store.recordRemoval(current.operationId, current.ownerId, current.revision, { type: 'intent', intent })
+      if (accepted) await expect(append()).resolves.toMatchObject({ operation: { status: { phase: 'revalidating' } } })
+      else await expect(append()).rejects.toMatchObject({ code: 'INVALID_TRANSITION' })
+    } finally { await rm(root, { recursive: true, force: true }) }
+  }
+})

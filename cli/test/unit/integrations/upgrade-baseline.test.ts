@@ -71,3 +71,25 @@ test('upgrade baseline includes both approved targets and blocks selected drift,
     expect(await check()).toEqual({ status: 'blocked', reason: 'target-alias' })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('upgrade baseline accepts a Unicode slug in an approved DSH root and rejects an escaping slug', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-upgrade-baseline-unicode-')))
+  try {
+    const roots = [{ scope: 'project' as const, root: join(root, 'project') }]
+    for (const slug of ['中文技能', '../escape']) {
+      const path = join(roots[0]!.root, slug)
+      const create = slug === '中文技能'
+      if (create) {
+        await mkdir(join(path, '.skillhub'), { recursive: true })
+        await writeFile(join(path, 'SKILL.md'), 'original')
+      }
+      const snapshot = create ? await snapshotSkillDirectory(path) : { fingerprint: 'sha256:' + '0'.repeat(64) }
+      const target = { version: '1.0.0', fingerprint: snapshot.fingerprint, agent: 'dsh', rootDir: roots[0]!.root, installDir: path, installedAt: '2026-10-14T00:00:00Z' }
+      const item: InventoryItem = { registry: 'https://registry.example', namespace: 'demo', slug, targets: [target] }
+      if (create) await writeFile(join(path, '.skillhub/metadata.json'), JSON.stringify({ ...item, version: target.version, ...snapshot, agent: 'dsh', installedAt: target.installedAt }))
+      const baseline = await inspectUpgradeBaseline({ read: async () => ({ items: [item] }) }, { ...item, version: '1.0.0' }, roots)
+      if (slug === '中文技能') expect(baseline.status).toBe('ready')
+      else expect(baseline).toEqual({ status: 'blocked', reason: 'record-changed' })
+    }
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { inspectInstallRecovery } from './install-recovery'
 import type { OperationStore } from './operation-store'
 import type { InventoryStore } from '../stores/inventory-store'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 /** Read-only observation. A matching name alone is never proof of this operation's discovery. */
 export async function observeInstallationDiscovery(options: {
@@ -22,7 +23,7 @@ export async function observeInstallationDiscovery(options: {
     || !['installed', 'already-installed', 'upgraded'].includes(record.operation.status.files)) return false
   const paths = [...record.operation.targetPaths ?? []]
   const roots = [...options.trustedRoots]
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(record.operation.slug)
+  if (!isLocalSkillSlug(record.operation.slug)
     || !paths.length || new Set(paths).size !== paths.length
     || paths.some(path => !roots.some(root => isAbsolute(root) && resolve(root) === root
       && join(root, record.operation.slug) === path))) return false

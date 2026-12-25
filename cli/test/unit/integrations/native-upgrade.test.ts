@@ -9,7 +9,7 @@ import { InventoryStore } from '../../../src/stores/inventory-store'
 import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import type { NativeUpgradeExecution } from '../../../src/integrations/native-contract'
 
-async function fixture(downloadFailure = false, entryCollision = false) {
+async function fixture(downloadFailure = false, entryCollision = false, slug = 'writer') {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-upgrade-')))
   const versions = ['1.0.0', '2.0.0'].map((version, index) => {
     const content = `# Version ${version}`
@@ -27,7 +27,7 @@ async function fixture(downloadFailure = false, entryCollision = false) {
     const url = new URL(request.url)
     const version = versions.find(item => item.version === url.searchParams.get('version')) ?? versions[1]!
     if (url.pathname.endsWith('/resolve')) return Response.json({ data: {
-      namespace: 'demo', slug: 'writer', version: version.version, versionId: version.versionId,
+      namespace: 'demo', slug, version: version.version, versionId: version.versionId,
       fingerprint: version.fingerprint, downloadUrl: `/download?version=${version.version}`
     } })
     downloads++
@@ -37,28 +37,28 @@ async function fixture(downloadFailure = false, entryCollision = false) {
   const registry = server.url.origin
   const inventory = new InventoryStore(join(root, 'home'))
   const roots = [{ scope: 'user' as const, root: join(root, 'user') }, { scope: 'project' as const, root: join(root, 'project') }]
-  await installSkill({ registry, namespace: 'demo', slug: 'writer', version: '1.0.0', force: false, inventoryStore: inventory,
+  await installSkill({ registry, namespace: 'demo', slug, version: '1.0.0', force: false, inventoryStore: inventory,
     targets: roots.map(target => ({ agent: 'dsh', rootDir: target.root, scope: target.scope, source: 'explicit' })) })
   const runtime = await openNativeRuntime({ stateDirectory: join(root, 'operations'), inventoryHome: join(root, 'home') })
-  const baseline = await runtime.inspectUpgrade({ registry, namespace: 'demo', slug: 'writer', version: '1.0.0' }, roots)
+  const baseline = await runtime.inspectUpgrade({ registry, namespace: 'demo', slug, version: '1.0.0' }, roots)
   if (baseline.status !== 'ready') throw new Error(baseline.reason)
   const acceptance = { hostInstanceId: runtime.hostInstanceId, ownerId: 'session', requestKey: randomUUID(), mode: 'new' as const,
     parameters: { planId: randomUUID() } }
-  const operation = (await runtime.acceptUpgrade(acceptance, async () => ({ namespace: 'demo', slug: 'writer', version: '2.0.0',
+  const operation = (await runtime.acceptUpgrade(acceptance, async () => ({ namespace: 'demo', slug, version: '2.0.0',
     targetLabel: 'User and project', targetPaths: baseline.targets.map(target => target.path),
     context: { sourceIdentity: registry, sourceLabel: 'Fixture', sourceRevision: 'source', hostLabel: 'Host', initiatedFrom: 'plaza' } })))!
   const request: NativeUpgradeExecution = { operationId: operation.operationId, ownerId: 'session', registry,
-    namespace: 'demo', slug: 'writer', ...versions[1]!, baseline, authorize: async () => {}, validateStaged: async () => {} }
+    namespace: 'demo', slug, ...versions[1]!, baseline, authorize: async () => {}, validateStaged: async () => {} }
   return { root, roots, runtime, request, inventory, acceptance, downloads: () => downloads,
     close: async () => { await server.stop(true); await rm(root, { recursive: true, force: true }) } }
 }
 
-test('native upgrade replaces the entire confirmed target set and persists its outcome', async () => {
-  const f = await fixture()
+test.each(['writer', '中文技能'])('native upgrade replaces the entire confirmed target set for %s and persists its outcome', async slug => {
+  const f = await fixture(false, false, slug)
   try {
     expect(await f.runtime.executeUpgrade(f.request)).toMatchObject({ outcome: 'committed' })
-    for (const target of f.roots) expect(await readFile(join(target.root, 'writer/SKILL.md'), 'utf8')).toBe('# Version 2.0.0')
-    expect(await f.runtime.readSkillExamples(join(f.roots[0]!.root, 'writer'))).toMatchObject({ state: 'ready', items: { en: [{ title: '2.0.0' }] } })
+    for (const target of f.roots) expect(await readFile(join(target.root, slug, 'SKILL.md'), 'utf8')).toBe('# Version 2.0.0')
+    expect(await f.runtime.readSkillExamples(join(f.roots[0]!.root, slug))).toMatchObject({ state: 'ready', items: { en: [{ title: '2.0.0' }] } })
     expect((await f.inventory.read()).items[0]!.targets[0]!.version).toBe('2.0.0')
     expect((await f.runtime.getOperation(f.request.operationId, 'session'))?.files).toBe('upgraded')
     expect(await f.runtime.listPending()).toEqual([])

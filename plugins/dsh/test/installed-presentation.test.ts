@@ -42,6 +42,16 @@ test('missing, untrusted and invalid targets omit display fields without changin
   expect(await read([{ ...item, state: 'mismatch' }, { ...item, slug: '../helper' }, { ...item, targetPath: root }, { ...item, scope: 'project' }])).toEqual([{}, {}, {}, {}]);
   await expect(read([item], AbortSignal.abort())).rejects.toThrow();
 }));
+test('Unicode DSH slugs retain authored display presentation', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-presentation-unicode-')));
+  try {
+    const targetPath = join(root, '中文技能');
+    const item: InstalledProjectionItem = { namespace: 'demo', slug: '中文技能', version: '1', scope: 'user', installationState: 'enabled', state: 'present', targetPath };
+    await mkdir(targetPath);
+    await writeFile(join(targetPath, 'SKILL.md'), definition);
+    expect(await readInstalledPresentations([item], [{ scope: 'user', root }], new AbortController().signal)).toEqual([presentation]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 test.skipIf(process.platform === 'win32')('symlinked files and directories and FIFO entries cannot expose content or block', async () => fixture(async (root, item, read) => {
   const outside = join(root, 'private.md'); await writeFile(outside, definition);
   const entry = join(item.targetPath, 'SKILL.md'); await symlink(outside, entry);

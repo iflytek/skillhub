@@ -59,3 +59,28 @@ test('removal inspects one exact target without binding unrelated targets in its
     expect(await check()).toEqual({ status: 'blocked', reason: 'target-unavailable' })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('removal accepts a Unicode slug in an approved DSH root and rejects an escaping slug', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-removal-baseline-unicode-')))
+  try {
+    const target = { scope: 'project' as const, root: join(root, 'project/skills') }
+    const ready = await removalFixture(target, '中文技能')
+    expect(ready.status).toBe('ready')
+    const escaped = await removalFixture(target, '../escape', false)
+    expect(escaped).toEqual({ status: 'blocked', reason: 'target-outside-context' })
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+async function removalFixture(target: { scope: 'project'; root: string }, slug: string, create = true) {
+  const path = join(target.root, slug)
+  if (create) {
+    await mkdir(join(path, '.skillhub'), { recursive: true })
+    await writeFile(join(path, 'SKILL.md'), 'original')
+  }
+  const snapshot = create ? await snapshotSkillDirectory(path) : { fingerprint: 'sha256:' + '0'.repeat(64) }
+  const selected = { registry: 'https://registry.example', namespace: 'demo', slug, version: '1.0.0' }
+  const entry = { version: selected.version, fingerprint: snapshot.fingerprint, agent: 'dsh', rootDir: target.root, installDir: path, installedAt: '2026-10-14T00:00:00Z' }
+  const item: InventoryItem = { registry: selected.registry, namespace: selected.namespace, slug, targets: [entry] }
+  if (create) await writeFile(join(path, '.skillhub/metadata.json'), JSON.stringify({ ...selected, ...snapshot, agent: 'dsh', installedAt: entry.installedAt }))
+  return inspectRemovalBaseline({ read: async () => ({ items: [item] }) }, selected, target)
+}

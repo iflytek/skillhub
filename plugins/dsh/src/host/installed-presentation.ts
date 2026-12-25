@@ -3,6 +3,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { parseDocument } from 'yaml';
 import type { InstalledProjectionItem, InstalledProjectionTarget } from './generated/native-contract.js';
+import { isLocalSkillSlug } from './skill-slug.js';
 
 export type InstalledPresentation = { displayName?: string; summary?: string };
 export const MAX_PRESENTATION_BYTES = 64 * 1024;
@@ -40,7 +41,7 @@ async function canonicalDirectory(path: string): Promise<boolean> {
 
 async function readPresentation(item: InstalledProjectionItem, root: string, signal: AbortSignal): Promise<InstalledPresentation> {
   signal.throwIfAborted();
-  if (item.state !== 'present' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.slug)
+  if (item.state !== 'present' || !isLocalSkillSlug(item.slug)
     || join(root, item.slug) !== item.targetPath) return {};
   try {
     if (!await canonicalDirectory(item.targetPath)) return {};
