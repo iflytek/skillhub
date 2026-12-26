@@ -2,11 +2,14 @@ import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AccountNamespace, OwnedSkill, UploadReceipt, Visibility } from '../host/account-types.js';
 import { AccountDialog, AccountError, AccountSelect, valueOf, visibilityLabels, type AccountRemote } from './account-common.js';
+import { catalogError } from './catalog-error.js';
 import { encodePackage, MAX_TRANSFER_BYTES } from './package-transfer.js';
 import { Button } from './ui.js';
 import { invalidateRegistrySkill } from './read-cache.js';
 import { Icon } from './skill-card.js';
 import { useT } from './use-t.js';
+
+class UploadRejected extends Error {}
 
 export function UploadSkill({ remote, revision, spaces, initial, row, close, spacesLoading, spacesError, retrySpaces }: {
   remote: AccountRemote; revision: string; spaces: AccountNamespace[]; initial?: string; row?: OwnedSkill; close(): void;
@@ -46,14 +49,23 @@ export function UploadSkill({ remote, revision, spaces, initial, row, close, spa
   const visibility = chosen ?? target.data?.result.existing?.visibility ?? 'PRIVATE';
   const upload = useMutation({ mutationKey: ['account-write', revision], retry: false, networkMode: 'always', mutationFn: async () => {
     if (!target.data || target.isError || !available.some(ns => ns.slug === space)) throw new Error(t('skillhub.account.reselectUploadTarget'));
-    return valueOf(await remote.publishUpload(revision, space, target.data.archive, visibility, target.data.result, new AbortController().signal));
+    const result = await remote.publishUpload(revision, space, target.data.archive, visibility, target.data.result, new AbortController().signal);
+    if (!result.ok && result.error.code === 'skillhub/registry-error') {
+      const details = result.error.details;
+      // A timeout or interrupted response still requires checking whether the write completed.
+      if (details && typeof details === 'object' && 'status' in details
+        && typeof details.status === 'number' && [400, 403, 409, 429].includes(details.status)) {
+        throw new UploadRejected(catalogError(result.error).message);
+      }
+    }
+    return valueOf(result);
   }, onSuccess: result => { setReceipt(result); invalidateRegistrySkill(client, revision, result.namespace, result.slug); },
   onError: error => {
     setConfirm(false);
     if (error.name === 'UploadTargetChanged') {
       setChosen(undefined);
       void target.refetch();
-    } else setClosedWrite(true);
+    } else if (!(error instanceof UploadRejected)) setClosedWrite(true);
   }, onSettled: () => { submitting.current = false; } });
   const status = useQuery({ queryKey: ['account-version', revision, receipt?.namespace, receipt?.slug, receipt?.version],
     enabled: !!receipt, retry: false, queryFn: async ({ signal }) => valueOf(await remote.uploadStatus(revision, receipt!.namespace, receipt!.slug, receipt!.version, signal)) });
