@@ -7,12 +7,13 @@ import { targetInstalledBy } from '../stores/inventory-store'
 import type { InventoryStore } from '../stores/inventory-store'
 import type { InstalledProjectionTarget, RemovalBaseline, UpgradeSelection } from './native-contract'
 import { inspectUpgradeBaseline } from './upgrade-baseline'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 /** Inspect exactly one Host-selected target; bind only that position for execution-time CAS. */
 export async function inspectRemovalBaseline(store: Pick<InventoryStore, 'read'>,
   selected: UpgradeSelection, target: InstalledProjectionTarget): Promise<RemovalBaseline> {
   if (!isAbsolute(target.root) || resolve(target.root) !== target.root
-    || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(selected.slug)) return { status: 'blocked', reason: 'target-outside-context' }
+    || !isLocalSkillSlug(selected.slug)) return { status: 'blocked', reason: 'target-outside-context' }
   const inventory = structuredClone(await store.read())
   const matches = inventory.items.filter(item => sameInstalledSkillSource(item, selected))
   const item = matches[0]

@@ -5,6 +5,7 @@ import { inventoryItemSchema, inventorySnapshotSchema } from './transaction-jour
 import type { OperationRecord } from './operation-store'
 import { sameInstalledSkillSource } from '../services/installed-skill-metadata'
 import { inventoryWithoutState, targetInstalledBy } from '../stores/inventory-store'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 const path = z.string().min(1).max(2048).refine(value => isAbsolute(value) && resolve(value) === value)
 const intent = z.object({ inventoryItem: inventoryItemSchema,
@@ -39,7 +40,7 @@ export function applyRemovalEvent(record: OperationRecord, event: RemovalEvent):
     if (record.removal || operation.status.phase !== 'revalidating'
       || !isDeepStrictEqual(operation.targetPaths, [value.target.path])
       || !sameInstalledSkillSource(item, { registry: operation.context.sourceIdentity, namespace: operation.namespace, slug: operation.slug })
-      || targets[0]?.version !== operation.version || !targets[0]?.fingerprint || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.slug)
+      || targets[0]?.version !== operation.version || !targets[0]?.fingerprint || !isLocalSkillSlug(item.slug)
       || join(value.target.root, item.slug) !== value.target.path
       || targets.length !== 1 || targets[0]!.agent !== 'dsh' || targets[0]!.rootDir !== value.target.root
       || !isDeepStrictEqual(targetInstalledBy(item, targets[0]!), ['direct'])) fail()

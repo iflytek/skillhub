@@ -23,6 +23,7 @@ import type { ResolveResponse } from '../clients/skillhub-client'
 import type { Inventory, InventoryItem } from '../stores/inventory-store'
 import { acquireSkillTargetLock, orderSkillTargetLocks } from './skill-target-lock'
 import type { GithubSource } from '../shared/github-source'
+import { isWindowsDeviceName } from '../integrations/local-skill-slug'
 
 export interface InstallOptions {
   /** Internal native import bytes; never read from CLI flags. */
@@ -87,6 +88,11 @@ async function preflightInstallTargets(
   const preparedTargets: Array<{ target: AgentCandidate; skillDir: string; canonicalSkillDir: string }> = []
 
   for (const target of targets) {
+    if (process.platform === 'win32' && isWindowsDeviceName(identity.slug)) {
+      throw new CliError(`skill slug is reserved by Windows: ${identity.slug}`, EXIT.validation, {
+        next: 'choose a different skill slug'
+      })
+    }
     const rootDir = resolve(target.rootDir)
     const canonicalRootDir = await canonicalizeExistingPath(rootDir)
     const canonicalSkillDir = join(canonicalRootDir, identity.slug)

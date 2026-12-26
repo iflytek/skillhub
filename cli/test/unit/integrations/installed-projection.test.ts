@@ -111,3 +111,23 @@ test('all-source projection keeps trusted source identity and default source fil
       .toEqual({ items: [], complete: false, issues: ['inventory-unreadable'] })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('projection accepts an approved DSH Unicode slug and still rejects an escaping slug', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-projection-unicode-')))
+  try {
+    const target = { version: '1.0.0', agent: 'dsh', rootDir: root, installDir: join(root, '中文技能'), installedAt: 'today' }
+    const item: InventoryItem = { registry, namespace: 'demo', slug: '中文技能', targets: [target] }
+    await mkdir(join(target.installDir, '.skillhub'), { recursive: true })
+    await writeFile(join(target.installDir, '.skillhub/metadata.json'), JSON.stringify({ ...item, ...target }))
+    await writeFile(join(target.installDir, 'SKILL.md'), 'content')
+    const inventory = { read: async () => ({ items: [item] }) }
+    const targets = [{ scope: 'project' as const, root }]
+    expect(await readInstalledProjection(inventory, registry, targets)).toMatchObject({
+      complete: true, issues: [], items: [{ slug: '中文技能', state: 'present', targetPath: target.installDir }],
+    })
+    expect((await readAllInstalledProjection(inventory, targets)).items).toHaveLength(1)
+    const invalid: InventoryItem = { ...item, slug: '../escape', targets: [{ ...target, installDir: join(root, '../escape') }] }
+    expect(await readInstalledProjection({ read: async () => ({ items: [invalid] }) }, registry, targets))
+      .toEqual({ items: [], complete: false, issues: ['invalid-record'] })
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

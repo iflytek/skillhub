@@ -4,6 +4,7 @@ import { writableRoots, type SandboxExecutionPolicy } from '@deepseek-ai/dsh-san
 import { stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import type { ResolvedInstallationTarget } from './installation-targets.js';
+import { isLocalSkillSlug } from './skill-slug.js';
 
 type HostFileSystem = Pick<FileSystem, 'sandboxMode' | 'resolve' | 'processPath' | 'processPathFromHostPath'>;
 
@@ -88,7 +89,7 @@ async function assertHostMapping(fs: HostFileSystem, path: string, signal: Abort
 /** Removal may reach exactly one journal-bound quarantine outside the skill discovery root. */
 export async function assertRemovalMutation(root: string, slug: string, operationId: string,
   paths: readonly string[], policy?: SandboxExecutionPolicy): Promise<void> {
-  if (!isAbsolute(root) || normalize(root) !== root || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(slug)
+  if (!isAbsolute(root) || normalize(root) !== root || !isLocalSkillSlug(slug)
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId)) {
     throw new Error('Invalid removal target identity');
   }

@@ -13,6 +13,7 @@ import type { InventoryItem, InventoryStore } from '../stores/inventory-store'
 import type { InstalledProjectionTarget, UpgradeBaseline } from './native-contract'
 export type { UpgradeBaseline } from './native-contract'
 import { assertOwnedRegularTree } from './recovery-files'
+import { isLocalSkillSlug } from './local-skill-slug'
 
 /** Read-only preparation. Execution must compare this complete snapshot again under mutation locks. */
 export async function inspectUpgradeBaseline(store: Pick<InventoryStore, 'read'>,
@@ -23,7 +24,7 @@ export async function inspectUpgradeBaseline(store: Pick<InventoryStore, 'read'>
   const whole = matches[0]
   const item = whole && { ...whole, targets: whole.targets.filter(target => approvedRoots.some(root => root.root === target.rootDir)) }
   if (matches.length !== 1 || !item || item.targets.some(target => target.version !== selected.version) || !item.targets.length
-    || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.slug)) return { status: 'blocked', reason: 'record-changed' }
+    || !isLocalSkillSlug(item.slug)) return { status: 'blocked', reason: 'record-changed' }
   const targets: Extract<UpgradeBaseline, { status: 'ready' }>['targets'] = []
   const paths = new Set<string>()
   // Verify only the explicitly selected positions before reading their content.

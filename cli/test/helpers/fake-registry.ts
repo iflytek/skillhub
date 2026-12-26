@@ -424,8 +424,8 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
       if (resolveMatch && req.method === 'GET') {
         state.resolves++
         if (options.failures?.resolve) return failureResponse(options.failures.resolve)
-        const namespace = resolveMatch[1]!
-        const slug = resolveMatch[2]!
+        const namespace = decodeURIComponent(resolveMatch[1]!)
+        const slug = decodeURIComponent(resolveMatch[2]!)
         state.resolve = {
           skillId: url.searchParams.get('skillId'),
           namespace,
@@ -456,8 +456,8 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
       const downloadLatestMatch = path.match(/^\/api\/cli\/v1\/skills\/([^/]+)\/([^/]+)\/download$/)
       if (downloadLatestMatch && req.method === 'GET') {
         if (options.failures?.download) return failureResponse(options.failures.download)
-        const namespace = downloadLatestMatch[1]!
-        const slug = downloadLatestMatch[2]!
+        const namespace = decodeURIComponent(downloadLatestMatch[1]!)
+        const slug = decodeURIComponent(downloadLatestMatch[2]!)
         const skill = findSkill(namespace, slug)
         if (!skill) {
           return Response.json({ code: 404, message: 'not found' }, { status: 404 })
@@ -476,8 +476,8 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
       )
       if (downloadVersionedMatch && req.method === 'GET') {
         if (options.failures?.download) return failureResponse(options.failures.download)
-        const namespace = downloadVersionedMatch[1]!
-        const slug = downloadVersionedMatch[2]!
+        const namespace = decodeURIComponent(downloadVersionedMatch[1]!)
+        const slug = decodeURIComponent(downloadVersionedMatch[2]!)
         const skill = findSkill(namespace, slug)
         if (!skill) {
           return Response.json({ code: 404, message: 'not found' }, { status: 404 })

@@ -35,6 +35,20 @@ test('removal authorizes only the confirmed target and operation quarantine unde
   } finally { await rm(home, { recursive: true, force: true }); }
 });
 
+test('removal accepts a Unicode slug in an approved DSH root and rejects an escaping slug', async () => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-removal-unicode-')));
+  try {
+    const root = join(home, 'skills');
+    const trash = join(home, '.skillhub-trash');
+    const id = randomUUID();
+    const quarantine = join(trash, id);
+    await mkdir(root);
+    await mkdir(trash);
+    await assertRemovalMutation(root, '中文技能', id, [root, join(root, '中文技能'), trash, quarantine]);
+    await expect(assertRemovalMutation(root, '../escape', id, [root])).rejects.toThrow('identity');
+  } finally { await rm(home, { recursive: true, force: true }); }
+});
+
 test('default roots use custom DSH home and nearest Git worktree without creating skill directories', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-targets-')));
   const previous = process.env.DSH_HOME;

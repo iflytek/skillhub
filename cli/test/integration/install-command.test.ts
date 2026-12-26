@@ -11,9 +11,9 @@ import { runCli } from '../helpers/run-cli'
 // ---------------------------------------------------------------------------
 
 /** Build a minimal valid zip containing a SKILL.md file. */
-function makeSkillZip(extra: Record<string, string> = {}): Uint8Array {
+function makeSkillZip(extra: Record<string, string> = {}, skillMd = '# test skill'): Uint8Array {
   const entries: Record<string, Uint8Array> = {
-    'SKILL.md': strToU8('# test skill'),
+    'SKILL.md': strToU8(skillMd),
     ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, strToU8(v)]))
   }
   return zipSync(entries)
@@ -667,18 +667,18 @@ describe('install command — server errors', () => {
 // ---------------------------------------------------------------------------
 
 describe('install command — multi-agent & auto-detect', () => {
-  test('--agent dsh defaults to the user root and persists the DeepSeek Harness agent id', async () => {
+  test.each(['pdf-parser', '中文技能'])('--agent dsh installs a Unicode-capable slug %s to the user root', async slug => {
     const env = await createTempHome()
     registry = await startFakeRegistry({
       token: 'sk_ok',
       user: { handle: 'u', displayName: 'U' },
-      skills: [{ namespace: 'global', slug: 'pdf-parser', version: '1.0.0', zipBytes: makeSkillZip() }]
+      skills: [{ namespace: 'global', slug, version: '1.0.0', zipBytes: makeSkillZip({}, '---\nname: writer\ndescription: Write documents\n---\n# test skill') }]
     })
     await runCli(['login', '--registry', registry.url, '--token', 'sk_ok'], { HOME: env.home, USERPROFILE: env.home })
 
     const result = await runCli(
       [
-        'install', 'pdf-parser',
+        'install', slug,
         '--agent', 'dsh',
         '--registry', registry.url,
         '--token', 'sk_ok',
@@ -689,13 +689,14 @@ describe('install command — multi-agent & auto-detect', () => {
     )
 
     expect(result.exitCode).toBe(0)
-    const installDir = join(env.home, '.dsh', 'skills', 'pdf-parser')
+    const installDir = join(env.home, '.dsh', 'skills', slug)
     const parsed = JSON.parse(result.stdout) as { installed: Array<{ agent: string; dir: string }> }
     expect(parsed.installed).toEqual([{ agent: 'dsh', dir: installDir }])
     expect(JSON.parse(await readFile(
       join(installDir, '.skillhub', 'metadata.json'),
       'utf-8'
     )).agent).toBe('dsh')
+    expect(await readFile(join(installDir, 'SKILL.md'), 'utf-8')).toContain('name: writer')
   })
 
   test('auto-detects an existing DeepSeek Harness project skills directory end to end', async () => {
