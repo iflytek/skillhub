@@ -9,3 +9,10 @@ test('local slug accepts Registry Unicode spellings and rejects unsafe paths', (
     expect(isLocalSkillSlug(slug)).toBe(false)
   }
 })
+
+test('local slug rejects Windows device names only for Windows paths', () => {
+  for (const slug of ['con', 'prn', 'aux', 'nul', 'com1', 'lpt9', 'com¹', 'com²', 'com³', 'lpt¹', 'lpt²', 'lpt³']) {
+    expect(isLocalSkillSlug(slug, 'win32')).toBe(false)
+    expect(isLocalSkillSlug(slug, 'linux')).toBe(true)
+  }
+})
