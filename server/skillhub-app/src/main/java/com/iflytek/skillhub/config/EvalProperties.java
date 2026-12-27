@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.config;
 
+import com.iflytek.skillhub.domain.eval.EvalTask;
 import com.iflytek.skillhub.domain.eval.service.EvalDatasetValidator;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -17,6 +18,37 @@ public class EvalProperties {
 
     /** Maximum concurrent in-flight {@code /auto} LLM dataset generation requests per instance. */
     private int maxConcurrentAutoGenerations = 4;
+
+    /** Worker threads dedicated to evaluation task execution. */
+    private int executorThreads = 4;
+
+    /** Bounded queue capacity for pending evaluation tasks before controlled rejection. */
+    private int executorQueueCapacity = 64;
+
+    /** Default per-task execution timeout in seconds when omitted by the caller. */
+    private int defaultTaskTimeoutSeconds = EvalTask.DEFAULT_TIMEOUT_SECONDS;
+
+    /** Hard ceiling on per-task execution timeout in seconds (default 30 minutes). */
+    private int maxTaskTimeoutSeconds = 1_800;
+
+    /** Maximum bytes returned in a single {@code readLog} slice (default 64 KiB). */
+    private int maxLogReadBytes = 65_536;
+
+    /** Poll interval in milliseconds while waiting for an asynchronous {@code EvalRunner} to settle. */
+    private long runnerPollIntervalMs = 500L;
+
+    /**
+     * Default Agent runtime identifier used when a task request omits {@code runtimeType}.
+     * Defaults to {@code "opencode"} (provided by the Docker sandbox runner); keyless offline
+     * tests explicitly enable {@code allowRecordedRunner=true} and use {@code "recorded"}.
+     */
+    private String defaultRuntime = "opencode";
+
+    /**
+     * Registers {@code RecordedEvalRunner} ({@code runtimeType = "recorded"}) when {@code true}.
+     * Defaults to {@code false} so production deployments never run synthetic evaluations.
+     */
+    private boolean allowRecordedRunner = false;
 
     private final LlmProperties llm = new LlmProperties();
 
@@ -44,21 +76,76 @@ public class EvalProperties {
         this.maxConcurrentAutoGenerations = maxConcurrentAutoGenerations;
     }
 
+    public int getExecutorThreads() {
+        return executorThreads;
+    }
+
+    public void setExecutorThreads(int executorThreads) {
+        this.executorThreads = executorThreads;
+    }
+
+    public int getExecutorQueueCapacity() {
+        return executorQueueCapacity;
+    }
+
+    public void setExecutorQueueCapacity(int executorQueueCapacity) {
+        this.executorQueueCapacity = executorQueueCapacity;
+    }
+
+    public int getDefaultTaskTimeoutSeconds() {
+        return defaultTaskTimeoutSeconds;
+    }
+
+    public void setDefaultTaskTimeoutSeconds(int defaultTaskTimeoutSeconds) {
+        this.defaultTaskTimeoutSeconds = defaultTaskTimeoutSeconds;
+    }
+
+    public int getMaxTaskTimeoutSeconds() {
+        return maxTaskTimeoutSeconds;
+    }
+
+    public void setMaxTaskTimeoutSeconds(int maxTaskTimeoutSeconds) {
+        this.maxTaskTimeoutSeconds = maxTaskTimeoutSeconds;
+    }
+
+    public int getMaxLogReadBytes() {
+        return maxLogReadBytes;
+    }
+
+    public void setMaxLogReadBytes(int maxLogReadBytes) {
+        this.maxLogReadBytes = maxLogReadBytes;
+    }
+
+    public long getRunnerPollIntervalMs() {
+        return runnerPollIntervalMs;
+    }
+
+    public void setRunnerPollIntervalMs(long runnerPollIntervalMs) {
+        this.runnerPollIntervalMs = runnerPollIntervalMs;
+    }
+
+    public String getDefaultRuntime() {
+        return defaultRuntime;
+    }
+
+    public void setDefaultRuntime(String defaultRuntime) {
+        this.defaultRuntime = defaultRuntime;
+    }
+
+    public boolean isAllowRecordedRunner() {
+        return allowRecordedRunner;
+    }
+
+    public void setAllowRecordedRunner(boolean allowRecordedRunner) {
+        this.allowRecordedRunner = allowRecordedRunner;
+    }
+
     public LlmProperties getLlm() {
         return llm;
     }
 
     public static class LlmProperties {
 
-        /**
-         * Dataset generation client mode:
-         * <ul>
-         *   <li>{@code disabled} (default): rejects {@code /auto} with a clear configuration error
-         *       instead of silently emitting synthetic test cases in production;</li>
-         *   <li>{@code openai-compatible}: calls a live LLM endpoint (e.g. OpenRouter / DeepSeek);</li>
-         *   <li>{@code recorded}: deterministic keyless replay for automated tests and CI.</li>
-         * </ul>
-         */
         private String mode = "disabled";
 
         private String baseUrl = "https://openrouter.ai/api/v1";

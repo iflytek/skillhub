@@ -189,6 +189,56 @@ public class EvalDatasetAppService {
             );
         }));
 
+        return executeAutoDatasetGeneration(prep, normalizedName, targetCases, userId, audit);
+    }
+
+    /**
+     * Trusted internal entry point invoked during an already-authorized {@code EvalTask}'s
+     * {@code PREPARING} stage to generate, validate, and freeze an {@code auto} dataset.
+     */
+    public EvalDataset generateAutoDatasetForAuthorizedTask(Long skillId,
+                                                            String skillVersion,
+                                                            String name,
+                                                            Integer caseCount,
+                                                            String actorUserId) {
+        String normalizedName = validateName(name);
+        int targetCases = caseCount != null ? caseCount : evalProperties.getLlm().getDefaultCaseCount();
+        if (targetCases <= 0 || targetCases > EvalDatasetValidator.MAX_CASES) {
+            throw new DomainBadRequestException("error.eval.dataset.tooManyCases",
+                    EvalDatasetValidator.MAX_CASES);
+        }
+
+        AutoPrepContext prep = Objects.requireNonNull(readTx.execute(status -> {
+            Skill skill = loadSkillOrThrow(skillId);
+            Namespace namespace = loadNamespaceOrThrow(skill.getNamespaceId());
+            if (namespace.getStatus() == NamespaceStatus.FROZEN
+                    || namespace.getStatus() == NamespaceStatus.ARCHIVED) {
+                throw new DomainForbiddenException("error.eval.namespace.notWritable", namespace.getSlug());
+            }
+            SkillVersion version = resolveTargetVersion(skill, skillVersion);
+            SkillFile skillMd = skillFileRepository
+                    .findByVersionIdAndFilePath(version.getId(), SkillPackagePolicy.SKILL_MD_PATH)
+                    .orElseThrow(() -> new DomainBadRequestException(
+                            "error.eval.dataset.skillMdMissing", version.getVersion()));
+            return new AutoPrepContext(
+                    namespace.getId(),
+                    skill.getId(),
+                    skill.getSlug(),
+                    version.getId(),
+                    version.getVersion(),
+                    skillMd.getStorageKey()
+            );
+        }));
+
+        return executeAutoDatasetGeneration(prep, normalizedName, targetCases, actorUserId, null);
+    }
+
+    private EvalDataset executeAutoDatasetGeneration(AutoPrepContext prep,
+                                                     String normalizedName,
+                                                     int targetCases,
+                                                     String userId,
+                                                     AuditContext audit) {
+
         if (!autoGenerationSlots.tryAcquire()) {
             throw new DomainConflictException("error.eval.llm.busy");
         }
