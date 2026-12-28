@@ -16,6 +16,7 @@ import { suiteCommand, type SuiteCommandOptions } from './commands/suite'
 import { syncDiffCommand, syncPullCommand, syncPushCommand, syncStatusCommand, type SyncCommonOptions, type SyncPullOptions, type SyncPushOptions } from './commands/sync'
 import { updateCommand } from './commands/update'
 import { upgradeCommand, type UpgradeCommandOptions } from './commands/upgrade'
+import { verifyCommand, type VerifyCommandOptions } from './commands/verify'
 import { versionCommand } from './commands/version'
 import { whoamiCommand } from './commands/whoami'
 import { EXIT } from './shared/constants'
@@ -423,6 +424,20 @@ cli
   .option('--json', 'Output JSON')
   .action((options: ListCommandOptions & { agent?: string | string[] }) => {
     return runCommand(() => listCommand({ ...options, agent: toArray(options.agent) }), Boolean(options.json))
+  })
+
+cli
+  .command('verify', 'Verify installed skills against recorded content hashes (read-only)')
+  .option('--agent <profile>', 'Filter by agent (repeatable)')
+  .option('--dir <path>', 'Filter by directory')
+  .option('--registry <url>', 'Registry URL')
+  .option('--json', 'Output JSON')
+  .action((options: VerifyCommandOptions & { agent?: string | string[] }) => {
+    return runCommand(async () => {
+      const result = await verifyCommand({ ...options, agent: toArray(options.agent) })
+      process.exitCode = result.exitCode
+      return result.output
+    }, Boolean(options.json))
   })
 
 cli

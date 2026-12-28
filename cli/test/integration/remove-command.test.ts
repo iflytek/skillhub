@@ -114,12 +114,12 @@ describe('remove command — flag validation (P0)', () => {
     expect(result.stderr).toContain('non-interactive remote delete requires --hard')
   })
 
-  test('--remote --hard calls deleteRemote and exits 0', async () => {
+  test.each(['my-skill', '中文技能'])('--remote --hard calls deleteRemote for %s and exits 0', async slug => {
     const env = await createTempHome()
     registry = await startFakeRegistry({
       token: 'sk_ok',
       user: { handle: 'u1', displayName: 'User One' },
-      skills: [{ namespace: 'global', slug: 'my-skill' }]
+      skills: [{ namespace: 'global', slug }]
     })
 
     // Establish credentials first
@@ -129,16 +129,16 @@ describe('remove command — flag validation (P0)', () => {
     })
 
     const result = await runCli(
-      ['remove', 'my-skill', '--remote', '--hard', '--registry', registry.url],
+      ['remove', slug, '--remote', '--hard', '--registry', registry.url],
       { HOME: env.home, USERPROFILE: env.home }
     )
 
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('global/my-skill')
+    expect(result.stdout).toContain(`global/${slug}`)
     expect(result.stdout).toContain('remote-hard-delete')
     expect(registry.received.delete).toEqual({
       namespace: 'global',
-      slug: 'my-skill',
+      slug,
       token: expect.any(String)
     })
   })

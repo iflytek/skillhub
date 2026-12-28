@@ -496,8 +496,8 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         if (options.failures?.deleteRemote) return failureResponse(options.failures.deleteRemote)
         const authErr = checkAuth(req)
         if (authErr) return authErr
-        const namespace = deleteMatch[1]!
-        const slug = deleteMatch[2]!
+        const namespace = decodeURIComponent(deleteMatch[1]!)
+        const slug = decodeURIComponent(deleteMatch[2]!)
         state.delete = {
           namespace,
           slug,

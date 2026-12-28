@@ -89,6 +89,21 @@ describe('installSkill', () => {
     globalThis.fetch = originalFetch
   })
 
+  test('rejects Windows device-name slugs before creating an install target', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'skillhub-windows-device-name-'))
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
+      await expect(installSkill({ registry: 'http://registry.test', namespace: 'global', slug: 'con',
+        targets: [{ agent: 'dsh', rootDir: join(root, 'skills'), scope: 'project', source: 'explicit' }],
+        force: false, home: join(root, 'home') })).rejects.toThrow('reserved by Windows')
+      expect(await exists(join(root, 'skills/con'))).toBe(false)
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform)
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test.each(['{"schemaVersion":1,"defaultLocale":"en","examples":{"en":[{"id":"one","title":"One","prompt":"Use {{skill}}"}]}}', '{invalid'])('installs authored examples unchanged and records their complete baseline: %s', async content => {
     const root = await mkdtemp(join(tmpdir(), 'skillhub-packaged-examples-'))
     try {
