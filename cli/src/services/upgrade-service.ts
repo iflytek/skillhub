@@ -1,6 +1,7 @@
 import { assertDirectTargetOwnership } from './inventory-ownership'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { realpathSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { canonicalizeExistingPath, pathExists } from '../platform/paths'
 import { SkillHubClient, type ResolveResponse } from '../clients/skillhub-client'
 import { InventoryStore, type InventoryItem, type InventoryTarget } from '../stores/inventory-store'
@@ -12,6 +13,7 @@ import { snapshotInstalledSkillDirectory } from './installed-skill-snapshot'
 import { installSkill } from './install-service'
 import { readInstalledSkillMetadata, sameInstalledSkillSource } from './installed-skill-metadata'
 import { compareSkillVersions, type SkillVersionOrder } from './skill-version-order'
+import { assertOwnedRegularTree } from '../integrations/recovery-files'
 
 export const MAX_UPGRADE_SELECTION = 50
 
@@ -369,9 +371,32 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
       hardConflicts.push(`legacy relative target path is unsafe to upgrade: ${target.installDir}`)
       continue
     }
+    const rootDir = await canonicalizeExistingPath(target.rootDir)
+    let targetStat
+    try {
+      targetStat = await lstat(target.installDir)
+    } catch {
+      hardConflicts.push(`installed target is missing: ${target.installDir}`)
+      continue
+    }
+    if (targetStat.isSymbolicLink()) {
+      hardConflicts.push(`installed target is a symbolic link: ${target.installDir}`)
+      continue
+    }
     const installDir = await canonicalizeExistingPath(target.installDir)
+    const relativeInstallDir = relative(rootDir, installDir)
+    if (isAbsolute(relativeInstallDir) || relativeInstallDir === '..' || relativeInstallDir.startsWith(`..${sep}`)) {
+      hardConflicts.push(`installed target escapes its root: ${target.installDir}`)
+      continue
+    }
     if (!(await pathExists(installDir))) {
       hardConflicts.push(`installed target is missing: ${target.installDir}`)
+      continue
+    }
+    try {
+      await assertOwnedRegularTree(installDir)
+    } catch (error) {
+      hardConflicts.push(`installed target is unsafe: ${error instanceof Error ? error.message : 'invalid file tree'}`)
       continue
     }
     const result = await readInstalledSkillMetadata(installDir)
@@ -391,6 +416,9 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
         ? await snapshotInstalledSkillDirectory(item, target)
         : await snapshotSkillDirectory(installDir)
       currentFiles[target.installDir] = snapshot.files
+      if (target.fingerprint !== undefined && snapshot.fingerprint !== target.fingerprint) {
+        metadataCurrent = false
+      }
       for (const path of diffSkillFiles(result.metadata.files, snapshot.files)) {
         changedFiles.add(`${target.installDir}:${path}`)
       }

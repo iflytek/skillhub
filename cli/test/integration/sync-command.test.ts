@@ -1,6 +1,6 @@
 import { InventoryStore } from '../../src/stores/inventory-store'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, test } from 'bun:test'
@@ -46,6 +46,58 @@ describe('sync command', () => {
       expect(status.exitCode).toBe(0)
       expect(JSON.parse(status.stdout).items).toMatchObject([{ slug: 'demo', status: 'up-to-date' }])
       expect(registry.received.downloads).toBe(2)
+    } finally {
+      registry.stop()
+    }
+  })
+
+  test('namespace status blocks managed skills without a file baseline', async () => {
+    const env = await createTempHome()
+    const registry = await startFakeRegistry({
+      token: 'token',
+      skills: [{ namespace: 'team-a', slug: 'legacy', ...makeSkill('# legacy\n') }]
+    })
+    const workspace = join(env.cwd, 'workspace')
+    const skillDir = join(workspace, 'legacy')
+    try {
+      await mkdir(join(skillDir, '.skillhub'), { recursive: true })
+      await writeFile(join(skillDir, '.skillhub', 'metadata.json'), JSON.stringify({
+        source: 'skillhub', registry: registry.url, namespace: 'team-a', slug: 'legacy', version: '1.0.0',
+        fingerprint: 'sha256:legacy'
+      }))
+      const result = await runCli(['sync', 'status', '--namespace', 'team-a', '--dir', workspace,
+        '--registry', registry.url, '--token', 'token', '--json'], { HOME: env.home }, { cwd: env.cwd })
+      expect(result.exitCode).toBe(0)
+      expect(JSON.parse(result.stdout).items).toMatchObject([{
+        slug: 'legacy', status: 'blocked', reason: 'installed metadata has no file baseline'
+      }])
+    } finally {
+      registry.stop()
+    }
+  })
+
+  test('namespace status blocks managed skills containing unsafe symlinks', async () => {
+    const env = await createTempHome()
+    const registry = await startFakeRegistry({
+      token: 'token',
+      skills: [{ namespace: 'team-a', slug: 'linked', ...makeSkill('# linked\n') }]
+    })
+    const workspace = join(env.cwd, 'workspace')
+    const skillDir = join(workspace, 'linked')
+    try {
+      await mkdir(join(skillDir, '.skillhub'), { recursive: true })
+      await writeFile(join(env.cwd, 'outside.txt'), '# outside\n')
+      await symlink(join(env.cwd, 'outside.txt'), join(skillDir, 'SKILL.md'))
+      await writeFile(join(skillDir, '.skillhub', 'metadata.json'), JSON.stringify({
+        source: 'skillhub', registry: registry.url, namespace: 'team-a', slug: 'linked', version: '1.0.0',
+        fingerprint: 'sha256:linked', files: { 'SKILL.md': 'hash' }
+      }))
+      const result = await runCli(['sync', 'status', '--namespace', 'team-a', '--dir', workspace,
+        '--registry', registry.url, '--token', 'token', '--json'], { HOME: env.home }, { cwd: env.cwd })
+      expect(result.exitCode).toBe(0)
+      expect(JSON.parse(result.stdout).items).toMatchObject([{
+        slug: 'linked', status: 'blocked', reason: 'installed target is unsafe: Unsafe recovery path'
+      }])
     } finally {
       registry.stop()
     }
@@ -661,6 +713,37 @@ describe('sync command', () => {
       expect(JSON.parse(pruned.stdout).actions).toContainEqual({ slug: 'demo', action: 'pruned' })
       expect(await Bun.file(join(skillsDir, 'demo')).exists()).toBe(false)
       expect(await Bun.file(join(skillsDir, 'keep', 'SKILL.md')).exists()).toBe(true)
+    } finally {
+      registry.stop()
+    }
+  })
+
+  test('force prune refuses orphan skills without a file baseline', async () => {
+    const env = await createTempHome()
+    const skillsDir = join(env.cwd, 'team-skills')
+    const fixture = makeSkill('# demo\n')
+    const skills: FakeSkill[] = [{ namespace: 'team-a', slug: 'demo', ...fixture }]
+    const registry = await startFakeRegistry({ token: 'token', skills })
+
+    try {
+      await runCli([
+        'sync', 'pull', '--namespace', 'team-a', '--skill', 'demo', '--dir', skillsDir,
+        '--registry', registry.url, '--token', 'token'
+      ], { HOME: env.home }, { cwd: env.cwd })
+      const metadataPath = join(skillsDir, 'demo', '.skillhub', 'metadata.json')
+      const metadata = JSON.parse(await readFile(metadataPath, 'utf8'))
+      delete metadata.files
+      await writeFile(metadataPath, JSON.stringify(metadata))
+      skills.splice(0, skills.length)
+
+      const pruned = await runCli([
+        'sync', 'pull', '--namespace', 'team-a', '--skill', 'demo', '--dir', skillsDir,
+        '--prune', '--force', '--registry', registry.url, '--token', 'token', '--json'
+      ], { HOME: env.home }, { cwd: env.cwd })
+      expect(pruned.exitCode).not.toBe(0)
+      expect(JSON.parse(pruned.stdout).actions).toEqual([])
+      expect(JSON.parse(pruned.stdout).failures[0].message).toBe('orphan has no file baseline; refusing to prune')
+      expect(await Bun.file(join(skillsDir, 'demo', 'SKILL.md')).exists()).toBe(true)
     } finally {
       registry.stop()
     }

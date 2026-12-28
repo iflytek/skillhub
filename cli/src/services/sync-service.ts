@@ -13,6 +13,7 @@ import { compareSkillVersions } from './skill-version-order'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { inspectPackagedExamples, type ExamplesPreflight } from './skill-examples-preflight'
+import { assertOwnedRegularTree } from '../integrations/recovery-files'
 
 export type SyncStatus = 'up-to-date' | 'update-available' | 'local-changed' | 'blocked' | 'orphaned' | 'not-installed'
 
@@ -104,6 +105,18 @@ export async function inspectNamespaceWorkspace(options: {
         reason: 'installation is disabled; use explicit upgrade or enable it before namespace sync' })
       continue
     }
+    if (!metadata.files) {
+      entries.push({ ...baseEntry(remote, 'blocked'), localVersion: metadata.version,
+        reason: 'installed metadata has no file baseline' })
+      continue
+    }
+    try {
+      await assertOwnedRegularTree(skillDir)
+    } catch (error) {
+      entries.push({ ...baseEntry(remote, 'blocked'), localVersion: metadata.version,
+        reason: `installed target is unsafe: ${error instanceof Error ? error.message : 'invalid file tree'}` })
+      continue
+    }
     const snapshot = await snapshotSkillDirectory(skillDir)
     const changedFiles = snapshot.fingerprint === metadata.fingerprint
       ? []
@@ -161,6 +174,13 @@ export async function inspectNamespaceWorkspace(options: {
           changedFiles: [], reason: 'disabled installation is retained; remove it explicitly instead of pruning' })
         continue
       }
+      try {
+        await assertOwnedRegularTree(join(options.rootDir, slug))
+      } catch (error) {
+        entries.push({ namespace: options.namespace, slug, status: 'blocked', localVersion: metadata.version,
+          changedFiles: [], reason: `installed target is unsafe: ${error instanceof Error ? error.message : 'invalid file tree'}` })
+        continue
+      }
       const snapshot = await snapshotSkillDirectory(join(options.rootDir, slug))
       const orphan: SyncStatusEntry = {
         namespace: options.namespace,
@@ -169,7 +189,8 @@ export async function inspectNamespaceWorkspace(options: {
         localVersion: metadata.version,
         changedFiles: diffSkillFiles(metadata.files, snapshot.files)
       }
-      if (snapshot.fingerprint !== metadata.fingerprint) orphan.reason = 'local changes detected'
+      if (!metadata.files) orphan.reason = 'installed metadata has no file baseline'
+      else if (snapshot.fingerprint !== metadata.fingerprint) orphan.reason = 'local changes detected'
       entries.push(orphan)
     }
   }
@@ -251,8 +272,13 @@ export async function pullNamespace(options: {
 
   if (options.prune) {
     for (const entry of inspected.entries.filter(item => item.status === 'orphaned' && isSelected(item))) {
-      if (entry.reason && !options.force) {
-        result.failures.push({ slug: entry.slug, message: 'orphan has local changes; pass --force to prune' })
+      if (entry.reason === 'installed metadata has no file baseline' || (entry.reason && !options.force)) {
+        result.failures.push({
+          slug: entry.slug,
+          message: entry.reason === 'installed metadata has no file baseline'
+            ? 'orphan has no file baseline; refusing to prune'
+            : 'orphan has local changes; pass --force to prune'
+        })
         continue
       }
       const installDir = join(options.rootDir, entry.slug)

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'bun:test'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createTempHome } from '../helpers/temp-env'
 import { runCli } from '../helpers/run-cli'
@@ -22,9 +22,15 @@ function sha256(content: string): string {
   return createHash('sha256').update(content).digest('hex')
 }
 
+function fingerprint(files: Record<string, string>): string {
+  return `sha256:${createHash('sha256').update(Object.entries(files)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([path, content]) => `${path}:${sha256(content)}\n`).join('')).digest('hex')}`
+}
+
 async function seedInstall(
   installDir: string,
-  identity: { registry: string; namespace: string; slug: string; version: string; agent: string },
+  identity: { registry: string; namespace: string; slug: string; version: string; agent: string; fingerprint?: string },
   files: Record<string, string>,
   options: { includeBaseline?: boolean } = {}
 ) {
@@ -45,6 +51,7 @@ async function seedInstall(
       namespace: identity.namespace,
       slug: identity.slug,
       version: identity.version,
+      ...(identity.fingerprint ? { fingerprint: identity.fingerprint } : {}),
       ...(options.includeBaseline === false ? {} : { files: baseline }),
       agent: identity.agent,
       installedAt: INSTALLED_AT
@@ -54,13 +61,14 @@ async function seedInstall(
 
 function inventoryItem(
   installDir: string,
-  identity: { registry: string; namespace: string; slug: string; version: string; agent: string }
+  identity: { registry: string; namespace: string; slug: string; version: string; agent: string; fingerprint?: string }
 ) {
   return {
     registry: identity.registry,
     namespace: identity.namespace,
     slug: identity.slug,
     version: identity.version,
+    ...(identity.fingerprint ? { fingerprint: identity.fingerprint } : {}),
     targets: [{
       agent: identity.agent,
       rootDir: join(installDir, '..'),
@@ -211,6 +219,72 @@ describe('verify command', () => {
         files: []
       })
     ])
+  })
+
+  test('rejects an installation directory symlink that points outside its root', async () => {
+    const { home } = await createTempHome()
+    const identity = { registry: FAKE_REGISTRY_A, namespace: 'team', slug: 'linked', version: '1.0.0', agent: 'codex' }
+    const outside = join(home, 'outside', 'linked')
+    const link = join(home, 'skills', 'codex', 'linked')
+    await seedInstall(outside, identity, { 'SKILL.md': '# linked\n' })
+    await mkdir(join(link, '..'), { recursive: true })
+    await symlink(outside, link)
+    await seedInventory(home, [inventoryItem(link, identity)])
+
+    const result = await runCli(['verify', '--registry', FAKE_REGISTRY_A, '--json'], {
+      HOME: home,
+      USERPROFILE: home
+    })
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout).items[0]).toMatchObject({
+      status: 'unverified',
+      reason: `installed target is a symbolic link: ${link}`
+    })
+  })
+
+  test('rejects a tracked file replaced by a symlink outside the installation root', async () => {
+    const { home } = await createTempHome()
+    const identity = { registry: FAKE_REGISTRY_A, namespace: 'team', slug: 'linked-file', version: '1.0.0', agent: 'codex' }
+    const outside = join(home, 'outside.txt')
+    const installDir = join(home, 'skills', 'codex', 'linked-file')
+    await writeFile(outside, '# outside\n')
+    await seedInstall(installDir, identity, { 'SKILL.md': '# linked-file\n' })
+    await rm(join(installDir, 'SKILL.md'))
+    await symlink(outside, join(installDir, 'SKILL.md'))
+    await seedInventory(home, [inventoryItem(installDir, identity)])
+
+    const result = await runCli(['verify', '--registry', FAKE_REGISTRY_A, '--json'], {
+      HOME: home,
+      USERPROFILE: home
+    })
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout).items[0]).toMatchObject({
+      status: 'unverified',
+      reason: 'installed target is unsafe: Unsafe recovery path'
+    })
+  })
+
+  test('does not trust a rewritten metadata baseline over the inventory fingerprint', async () => {
+    const { home } = await createTempHome()
+    const files = { 'SKILL.md': '# original\n' }
+    const identity = {
+      registry: FAKE_REGISTRY_A, namespace: 'team', slug: 'tampered', version: '1.0.0', agent: 'codex',
+      fingerprint: fingerprint(files)
+    }
+    const installDir = join(home, 'skills', 'codex', 'tampered')
+    await seedInstall(installDir, identity, files)
+    await writeFile(join(installDir, 'SKILL.md'), '# tampered\n')
+    await writeFile(join(installDir, '.skillhub', 'metadata.json'), JSON.stringify({
+      schemaVersion: 1, ...identity, files: { 'SKILL.md': sha256('# tampered\n') }, installedAt: INSTALLED_AT
+    }))
+    await seedInventory(home, [inventoryItem(installDir, identity)])
+
+    const result = await runCli(['verify', '--registry', FAKE_REGISTRY_A, '--json'], {
+      HOME: home,
+      USERPROFILE: home
+    })
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout).items[0]).toMatchObject({ status: 'unverified' })
   })
 
   test('supports agent, directory and registry filters', async () => {
