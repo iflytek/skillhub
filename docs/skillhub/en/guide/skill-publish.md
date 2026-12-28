@@ -113,6 +113,18 @@ review lifecycle: an update awaiting review does not replace an existing publish
 No database migration is needed; existing skills can keep their `name` and publish a new
 version with this optional metadata.
 
+> **Publishing for DeepSeek Harness (`dsh`)**: dsh currently accepts only ASCII kebab-case
+> `SKILL.md` `name` values (for example `writer` or `meeting-notes`), not Chinese or other
+> Unicode names. Use an ASCII kebab-case `name` and put the Chinese display title in
+> `metadata.display-name`; `name` still determines the slug, installation coordinate, and dsh
+> invocation name. `metadata.display-name` is shown in the SkillHub catalog, detail pages, and
+> website; installed dsh cards still read the ASCII `name` from the package (see the
+> [DeepSeek Harness integration guide](https://github.com/iflytek/skillhub/blob/main/docs/dsh-integration-en.md)).
+> A skill already published with a Unicode `name` cannot be renamed in place because its slug is
+> immutable after first publication; to target dsh, publish a new skill with an ASCII `name` and
+> `metadata.display-name`, or wait for upstream dsh support. This note applies to dsh targets only;
+> Registry Unicode slug support is unchanged.
+
 On the web publish/update form, upload a package and edit **Display name**. The package's `metadata.display-name` (or `name`) pre-fills the field. Your edits take precedence and survive selecting another package; leave it blank to use the package title. The name is limited to 200 characters and follows this version's review. Avatar-only updates cannot rename a skill.
 
 **My Skills** shows the pending update's title and summary with one main status and a plain-text comparison to the published version. Open the card to preview that update; public readers still see the published version. Details always show the copyable `@namespace/slug`; renaming does not change links or install identifiers.
@@ -293,4 +305,4 @@ GET /api/v1/skills/{namespace}/{slug}/resolve?version=1.2.0
 ## Package and identifier limits
 
 - A skill package is limited to 100MB (configurable); size and file-count limits are separate.
-- Skill slugs support lowercase letters, numbers, hyphens, and Unicode characters; inspect the final coordinate before publishing.
+- Skill slugs support lowercase letters, numbers, hyphens, and Unicode characters; inspect the final coordinate before publishing. For dsh targets, use an ASCII kebab-case `name` with `metadata.display-name` (see Prepare metadata above); Registry Unicode slug support is unchanged.

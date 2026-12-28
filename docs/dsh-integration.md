@@ -63,11 +63,45 @@ dsh 会向上查找最近的 `.git` 祖先作为项目根目录；SkillHub CLI �
 CLI 会写入子目录下的 `.dsh/skills`，而 dsh 不会把它当作项目根。项目级安装前应先
 切换到 `git rev-parse --show-toplevel` 返回的目录。
 
+## 技能名称与 Unicode 限制
+
+DSH 以 `SKILL.md` 的 `name` 作为技能标识和调用名，只接受 ASCII kebab-case 名称
+（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，即 `@deepseek-ai/dsh-skill` 的 `isSkillName`，
+[源码](https://github.com/deepseek-ai/deepseek-harness/blob/ddefc45fbc7f8e46dd73185e68295696d1297887/packages/skill/skill/src/index.ts#L21)）。
+`@deepseek-ai/dsh-skill-filesystem` 会忽略名称不符合该规则的技能包；SkillHub DSH 插件在安装校验时
+也会拒绝，因此 `name: 中文技能` 这类包无法安装到 DSH，也无法在 DSH 中发现或调用。这是 DSH 消费方
+的限制，不是 SkillHub Registry 的限制：Registry 允许 Unicode `name`，并在首次发布时把 `name` 规范化成
+`skill.slug`（例如 `name: 中文技能` → slug `中文技能`）。
+
+需要同时发布到 Registry 并供 DSH 使用时，请使用 ASCII kebab-case `name`，中文等展示名放到
+`metadata.display-name`：
+
+```yaml
+---
+name: meeting-notes
+description: 整理会议记录并生成待办事项。
+metadata:
+  display-name: 会议纪要助手
+---
+```
+
+- `name` 必须满足 ASCII kebab-case；它决定 slug、安装目录名、DSH 技能标识和调用名。
+- `metadata.display-name` 是 SkillHub 展示名，在 SkillHub 目录、详情页等网站界面可见；它不改变
+  `name`、slug、安装坐标或 DSH 调用名。DSH 的已安装技能卡片读取本地 `SKILL.md` 的 `name` 和
+  `description`（见 `plugins/dsh/src/host/installed-presentation.ts`），因此卡片仍显示 ASCII
+  `name`，不会显示 `metadata.display-name`。
+- 中文 `description` 和正文不受此限制。
+- 已首次发布的中文 `name` 技能不能原地改成 ASCII `name`：`slug` 首次发布后不可变，修改 `name`
+  可能得到新的 slug/技能记录。若以 DSH 为目标，请用 ASCII kebab-case `name` 和
+  `metadata.display-name` 新发布一个技能；仅给现有技能的新版本补 `metadata.display-name` 可以改善
+  SkillHub 展示，但不会让 DSH 接受中文 `name`。DSH 上游支持 Unicode `name` 后再评估原地兼容。
+- DSH 名称兼容边界与上游进展见跟踪 issue [#1306](https://github.com/iflytek/skillhub/issues/1306)。
+
 ## 兼容性边界
 
 - SkillHub 安装目录采用 `<skill-slug>/SKILL.md`，符合 dsh 对根目录一级技能包的发现规则。
 - dsh 还支持根目录中的单文件 `<name>.md`；SkillHub 包仍以根级 `SKILL.md` 为规范入口。
-- `SKILL.md` 至少需要合法的 kebab-case `name` 和非空 `description` frontmatter。
+- `SKILL.md` 需要 ASCII kebab-case `name` 和非空 `description` frontmatter；非 ASCII `name` 无法被 DSH 发现或安装（见「技能名称与 Unicode 限制」）。
 - 格式兼容不代表运行时能力完全相同。技能依赖的 Agent 专用工具、命令、MCP server、
   环境变量和操作系统能力仍需单独验证。
 - 安装前应审查技能内容和 SkillHub 安全报告；Registry Token 不应写入技能包。
@@ -78,6 +112,6 @@ CLI 会写入子目录下的 `.dsh/skills`，而 dsh 不会把它当作项目根
 
 1. 运行 `skillhub list`，确认安装目录和状态。
 2. 确认目录结构为 `<技能根>/<skill-slug>/SKILL.md`，没有额外嵌套层级。
-3. 检查 `SKILL.md` 的 `name` 与 `description` frontmatter。
+3. 检查 `SKILL.md` 的 `name` 是否为 ASCII kebab-case、`description` 是否非空。已安装卡片显示英文 `name` 而不是中文展示名时，这是 DSH 读取包内 `name` 的预期行为；`metadata.display-name` 只在 SkillHub 目录和网站展示。
 4. 项目级安装确认位于最近的 `.git` 祖先下，而不是仓库子目录。
 5. 自定义 `DSH_HOME` 或 `DSH_AGENTS_HOME` 时，确认安装命令使用了对应实际路径。

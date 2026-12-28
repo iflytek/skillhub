@@ -9,7 +9,7 @@ skillhub 的目标是客户端可互操作：skillhub CLI 安装的技能可以�
 - SKILL.md 格式（frontmatter + markdown body）
 - 技能包目录结构约定（SKILL.md + references/ + scripts/ + assets/）
 - 四级目录优先级：`.agents/skills` → `~/.agents/skills` → `.claude/skills` → `~/.claude/skills`（与 OpenSkills/Claude 一致）。详见 §8.4。
-- 目录名作为 lookup key：安装后的目录名等于 `skill.slug`（即 SKILL.md 的 `name` 字段），客户端通过目录名发现技能
+- 目录名作为 lookup key：安装后的目录名等于 `skill.slug`（由 SKILL.md 的 `name` 首次发布时规范化生成），客户端通过目录名发现技能
 - AGENTS.md `<skill>` 描述块格式：skillhub CLI 生成的 AGENTS.md 索引区块与 OpenSkills 格式兼容
 
 ### 服务端职责边界
@@ -30,7 +30,7 @@ skillhub 的目标是客户端可互操作：skillhub CLI 安装的技能可以�
 
 ```yaml
 ---
-name: my-skill              # 必需，kebab-case
+name: my-skill              # 必需；Registry 接受 Unicode，DSH 等消费方要求 ASCII kebab-case
 description: When to use    # 必需，1-2 句话
 ---
 
@@ -39,8 +39,9 @@ description: When to use    # 必需，1-2 句话
 
 解析规则：
 - `name` 和 `description` 为必需字段，缺失则校验失败
-- `name` 映射为 `skill.slug`（首次发布时），后续版本不可变更
-- 可选的 `metadata.display-name` 映射为 `skill.display_name`，不参与 slug 生成。必须是字符串，去除首尾空白后最多 200 个字符；缺失、null 或空白时回退到 `name`。展示名沿用版本发布/审核流程，待审核更新不覆盖已发布标题；撤下最新版本并回退到旧版本时，标题和摘要同步恢复到该旧版本。
+- `name` 与 slug 的消费方边界：Registry 不要求 `name` 为 kebab-case；首次发布时会规范化 `name` 生成 `skill.slug`（小写化，保留 Unicode 字母、数字、`So` 类符号与连字符，长度 2–64，不允许 `--` 和保留 slug），因此 Registry 允许 Unicode `name`/slug（例如 `name: 中文技能` 生成 slug `中文技能`）。但 DSH（DeepSeek Harness）等消费方要求 `SKILL.md` 的 `name` 为 ASCII kebab-case（`^[a-z0-9]+(?:-[a-z0-9]+)*$`）；非 ASCII `name` 不会被 DSH 发现，经 SkillHub DSH 插件安装时也会被拒绝。目标为 DSH 时请使用 ASCII kebab-case `name`，中文等展示名使用 `metadata.display-name`（见 [DSH 集成指南](dsh-integration.md)）。
+- `name` 规范化映射为 `skill.slug`（首次发布时），后续版本不可变更；修改 `name` 可能生成新的 slug/技能记录
+- 可选的 `metadata.display-name` 映射为 `skill.display_name`，不参与 slug 生成。必须是字符串，去除首尾空白后最多 200 个字符；缺失、null 或空白时回退到 `name`。展示名沿用版本发布/审核流程，待审核更新不覆盖已发布标题；撤下最新版本并回退到旧版本时，标题和摘要同步恢复到该旧版本。展示名只影响 SkillHub 展示，不改变 DSH 的 `name` 与调用名。
 - 网页发布 multipart 可选字段 `displayName` 在 trim 后非空时优先于包内展示名，最长 200 字符；空白回退包内字段。该覆盖值保存在版本元数据快照，原始 frontmatter 和文件内容不改写；下载 ZIP 沿用现有重新打包机制，压缩包二进制可能不同。CLI 不填写此字段时继续使用包内规则。
 - 网页上传后通过鉴权只读 `POST /api/web/skills/package-preview`（也提供 `/api/v1/skills/package-preview`）读取 `name/displayName/description/version`；此步骤不保存包、不创建技能或启动扫描，正式提交仍执行完整校验。
 - 上述类型和长度限制在新上传解析时检查。读取历史版本快照时，非字符串或超长的旧 `display-name` 回退到该版本的 `name`，原始 frontmatter 保留，避免阻塞审核、提升或版本撤回。
@@ -143,7 +144,7 @@ skillhub CLI 遵循以下目录优先级，与 OpenSkills/Claude 保持互操作
 | 3 | `./.claude/skills/` | 项目级，Claude 默认 |
 | 4 | `~/.claude/skills/` | 全局级，Claude 默认 |
 
-安装后目录名等于 `skill.slug`（SKILL.md 的 `name` 字段），确保其他兼容客户端可通过目录名发现。
+安装后目录名等于 `skill.slug`（由 SKILL.md 的 `name` 规范化生成），确保其他兼容客户端可通过目录名发现。
 
 DeepSeek Harness 的 `dsh` profile 使用项目级 `./.dsh/skills/` 和用户级
 `~/.dsh/skills/`；dsh 同时原生扫描上表的 `.agents/skills/` 通用目录。dsh 把最近的
