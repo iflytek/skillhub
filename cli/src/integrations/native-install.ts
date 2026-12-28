@@ -15,13 +15,37 @@ export async function executeNativeInstall(operations: OperationStore, inventory
   const record = await operations.get(request.operationId, request.ownerId)
   if (!record || record.operation.kind !== 'install' || record.operation.status.phase !== 'accepted') throw new Error('Installation is not owned and accepted')
   const operation = record.operation
-  if (!isAbsolute(request.root) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(request.slug)
-    || operation.context.sourceIdentity !== request.registry || operation.namespace !== request.namespace
+  // Accepted operations have not started any filesystem work. Rejecting their execution before
+  // mutation must close them so a pre-F1 or mismatched request cannot leave a permanent pending op.
+  const rejectAccepted = async (message: string): Promise<never> => {
+    try {
+      const latest = await operations.get(record.operationId, record.ownerId)
+      if (latest?.operation.status.phase === 'accepted') {
+        await operations.update(latest.operationId, latest.ownerId, latest.revision, {
+          ...latest.operation.status, phase: 'failed', files: 'failed', recovery: 'not-needed'
+        })
+      }
+    } catch (closeError) {
+      throw new Error(`${message} The accepted operation could not be closed automatically (${closeError instanceof Error ? closeError.message : String(closeError)}); recover it before retrying.`)
+    }
+    throw new Error(message)
+  }
+  if (!isAbsolute(request.root)) {
+    return rejectAccepted('Accepted installation root is not an absolute path; recover the accepted operation before retrying.')
+  }
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(request.slug)) {
+    return rejectAccepted('Accepted installation uses a slug outside the supported local ASCII lifecycle. Recover the accepted operation to close it, then retry with an ASCII kebab-case SKILL.md name (metadata.display-name can carry the display name).')
+  }
+  if (operation.context.sourceIdentity !== request.registry || operation.namespace !== request.namespace
     || operation.slug !== request.slug || operation.version !== request.version
-    || !request.fingerprint || !Number.isInteger(request.versionId) || request.versionId <= 0) throw new Error('Installation snapshot changed')
+    || !request.fingerprint || !Number.isInteger(request.versionId) || request.versionId <= 0) {
+    return rejectAccepted('Installation request no longer matches its accepted snapshot; recover the accepted operation before retrying.')
+  }
   const root = request.root
   const target = join(root, request.slug)
-  if (operation.targetPaths?.length !== 1 || operation.targetPaths[0] !== target) throw new Error('Installation target changed')
+  if (operation.targetPaths?.length !== 1 || operation.targetPaths[0] !== target) {
+    return rejectAccepted('Installation target no longer matches its accepted snapshot; recover the accepted operation before retrying.')
+  }
   // Revision CAS arbitrates two runtime instances, including simultaneous retries.
   await operations.update(record.operationId, record.ownerId, record.revision, { ...operation.status, phase: 'staging' })
   let coreStarted = false

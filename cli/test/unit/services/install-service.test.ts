@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { access, chmod, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, describe, expect, test } from 'bun:test'
@@ -10,6 +10,8 @@ import { InventoryStore, parseInventory } from '../../../src/stores/inventory-st
 import { installSkill } from '../../../src/services/install-service'
 import { planSkillUpgrades } from '../../../src/services/upgrade-service'
 import { removeLocalSkill } from '../../../src/services/remove-service'
+import { pullNamespace } from '../../../src/services/sync-service'
+import { SkillHubClient } from '../../../src/clients/skillhub-client'
 import { skillTargetLockPath } from '../../../src/services/skill-target-lock'
 import { EXIT } from '../../../src/shared/constants'
 
@@ -976,5 +978,221 @@ describe('installSkill', () => {
       force: false,
       home: join(rootDir, 'home')
     })).rejects.toThrow('download exceeds maximum package size')
+  })
+})
+
+describe('local installation boundary safety', () => {
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  test.each([
+    ['', 'empty'],
+    ['../evil', 'path separators'],
+    ['nested/skill', 'path separators'],
+    ['nested\\skill', 'path separators'],
+    ['a\u0000b', 'control characters'],
+    ['/etc/passwd', 'absolute']
+  ] as const)('rejects unsafe slug %p before staging or network access', async (slug, reason) => {
+    const parent = await mkdtemp(join(tmpdir(), 'skillhub-boundary-'))
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-boundary-home-'))
+    let requests = 0
+    globalThis.fetch = (async () => { requests++; return Response.json({}) }) as unknown as typeof fetch
+    try {
+      await expect(installSkill({
+        registry: 'http://registry.test', namespace: 'global', slug,
+        targets: [{ agent: 'codex', rootDir: join(parent, 'skills'), scope: 'project', source: 'explicit' }],
+        force: false, home
+      })).rejects.toMatchObject({ exitCode: EXIT.validation, message: expect.stringContaining(reason) })
+      expect(requests).toBe(0)
+      expect(await readdir(parent)).toEqual([])
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  test.each(['con', 'con.', 'con ', 'con.txt', 'a.', 'com1.', 'com¹.'])('rejects Windows-reserved target %p on win32 before staging', async slug => {
+    const parent = await mkdtemp(join(tmpdir(), 'skillhub-boundary-win32-'))
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-boundary-home-'))
+    try {
+      await expect(installSkill({
+        registry: 'http://registry.test', namespace: 'global', slug,
+        targets: [{ agent: 'codex', rootDir: join(parent, 'skills'), scope: 'project', source: 'explicit' }],
+        force: false, home, platform: 'win32'
+      })).rejects.toMatchObject({
+        exitCode: EXIT.validation,
+        message: expect.stringContaining('unsafe local installation slug')
+      })
+      expect(await readdir(parent)).toEqual([])
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  test.skipIf(process.platform === 'win32')('keeps con legal on Linux and installs it as a regular directory', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-boundary-linux-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-boundary-linux-root-'))
+    globalThis.fetch = installFetch({ 'SKILL.md': '# Con on Linux' })
+    try {
+      await installSkill({
+        registry: 'http://registry.test', namespace: 'global', slug: 'con',
+        targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
+        force: false, home, platform: 'linux'
+      })
+      expect(await readFile(join(rootDir, 'con', 'SKILL.md'), 'utf8')).toBe('# Con on Linux')
+      expect((await lstat(join(rootDir, 'con'))).isDirectory()).toBe(true)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+      await rm(rootDir, { recursive: true, force: true })
+    }
+  })
+
+  test.each(['a', 'a'.repeat(65), 'a'.repeat(128)])('keeps DSH local-import name %p usable without Registry 2..64 limits', async slug => {
+    if (slug.length === 128 && process.platform === 'win32') return
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-boundary-import-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-boundary-import-root-'))
+    const content = '# Local import'
+    try {
+      await installSkill({
+        registry: 'local:import', namespace: 'local', slug, version: 'local', force: false,
+        packageBytes: zipSync({ 'SKILL.md': new TextEncoder().encode(content) }), metadataSource: 'local-import',
+        resolved: { namespace: 'local', slug, version: 'local', versionId: 1,
+          fingerprint: skillFingerprint({ 'SKILL.md': content }), downloadUrl: '' },
+        targets: [{ agent: 'dsh', rootDir, scope: 'project', source: 'explicit' }],
+        home
+      })
+      expect(await readFile(join(rootDir, slug, 'SKILL.md'), 'utf8')).toBe(content)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+      await rm(rootDir, { recursive: true, force: true })
+    }
+  })
+
+  test('force rejects symlinked, foreign-uid and untracked .skillhub targets without deleting their content', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'skillhub-boundary-target-'))
+    const home = join(parent, 'home')
+    globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
+    const forceInstall = (rootDir: string) => installSkill({
+      registry: 'http://registry.test', namespace: 'global', slug: 'demo',
+      targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
+      force: true, home
+    })
+    try {
+      const linkRoot = join(parent, 'link-skills')
+      const outside = join(parent, 'outside')
+      await mkdir(linkRoot, { recursive: true })
+      await mkdir(outside, { recursive: true })
+      await writeFile(join(outside, 'SKILL.md'), '# Outside')
+      await symlink(outside, join(linkRoot, 'demo'), process.platform === 'win32' ? 'junction' : 'dir')
+      await expect(forceInstall(linkRoot)).rejects.toMatchObject({
+        exitCode: EXIT.filesystem, message: expect.stringContaining('unsafe installation target')
+      })
+      expect((await lstat(join(linkRoot, 'demo'))).isSymbolicLink()).toBe(true)
+      expect(await readFile(join(outside, 'SKILL.md'), 'utf8')).toBe('# Outside')
+
+      const untrackedRoot = join(parent, 'untracked-skills')
+      const untrackedTarget = join(untrackedRoot, 'demo')
+      await mkdir(untrackedTarget, { recursive: true })
+      await writeFile(join(untrackedTarget, 'SKILL.md'), '# Old')
+      await writeManagedMetadata(untrackedTarget)
+      await writeFile(join(untrackedTarget, '.skillhub', 'untracked.txt'), 'preserve')
+      await expect(forceInstall(untrackedRoot)).rejects.toMatchObject({
+        exitCode: EXIT.filesystem, message: expect.stringContaining('Untracked recovery metadata content')
+      })
+      expect(await readFile(join(untrackedTarget, 'SKILL.md'), 'utf8')).toBe('# Old')
+      expect(await readFile(join(untrackedTarget, '.skillhub', 'untracked.txt'), 'utf8')).toBe('preserve')
+
+      if (process.platform !== 'win32') {
+        const uidRoot = join(parent, 'uid-skills')
+        const uidTarget = join(uidRoot, 'demo')
+        await mkdir(uidTarget, { recursive: true })
+        await writeFile(join(uidTarget, 'SKILL.md'), '# Old')
+        await writeManagedMetadata(uidTarget)
+        const originalGetuid = process.getuid!
+        process.getuid = () => originalGetuid.call(process) + 1
+        try {
+          await expect(forceInstall(uidRoot)).rejects.toMatchObject({
+            exitCode: EXIT.filesystem, message: expect.stringContaining('Unsafe recovery path')
+          })
+        } finally {
+          process.getuid = originalGetuid
+        }
+        expect(await readFile(join(uidTarget, 'SKILL.md'), 'utf8')).toBe('# Old')
+      }
+      expect(await exists(join(home, '.skillhub', 'inventory.json'))).toBe(false)
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('sync pull installation boundary', () => {
+  const originalHome = process.env.HOME
+  const originalProfile = process.env.USERPROFILE
+  const zipResponse = (content: string) => {
+    const bytes = zipSync({ 'SKILL.md': new TextEncoder().encode(content) })
+    return new Response(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+  }
+  const remoteItem = (slug: string, version: string, content: string) => ({
+    namespace: 'global', slug, version, versionId: 1, fingerprint: skillFingerprint({ 'SKILL.md': content }),
+    updatedAt: '2026-12-01T00:00:00Z', visibility: 'PUBLIC', downloadUrl: '/download'
+  })
+
+  afterEach(() => {
+    if (originalHome === undefined) delete process.env.HOME
+    else process.env.HOME = originalHome
+    if (originalProfile === undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE = originalProfile
+  })
+
+  test('rejects traversal remote slugs and guards existing targets before replacement', async () => {
+    const base = await mkdtemp(join(tmpdir(), 'skillhub-sync-boundary-'))
+    const home = join(base, 'home')
+    const cwd = join(base, 'cwd')
+    const rootDir = join(cwd, 'skills')
+    await mkdir(home, { recursive: true })
+    await mkdir(cwd, { recursive: true })
+    process.env.HOME = home
+    process.env.USERPROFILE = home
+    try {
+      const pull = (remoteItems: ReturnType<typeof remoteItem>[], selectedSlugs: string[], force: boolean, installSkillFn?: typeof installSkill) =>
+        pullNamespace({ client: {} as SkillHubClient, registry: 'http://registry.test', token: 'token', namespace: 'global',
+          rootDir, check: false, prune: false, force, remoteItems, selectedSlugs, ...(installSkillFn ? { installSkillFn } : {}) })
+
+      const traversal = await pull([remoteItem('../evil', '1.0.0', '# Evil')], ['../evil'], false)
+      expect(traversal.actions).toEqual([])
+      expect(traversal.failures[0]).toMatchObject({
+        slug: '../evil', message: expect.stringContaining('unsafe local installation slug')
+      })
+      expect(await readdir(cwd)).toEqual([])
+
+      await mkdir(rootDir, { recursive: true })
+      let downloads = 0
+      const clientFor = (content: string) => new SkillHubClient('http://registry.test', undefined,
+        (async () => { downloads++; return zipResponse(content) }) as unknown as typeof fetch)
+      const v1 = remoteItem('guarded', '1.0.0', '# Sync v1')
+      await installSkill({
+        registry: 'http://registry.test', namespace: 'global', slug: 'guarded', resolved: v1,
+        client: clientFor('# Sync v1'), force: false, home,
+        targets: [{ agent: 'workspace', rootDir, scope: 'project', source: 'explicit' }]
+      })
+      const target = join(rootDir, 'guarded')
+      await writeFile(join(target, '.skillhub', 'untracked.txt'), 'preserve me')
+      downloads = 0
+      const update = await pull([remoteItem('guarded', '2.0.0', '# Sync v2')], ['guarded'], true,
+        options => installSkill({ ...options, client: clientFor('# Sync v2') }))
+      expect(update.actions).toEqual([])
+      expect(update.failures[0]).toMatchObject({
+        slug: 'guarded', message: expect.stringContaining('unsafe installation target')
+      })
+      expect(downloads).toBe(0)
+      expect(await readFile(join(target, 'SKILL.md'), 'utf8')).toBe('# Sync v1')
+      expect(await readFile(join(target, '.skillhub', 'untracked.txt'), 'utf8')).toBe('preserve me')
+      expect((await new InventoryStore(home).read()).items[0]?.targets[0]).toMatchObject({ version: '1.0.0' })
+    } finally {
+      await rm(base, { recursive: true, force: true })
+    }
   })
 })

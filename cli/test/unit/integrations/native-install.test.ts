@@ -9,7 +9,7 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import { OperationStore, operationRequestDigest } from '../../../src/integrations/operation-store'
 import type { NativeInstallExecution } from '../../../src/integrations/native-contract'
 
-async function fixture(downloadFailure = false) {
+async function fixture(downloadFailure = false, slug = 'writer') {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-execution-')))
   const content = '# Native fixture'
   const examples = '{invalid but preserved versioned examples}'
@@ -20,7 +20,7 @@ async function fixture(downloadFailure = false) {
   let releaseChanged = false
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(request) {
     if (new URL(request.url).pathname.endsWith('/resolve')) return Response.json({ data: {
-      namespace: 'team', slug: 'writer', version: '1.0.0', versionId: 1,
+      namespace: 'team', slug, version: '1.0.0', versionId: 1,
       fingerprint: releaseChanged ? 'changed' : fingerprint, downloadUrl: '/download'
     } })
     downloads++
@@ -32,13 +32,13 @@ async function fixture(downloadFailure = false) {
   const operations = await OperationStore.open(stateDirectory)
   const accept = () => operations.accept({ hostInstanceId: operations.hostInstanceId, ownerId: 'session',
     requestKey: randomUUID(), requestDigest: operationRequestDigest({ version: '1.0.0' }), mode: 'new' }, async () => ({
-    kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: 'Project', targetPaths: [join(root, 'skills/writer')],
+    kind: 'install', namespace: 'team', slug, version: '1.0.0', targetLabel: 'Project', targetPaths: [join(root, 'skills', slug)],
     context: { sourceIdentity: registry, sourceLabel: 'Fixture', sourceRevision: 'source', hostLabel: 'Host', initiatedFrom: 'plaza' }
   }))
   const accepted = (await accept())!
   const runtime = await openNativeRuntime({ stateDirectory, inventoryHome: join(root, 'home') })
   const request: NativeInstallExecution = { operationId: accepted.operationId, ownerId: accepted.ownerId,
-    registry, namespace: 'team', slug: 'writer', version: '1.0.0', versionId: 1, fingerprint,
+    registry, namespace: 'team', slug, version: '1.0.0', versionId: 1, fingerprint,
     root: join(root, 'skills'), scope: 'project', authorize: async () => {}, validateStaged: async () => {} }
   return { root, content, runtime, request, operations, downloads: () => downloads,
     freshRequest: async () => ({ ...request, operationId: (await accept())!.operationId }),
@@ -140,17 +140,48 @@ test('recovery cannot enter an active native installation before target locks ar
   } finally { proceed.resolve(); await execution?.catch(() => {}); await f.close() }
 })
 
-test('ownership and target mismatches do not claim; policy denial becomes a terminal failure without download', async () => {
+test('ownership and target mismatches do not claim; unmatched targets fail closed and policy denial becomes terminal', async () => {
   const f = await fixture()
   try {
-    for (const request of [{ ...f.request, ownerId: 'foreign' }, { ...f.request, root: join(f.root, 'other') }]) {
-      await expect(f.runtime.executeInstall(request)).rejects.toThrow()
-    }
-    expect(f.downloads()).toBe(0)
+    await expect(f.runtime.executeInstall({ ...f.request, ownerId: 'foreign' })).rejects.toThrow()
     expect((await f.operations.get(f.request.operationId, 'session'))!.operation.status.phase).toBe('accepted')
-    await expect(f.runtime.executeInstall({ ...f.request, authorize: async () => { throw new Error('denied') } })).rejects.toThrow('denied')
+    await expect(f.runtime.executeInstall({ ...f.request, root: join(f.root, 'other') }))
+      .rejects.toThrow('no longer matches its accepted snapshot')
     expect(f.downloads()).toBe(0)
-    expect((await f.runtime.getOperation(f.request.operationId, 'session'))!).toMatchObject({ phase: 'failed', recovery: 'not-needed' })
+    expect((await f.operations.get(f.request.operationId, 'session'))!.operation.status)
+      .toMatchObject({ phase: 'failed', files: 'failed', recovery: 'not-needed' })
+    const denied = await f.freshRequest()
+    await expect(f.runtime.executeInstall({ ...denied, authorize: async () => { throw new Error('denied') } })).rejects.toThrow('denied')
+    expect(f.downloads()).toBe(0)
+    expect((await f.runtime.getOperation(denied.operationId, denied.ownerId))!).toMatchObject({ phase: 'failed', recovery: 'not-needed' })
+  } finally { await f.close() }
+})
+
+test('an accepted operation outside the legacy ASCII guard fails closed and is not left accepted', async () => {
+  const f = await fixture(false, '中文技能')
+  try {
+    await expect(f.runtime.executeInstall(f.request))
+      .rejects.toThrow('ASCII kebab-case SKILL.md name (metadata.display-name')
+    expect(f.downloads()).toBe(0)
+    expect((await f.operations.get(f.request.operationId, f.request.ownerId))!.operation.status)
+      .toMatchObject({ phase: 'failed', files: 'failed', recovery: 'not-needed' })
+    expect(await f.runtime.listPending()).toEqual([])
+    await expect(readFile(join(f.root, 'skills', '中文技能', 'SKILL.md'))).rejects.toMatchObject({ code: 'ENOENT' })
+  } finally { await f.close() }
+})
+
+test('a pre-F1 accepted Unicode operation recovers as restored without file writes', async () => {
+  const f = await fixture(false, '中文技能')
+  try {
+    let writes = 0
+    expect(await f.runtime.recover(f.request.operationId, f.request.ownerId, [join(f.request.root, '中文技能')],
+      async () => { writes++ })).toMatchObject({ outcome: 'restored', reason: 'installation-not-started' })
+    expect(writes).toBe(0)
+    expect(f.downloads()).toBe(0)
+    expect((await f.operations.get(f.request.operationId, f.request.ownerId))!.operation.status)
+      .toMatchObject({ phase: 'failed', files: 'failed', recovery: 'not-needed' })
+    expect(await f.runtime.listPending()).toEqual([])
+    await expect(readFile(join(f.root, 'skills', '中文技能', 'SKILL.md'))).rejects.toMatchObject({ code: 'ENOENT' })
   } finally { await f.close() }
 })
 

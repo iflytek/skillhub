@@ -45,6 +45,7 @@ import { inspectSkillAvailability, inspectDisabledSkillAvailability } from './sk
 import { selectUsableInstallation } from './skill-use-selection.js';
 import type { SkillAvailability } from './types.js';
 import { validateDshSkill } from './skill-format.js';
+import { dshLocalInstallSlugIssue, dshLocalInstallSlugMessage, isSafeLocalPathSegment, resolveDshLocalInstallTarget } from './skill-slug.js';
 import { installRequest, operationQuery, executePlanRequest } from './install-request.js';
 import { conversationInstallKey, conversationInstallRequest } from './conversation-install-request.js';
 import type { PendingConversationInstall, CancelledConversationInstall } from './conversation-install-request.js';
@@ -819,11 +820,13 @@ export class SkillHubService extends TypertRemoteService {
         signal.throwIfAborted(); context.valid();
         const snapshot = this.packageImports.claim(previewId, context.scope, requestKey);
         if (snapshot.hostInstanceId !== context.hostInstanceId) throw installationContextError('HOST_MISMATCH');
+        this.assertDshInstallSlug(snapshot.name);
         const policy = context.agent.ctx.get('sandboxPolicy')?.resolve({ session: context.agent.session });
         const target = await resolveInstallationPath({ scope, cwd: context.scope.cwd, fs: context.fs, policy, signal });
         context.valid();
+        const targetPath = this.resolveDshInstallTarget(target.root, snapshot.name);
         return { archive: snapshot.archive,
-          acceptance: { kind: 'install', namespace: 'local', slug: snapshot.name, version: 'local', targetLabel: scope === 'user' ? '所有项目' : '仅此项目', targetPaths: [join(target.root, snapshot.name)],
+          acceptance: { kind: 'install', namespace: 'local', slug: snapshot.name, version: 'local', targetLabel: scope === 'user' ? '所有项目' : '仅此项目', targetPaths: [targetPath],
             context: { sourceIdentity: 'local:import', sourceLabel: '本地导入', sourceRevision, hostLabel: 'DSH Host', initiatedFrom: 'plaza' } },
           execution: { registry: 'local:import', namespace: 'local', slug: snapshot.name, version: 'local', versionId: 1, fingerprint: snapshot.fingerprint,
             root: target.root, scope, validateStaged: directory => validateDshSkill(context.agent.ctx, directory, new AbortController().signal),
@@ -1702,6 +1705,9 @@ export class SkillHubService extends TypertRemoteService {
     const agent = this.ctx.get('agents')?.get(SessionId(agentId));
     if (!agent) throw installationContextError('AGENT', 'Conversation unavailable.');
     const { target, snapshot } = await this.resolveInstallationTarget(agentId, detailToken, targetToken, signal);
+    // startInstall, conversation installs and the installation card all converge here before acceptance.
+    this.assertDshInstallSlug(snapshot.slug);
+    const targetPath = this.resolveDshInstallTarget(target.root, snapshot.slug);
     const source = this.getContext();
     const cwd = agent.session.header.cwd!;
     const filesystem = agent.ctx.get('fs');
@@ -1709,7 +1715,7 @@ export class SkillHubService extends TypertRemoteService {
     const operationSignal = new AbortController().signal;
     return {
       acceptance: { namespace: snapshot.namespace, slug: snapshot.slug, version: snapshot.version,
-        targetLabel: target.scope === 'user' ? '当前用户' : '当前项目', targetPaths: [join(target.root, snapshot.slug)],
+        targetLabel: target.scope === 'user' ? '当前用户' : '当前项目', targetPaths: [targetPath],
         context: { sourceIdentity: source.registryUrl, sourceLabel: source.registryUrl, sourceRevision: source.sourceRevision,
           hostLabel: 'DSH Host', initiatedFrom } },
       execution: { registry: source.registryUrl, namespace: snapshot.namespace, slug: snapshot.slug,
@@ -1725,6 +1731,20 @@ export class SkillHubService extends TypertRemoteService {
         validateStaged: (directory: string) => validateDshSkill(agent.ctx, directory, operationSignal),
       },
     };
+  }
+
+  /** DSH native acceptance is ASCII kebab-case only; path safety is checked again for the target. */
+  private assertDshInstallSlug(slug: string): void {
+    const issue = dshLocalInstallSlugIssue(slug);
+    if (issue) throw new RemoteError('skillhub/invalid-installation-request', dshLocalInstallSlugMessage(issue), { retryable: false });
+  }
+
+  private resolveDshInstallTarget(root: string, slug: string): string {
+    try { return resolveDshLocalInstallTarget(root, slug); }
+    catch (error) {
+      throw new RemoteError('skillhub/invalid-installation-request',
+        error instanceof Error ? error.message : dshLocalInstallSlugMessage('安装目标路径无效'), { retryable: false });
+    }
   }
 
   /** Use the Host question surface without creating an operation until a human answers. */
@@ -1848,10 +1868,14 @@ export class SkillHubService extends TypertRemoteService {
     if (!runtime || !agent || !cwd || !filesystem) return Promise.reject(new Error('Recovery context unavailable'));
     const signal = new AbortController().signal;
     return runtime.recoverOperation(operationId, agent.session.id, async operation => {
+      const strictSlug = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(operation.slug);
+      // The pre-F1 ASCII recovery guard stays authoritative for every write-capable recovery.
+      // Only an already-accepted install outside that guard may be settled without file mutations.
+      const legacySettlementOnly = operation.kind === 'install' && !strictSlug && isSafeLocalPathSegment(operation.slug);
       if (!['install', 'upgrade', 'uninstall', 'remove-stale-record', 'enable', 'disable'].includes(operation.kind)
         || (operation.kind === 'upgrade' ? operation.targetPaths.length < 1 || operation.targetPaths.length > 2 : operation.targetPaths.length !== 1)
         || new Set(operation.targetPaths).size !== operation.targetPaths.length
-        || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(operation.slug)) throw new Error('Unsupported recovery target set');
+        || (!strictSlug && !legacySettlementOnly)) throw new Error('Unsupported recovery target set');
       const resolve = async (scope: 'user' | 'project'): Promise<ResolvedInstallationTarget> => {
         const fs = agent.ctx.get('fs');
         if (!fs || serviceIdentity(fs) !== serviceIdentity(filesystem) || agent.session.header.cwd !== cwd
@@ -1872,6 +1896,7 @@ export class SkillHubService extends TypertRemoteService {
       }
       if (targets.length !== operation.targetPaths.length) throw new Error('Historical installation target is unavailable in this session');
       return async paths => {
+        if (legacySettlementOnly) throw new Error('Legacy local installation targets cannot be mutated during recovery');
         // Revalidate the complete accepted set even when a recovery step mutates only one target.
         for (const accepted of targets) {
           const current = await resolve(accepted.scope);
