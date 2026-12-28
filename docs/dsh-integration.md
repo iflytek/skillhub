@@ -68,10 +68,12 @@ CLI 会写入子目录下的 `.dsh/skills`，而 dsh 不会把它当作项目根
 DSH 以 `SKILL.md` 的 `name` 作为技能标识和调用名，只接受 ASCII kebab-case 名称
 （`^[a-z0-9]+(?:-[a-z0-9]+)*$`，即 `@deepseek-ai/dsh-skill` 的 `isSkillName`，
 [源码](https://github.com/deepseek-ai/deepseek-harness/blob/ddefc45fbc7f8e46dd73185e68295696d1297887/packages/skill/skill/src/index.ts#L21)）。
-`@deepseek-ai/dsh-skill-filesystem` 会忽略名称不符合该规则的技能包；SkillHub DSH 插件在安装校验时
-也会拒绝，因此 `name: 中文技能` 这类包无法安装到 DSH，也无法在 DSH 中发现或调用。这是 DSH 消费方
-的限制，不是 SkillHub Registry 的限制：Registry 允许 Unicode `name`，并在首次发布时把 `name` 规范化成
-`skill.slug`（例如 `name: 中文技能` → slug `中文技能`）。
+`@deepseek-ai/dsh-skill-filesystem` 会忽略名称不符合该规则的技能包，因此 DSH 无法发现或调用
+`name: 中文技能` 这类技能；SkillHub DSH 插件在安装/导入校验时也会拒绝。CLI 的
+`skillhub install --agent dsh` 不校验 DSH 名称规则，仍可能写入技能目录并返回成功，但该产物在 DSH 中
+不可发现、不可使用，不能视为 DSH 安装成功。这是 DSH 消费方的限制，不是 SkillHub Registry 的限制：
+Registry 允许 Unicode `name`，并在首次发布时把 `name` 规范化成 `skill.slug`（例如 `name: 中文技能` →
+slug `中文技能`）。
 
 需要同时发布到 Registry 并供 DSH 使用时，请使用 ASCII kebab-case `name`，中文等展示名放到
 `metadata.display-name`：
@@ -101,7 +103,7 @@ metadata:
 
 - SkillHub 安装目录采用 `<skill-slug>/SKILL.md`，符合 dsh 对根目录一级技能包的发现规则。
 - dsh 还支持根目录中的单文件 `<name>.md`；SkillHub 包仍以根级 `SKILL.md` 为规范入口。
-- `SKILL.md` 需要 ASCII kebab-case `name` 和非空 `description` frontmatter；非 ASCII `name` 无法被 DSH 发现或安装（见「技能名称与 Unicode 限制」）。
+- `SKILL.md` 需要 ASCII kebab-case `name` 和非空 `description` frontmatter；非 ASCII `name` 不会被 DSH 发现或使用，SkillHub DSH 插件会在安装/导入校验时拒绝；CLI `--agent dsh` 仍可能落盘，但产物在 DSH 中不可用（见「技能名称与 Unicode 限制」）。
 - 格式兼容不代表运行时能力完全相同。技能依赖的 Agent 专用工具、命令、MCP server、
   环境变量和操作系统能力仍需单独验证。
 - 安装前应审查技能内容和 SkillHub 安全报告；Registry Token 不应写入技能包。

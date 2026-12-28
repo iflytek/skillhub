@@ -30,7 +30,7 @@ skillhub 的目标是客户端可互操作：skillhub CLI 安装的技能可以�
 
 ```yaml
 ---
-name: my-skill              # 必需；Registry 接受 Unicode，DSH 等消费方要求 ASCII kebab-case
+name: my-skill              # 必需；Registry 接受 Unicode，部分消费方（如 DSH）要求 ASCII kebab-case
 description: When to use    # 必需，1-2 句话
 ---
 
@@ -39,7 +39,7 @@ description: When to use    # 必需，1-2 句话
 
 解析规则：
 - `name` 和 `description` 为必需字段，缺失则校验失败
-- `name` 与 slug 的消费方边界：Registry 不要求 `name` 为 kebab-case；首次发布时会规范化 `name` 生成 `skill.slug`（小写化，保留 Unicode 字母、数字、`So` 类符号与连字符，长度 2–64，不允许 `--` 和保留 slug），因此 Registry 允许 Unicode `name`/slug（例如 `name: 中文技能` 生成 slug `中文技能`）。但 DSH（DeepSeek Harness）等消费方要求 `SKILL.md` 的 `name` 为 ASCII kebab-case（`^[a-z0-9]+(?:-[a-z0-9]+)*$`）；非 ASCII `name` 不会被 DSH 发现，经 SkillHub DSH 插件安装时也会被拒绝。目标为 DSH 时请使用 ASCII kebab-case `name`，中文等展示名使用 `metadata.display-name`（见 [DSH 集成指南](dsh-integration.md)）。
+- `name` 与 slug 的消费方边界：Registry 不要求 `name` 为 kebab-case；首次发布时会规范化 `name` 生成 `skill.slug`（小写化，保留 Unicode 字母、数字、`So` 类符号与连字符，长度 2–64，不允许 `--` 和保留 slug），因此 Registry 允许 Unicode `name`/slug（例如 `name: 中文技能` 生成 slug `中文技能`）。但部分消费方（如 DeepSeek Harness，DSH）要求 `SKILL.md` 的 `name` 为 ASCII kebab-case（`^[a-z0-9]+(?:-[a-z0-9]+)*$`）；非 ASCII `name` 不会被 DSH 发现或使用，经 SkillHub DSH 插件安装/导入时也会被拒绝；CLI `skillhub install --agent dsh` 仍可能落盘并返回成功，但该产物在 DSH 中不可用。目标为 DSH 时请使用 ASCII kebab-case `name`，中文等展示名使用 `metadata.display-name`（见 [DSH 集成指南](dsh-integration.md)）。
 - `name` 规范化映射为 `skill.slug`（首次发布时），后续版本不可变更；修改 `name` 可能生成新的 slug/技能记录
 - 可选的 `metadata.display-name` 映射为 `skill.display_name`，不参与 slug 生成。必须是字符串，去除首尾空白后最多 200 个字符；缺失、null 或空白时回退到 `name`。展示名沿用版本发布/审核流程，待审核更新不覆盖已发布标题；撤下最新版本并回退到旧版本时，标题和摘要同步恢复到该旧版本。展示名只影响 SkillHub 展示，不改变 DSH 的 `name` 与调用名。
 - 网页发布 multipart 可选字段 `displayName` 在 trim 后非空时优先于包内展示名，最长 200 字符；空白回退包内字段。该覆盖值保存在版本元数据快照，原始 frontmatter 和文件内容不改写；下载 ZIP 沿用现有重新打包机制，压缩包二进制可能不同。CLI 不填写此字段时继续使用包内规则。

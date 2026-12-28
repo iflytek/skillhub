@@ -66,10 +66,12 @@ before project-scoped installation.
 dsh uses the `SKILL.md` `name` as the skill identity and invocation name, and accepts only
 ASCII kebab-case names matching `^[a-z0-9]+(?:-[a-z0-9]+)*$` (`isSkillName` in
 `@deepseek-ai/dsh-skill`, [source](https://github.com/deepseek-ai/deepseek-harness/blob/ddefc45fbc7f8e46dd73185e68295696d1297887/packages/skill/skill/src/index.ts#L21)).
-`@deepseek-ai/dsh-skill-filesystem` ignores packages whose name violates this rule, and the
-SkillHub dsh plugin rejects them during installation validation, so a package such as
-`name: 中文技能` cannot be installed into or discovered by dsh. This is a dsh consumer limit,
-not a SkillHub Registry limit: the Registry accepts Unicode names and normalizes `name` into
+`@deepseek-ai/dsh-skill-filesystem` ignores packages whose name violates this rule, so dsh cannot
+discover or invoke a package such as `name: 中文技能`; the SkillHub dsh plugin also rejects it
+during install/import validation. The plain CLI `skillhub install --agent dsh` does not apply the
+dsh name check: it can still write the skill directory and exit successfully, but the result is
+not discoverable or usable by dsh and is not a working dsh installation. This is a dsh consumer
+limit, not a SkillHub Registry limit: the Registry accepts Unicode names and normalizes `name` into
 `skill.slug` at first publication (for example `name: 中文技能` → slug `中文技能`).
 
 To publish to the Registry and also use the skill with dsh, use an ASCII kebab-case `name`
@@ -105,7 +107,7 @@ metadata:
 
 - SkillHub writes `<skill-slug>/SKILL.md`, matching dsh's one-level bundle discovery.
 - dsh also accepts a flat `<name>.md`; SkillHub packages still require root-level `SKILL.md`.
-- `SKILL.md` needs an ASCII kebab-case `name` and a non-empty `description` frontmatter field; non-ASCII names cannot be discovered or installed by dsh (see Skill names and Unicode limits).
+- `SKILL.md` needs an ASCII kebab-case `name` and a non-empty `description` frontmatter field; non-ASCII names are ignored by dsh and rejected by the SkillHub dsh plugin, and plain CLI `--agent dsh` installs may still write them but are not usable in dsh (see Skill names and Unicode limits).
 - Format compatibility does not guarantee runtime compatibility. Agent-specific tools,
   commands, MCP servers, environment variables, and operating-system requirements still
   need separate validation.
