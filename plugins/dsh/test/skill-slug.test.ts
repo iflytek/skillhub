@@ -36,6 +36,10 @@ describe('DSH path-safety parity with the shared CLI helper', () => {
       expect(localPathSegmentIssue(slug, platform), slug).toBe(cliLocalPathSegmentIssue(slug, platform));
       expect(isWindowsReservedDeviceName(slug), slug).toBe(cliIsWindowsReservedDeviceName(slug));
       expect(normalizeWindowsDeviceBasename(slug), slug).toBe(cliNormalizeWindowsDeviceBasename(slug));
+      // Resolution uses the host node:path implementation; only compare it when the simulated
+      // platform is the host platform. Cross-platform checks stay on the platform-parameterized
+      // safety predicates (for example "a:b" is drive-relative on a win32 host path module).
+      if (platform !== process.platform) continue;
       if (isSafeLocalPathSegment(slug, platform)) {
         expect(resolveSafeLocalInstallTarget(root, slug, platform), slug)
           .toBe(cliResolveSafeLocalInstallTarget(root, slug, platform));
@@ -86,6 +90,8 @@ describe('DSH native local eligibility', () => {
     expect(dshNativeLocalSlugIssue('a'.repeat(129), 'linux')).toContain('128');
     expect(dshLocalInstallSlugIssue('../evil', 'linux')).toContain('path separators');
     expect(dshLocalInstallSlugIssue('a/b', 'win32')).toContain('path separators');
+    expect(isSafeLocalPathSegment('a:b', 'linux')).toBe(true);
+    expect(isSafeLocalPathSegment('a:b', 'win32')).toBe(false);
     expect(() => resolveDshLocalInstallTarget('relative/root', 'writer', 'linux')).toThrow('ASCII');
     expect(() => resolveDshLocalInstallTarget(root, '../evil', 'linux')).toThrow('path separators');
     expect(() => resolveDshLocalInstallTarget(root, 'con', 'win32')).toThrow(/Windows/);
