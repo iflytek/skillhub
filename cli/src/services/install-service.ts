@@ -492,7 +492,8 @@ async function targetExists(path: string): Promise<boolean> {
   }
 }
 
-async function assertSafeReplaceableTarget(targetPath: string): Promise<void> {
+/** Reject symlinks, non-current-uid trees and untracked .skillhub content before replacement. */
+export async function assertSafeReplaceableTarget(targetPath: string): Promise<void> {
   try {
     const info = await lstat(targetPath)
     if (info.isSymbolicLink()) throw new Error('target is a symbolic link')

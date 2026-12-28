@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
@@ -1134,6 +1134,64 @@ describe('Suite local lifecycle', () => {
     expect(await readFile(join(betaDir, 'SKILL.md'), 'utf8')).toBe('# Beta')
     const inventory = await new InventoryStore(home).read()
     expect(inventory.items.find(item => item.slug === 'beta')).toMatchObject({ targets: [expect.objectContaining({ installedBy: ['direct'] })] })
+  })
+
+  test.each(['untracked', 'symlink'] as const)('suite upgrade --force rejects a %s member target and preserves its content', async change => {
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const first = makePlan()
+    await installSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
+      force: false,
+      home,
+      client: clientFor(first.plan, first.downloads)
+    })
+    const alphaDir = join(rootDir, 'alpha')
+    if (change === 'untracked') {
+      await writeFile(join(alphaDir, '.skillhub', 'untracked.txt'), 'preserve')
+    } else {
+      const outside = join(home, 'outside-skill')
+      await mkdir(outside, { recursive: true })
+      await writeFile(join(outside, 'SKILL.md'), '# Outside')
+      await rm(alphaDir, { recursive: true })
+      await symlink(outside, alphaDir, process.platform === 'win32' ? 'junction' : 'dir')
+    }
+
+    const alphaV2 = archive('# Alpha v2')
+    const second: SuiteInstallPlan = {
+      ...first.plan,
+      operationId: 'operation-2',
+      version: '2.0.0',
+      fingerprint: 'sha256:suite-v2',
+      members: [
+        { ...first.plan.members[0]!, skillVersionId: 12, version: '2.0.0', fingerprint: alphaV2.fingerprint },
+        first.plan.members[1]!
+      ]
+    }
+    await expect(upgradeSuite({
+      registry,
+      namespace: 'global',
+      slug: 'starter-pack',
+      force: true,
+      home,
+      client: clientFor(second, { ...first.downloads, '/downloads/alpha': alphaV2.bytes })
+    })).rejects.toThrow('unsafe installation target')
+
+    if (change === 'untracked') {
+      expect(await readFile(join(alphaDir, 'SKILL.md'), 'utf8')).toBe('# Alpha')
+      expect(await readFile(join(alphaDir, '.skillhub', 'untracked.txt'), 'utf8')).toBe('preserve')
+    } else {
+      expect((await lstat(alphaDir)).isSymbolicLink()).toBe(true)
+      expect(await readFile(join(home, 'outside-skill', 'SKILL.md'), 'utf8')).toBe('# Outside')
+    }
+    expect(await readFile(join(rootDir, 'beta', 'SKILL.md'), 'utf8')).toBe('# Beta')
+    expect((await readdir(rootDir)).sort()).toEqual(['alpha', 'beta'])
+    const inventory = await new InventoryStore(home).read()
+    expect(inventory.suites![0]).toMatchObject({ version: '1.0.0', fingerprint: 'sha256:suite' })
+    expect(inventory.items.map(item => item.slug).sort()).toEqual(['alpha', 'beta'])
   })
 })
 

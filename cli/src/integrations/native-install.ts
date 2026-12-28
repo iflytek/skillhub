@@ -31,20 +31,20 @@ export async function executeNativeInstall(operations: OperationStore, inventory
     throw new Error(message)
   }
   if (!isAbsolute(request.root)) {
-    return rejectAccepted('Accepted installation root is not an absolute path; recover the accepted operation before retrying.')
+    return rejectAccepted('Accepted installation root is not an absolute path; the accepted operation was closed. Retry with a supported installation request.')
   }
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(request.slug)) {
-    return rejectAccepted('Accepted installation uses a slug outside the supported local ASCII lifecycle. Recover the accepted operation to close it, then retry with an ASCII kebab-case SKILL.md name (metadata.display-name can carry the display name).')
+    return rejectAccepted('Accepted installation uses a slug outside the supported local ASCII lifecycle; the accepted operation was closed. Retry with an ASCII kebab-case SKILL.md name (metadata.display-name can carry the display name).')
   }
   if (operation.context.sourceIdentity !== request.registry || operation.namespace !== request.namespace
     || operation.slug !== request.slug || operation.version !== request.version
     || !request.fingerprint || !Number.isInteger(request.versionId) || request.versionId <= 0) {
-    return rejectAccepted('Installation request no longer matches its accepted snapshot; recover the accepted operation before retrying.')
+    return rejectAccepted('Installation request no longer matches its accepted snapshot; the accepted operation was closed. Retry with a current installation request.')
   }
   const root = request.root
   const target = join(root, request.slug)
   if (operation.targetPaths?.length !== 1 || operation.targetPaths[0] !== target) {
-    return rejectAccepted('Installation target no longer matches its accepted snapshot; recover the accepted operation before retrying.')
+    return rejectAccepted('Installation target no longer matches its accepted snapshot; the accepted operation was closed. Retry with a current installation request.')
   }
   // Revision CAS arbitrates two runtime instances, including simultaneous retries.
   await operations.update(record.operationId, record.ownerId, record.revision, { ...operation.status, phase: 'staging' })
