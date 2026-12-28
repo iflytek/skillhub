@@ -30,3 +30,24 @@ test.each([
     await expect(validateDshSkill(new Context(), directory, new AbortController().signal)).rejects.toThrow('not a valid DSH skill');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+// Upstream DSH currently restricts SKILL.md `name` to ASCII kebab-case
+// (^[a-z0-9]+(?:-[a-z0-9]+)*$); its FileSystemSkillProvider ignores names outside
+// that grammar. Remove or update the Unicode-name case once DSH supports Unicode names.
+// Tracking: https://github.com/iflytek/skillhub/issues/1306
+test('official DSH provider accepts an ASCII kebab-case skill name', async () => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-format-name-')));
+  try {
+    await writeFile(join(directory, 'SKILL.md'), '---\nname: writer\ndescription: Write documents\n---\nBody');
+    await expect(validateDshSkill(new Context(), directory, new AbortController().signal)).resolves.toBeUndefined();
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('official DSH provider rejects a Unicode skill name', async () => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-format-name-')));
+  try {
+    await writeFile(join(directory, 'SKILL.md'), '---\nname: 中文技能\ndescription: 写中文文档\n---\nBody');
+    await expect(validateDshSkill(new Context(), directory, new AbortController().signal))
+      .rejects.toThrow('Package SKILL.md is not a valid DSH skill');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
