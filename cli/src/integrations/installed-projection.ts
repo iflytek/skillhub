@@ -70,6 +70,8 @@ export async function readInstalledProjectionRecords(records: readonly unknown[]
     if (!parsed.success) { issue('invalid-record'); continue }
     const item = parsed.data
     if (!sameInstalledSkillSource(item, { registry, namespace: item.namespace, slug: item.slug })) continue
+    if (!item.targets.some(entry => entry.agent === 'dsh' && isAbsolute(entry.rootDir)
+      && roots.some(target => target.root === resolve(entry.rootDir)))) continue
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.slug)) { issue('invalid-record'); continue }
     for (const entry of item.targets) {
       if (entry.agent !== 'dsh' || !isAbsolute(entry.rootDir)) continue
