@@ -134,6 +134,16 @@
       }
     },
     {
+      "slug": "nutrition-and-diet-planner",
+      "version": "1.0.0",
+      "license": "CC-BY-4.0",
+      "upstream": {
+        "repository": "https://github.com/healthvietnam/healthvietnam.com",
+        "commit": "cb384e8cb3a7a889f04489cb3bb5f943768b107b",
+        "path": "skills/nutrition-and-diet-planner"
+      }
+    },
+    {
       "slug": "orca-replay",
       "version": "1.0.0",
       "license": "Apache-2.0",
