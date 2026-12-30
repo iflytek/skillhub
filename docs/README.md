@@ -26,7 +26,7 @@ Use the documentation site for user workflows, repository guides for engineering
 
 - [Contributing](../CONTRIBUTING.md), [development workflow](dev-workflow.md), [engineering specs](../.trellis/spec/index.md)
 - [System architecture](01-system-architecture.md), [domain model](02-domain-model.md), [API design](06-api-design.md)
-- [Skill package protocol](07-skill-protocol.md), [lifecycle contract](14-skill-lifecycle.md), [Suite semantics](25-skill-suites.md), [authoring drafts](27-authoring-drafts.md)
+- [Skill package protocol](07-skill-protocol.md), [lifecycle contract](14-skill-lifecycle.md), [Suite semantics](25-skill-suites.md), [authoring drafts](27-authoring-drafts.md), [Skill evaluation](28-skill-evaluation-platform.md)
 - [Runtime integration](skillhub/en/guide/runtime-integration.md), [OpenClaw](openclaw-integration-en.md), [Hermes](hermes-integration-en.md), [DeepSeek Harness](dsh-integration-en.md)
 
 ## Plans and historical evidence

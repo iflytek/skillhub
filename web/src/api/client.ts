@@ -63,6 +63,15 @@ import type {
   BatchMemberResponse,
   SkillSuite,
   SkillSuiteDraftInput,
+  EvalDataset,
+  EvalDatasetSnapshot,
+  CreateCustomEvalDatasetInput,
+  GenerateAutoEvalDatasetInput,
+  EvalTask,
+  CreateEvalTaskInput,
+  EvalLogChunk,
+  EvalReport,
+  EvalTrajectory,
 } from './types'
 import { ApiError } from '@/shared/lib/api-error'
 import i18n from '@/i18n/config'
@@ -3668,5 +3677,112 @@ export const notificationApi = {
       }),
       body: JSON.stringify({ preferences }),
     })
+  },
+}
+
+export const evalApi = {
+  async listDatasets(skillId: number, signal?: AbortSignal): Promise<EvalDataset[]> {
+    const result = await client.GET('/api/web/eval/datasets', {
+      params: { query: { skillId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalDataset[]>(result.data, result.error, result.response)
+  },
+
+  async getDatasetSnapshot(datasetId: number, signal?: AbortSignal): Promise<EvalDatasetSnapshot> {
+    const result = await client.GET('/api/web/eval/datasets/{datasetId}/snapshot', {
+      params: { path: { datasetId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalDatasetSnapshot>(result.data, result.error, result.response)
+  },
+
+  async createCustomDataset(body: CreateCustomEvalDatasetInput): Promise<EvalDataset> {
+    const result = await client.POST('/api/web/eval/datasets/custom', {
+      body,
+      headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<EvalDataset>(result.data, result.error, result.response)
+  },
+
+  async generateAutoDataset(body: GenerateAutoEvalDatasetInput): Promise<EvalDataset> {
+    const result = await client.POST('/api/web/eval/datasets/auto', {
+      body,
+      headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<EvalDataset>(result.data, result.error, result.response)
+  },
+
+  async listTasks(skillId: number, signal?: AbortSignal): Promise<EvalTask[]> {
+    const result = await client.GET('/api/web/eval/tasks', {
+      params: { query: { skillId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalTask[]>(result.data, result.error, result.response)
+  },
+
+  async getTask(taskId: number, signal?: AbortSignal): Promise<EvalTask> {
+    const result = await client.GET('/api/web/eval/tasks/{taskId}', {
+      params: { path: { taskId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalTask>(result.data, result.error, result.response)
+  },
+
+  async createTask(body: CreateEvalTaskInput): Promise<EvalTask> {
+    const result = await client.POST('/api/web/eval/tasks', {
+      body,
+      headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<EvalTask>(result.data, result.error, result.response)
+  },
+
+  async cancelTask(taskId: number): Promise<EvalTask> {
+    const result = await client.POST('/api/web/eval/tasks/{taskId}/cancel', {
+      params: { path: { taskId } },
+      headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<EvalTask>(result.data, result.error, result.response)
+  },
+
+  async readTaskLogs(
+    taskId: number,
+    params?: { offset?: number; maxBytes?: number },
+    signal?: AbortSignal,
+  ): Promise<EvalLogChunk> {
+    const result = await client.GET('/api/web/eval/tasks/{taskId}/logs', {
+      params: {
+        path: { taskId },
+        query: {
+          offset: params?.offset,
+          maxBytes: params?.maxBytes,
+        },
+      },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalLogChunk>(result.data, result.error, result.response)
+  },
+
+  async getTaskReport(taskId: number, signal?: AbortSignal): Promise<EvalReport> {
+    const result = await client.GET('/api/web/eval/tasks/{taskId}/report', {
+      params: { path: { taskId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalReport>(result.data, result.error, result.response)
+  },
+
+  async getTaskTrajectory(taskId: number, signal?: AbortSignal): Promise<EvalTrajectory> {
+    const result = await client.GET('/api/web/eval/tasks/{taskId}/trajectory', {
+      params: { path: { taskId } },
+      headers: withRequestHeaders(),
+      signal,
+    })
+    return unwrapOpenApiResponse<EvalTrajectory>(result.data, result.error, result.response)
   },
 }

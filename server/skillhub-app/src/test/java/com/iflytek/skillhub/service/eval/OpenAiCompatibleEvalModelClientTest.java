@@ -117,6 +117,13 @@ class OpenAiCompatibleEvalModelClientTest {
         bogusProps.getLlm().setMode("typo-mode");
         assertThatThrownBy(() -> config.evalModelClient(bogusProps, objectMapper))
                 .isInstanceOf(IllegalStateException.class);
+
+        assertThat(defaultProps.getLlm().getTimeoutSeconds()).isEqualTo(180);
+        String withThink = "<think>\nReasoning about edge cases...\n</think>\n```json\n"
+                + "{\"schemaVersion\":\"v1\",\"cases\":[{\"caseId\":\"c1\",\"input\":\"hi\","
+                + "\"rule\":{\"type\":\"CONTAINS\",\"expected\":\"hello\"}}]}\n```";
+        String cleaned = OpenAiCompatibleEvalModelClient.stripLeadingThinkingBlocks(withThink);
+        assertThat(validator.parseAndValidate(cleaned).cases()).hasSize(1);
     }
 
     @Test

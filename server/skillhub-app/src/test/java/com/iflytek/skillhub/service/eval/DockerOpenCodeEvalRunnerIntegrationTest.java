@@ -267,7 +267,7 @@ class DockerOpenCodeEvalRunnerIntegrationTest extends AbstractEvalRunnerContract
         EvalRunnerHandle handle = runner.submit(task, dataset);
         assertThat(handle.executionId()).hasSizeGreaterThanOrEqualTo(12);
 
-        EvalTaskStatus terminal = awaitRunnerTerminalStatus(runner, task.getId(), 30_000L);
+        EvalTaskStatus terminal = awaitRunnerTerminalStatus(runner, task.getId(), 90_000L);
         assertThat(terminal)
                 .as(() -> runner.readLog(task.getId(), 0L, 65_536).content())
                 .isEqualTo(EvalTaskStatus.SUCCEEDED);
@@ -375,7 +375,7 @@ class DockerOpenCodeEvalRunnerIntegrationTest extends AbstractEvalRunnerContract
         assertThat(handle.executionId()).isNotBlank();
         assertThat(handle.runtimeType()).isEqualTo(runner.runtimeType());
 
-        EvalTaskStatus terminal = awaitRunnerTerminalStatus(runner, task.getId(), 30_000L);
+        EvalTaskStatus terminal = awaitRunnerTerminalStatus(runner, task.getId(), 90_000L);
         assertThat(terminal)
                 .as(() -> runner.readLog(task.getId(), 0L, 65_536).content())
                 .isEqualTo(EvalTaskStatus.SUCCEEDED);

@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +27,8 @@ public class OpenAiCompatibleEvalModelClient implements EvalModelClient {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleEvalModelClient.class);
     private static final int DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+    private static final String THINK_OPEN = "<think>";
+    private static final String THINK_CLOSE = "</think>";
 
     private static final String SYSTEM_PROMPT = """
             You are an evaluation dataset generator for Agent Skills.
@@ -125,7 +128,7 @@ public class OpenAiCompatibleEvalModelClient implements EvalModelClient {
                         prompt.skillSlug(), prompt.skillVersion());
                 throw new DomainBadRequestException("error.eval.llm.generationFailed");
             }
-            return contentNode.asText();
+            return stripLeadingThinkingBlocks(contentNode.asText());
         } catch (DomainBadRequestException exception) {
             throw exception;
         } catch (InterruptedException exception) {
@@ -148,6 +151,30 @@ public class OpenAiCompatibleEvalModelClient implements EvalModelClient {
             }
             return new String(bytes, StandardCharsets.UTF_8);
         }
+    }
+
+    static String stripLeadingThinkingBlocks(String content) {
+        if (content == null) {
+            return "";
+        }
+        String lower = content.toLowerCase(Locale.ROOT);
+        int cursor = 0;
+        int len = content.length();
+        while (cursor < len) {
+            while (cursor < len && Character.isWhitespace(content.charAt(cursor))) {
+                cursor++;
+            }
+            if (!lower.startsWith(THINK_OPEN, cursor)) {
+                break;
+            }
+            int closeIdx = lower.indexOf(THINK_CLOSE, cursor + THINK_OPEN.length());
+            if (closeIdx < 0) {
+                break;
+            }
+            cursor = closeIdx + THINK_CLOSE.length();
+        }
+        String stripped = content.substring(cursor).trim();
+        return stripped.isEmpty() ? content.trim() : stripped;
     }
 
     private static URI resolveChatCompletionsUri(String baseUrl) {

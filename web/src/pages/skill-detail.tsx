@@ -43,6 +43,7 @@ import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { adminApi, ApiError, buildApiUrl, WEB_API_PREFIX } from '@/api/client'
 import { useSubmitSkillReport } from '@/features/report/use-skill-reports'
 import { SecurityAuditSummary } from '@/features/security-audit/security-audit-summary'
+import { SkillEvaluationPanel } from '@/features/eval/skill-evaluation-panel'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { toRouterPath } from '@/shared/lib/base-path'
 import { validateEnterpriseReturnTo } from '@/features/auth/enterprise-login-recovery'
@@ -275,6 +276,18 @@ export function SkillDetailPage() {
   const canManageSecurityScan = Boolean(skill && user && (
     skill.canManageLifecycle || hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')
   ))
+  const canManageEval = Boolean(
+    skill &&
+      user &&
+      (skill.canManageLifecycle ||
+        (!skill.ownerReadOnly && skill.ownerId === user.userId) ||
+        hasRole('SUPER_ADMIN') ||
+        myNamespaces?.some(
+          (item) =>
+            item.slug === namespace &&
+            (item.currentUserRole === 'OWNER' || item.currentUserRole === 'ADMIN'),
+        )),
+  )
   const securityAuditVersion = ownerPreviewVersion?.status === 'SCAN_FAILED'
     ? ownerPreviewVersion
     : selectedVersionEntry
@@ -1063,6 +1076,7 @@ export function SkillDetailPage() {
             <TabsTrigger data-analytics-id="skill.instructions.tab" value="instructions">{t('skillDetail.tabInstructions')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('skillDetail.tabVersions')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="skill.evaluation.tab" value="evaluation">{t('skillDetail.tabEvaluation')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="readme" className="mt-6">
@@ -1246,6 +1260,18 @@ export function SkillDetailPage() {
                 <Card className="p-8 text-muted-foreground text-center">{t('skillDetail.noVersions')}</Card>
               )}
             </Card>
+          </TabsContent>
+
+          <TabsContent value="evaluation" className="mt-6">
+            <SkillEvaluationPanel
+              skillId={skill.id}
+              skillSlug={skill.slug}
+              versions={versions}
+              selectedVersion={selectedVersion}
+              canManageEval={canManageEval}
+              isAuthenticated={Boolean(user)}
+              onRequireLogin={() => requireLogin('skillAccess')}
+            />
           </TabsContent>
         </Tabs>
 

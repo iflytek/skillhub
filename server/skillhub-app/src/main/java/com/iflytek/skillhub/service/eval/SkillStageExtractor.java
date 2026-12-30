@@ -226,7 +226,7 @@ public class SkillStageExtractor {
                             return FileVisitResult.CONTINUE;
                         }
                     });
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
             log.warn("Failed to clean up staged eval directory {}: {}",
                     candidateDir, exception.getClass().getSimpleName());
         }

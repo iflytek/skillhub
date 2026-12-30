@@ -25,8 +25,11 @@ public class EvalProperties {
     /** Bounded queue capacity for pending evaluation tasks before controlled rejection. */
     private int executorQueueCapacity = 64;
 
-    /** Default per-task execution timeout in seconds when omitted by the caller. */
-    private int defaultTaskTimeoutSeconds = EvalTask.DEFAULT_TIMEOUT_SECONDS;
+    /**
+     * Default per-task execution timeout in seconds when omitted by the caller
+     * (900s = 5 default cases × 180s per-case ceiling, leaving room for reasoning models).
+     */
+    private int defaultTaskTimeoutSeconds = 900;
 
     /** Hard ceiling on per-task execution timeout in seconds (default 30 minutes). */
     private int maxTaskTimeoutSeconds = 1_800;
@@ -265,7 +268,7 @@ public class EvalProperties {
 
         private String workspaceTmpfsSize = "64m";
 
-        private int perCaseTimeoutSeconds = 120;
+        private int perCaseTimeoutSeconds = 180;
 
         private int maxLlmCallsPerTask = 64;
 
@@ -390,7 +393,11 @@ public class EvalProperties {
 
         private String model = "deepseek/deepseek-v4.1-flash-1214";
 
-        private int timeoutSeconds = 60;
+        /**
+         * Default HTTP read/connect timeout per LLM completion call (180s so reasoning/thinking
+         * models have ample headroom when generating multi-case auto datasets with stream=false).
+         */
+        private int timeoutSeconds = 180;
 
         private int defaultCaseCount = 5;
 

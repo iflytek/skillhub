@@ -944,3 +944,19 @@ export type BatchReviewResponse = components['schemas']['BatchReviewResponse']
 /** Web review read models generated from the running Spring application contract. */
 export type GithubReviewGroup = RequiredGenerated<components['schemas']['GithubReviewGroupResponse']>
 export type GithubReviewGroupMember = Omit<RequiredGenerated<components['schemas']['GithubReviewGroupMemberResponse']>, 'review'> & { review: ReviewTask }
+
+// Skill Evaluation Platform types (generated from OpenAPI contract)
+export type EvalDataset = components['schemas']['EvalDatasetResponse']
+export type EvalDatasetSnapshot = components['schemas']['EvalDatasetSnapshotResponse']
+export type EvalDatasetSpec = components['schemas']['EvalDatasetSpec']
+export type EvalCaseSpec = components['schemas']['EvalCaseSpec']
+export type EvalRuleSpec = components['schemas']['EvalRuleSpec']
+export type CreateCustomEvalDatasetInput = components['schemas']['CreateCustomEvalDatasetRequest']
+export type GenerateAutoEvalDatasetInput = components['schemas']['GenerateAutoEvalDatasetRequest']
+export type EvalTask = components['schemas']['EvalTaskResponse']
+export type CreateEvalTaskInput = components['schemas']['CreateEvalTaskRequest']
+export type EvalLogChunk = components['schemas']['EvalLogChunkResponse']
+export type EvalReport = components['schemas']['EvalReportResponse']
+export type EvalCaseResultItem = components['schemas']['EvalCaseResult']
+export type EvalTrajectory = components['schemas']['EvalTrajectoryResponse']
+

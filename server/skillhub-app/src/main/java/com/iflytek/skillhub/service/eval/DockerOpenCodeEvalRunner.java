@@ -263,26 +263,34 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
     @Override
     public void cancel(Long taskId) {
         DockerRunState state = states.get(taskId);
-        if (state == null || state.status.isTerminal()) {
+        if (state == null || state.status.isTerminal() || state.report != null) {
             return;
         }
         if (state.cancelled.compareAndSet(false, true)) {
             state.appendLogLine("[docker-runner] cancellation requested; destroying container "
                     + shortContainerId(state.containerId));
         }
-        state.status = EvalTaskStatus.CANCELLED;
-        Future<?> future = state.workerFuture.get();
-        if (future != null) {
-            future.cancel(true);
+        try {
+            Future<?> future = state.workerFuture.get();
+            if (future != null) {
+                future.cancel(true);
+            }
+            Process proc = state.startProcess.get();
+            if (proc != null) {
+                proc.destroyForcibly();
+            }
+            forceRemoveContainer(state.containerId);
+            stageExtractor.cleanupStageDirectory(state.stageRootDir);
+            flushLogToStorage("eval/tasks/" + taskId + "/run.log", state);
+        } catch (RuntimeException cleanupException) {
+            log.warn("Unexpected cleanup error while cancelling eval task {}: {}",
+                    taskId, cleanupException.getClass().getSimpleName());
+        } finally {
+            if (!state.status.isTerminal() && state.report == null) {
+                state.status = EvalTaskStatus.CANCELLED;
+                recordTerminalForEviction(taskId);
+            }
         }
-        Process proc = state.startProcess.get();
-        if (proc != null) {
-            proc.destroyForcibly();
-        }
-        forceRemoveContainer(state.containerId);
-        stageExtractor.cleanupStageDirectory(state.stageRootDir);
-        flushLogToStorage("eval/tasks/" + taskId + "/run.log", state);
-        recordTerminalForEviction(taskId);
     }
 
     @Override
@@ -589,9 +597,10 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
         String logKey = "eval/tasks/" + taskId + "/run.log";
         Process proc = null;
         Thread stderrDrainer = null;
+        EvalTaskStatus settledStatus = EvalTaskStatus.FAILED;
         try {
             if (state.cancelled.get()) {
-                state.status = EvalTaskStatus.CANCELLED;
+                settledStatus = EvalTaskStatus.CANCELLED;
                 return;
             }
 
@@ -602,7 +611,7 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
 
             if (state.cancelled.get()) {
                 proc.destroyForcibly();
-                state.status = EvalTaskStatus.CANCELLED;
+                settledStatus = EvalTaskStatus.CANCELLED;
                 return;
             }
 
@@ -624,7 +633,7 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
             String line;
             while ((line = readBoundedUtf8Line(containerStdout, MAX_FRAME_LINE_BYTES)) != null) {
                 if (state.cancelled.get() || Thread.currentThread().isInterrupted()) {
-                    state.status = EvalTaskStatus.CANCELLED;
+                    settledStatus = EvalTaskStatus.CANCELLED;
                     return;
                 }
                 if (!line.startsWith(FRAME_PREFIX)) {
@@ -694,13 +703,13 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
             }
 
             if (state.cancelled.get()) {
-                state.status = EvalTaskStatus.CANCELLED;
+                settledStatus = EvalTaskStatus.CANCELLED;
                 return;
             }
             if (exitCode != 0 || !completeFrameSeen) {
                 state.appendLogLine("[docker-runner] container exited abnormally (exitCode="
                         + exitCode + ", completeFrame=" + completeFrameSeen + ")");
-                state.status = EvalTaskStatus.FAILED;
+                settledStatus = EvalTaskStatus.FAILED;
                 return;
             }
 
@@ -733,28 +742,38 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
                     trajectoryKey,
                     Instant.now(clock)
             );
-            state.status = EvalTaskStatus.SUCCEEDED;
+            settledStatus = EvalTaskStatus.SUCCEEDED;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            state.status = state.cancelled.get() ? EvalTaskStatus.CANCELLED : EvalTaskStatus.FAILED;
+            settledStatus = state.cancelled.get() ? EvalTaskStatus.CANCELLED : EvalTaskStatus.FAILED;
             state.appendLogLine("[docker-runner] worker interrupted");
         } catch (IOException | RuntimeException exception) {
-            state.status = state.cancelled.get() ? EvalTaskStatus.CANCELLED : EvalTaskStatus.FAILED;
+            settledStatus = state.cancelled.get() ? EvalTaskStatus.CANCELLED : EvalTaskStatus.FAILED;
             state.appendLogLine("[docker-runner] execution failed: " + exception.getClass().getSimpleName());
             if (!state.cancelled.get()) {
                 log.warn("Docker evaluation task {} failed: {}", taskId, exception.getMessage());
             }
         } finally {
-            if (!state.status.isTerminal()) {
-                state.status = state.cancelled.get() ? EvalTaskStatus.CANCELLED : EvalTaskStatus.FAILED;
+            try {
+                if (proc != null && proc.isAlive()) {
+                    proc.destroyForcibly();
+                }
+                forceRemoveContainer(containerId);
+                stageExtractor.cleanupStageDirectory(state.stageRootDir);
+                flushLogToStorage(logKey, state);
+            } catch (RuntimeException cleanupException) {
+                log.warn("Unexpected cleanup error for eval task {}: {}",
+                        taskId, cleanupException.getClass().getSimpleName());
+            } finally {
+                if (!state.status.isTerminal()) {
+                    if (settledStatus == EvalTaskStatus.SUCCEEDED || state.report != null) {
+                        state.status = EvalTaskStatus.SUCCEEDED;
+                    } else {
+                        state.status = state.cancelled.get() ? EvalTaskStatus.CANCELLED : settledStatus;
+                    }
+                }
+                recordTerminalForEviction(taskId);
             }
-            if (proc != null && proc.isAlive()) {
-                proc.destroyForcibly();
-            }
-            forceRemoveContainer(containerId);
-            stageExtractor.cleanupStageDirectory(state.stageRootDir);
-            flushLogToStorage(logKey, state);
-            recordTerminalForEviction(taskId);
         }
     }
 
