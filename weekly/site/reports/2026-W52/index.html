@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="SkillHub 2026 年第 51 周开源进展，统计范围 2026-12-18 至 2026-12-24">
+<title>2026 年第 52 周</title>
+<script>document.documentElement.classList.add('js')</script>
+<style data-report-theme="notion-light">
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --paper: #ffffff;
+  --warm: #f6f5f4;
+  --ink: #0d0d0d;
+  --ink-soft: #31302e;
+  --muted: #615d59;
+  --faint: #76716c;
+  --line: #e5e3e1;
+  --line-soft: #efeeec;
+  --blue: #0075de;
+  --blue-active: #005bab;
+  --blue-soft: #f2f9ff;
+  --green: #147a33;
+  --green-soft: #e9f7ec;
+  --orange: #b84d00;
+  --orange-soft: #fdf0e3;
+  --red: #b52d25;
+  --red-soft: #fdecea;
+  --neutral-soft: #f1f0ef;
+  --focus: #097fe8;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --shadow: 0 2px 8px rgb(0 0 0 / 4%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.65 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--blue-active);
+  text-decoration: underline;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--neutral-soft);
+  color: var(--ink-soft);
+  font-size: .92em;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 30;
+  top: 8px;
+  left: -999px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--ink-soft);
+  color: #fff;
+}
+
+.skip-link:focus {
+  left: 8px;
+}
+
+.report {
+  width: min(1200px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--paper);
+}
+
+.masthead {
+  padding: 44px 28px 36px;
+  border-bottom: 1px solid var(--line);
+}
+
+.topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.brand-mark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ink-soft);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.brand-tag {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--neutral-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.utility-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 820px;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+
+.report-sub {
+  margin: 8px 0 24px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.header-grid {
+  display: grid;
+  grid-template-columns: 1.15fr .85fr;
+  gap: 16px;
+}
+
+.meta-card,
+.headline {
+  border-radius: var(--radius-sm);
+  padding: 20px 22px;
+}
+
+.meta-card {
+  background: var(--warm);
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+
+.meta-item .key,
+.headline-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .01em;
+}
+
+.meta-item .value {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.period {
+  margin: 0;
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  border: 0;
+  background: var(--orange-soft);
+  color: var(--ink-soft);
+}
+
+.headline-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.headline-status strong {
+  color: var(--orange);
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.headline p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+  border: 0;
+}
+
+.metric {
+  min-width: 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--warm);
+}
+
+.metric strong {
+  display: block;
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.tabs-wrap {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 97%);
+  backdrop-filter: saturate(1.1) blur(5px);
+}
+
+.tabs {
+  display: flex;
+  min-width: max-content;
+  padding: 0 28px;
+}
+
+.tab {
+  position: relative;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tab::after {
+  position: absolute;
+  right: 14px;
+  bottom: -1px;
+  left: 14px;
+  height: 2px;
+  background: transparent;
+  content: "";
+}
+
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.tab[aria-selected="true"]::after {
+  background: var(--ink-soft);
+}
+
+main {
+  padding: 0 28px 48px;
+}
+
+.tab-panel {
+  padding-top: 4px;
+}
+
+.js .tab-panel[hidden] {
+  display: none;
+}
+
+.panel-intro {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 30px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel-intro p {
+  margin: 0;
+}
+
+section.report-section {
+  margin: 0;
+  padding: 48px 0;
+  border: 0;
+}
+
+.tab-panel > section.report-section:nth-of-type(even) {
+  background: var(--warm);
+  box-shadow: 0 0 0 100vmax var(--warm);
+  clip-path: inset(0 -100vmax);
+}
+
+section.report-section:first-of-type {
+  padding-top: 42px;
+}
+
+h2 {
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+h3 {
+  margin: 30px 0 12px;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+p {
+  max-width: 75ch;
+  text-wrap: pretty;
+}
+
+.section-lead {
+  margin: -7px 0 18px;
+  color: var(--muted);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+caption {
+  padding: 10px 14px;
+  background: var(--warm);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  text-align: left;
+}
+
+th {
+  background: var(--warm);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: #faf9f8;
+}
+
+.number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status,
+.value-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 25px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.status.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.status.warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.status.risk {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.value-a {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.value-b {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.value-c {
+  background: var(--blue-soft);
+  color: var(--blue-active);
+}
+
+.value-d {
+  background: var(--neutral-soft);
+  color: var(--muted);
+}
+
+.risk-note {
+  margin: 16px 0 0;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--orange-soft);
+  color: var(--ink-soft);
+}
+
+.repo-visuals {
+  display: grid;
+  grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr);
+  gap: 18px;
+}
+
+.snapshot-list {
+  display: grid;
+  gap: 0;
+}
+
+.snapshot-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.snapshot-row:first-child {
+  padding-top: 0;
+}
+
+.snapshot-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.snapshot-row .snapshot-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.snapshot-row strong {
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.snapshot-row .snapshot-change {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.snapshot-row .snapshot-change.positive {
+  color: var(--green);
+}
+
+.snapshot-row .snapshot-change.missing {
+  color: var(--orange);
+}
+
+.snapshot-row .snapshot-change.negative {
+  color: var(--red);
+}
+
+.chart-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ecosystem-signals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ecosystem-signal {
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ecosystem-signal strong {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ecosystem-signal span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ecosystem-signal-note {
+  grid-column: 1 / -1;
+  margin: -3px 0 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.ecosystem-list,
+.method-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.ecosystem-list li,
+.method-list li {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.method-list li {
+  grid-template-columns: 180px 1fr;
+}
+
+.ecosystem-list strong,
+.method-list strong {
+  color: var(--ink);
+}
+
+.next-actions {
+  margin: 4px 0 30px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.next-actions h2 {
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.next-actions ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.next-actions li {
+  margin: 7px 0;
+}
+
+.health-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.health-card,
+.chart-box,
+.health-note {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.health-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px 22px;
+}
+
+.health-card .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.health-card .name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.health-card .health-metric {
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-card .health-metric small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.health-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.health-card .detail {
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.segbar {
+  display: flex;
+  height: 24px;
+  overflow: hidden;
+  margin: 15px 0 10px;
+  border-radius: 6px;
+  background: var(--neutral-soft);
+}
+
+.segbar > span {
+  min-width: 2px;
+  height: 100%;
+}
+
+.seg-success {
+  background: #1aae39;
+}
+
+.seg-failure {
+  background: #e16259;
+}
+
+.seg-auth {
+  background: #e8a94b;
+}
+
+.seg-skipped {
+  background: #d6d2cd;
+}
+
+.seg-cancelled {
+  background: #8e8984;
+}
+
+.seg-running {
+  background: var(--blue);
+}
+
+.seg-startup {
+  background: var(--orange);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chart-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.chart-legend b {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.chart-box {
+  padding: 20px 22px;
+}
+
+.chart-box h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+
+.bars {
+  display: grid;
+  gap: 11px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 88px 1fr 42px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.repo-visuals .bar-row {
+  grid-template-columns: 112px 1fr 36px;
+}
+
+.bar-label {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 16px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--neutral-soft);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 5px;
+  background: var(--blue);
+}
+
+.bar-fill.hot {
+  background: var(--orange);
+}
+
+.bar-value {
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-layout {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 22px;
+  align-items: center;
+}
+
+.donut {
+  position: relative;
+  width: 142px;
+  height: 142px;
+  border-radius: 50%;
+  background: conic-gradient(var(--orange) 0 var(--value), #d6d2cd var(--value) 100%);
+}
+
+.donut::after {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  background: var(--paper);
+  content: "";
+}
+
+.donut-center {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-center strong {
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.donut-center span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.donut-copy p {
+  margin: 0 0 9px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.donut-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.chart-box + .table-wrap {
+  margin-top: 18px;
+}
+
+.health-note {
+  padding: 18px;
+}
+
+.health-note h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+}
+
+.health-note p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.flow-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 24px;
+}
+
+.flow-item {
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--warm);
+}
+
+.flow-item strong {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-item span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+details {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+summary {
+  padding: 14px 18px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.details-body {
+  padding: 0 18px 16px;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 28px 28px;
+  border-top: 1px solid var(--line);
+  background: var(--warm);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .masthead,
+  main,
+  footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .topline,
+  footer,
+  .panel-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .header-grid,
+  .meta-grid,
+  .repo-visuals,
+  .chart-grid,
+  .health-grid,
+  .flow-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .header-grid > *,
+  .meta-item {
+    min-width: 0;
+  }
+
+  .meta-item .value {
+    overflow-wrap: anywhere;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .tabs {
+    padding: 0 6px;
+  }
+
+  section.report-section {
+    padding: 38px 0;
+  }
+
+  .ecosystem-list li,
+  .method-list li {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .ecosystem-signals {
+    grid-template-columns: 1fr;
+  }
+
+  .ecosystem-signal-note {
+    grid-column: auto;
+  }
+
+  .donut-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .donut-copy {
+    text-align: center;
+  }
+}
+
+@media (max-width: 430px) {
+  h1 {
+    font-size: 30px;
+    overflow-wrap: anywhere;
+  }
+
+  .bar-row {
+    grid-template-columns: 76px 1fr 32px;
+    gap: 7px;
+  }
+
+  .repo-visuals .bar-row {
+    grid-template-columns: 98px 1fr 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 13mm;
+  }
+
+  body {
+    background: #fff;
+    font-size: 10px;
+  }
+
+  .report {
+    width: 100%;
+  }
+
+  .masthead,
+  main,
+  footer {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .tabs-wrap,
+  .skip-link,
+  .utility-links {
+    display: none !important;
+  }
+
+  .tab-panel[hidden] {
+    display: block !important;
+  }
+
+  .tab-panel {
+    break-before: page;
+  }
+
+  .tab-panel:first-child {
+    break-before: auto;
+  }
+
+  .tab-panel > section.report-section:nth-of-type(even) {
+    background: #fff;
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  section.report-section {
+    padding: 16px 0;
+  }
+
+  h1 {
+    font-size: 27px;
+  }
+
+  h2,
+  h3,
+  tr,
+  .health-card,
+  .health-note,
+  .chart-box,
+  .next-actions {
+    break-inside: avoid;
+  }
+
+  table {
+    min-width: 0;
+    font-size: 8px;
+  }
+
+  th,
+  td {
+    padding: 5px 6px;
+  }
+
+  .health-card,
+  .health-note,
+  .chart-box {
+    box-shadow: none;
+  }
+
+  .segbar,
+  .bar-fill,
+  .donut,
+  .status,
+  .value-level,
+  .metric,
+  .headline {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+</style>
+<noscript><style>.tabs-wrap{display:none!important}.tab-panel[hidden]{display:block!important}</style></noscript>
+</head>
+<body>
+<a class="skip-link" href="#content">跳到报告正文</a>
+<article class="report" data-week="2026-W52" data-period-start="2026-12-18T00:00:00+08:00" data-period-end="2026-12-25T00:00:00+08:00" data-snapshot-at="2026-12-25T09:15:00+08:00" data-period-boundary="[)" data-star-start-at="2026-12-18T20:25:00+08:00" data-star-end-at="2026-12-25T09:15:00+08:00" data-star-evidence="two-snapshots" data-star-api-status="success">
+  <header class="masthead">
+    <div class="topline"><div class="brand"><span class="brand-mark" aria-hidden="true">SH</span><span class="brand-name">SkillHub</span><span class="brand-tag">开源周报</span></div><nav class="utility-links" aria-label="站点链接"><a href="../../archive.html">历史周报</a><a href="https://iflytek.github.io/skillhub/">项目文档</a><a href="https://github.com/iflytek/skillhub">GitHub 仓库</a></nav></div>
+    <h1>2026 年第 52 周</h1><p class="report-sub">项目健康 · 版本交付 · 开源生态 · Issue/PR 流转与价值队列</p>
+    <div class="header-grid"><div class="meta-card"><div class="meta-grid">
+      <div class="meta-item"><span class="key">统计周期</span><span class="value">2026-12-18—2026-12-24 · Asia/Shanghai</span></div>
+      <div class="meta-item"><span class="key">当前状态快照</span><span class="value">2026-12-25 09:15 · Asia/Shanghai</span></div>
+      <div class="meta-item"><span class="key">项目仓库</span><span class="value"><a href="https://github.com/iflytek/skillhub">iflytek/skillhub</a></span></div>
+      <div class="meta-item"><span class="key">数据来源</span><span class="value">GitHub API（认证）· Actions · npm · 维护者日报快照</span></div>
+    </div></div><div class="headline"><span class="headline-label">总体状态</span><div class="headline-status"><strong>企业身份与创作治理进入可交付版本</strong><span class="status ok">版本已发布</span></div><p>v0.2.32 补齐钉钉/企微、目录同步与创作校验闭环；Issue/PR 流转收缩，但 Actions 有效成功率约 89.0%，启动失败与授权等待仍需治理。</p></div></div>
+    <div class="metrics" role="group" aria-label="四项核心指标"><div class="metric"><strong>5,613</strong><span>Stars · 较上次观测 +33；快照来自 12-25 日报</span></div><div class="metric"><strong>3 / 3</strong><span>Issue 新增 / 关闭 · 开放 25</span></div><div class="metric"><strong>16 / 10</strong><span>PR 新增 / 合并 · 开放 8</span></div><div class="metric"><strong>89.0%</strong><span>Actions 有效成功率 · 194 / 218</span></div></div>
+  </header>
+  <div class="tabs-wrap"><nav class="tabs" role="tablist" aria-label="周报视图"><button class="tab" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" tabindex="0" data-tab="overview">总览</button><button class="tab" id="tab-health" type="button" role="tab" aria-selected="false" aria-controls="panel-health" tabindex="-1" data-tab="health">项目健康</button><button class="tab" id="tab-flow" type="button" role="tab" aria-selected="false" aria-controls="panel-flow" tabindex="-1" data-tab="flow">Issue 与 PR</button><button class="tab" id="tab-method" type="button" role="tab" aria-selected="false" aria-controls="panel-method" tabindex="-1" data-tab="method">数据说明</button></nav></div>
+  <main id="content">
+    <div class="tab-panel" id="panel-overview" role="tabpanel" tabindex="0" aria-labelledby="tab-overview" data-panel="overview"><p class="panel-intro">三分钟总览：仓库、版本、生态与下周关注。</p>
+      <section class="report-section" data-module="repository-summary"><h2>一、仓库关键信息</h2><p class="section-lead">v0.2.32 将企业身份接入从登录协议扩展到目录同步、试登录门禁和审计边界；创作端同时补齐资源引用校验、凭证脱敏与草稿可恢复能力。快照显示开放 Issue 25、PR 8，较 W51 报告的 16/3 有所回升，需关注积压重新形成。</p>
+        <div class="repo-visuals"><div class="chart-box" data-module="repository-scale"><h3>规模快照</h3><div class="snapshot-list"><div class="snapshot-row"><span class="snapshot-label">Stars</span><strong>5,613</strong><span class="snapshot-change positive">较上次观测 +33（非周增量）</span></div><div class="snapshot-row"><span class="snapshot-label">Forks</span><strong>776</strong><span class="snapshot-change negative">较上次观测 -5</span></div></div></div>
+        <div class="chart-box" data-module="weekly-collaboration-chart"><h3>协作流转</h3><div class="bars" role="img" aria-label="Issue 新增 3，关闭 3；PR 新增 16，合并 10，关闭未合并 2"><div class="bar-row"><span>Issue 新增</span><i style="--value:3;--max:16"></i><b>3</b></div><div class="bar-row"><span>Issue 关闭</span><i style="--value:3;--max:16"></i><b>3</b></div><div class="bar-row"><span>PR 新增</span><i style="--value:16;--max:16"></i><b>16</b></div><div class="bar-row"><span>PR 合并</span><i style="--value:10;--max:16"></i><b>10</b></div></div></div></div>
+        <p class="section-note">本期发布 v0.2.32；Actions 共 303 条，194 次成功、24 次失败，另有 41 次启动失败、23 次等待授权。开放队列以 12 月 25 日日报快照为准，不能与当前 API 实时值混用。</p></section>
+      <section class="report-section" data-module="feature-iterations"><h2>二、功能迭代信息</h2><div class="table-wrap"><table><caption class="sr-only">Report table</caption><thead><tr><th>状态</th><th>迭代主题</th><th>证据</th><th>结果判断</th></tr></thead><tbody>
+<tr><td><span class="status ok">已发布</span></td><td><strong>企业身份平台补齐多协议与目录同步</strong><br><small>v0.2.32 纳入钉钉、企微、Trusted Gateway、LDAP/AD 目录同步与 authentik LDAP Outpost 兼容；连接启用前要求试登录，目录同步提供预览、告警、停用和审计。</small></td><td><a href="https://github.com/iflytek/skillhub/releases/tag/v0.2.32">v0.2.32</a> · <a href="https://github.com/iflytek/skillhub/pull/1273">#1273</a></td><td>企业登录矩阵与员工目录治理进入可交付版本。</td></tr>
+<tr><td><span class="status ok">已发布</span></td><td><strong>创作校验与草稿治理闭环</strong><br><small>支持草稿修订历史、差异查看与非破坏恢复；校验 SKILL.md 相对资源引用并定位行号；验证事件脱敏；发现项可应用或忽略后再提交已校验草稿。</small></td><td><a href="https://github.com/iflytek/skillhub/pull/1251">#1251</a> · <a href="https://github.com/iflytek/skillhub/pull/1252">#1252</a> · <a href="https://github.com/iflytek/skillhub/pull/1253">#1253</a> · <a href="https://github.com/iflytek/skillhub/pull/1260">#1260</a></td><td>把发布前质量控制从一次性检查推进为可修复、可追溯的工作流。</td></tr>
+<tr><td><span class="status ok">已发布</span></td><td><strong>CLI 与 GitHub 同步安全性增强</strong><br><small>新增能力门禁、内容漂移提示、Agent 目录修正；支持 GitHub 同步技能硬删除与按仓库信任自动发布已验证更新。</small></td><td><a href="https://github.com/iflytek/skillhub/pull/1271">#1271</a> · <a href="https://github.com/iflytek/skillhub/pull/1275">#1275</a> · <a href="https://github.com/iflytek/skillhub/pull/1277">#1277</a> · <a href="https://github.com/iflytek/skillhub/pull/1265">#1265</a></td><td>降低客户端安装路径、内容漂移和同步发布的误操作风险。</td></tr>
+<tr><td><span class="status warn">主分支已合入</span></td><td><strong>版本发布后的验证与修复继续推进</strong><br><small>期内合入只读技能验证、DSH 本地投影过滤、Web/依赖升级等修复；这些提交已进入 main，但未证明包含在 v0.2.32 Release 中。</small></td><td><a href="https://github.com/iflytek/skillhub/pull/1291">#1291</a> · <a href="https://github.com/iflytek/skillhub/pull/1292">#1292</a> · <a href="https://github.com/iflytek/skillhub/pull/1295">#1295</a></td><td>下一步应由发布流程验证并纳入后续版本。</td></tr></tbody></table></div></section>
+      <section class="report-section" data-module="ecosystem-progress"><h2>三、生态相关进展</h2><div class="ecosystem-signals" role="img" aria-label="社区参与者 8 人；Forks 776；CLI 下载 1,566 次"><div><strong>10</strong><span>本期参与作者（Issue/PR 去重）</span></div><div><strong>776</strong><span>Forks · 快照较上次 -5</span></div><div><strong>1,566</strong><span>CLI 下载 · 六个完整 UTC 日</span></div></div><p class="section-note">三项信号相互独立，不构成转化漏斗。本期新增 Issue 作者 3 人，新增 PR 作者 8 人；合并 PR 的外部贡献者为 FenjuFu。CLI 下载 1,566 次，DSH 下载 677 次。</p><div class="compact-list"><div><strong>企业集成</strong><span>钉钉、企微、LDAP/AD 与 authentik LDAP Outpost 进入发布版本，目录同步提供预览和审计。</span></div><div><strong>创作体验</strong><span>草稿历史、资源引用定位、凭证脱敏与发现项修复循环降低发布前返工成本。</span></div><div><strong>社区贡献</strong><span>FenjuFu 参与 Spark Error Locator、依赖安全修复与 Web 更新；其余贡献集中在 CLI、DSH 与技能提案。</span></div></div></section>
+      <section class="report-section" data-module="next-actions"><div class="next-actions"><h2>下周关注</h2><ol><li>验证 v0.2.32 的钉钉/企微与 LDAP/AD 目录同步在真实组织配置中的试登录、撤权和审计结果。</li><li>定位 Migration Preflight 41 次启动失败、Security 1 次失败与 23 次授权等待，形成可复现记录和责任归属。</li><li>推进 8 个开放 PR 与 25 个开放 Issue 的分流，优先明确 #1293 API Token scope 与 #1294 Suite metadata 的处理结论。</li></ol></div></section>
+    </div>
+    <div class="tab-panel" id="panel-health" role="tabpanel" tabindex="0" aria-labelledby="tab-health" data-panel="health" hidden><p class="panel-intro">工程稳定性、发布、Issue/PR 队列与自动化覆盖。</p>
+      <section class="report-section" data-module="health-summary"><h2>项目健康状态</h2><div class="health-grid"><article class="health-card"><div class="top"><span class="name">工程稳定性</span><span class="status warn">启动失败需收敛</span></div><div class="health-metric">89.0% <small>有效成功率</small></div><p>成功 194、失败 24、启动失败 41。</p><div class="detail">Migration Preflight 66 次运行中 41 次启动失败；backend-tests 失败 4 次，PR Tests 失败 6 次。</div></article><article class="health-card"><div class="top"><span class="name">安全流水线</span><span class="status warn">失败与授权等待并存</span></div><div class="health-metric">34 / 1 <small>Security 成功 / 失败</small></div><p>Security 共 40 次，另有 5 次等待授权。</p><div class="detail">成功运行说明流水线可执行，不等于公开漏洞数为零；授权等待需与权限策略一并处理。</div></article><article class="health-card"><div class="top"><span class="name">版本交付</span><span class="status ok">已发布</span></div><div class="health-metric">v0.2.32 <small>12 月 19 日</small></div><p>企业身份与创作治理能力进入发布版本。</p><div class="detail">CLI/DSH 本期无新增版本；期内 main 后续合入项需等待下一次 Release 证明包含关系。</div></article><article class="health-card"><div class="top"><span class="name">队列治理</span><span class="status warn">需分流</span></div><div class="health-metric">25 / 8 <small>开放 Issue / PR</small></div><p>Issue 中 12 个带 needs-info 标签；PR 快照开放 8 个。</p><div class="detail">统计值来自 12 月 25 日 09:15 日报快照，不代表后续实时队列。</div></article></div></section>
+      <section class="report-section" data-module="workflow-execution"><h2>CI 与自动化执行</h2><div class="chart-box" data-module="actions-outcome-chart"><h3>Actions 结果构成</h3><div class="segbar" role="img" aria-label="Actions 共 303 条：成功 194；失败 24；等待授权 23；启动失败 41；跳过 18；取消 3"><span class="seg success" style="--size:64.03%">成功 194</span><span class="seg failure" style="--size:7.92%">失败 24</span><span class="seg startup" style="--size:13.53%">启动失败 41</span><span class="seg pending" style="--size:7.59%">授权 23</span><span class="seg skipped" style="--size:6.93%">跳过/取消 21</span></div><div class="legend"><span>成功 194</span><span>失败 24</span><span>启动失败 41</span><span>等待授权 23</span><span>跳过 18 · 取消 3</span></div></div><div class="table-wrap"><table><caption class="sr-only">Report table</caption><thead><tr><th>工作流</th><th>运行次数</th><th>主要结果</th></tr></thead><tbody><tr><td>Migration Preflight</td><td>66</td><td>成功 25，启动失败 41</td></tr><tr><td>Security</td><td>40</td><td>成功 34，失败 1，等待授权 5</td></tr><tr><td>backend-tests</td><td>39</td><td>成功 29，失败 4，等待授权 5</td></tr><tr><td>PR Tests</td><td>29</td><td>成功 17，失败 6，等待授权 5，取消 1</td></tr></tbody></table></div></section>
+    </div>
+    <div class="tab-panel" id="panel-flow" role="tabpanel" tabindex="0" aria-labelledby="tab-flow" data-panel="flow" hidden><p class="panel-intro">严格按事件时间过滤，仅统计目标分支为 main 的 PR。</p><section class="report-section" data-module="weekly-flow"><h2>Issue 与 PR 流转</h2><p>Issue 新增 3、关闭 3；PR 新增 16、合并 10、关闭未合并 2（<a href="https://github.com/iflytek/skillhub/pull/1274">#1274</a>、<a href="https://github.com/iflytek/skillhub/pull/1294">#1294</a>）。本期 PR 事件均以 main 为目标；开放队列采用 12 月 25 日日报快照：Issue 25、PR 8。</p></section><section class="report-section" data-module="issues-created"><h2>新增 Issue</h2><div class="table-wrap"><table><caption class="sr-only">新增 Issue 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody><tr><td><a href="https://github.com/iflytek/skillhub/issues/1293">#1293</a></td><td>[Feature] Allow updating the scopes of an existing API token</td><td>xiaoyaner0201</td><td>12-23 21:40</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/issues/1286">#1286</a></td><td>Skill suggestion for managing Agentkit chatbots</td><td>attentionhead</td><td>12-22 12:30</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/issues/1284">#1284</a></td><td>feat(cli): add client-side skill content fingerprint verification to detect and report version drift</td><td>FenjuFu</td><td>12-20 08:15</td></tr></tbody></table></div></section><section class="report-section" data-module="issues-closed"><h2>关闭 Issue</h2><div class="table-wrap"><table><caption class="sr-only">关闭 Issue 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody><tr><td><a href="https://github.com/iflytek/skillhub/issues/1286">#1286</a></td><td>Skill suggestion for managing Agentkit chatbots</td><td>attentionhead</td><td>12-23 11:23</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/issues/1284">#1284</a></td><td>feat(cli): add client-side skill content fingerprint verification to detect and report version drift</td><td>FenjuFu</td><td>12-23 16:54</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/issues/1262">#1262</a></td><td>[Feature] github-sync: per-repository trust to auto-publish validated updates from trusted upstreams</td><td>SAXEM1997</td><td>12-18 10:25</td></tr></tbody></table></div></section><section class="report-section" data-module="prs-created"><h2>新增 PR</h2><div class="table-wrap"><table><caption class="sr-only">新增 PR 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody><tr><td><a href="https://github.com/iflytek/skillhub/pull/1277">#1277</a></td><td>feat(github-sync): per-repository trust to auto-publish validated updates (#1262)</td><td>XiaoSeS</td><td>12-18 09:24</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1278">#1278</a></td><td>test(observability): stabilize BusinessLogsHttpTest flush race</td><td>XiaoSeS</td><td>12-18 14:36</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1279">#1279</a></td><td>fix(dsh): support 0.3 scoped tool registries in Host smoke fixtures</td><td>mapleyebaby</td><td>12-18 18:48</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1280">#1280</a></td><td>docs(weekly): mirror 2026-W51 report</td><td>XiaoSeS</td><td>12-18 21:14</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1281">#1281</a></td><td>feat(builtin-skills): add reviewed nutrition-and-diet-planner Skill</td><td>pluginmd</td><td>12-18 22:22</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1282">#1282</a></td><td>fix(release): keep runtime bundle marker detection after rendering</td><td>XiaoSeS</td><td>12-19 00:34</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1283">#1283</a></td><td>fix(web): prefer Inter/system fonts over Chinese-first stack</td><td>sdorohov</td><td>12-19 01:19</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1285">#1285</a></td><td>feat(identity): improve enterprise login onboarding, policy and setup links</td><td>XiaoSeS</td><td>12-22 09:38</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1287">#1287</a></td><td>feat(release): automate verified release bundle publication and prerelease UX checks</td><td>XiaoSeS</td><td>12-22 16:24</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1288">#1288</a></td><td>fix(deps): patch Vite and semver security advisories</td><td>FenjuFu</td><td>12-22 16:38</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1289">#1289</a></td><td>feat(auth): support customizable API token scopes and add notification/review access</td><td>youjie23</td><td>12-22 19:36</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1290">#1290</a></td><td>fix(web): update es-toolkit to 1.53.1</td><td>FenjuFu</td><td>12-23 13:08</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1291">#1291</a></td><td>feat(cli): add read-only skill verification command</td><td>XiaoSeS</td><td>12-23 15:06</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1292">#1292</a></td><td>fix(dsh): ignore unrelated inventory records in local projection</td><td>dongmucat</td><td>12-23 21:30</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1294">#1294</a></td><td>fix(cli): preserve multi-target Suite metadata</td><td>dominic-sylvester</td><td>12-23 23:35</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1295">#1295</a></td><td>fix(web): update postcss-selector-parser to 7.1.8</td><td>FenjuFu</td><td>12-24 11:43</td></tr></tbody></table></div></section><section class="report-section" data-module="prs-merged"><h2>合并 PR</h2><div class="table-wrap"><table><caption class="sr-only">合并 PR 完整清单</caption><thead><tr><th>编号</th><th>事项</th><th>作者</th><th>事件时间（北京时间）</th></tr></thead><tbody><tr><td><a href="https://github.com/iflytek/skillhub/pull/1277">#1277</a></td><td>feat(github-sync): per-repository trust to auto-publish validated updates (#1262)</td><td>XiaoSeS</td><td>12-18 10:25</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1276">#1276</a></td><td>test(integration): add Spark Error Locator replay</td><td>FenjuFu</td><td>12-18 14:16</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1278">#1278</a></td><td>test(observability): stabilize BusinessLogsHttpTest flush race</td><td>XiaoSeS</td><td>12-18 15:03</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1280">#1280</a></td><td>docs(weekly): mirror 2026-W51 report</td><td>XiaoSeS</td><td>12-18 21:34</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1282">#1282</a></td><td>fix(release): keep runtime bundle marker detection after rendering</td><td>XiaoSeS</td><td>12-19 00:56</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1285">#1285</a></td><td>feat(identity): improve enterprise login onboarding, policy and setup links</td><td>XiaoSeS</td><td>12-22 15:50</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1290">#1290</a></td><td>fix(web): update es-toolkit to 1.53.1</td><td>FenjuFu</td><td>12-23 14:55</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1288">#1288</a></td><td>fix(deps): patch Vite and semver security advisories</td><td>FenjuFu</td><td>12-23 14:55</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1287">#1287</a></td><td>feat(release): automate verified release bundle publication and prerelease UX checks</td><td>XiaoSeS</td><td>12-23 15:16</td></tr><tr><td><a href="https://github.com/iflytek/skillhub/pull/1291">#1291</a></td><td>feat(cli): add read-only skill verification command</td><td>XiaoSeS</td><td>12-23 16:54</td></tr></tbody></table></div></section></div>
+    <div class="tab-panel" id="panel-method" role="tabpanel" tabindex="0" aria-labelledby="tab-method" data-panel="method" hidden><p class="panel-intro">时间边界、数据来源、公式与可信边界。</p><section class="report-section" data-module="metric-definitions"><h2>统计口径</h2><ul class="method-list">
+<li><strong>统计边界</strong><span><code>[2026-12-18T00:00:00+08:00, 2026-12-25T00:00:00+08:00)</code>（Asia/Shanghai），周五至周四完整周期；统计时点为 2026-12-25 09:15。</span></li>
+<li><strong>Issue 与 PR</strong><span>Issue 按 created_at/closed_at 精确过滤并排除 PR；PR 按 created_at/merged_at/closed_at 精确过滤，仅统计目标为 main 的记录，关闭未合并单列。</span></li>
+<li><strong>Actions</strong><span>按 created_at 纳入并按 UTC 日分段抓取，去重后过滤；有效成功率 = success / (success + failure) = 194 / (194+24) = 88.99%。启动失败、等待授权、跳过及取消单列。</span></li>
+<li><strong>Stars</strong><span>当前快照 5,613（维护者 12 月 25 日日报截图，09:15）；W51 快照 5,580（12 月 18 日 20:25），因此仅表述为“较上次观测 +33”，不称为周增量。认证 Stargazer 清单仅作为辅助交叉核验，不覆盖本期快照时点。</span></li>
+<li><strong>Forks</strong><span>当前快照 776（12 月 25 日 09:15）；W51 快照 781（12 月 18 日 20:25），较上次观测 -5；Fork 可被删除或转移，该差值不是周内事件增长。</span></li>
+<li><strong>开放队列</strong><span>开放 Issue 25、PR 8 来自 12 月 25 日日报快照；它们是快照值，不与后续实时 API 值混用。</span></li>
+<li><strong>版本与下载</strong><span>本期发布 SkillHub v0.2.32（12 月 19 日）；CLI 与 DSH 无新版本，npm 最新分别为 0.3.3 与 0.7.0。npm 下载 CLI 1,566、DSH 677，覆盖 12 月 18—23 六个完整 UTC 日。</span></li>
+<li><strong>时点后进展</strong><span>统计边界之后的 Release、Issue/PR 事件和当前 API 队列不计入 W52 流转；本报告使用的日报快照位于边界之后 9 小时 15 分。</span></li>
+</ul></section><section class="report-section" data-module="source-coverage"><h2>核验记录</h2><div class="table-wrap"><table><caption class="sr-only">Report table</caption><thead><tr><th>项目</th><th>核验方式</th></tr></thead><tbody><tr><td>Issue / PR</td><td>GitHub 认证 API；按 Asia/Shanghai 半开区间转换为 UTC 后逐条过滤；PR 目标分支逐条核对。</td></tr><tr><td>Actions</td><td>按 UTC 日分段获取 303 条运行记录，再按精确边界汇总。</td></tr><tr><td>Stars / Forks / 开放队列</td><td>Stars、Forks 与开放数量采用维护者 12 月 25 日日报快照；认证 Stargazer 清单作为迟到检索的辅助交叉核验。</td></tr><tr><td>版本 / 下载</td><td>GitHub Release、npm 注册表与 npm 下载 API 分别核对。</td></tr></tbody></table></div></section></div>
+  </main><footer><span>SkillHub Open Source Weekly · 2026-W52</span><span>统计范围：12 月 18 日—12 月 24 日</span></footer></article>
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+  function activate(name, moveFocus, updateHash) {
+    var next = tabs.find(function (tab) { return tab.dataset.tab === name; }) || tabs[0];
+    tabs.forEach(function (tab) {
+      var selected = tab === next;
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== next.dataset.tab; });
+    if (moveFocus) next.focus();
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + next.dataset.tab);
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { activate(tab.dataset.tab, false, true); });
+    tab.addEventListener('keydown', function (event) {
+      var nextIndex = index;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      activate(tabs[nextIndex].dataset.tab, true, true);
+    });
+  });
+  window.addEventListener('hashchange', function () {
+    var requested = location.hash.replace('#', '');
+    if (!tabs.some(function (tab) { return tab.dataset.tab === requested; })) return;
+    activate(requested, false, false);
+  });
+  var printedDetails = [];
+  window.addEventListener('beforeprint', function () {
+    printedDetails = Array.prototype.slice.call(document.querySelectorAll('details'));
+    printedDetails.forEach(function (d) { d.dataset.wasOpen = d.open ? '1' : ''; d.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    printedDetails.forEach(function (d) { d.open = d.dataset.wasOpen === '1'; });
+  });
+  activate(location.hash.replace('#', ''), false, false);
+}());
+</script>
+</body>
+</html>
