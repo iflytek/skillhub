@@ -52,6 +52,8 @@ public class EvalProperties {
 
     private final LlmProperties llm = new LlmProperties();
 
+    private final DockerProperties docker = new DockerProperties();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -142,6 +144,149 @@ public class EvalProperties {
 
     public LlmProperties getLlm() {
         return llm;
+    }
+
+    public DockerProperties getDocker() {
+        return docker;
+    }
+
+    public static class DockerProperties {
+
+        /**
+         * Opt-in registration flag for {@code DockerOpenCodeEvalRunner} ({@code runtimeType = "opencode"}).
+         * Defaults to {@code false} so deployments without a local Docker daemon or prebuilt
+         * {@code skillhub-eval-runner} image reject tasks synchronously at validation time rather
+         * than failing asynchronously after queueing.
+         */
+        private boolean enabled = false;
+
+        private String binary = "docker";
+
+        private String image = "skillhub-eval-runner:latest";
+
+        private String cpuLimit = "1.0";
+
+        private String memoryLimit = "512m";
+
+        private int pidsLimit = 64;
+
+        private String tmpfsSize = "128m";
+
+        private String workspaceTmpfsSize = "64m";
+
+        private int perCaseTimeoutSeconds = 120;
+
+        private int maxLlmCallsPerTask = 64;
+
+        private int maxSkillPackageBytes = 16 * 1024 * 1024;
+
+        private int maxSkillFileCount = 256;
+
+        private String stageRootDir = "";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getBinary() {
+            return binary;
+        }
+
+        public void setBinary(String binary) {
+            this.binary = binary;
+        }
+
+        public String getImage() {
+            return image;
+        }
+
+        public void setImage(String image) {
+            this.image = image;
+        }
+
+        public String getCpuLimit() {
+            return cpuLimit;
+        }
+
+        public void setCpuLimit(String cpuLimit) {
+            this.cpuLimit = cpuLimit;
+        }
+
+        public String getMemoryLimit() {
+            return memoryLimit;
+        }
+
+        public void setMemoryLimit(String memoryLimit) {
+            this.memoryLimit = memoryLimit;
+        }
+
+        public int getPidsLimit() {
+            return pidsLimit;
+        }
+
+        public void setPidsLimit(int pidsLimit) {
+            this.pidsLimit = pidsLimit;
+        }
+
+        public String getTmpfsSize() {
+            return tmpfsSize;
+        }
+
+        public void setTmpfsSize(String tmpfsSize) {
+            this.tmpfsSize = tmpfsSize;
+        }
+
+        public String getWorkspaceTmpfsSize() {
+            return workspaceTmpfsSize;
+        }
+
+        public void setWorkspaceTmpfsSize(String workspaceTmpfsSize) {
+            this.workspaceTmpfsSize = workspaceTmpfsSize;
+        }
+
+        public int getPerCaseTimeoutSeconds() {
+            return perCaseTimeoutSeconds;
+        }
+
+        public void setPerCaseTimeoutSeconds(int perCaseTimeoutSeconds) {
+            this.perCaseTimeoutSeconds = perCaseTimeoutSeconds;
+        }
+
+        public int getMaxLlmCallsPerTask() {
+            return maxLlmCallsPerTask;
+        }
+
+        public void setMaxLlmCallsPerTask(int maxLlmCallsPerTask) {
+            this.maxLlmCallsPerTask = maxLlmCallsPerTask;
+        }
+
+        public int getMaxSkillPackageBytes() {
+            return maxSkillPackageBytes;
+        }
+
+        public void setMaxSkillPackageBytes(int maxSkillPackageBytes) {
+            this.maxSkillPackageBytes = maxSkillPackageBytes;
+        }
+
+        public int getMaxSkillFileCount() {
+            return maxSkillFileCount;
+        }
+
+        public void setMaxSkillFileCount(int maxSkillFileCount) {
+            this.maxSkillFileCount = maxSkillFileCount;
+        }
+
+        public String getStageRootDir() {
+            return stageRootDir;
+        }
+
+        public void setStageRootDir(String stageRootDir) {
+            this.stageRootDir = stageRootDir;
+        }
     }
 
     public static class LlmProperties {

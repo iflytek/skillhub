@@ -6,10 +6,17 @@ import com.iflytek.skillhub.domain.eval.service.EvalDatasetValidator;
 import com.iflytek.skillhub.domain.eval.service.EvalModelClient;
 import com.iflytek.skillhub.domain.eval.service.EvalRuleEvaluator;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.skill.SkillFileRepository;
+import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.service.eval.DockerOpenCodeEvalRunner;
+import com.iflytek.skillhub.service.eval.EvalAgentLlmGateway;
 import com.iflytek.skillhub.service.eval.OpenAiCompatibleEvalModelClient;
 import com.iflytek.skillhub.service.eval.RecordedEvalModelClient;
 import com.iflytek.skillhub.service.eval.RecordedEvalRunner;
+import com.iflytek.skillhub.service.eval.SkillStageExtractor;
 import com.iflytek.skillhub.storage.ObjectStorageService;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.concurrent.Executor;
@@ -73,6 +80,57 @@ public class EvalConfig {
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
         return executor;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(EvalAgentLlmGateway.class)
+    public EvalAgentLlmGateway evalAgentLlmGateway(EvalProperties properties, ObjectMapper objectMapper) {
+        return new EvalAgentLlmGateway(properties.getLlm(), objectMapper);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SkillStageExtractor.class)
+    public SkillStageExtractor skillStageExtractor(SkillFileRepository skillFileRepository,
+                                                   ObjectStorageService objectStorageService,
+                                                   ObjectMapper objectMapper,
+                                                   EvalProperties properties) {
+        String configuredDir = properties.getDocker().getStageRootDir();
+        Path stageRoot = (configuredDir == null || configuredDir.isBlank())
+                ? Paths.get(System.getProperty("java.io.tmpdir"), "skillhub-eval-stage")
+                : Paths.get(configuredDir.trim());
+        return new SkillStageExtractor(
+                skillFileRepository,
+                objectStorageService,
+                objectMapper,
+                stageRoot,
+                properties.getDocker().getMaxSkillPackageBytes(),
+                properties.getDocker().getMaxSkillFileCount(),
+                properties.getMaxDatasetBytes()
+        );
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "skillhub.eval.docker", name = "enabled", havingValue = "true")
+    public EvalRunner dockerOpenCodeEvalRunner(SkillRepository skillRepository,
+                                               SkillStageExtractor stageExtractor,
+                                               EvalAgentLlmGateway agentLlmGateway,
+                                               ObjectStorageService objectStorageService,
+                                               EvalDatasetValidator datasetValidator,
+                                               EvalRuleEvaluator ruleEvaluator,
+                                               ObjectMapper objectMapper,
+                                               Clock clock,
+                                               EvalProperties properties) {
+        return new DockerOpenCodeEvalRunner(
+                skillRepository,
+                stageExtractor,
+                agentLlmGateway,
+                objectStorageService,
+                datasetValidator,
+                ruleEvaluator,
+                objectMapper,
+                clock,
+                properties
+        );
     }
 
     @Bean
