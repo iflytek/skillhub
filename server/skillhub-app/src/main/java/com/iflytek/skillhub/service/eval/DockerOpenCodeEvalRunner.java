@@ -49,6 +49,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,6 +81,9 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
     private static final int MAX_IN_MEMORY_LOG_CHARS = 2 * 1024 * 1024;
     private static final int INCREMENTAL_LOG_FLUSH_CASE_STRIDE = 10;
     private static final long INCREMENTAL_LOG_FLUSH_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final Pattern HEX_CONTAINER_ID_PATTERN = Pattern.compile("^[0-9a-f]{12,64}$");
+    private static final Pattern MANAGED_CONTAINER_NAME_PATTERN =
+            Pattern.compile("^skillhub-eval-[1-9][0-9]*-[0-9a-f]{8}$");
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
 
@@ -91,7 +96,7 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
         final AtomicReference<Future<?>> workerFuture = new AtomicReference<>();
         volatile EvalTaskStatus status = EvalTaskStatus.RUNNING;
         int flushedChars = -1;
-        long lastFlushNanos = System.nanoTime();
+        volatile long lastFlushNanos = System.nanoTime();
         volatile EvalReport report;
         volatile boolean reportConsumed = false;
 
@@ -333,26 +338,47 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
 
     /** Removes a managed Docker container by ID (used both in normal teardown and crash reconciliation). */
     public void forceRemoveContainer(String containerId) {
-        if (containerId == null || containerId.isBlank()) {
-            return;
+        forceRemoveContainer(evalProperties.getDocker().getBinary(), containerId);
+    }
+
+    /**
+     * Validates that {@code identifier} is a safe Docker hex container ID or managed evaluation
+     * container name (preventing CLI flag injection or accidental calls on synthetic IDs).
+     */
+    public static boolean isManagedDockerIdentifier(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return false;
         }
-        String dockerBin = evalProperties.getDocker().getBinary();
+        String trimmed = identifier.trim();
+        return HEX_CONTAINER_ID_PATTERN.matcher(trimmed).matches()
+                || MANAGED_CONTAINER_NAME_PATTERN.matcher(trimmed).matches();
+    }
+
+    public static boolean forceRemoveContainer(String dockerBinary, String containerId) {
+        if (!isManagedDockerIdentifier(containerId)) {
+            return false;
+        }
+        String bin = (dockerBinary == null || dockerBinary.isBlank()) ? "docker" : dockerBinary.trim();
         String target = containerId.trim();
         try {
-            Process proc = new ProcessBuilder(dockerBin, "rm", "-f", target)
+            Process proc = new ProcessBuilder(bin, "rm", "-f", target)
                     .redirectErrorStream(true)
                     .start();
             proc.getInputStream().transferTo(OutputStream.nullOutputStream());
             if (!proc.waitFor(15, TimeUnit.SECONDS)) {
                 proc.destroyForcibly();
-                return;
+                return false;
             }
-            awaitContainerRemoved(dockerBin, target, 5_000L);
+            boolean removed = proc.exitValue() == 0;
+            awaitContainerRemoved(bin, target, 5_000L);
+            return removed;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            return false;
         } catch (IOException | RuntimeException exception) {
             log.debug("Docker container cleanup ignored for {}: {}",
                     shortContainerId(containerId), exception.getMessage());
+            return false;
         }
     }
 
@@ -374,6 +400,96 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
             }
             Thread.sleep(50L);
         }
+    }
+
+    /**
+     * Scans {@code docker ps -a --filter label=skillhub.eval.managed=true} using a quote-free Go
+     * template (compatible with both POSIX {@code execve} and Windows {@code CreateProcess}) and
+     * removes any container whose {@code skillhub.eval.taskId} label no longer corresponds to an
+     * active evaluation task.
+     */
+    public static int sweepOrphanManagedContainers(String dockerBinary,
+                                                   Predicate<Long> isTaskActivePredicate) {
+        String bin = (dockerBinary == null || dockerBinary.isBlank()) ? "docker" : dockerBinary.trim();
+        int maxOutputBytes = 512 * 1024;
+        String output;
+        try {
+            Process proc = new ProcessBuilder(
+                    bin,
+                    "ps",
+                    "-a",
+                    "--filter", "label=skillhub.eval.managed=true",
+                    "--format", "{{.ID}}|{{.Labels}}"
+            ).redirectErrorStream(true).start();
+            byte[] bytes;
+            try (InputStream stream = proc.getInputStream()) {
+                bytes = stream.readNBytes(maxOutputBytes + 1);
+            }
+            if (!proc.waitFor(15, TimeUnit.SECONDS)) {
+                proc.destroyForcibly();
+                return 0;
+            }
+            if (proc.exitValue() != 0) {
+                return 0;
+            }
+            if (bytes.length > maxOutputBytes) {
+                int lastNewline = maxOutputBytes - 1;
+                while (lastNewline >= 0 && bytes[lastNewline] != '\n') {
+                    lastNewline--;
+                }
+                if (lastNewline <= 0) {
+                    return 0;
+                }
+                output = new String(bytes, 0, lastNewline, StandardCharsets.UTF_8);
+            } else {
+                output = new String(bytes, StandardCharsets.UTF_8);
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return 0;
+        } catch (IOException | RuntimeException exception) {
+            log.debug("Skipped Docker orphan container sweep: {}", exception.getMessage());
+            return 0;
+        }
+
+        int removed = 0;
+        for (String rawLine : output.split("\\R")) {
+            String trimmed = rawLine.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] cols = trimmed.split("\\|", 2);
+            String containerId = cols[0].trim();
+            if (!isManagedDockerIdentifier(containerId)) {
+                continue;
+            }
+            Long taskId = cols.length > 1 ? extractManagedTaskIdFromLabels(cols[1]) : null;
+            if (taskId != null && isTaskActivePredicate != null && isTaskActivePredicate.test(taskId)) {
+                continue;
+            }
+            if (forceRemoveContainer(bin, containerId)) {
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    static Long extractManagedTaskIdFromLabels(String rawLabels) {
+        if (rawLabels == null || rawLabels.isBlank()) {
+            return null;
+        }
+        for (String entry : rawLabels.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith("skillhub.eval.taskId=")) {
+                String val = trimmed.substring("skillhub.eval.taskId=".length()).trim();
+                try {
+                    return Long.valueOf(val);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
@@ -523,7 +639,10 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
                 String type = String.valueOf(frame.get("type"));
 
                 switch (type) {
-                    case "log" -> state.appendLogLine(String.valueOf(frame.getOrDefault("line", "")));
+                    case "log" -> {
+                        state.appendLogLine(String.valueOf(frame.getOrDefault("line", "")));
+                        maybeFlushIncrementalLog(logKey, state, 0);
+                    }
                     case "llm_request" -> {
                         if (simulatedStepDelayMs > 0L) {
                             Thread.sleep(simulatedStepDelayMs);
@@ -715,10 +834,7 @@ public class DockerOpenCodeEvalRunner implements EvalRunner, AutoCloseable {
     private void maybeFlushIncrementalLog(String logKey, DockerRunState state, int completedCases) {
         boolean hitCaseStride = completedCases > 0
                 && (completedCases % INCREMENTAL_LOG_FLUSH_CASE_STRIDE == 0);
-        boolean hitTimeInterval;
-        synchronized (state) {
-            hitTimeInterval = (System.nanoTime() - state.lastFlushNanos) >= INCREMENTAL_LOG_FLUSH_INTERVAL_NANOS;
-        }
+        boolean hitTimeInterval = (System.nanoTime() - state.lastFlushNanos) >= INCREMENTAL_LOG_FLUSH_INTERVAL_NANOS;
         if (hitCaseStride || hitTimeInterval) {
             flushLogToStorage(logKey, state);
         }

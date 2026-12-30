@@ -141,6 +141,50 @@ class SkillStageExtractorTest {
     }
 
     @Test
+    void sweepsAgedOrphanStageDirectoriesWhilePreservingActiveAndRecentDirs(@TempDir Path tempDir) throws IOException {
+        InMemoryFileRepo fileRepo = new InMemoryFileRepo();
+        InMemoryStorage storage = new InMemoryStorage();
+        Path stageRoot = tempDir.resolve("sweep-stage");
+        SkillStageExtractor extractor = new SkillStageExtractor(
+                fileRepo, storage, objectMapper, stageRoot, 65_536, 16, 65_536);
+
+        // Non-existent stageRoot returns 0 without creating the directory
+        assertThat(extractor.sweepOrphanStageDirectories(Instant.now(), id -> false)).isZero();
+        assertThat(stageRoot).doesNotExist();
+
+        Files.createDirectories(stageRoot);
+        Instant now = Instant.now();
+        Instant tenMinAgo = now.minus(Duration.ofMinutes(10));
+
+        Path agedOrphan = Files.createDirectory(stageRoot.resolve("task-101-deadbeef"));
+        Files.writeString(agedOrphan.resolve("marker.txt"), "stale");
+        Files.setLastModifiedTime(agedOrphan, java.nio.file.attribute.FileTime.from(tenMinAgo));
+
+        Path agedButActive = Files.createDirectory(stageRoot.resolve("task-102-cafebabe"));
+        Files.setLastModifiedTime(agedButActive, java.nio.file.attribute.FileTime.from(tenMinAgo));
+
+        Path recentInactive = Files.createDirectory(stageRoot.resolve("task-103-12345678"));
+        Files.setLastModifiedTime(recentInactive, java.nio.file.attribute.FileTime.from(now));
+
+        int removed = extractor.sweepOrphanStageDirectories(
+                now.minus(Duration.ofMinutes(2)),
+                taskId -> taskId == 102L
+        );
+        assertThat(removed).isEqualTo(1);
+        assertThat(agedOrphan).doesNotExist();
+        assertThat(agedButActive).exists();
+        assertThat(recentInactive).exists();
+
+        assertThat(DockerOpenCodeEvalRunner.isManagedDockerIdentifier("6f5b27b1d70c")).isTrue();
+        assertThat(DockerOpenCodeEvalRunner.isManagedDockerIdentifier("skillhub-eval-42-a1b2c3d4")).isTrue();
+        assertThat(DockerOpenCodeEvalRunner.isManagedDockerIdentifier("recorded-exec-42")).isFalse();
+        assertThat(DockerOpenCodeEvalRunner.isManagedDockerIdentifier("--privileged")).isFalse();
+        assertThat(DockerOpenCodeEvalRunner.extractManagedTaskIdFromLabels(
+                "desktop.docker.io/ports.scheme=v2,skillhub.eval.managed=true,skillhub.eval.taskId=999999"))
+                .isEqualTo(999_999L);
+    }
+
+    @Test
     void stagesSkillAndSnapshotCleanlyAndRefusesCleanupOutsideStageRoot(@TempDir Path tempDir) throws IOException {
         InMemoryFileRepo fileRepo = new InMemoryFileRepo();
         InMemoryStorage storage = new InMemoryStorage();

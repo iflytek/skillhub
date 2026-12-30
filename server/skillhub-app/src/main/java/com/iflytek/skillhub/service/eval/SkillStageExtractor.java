@@ -28,6 +28,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +52,8 @@ public class SkillStageExtractor {
     private static final boolean SUPPORTS_UNIX_VIEW =
             FileSystems.getDefault().supportedFileAttributeViews().contains("unix");
     private static final Integer CURRENT_UNIX_UID = resolveCurrentProcessUnixUid();
+    private static final Pattern TASK_STAGE_DIR_PATTERN =
+            Pattern.compile("^task-([1-9][0-9]*)-[0-9a-fA-F]{8}$");
 
     private static final Set<PosixFilePermission> DIR_PERMS = EnumSet.of(
             PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE,
@@ -223,6 +229,72 @@ public class SkillStageExtractor {
         } catch (IOException exception) {
             log.warn("Failed to clean up staged eval directory {}: {}",
                     candidateDir, exception.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Sweeps orphaned {@code task-<taskId>-<nonce>} staging directories older than
+     * {@code modifiedBeforeCutoff} whose corresponding task is no longer active, and unlinks any
+     * unexpected symbolic links directly under {@link #stageRoot} without traversing them.
+     */
+    public int sweepOrphanStageDirectories(Instant modifiedBeforeCutoff,
+                                           Predicate<Long> isTaskActivePredicate) {
+        try {
+            if (Files.isSymbolicLink(stageRoot) || !Files.exists(stageRoot, LinkOption.NOFOLLOW_LINKS)) {
+                return 0;
+            }
+            Path canonicalRoot = ensureTrustedStageRoot();
+            int removed = 0;
+            List<Path> children;
+            try (var stream = Files.list(canonicalRoot)) {
+                children = stream.toList();
+            }
+            for (Path child : children) {
+                try {
+                    // Dedicated staging root must never contain top-level symlinks; unlink any unexpected
+                    // link entry directly without traversing into its target.
+                    if (Files.isSymbolicLink(child)) {
+                        if (Files.deleteIfExists(child)) {
+                            removed++;
+                        }
+                        continue;
+                    }
+                    if (!Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
+                        continue;
+                    }
+                    String name = child.getFileName().toString();
+                    Matcher matcher = TASK_STAGE_DIR_PATTERN.matcher(name);
+                    if (!matcher.matches()) {
+                        continue;
+                    }
+                    Long taskId;
+                    try {
+                        taskId = Long.valueOf(matcher.group(1));
+                    } catch (NumberFormatException ignored) {
+                        continue;
+                    }
+                    BasicFileAttributes attrs = Files.readAttributes(
+                            child, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (!attrs.lastModifiedTime().toInstant().isBefore(modifiedBeforeCutoff)) {
+                        continue;
+                    }
+                    if (isTaskActivePredicate != null && isTaskActivePredicate.test(taskId)) {
+                        continue;
+                    }
+                    cleanupStageDirectory(child);
+                    if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
+                        removed++;
+                    }
+                } catch (IOException | RuntimeException childException) {
+                    log.debug("Skipped stage entry {} during orphan sweep: {}",
+                            child, childException.getClass().getSimpleName());
+                }
+            }
+            return removed;
+        } catch (IOException | SecurityException exception) {
+            log.warn("Skipped orphan eval stage sweep under {}: {}",
+                    stageRoot, exception.getClass().getSimpleName());
+            return 0;
         }
     }
 

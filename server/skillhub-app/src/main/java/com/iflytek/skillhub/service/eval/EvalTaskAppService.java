@@ -36,6 +36,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -58,6 +59,13 @@ public class EvalTaskAppService {
 
     private static final String SUPER_ADMIN = "SUPER_ADMIN";
     private static final int MAX_TRAJECTORY_BYTES = 4 * 1024 * 1024;
+    public static final Set<EvalTaskStatus> ACTIVE_TASK_STATUSES = EnumSet.of(
+            EvalTaskStatus.PENDING,
+            EvalTaskStatus.PREPARING,
+            EvalTaskStatus.QUEUED,
+            EvalTaskStatus.RUNNING,
+            EvalTaskStatus.SCORING
+    );
     private static final TypeReference<Map<String, Object>> JSON_MAP_TYPE = new TypeReference<>() {
     };
 
@@ -451,6 +459,95 @@ public class EvalTaskAppService {
             task.markCancelled(reason, Instant.now(clock));
             taskRepository.save(task);
         });
+    }
+
+    public record TaskRecoveryResult(Long taskId,
+                                     EvalTaskStatus settledStatus,
+                                     String runtimeType,
+                                     String containerId,
+                                     boolean transitioned,
+                                     boolean recoveredToSucceeded) {
+    }
+
+    public List<EvalTask> findActiveTasksBatchAfterId(long afterId, int limit) {
+        return Objects.requireNonNull(readTx.execute(status ->
+                taskRepository.findBatchByStatusInAfterId(ACTIVE_TASK_STATUSES, afterId, limit)));
+    }
+
+    public List<EvalTask> findActiveTasksCreatedBeforeBatchAfterId(Instant cutoff, long afterId, int limit) {
+        return Objects.requireNonNull(readTx.execute(status ->
+                taskRepository.findBatchByStatusInAndCreatedAtBeforeAfterId(
+                        ACTIVE_TASK_STATUSES, cutoff, afterId, limit)));
+    }
+
+    public boolean isTaskActiveInDatabase(Long taskId) {
+        if (taskId == null) {
+            return false;
+        }
+        return Boolean.TRUE.equals(readTx.execute(
+                status -> taskRepository.findById(taskId).map(EvalTask::isActive).orElse(false)));
+    }
+
+    /**
+     * Atomically converges one interrupted or expired active task under a {@code FOR UPDATE} row
+     * lock without executing any external Docker or filesystem I/O inside the database transaction.
+     *
+     * <p>If an {@link EvalReport} was already persisted before the crash, completes the task as
+     * {@code SUCCEEDED} with the existing report ID so reports are never regenerated or duplicated.
+     */
+    public TaskRecoveryResult reconcileTaskUnderLock(Long taskId,
+                                                     boolean deadlineExpiredMode,
+                                                     int graceSeconds,
+                                                     String fallbackReason) {
+        return Objects.requireNonNull(writeTx.execute(status -> {
+            EvalTask task = taskRepository.findByIdForUpdate(taskId).orElse(null);
+            if (task == null || task.isTerminal()) {
+                return new TaskRecoveryResult(taskId, task != null ? task.getStatus() : null,
+                        null, null, false, false);
+            }
+            Instant now = Instant.now(clock);
+            if (deadlineExpiredMode) {
+                Instant deadline = task.getCreatedAt()
+                        .plusSeconds((long) Math.max(1, task.getTimeoutSeconds()) + Math.max(0, graceSeconds));
+                if (now.isBefore(deadline)) {
+                    return new TaskRecoveryResult(taskId, task.getStatus(),
+                            task.getRuntimeType(), task.getContainerId(), false, false);
+                }
+            }
+
+            Optional<EvalReport> existingReport = reportRepository.findByTaskId(taskId);
+            boolean canAttachExistingReport = existingReport.isPresent()
+                    && (task.getStatus() == EvalTaskStatus.SCORING
+                    || task.getStatus() == EvalTaskStatus.RUNNING);
+            if (canAttachExistingReport) {
+                if (task.getStatus() == EvalTaskStatus.RUNNING) {
+                    task.markScoring(now);
+                }
+                task.markSucceeded(existingReport.get().getId(), now);
+                EvalTask saved = taskRepository.save(task);
+                return new TaskRecoveryResult(taskId, saved.getStatus(),
+                        saved.getRuntimeType(), saved.getContainerId(), true, true);
+            }
+
+            if (task.isCancelRequested() && task.getStatus() != EvalTaskStatus.SCORING) {
+                task.markCancelled("Cancelled task finalized during lifecycle recovery.", now);
+                EvalTask saved = taskRepository.save(task);
+                return new TaskRecoveryResult(taskId, saved.getStatus(),
+                        saved.getRuntimeType(), saved.getContainerId(), true, false);
+            }
+
+            String effectiveReason = (fallbackReason == null || fallbackReason.isBlank())
+                    ? "Evaluation task terminated during lifecycle recovery."
+                    : fallbackReason;
+            if (deadlineExpiredMode) {
+                task.markTimeout(effectiveReason, now);
+            } else {
+                task.markFailed(effectiveReason, now);
+            }
+            EvalTask saved = taskRepository.save(task);
+            return new TaskRecoveryResult(taskId, saved.getStatus(),
+                    saved.getRuntimeType(), saved.getContainerId(), true, false);
+        }));
     }
 
     // ---------------------------------------------------------------- helpers

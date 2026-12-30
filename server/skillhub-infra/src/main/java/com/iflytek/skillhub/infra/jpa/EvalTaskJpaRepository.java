@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,12 +31,33 @@ public interface EvalTaskJpaRepository extends JpaRepository<EvalTask, Long>,
     @Override
     List<EvalTask> findBySkillIdOrderByCreatedAtDesc(Long skillId);
 
-    @Override
-    @Query("SELECT t FROM EvalTask t WHERE t.status IN :statuses ORDER BY t.createdAt ASC, t.id ASC")
-    List<EvalTask> findByStatusIn(@Param("statuses") Collection<EvalTaskStatus> statuses);
+    @Query("SELECT t FROM EvalTask t WHERE t.status IN :statuses AND t.id > :afterId ORDER BY t.id ASC")
+    List<EvalTask> queryBatchByStatusInAfterId(@Param("statuses") Collection<EvalTaskStatus> statuses,
+                                               @Param("afterId") long afterId,
+                                               Pageable pageable);
+
+    @Query("SELECT t FROM EvalTask t WHERE t.status IN :statuses AND t.createdAt < :cutoff "
+            + "AND t.id > :afterId ORDER BY t.id ASC")
+    List<EvalTask> queryBatchByStatusInAndCreatedAtBeforeAfterId(@Param("statuses") Collection<EvalTaskStatus> statuses,
+                                                                 @Param("cutoff") Instant cutoff,
+                                                                 @Param("afterId") long afterId,
+                                                                 Pageable pageable);
 
     @Override
-    @Query("SELECT t FROM EvalTask t WHERE t.status IN :statuses AND t.createdAt < :cutoff ORDER BY t.createdAt ASC, t.id ASC")
-    List<EvalTask> findByStatusInAndCreatedAtBefore(@Param("statuses") Collection<EvalTaskStatus> statuses,
-                                                    @Param("cutoff") Instant cutoff);
+    default List<EvalTask> findBatchByStatusInAfterId(Collection<EvalTaskStatus> statuses,
+                                                      long afterId,
+                                                      int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 1_000));
+        return queryBatchByStatusInAfterId(statuses, afterId, PageRequest.of(0, safeLimit));
+    }
+
+    @Override
+    default List<EvalTask> findBatchByStatusInAndCreatedAtBeforeAfterId(Collection<EvalTaskStatus> statuses,
+                                                                        Instant cutoff,
+                                                                        long afterId,
+                                                                        int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 1_000));
+        return queryBatchByStatusInAndCreatedAtBeforeAfterId(
+                statuses, cutoff, afterId, PageRequest.of(0, safeLimit));
+    }
 }

@@ -23,14 +23,18 @@ public interface EvalTaskRepository {
     List<EvalTask> findBySkillIdOrderByCreatedAtDesc(Long skillId);
 
     /**
-     * Finds tasks in the given statuses ordered deterministically by {@code createdAt ASC, id ASC}
-     * for startup reconciliation.
+     * Keyset-paginated lookup of tasks in {@code statuses} with {@code id > afterId}, ordered by
+     * {@code id ASC} and capped to {@code limit} rows for bounded startup reconciliation.
      */
-    List<EvalTask> findByStatusIn(Collection<EvalTaskStatus> statuses);
+    List<EvalTask> findBatchByStatusInAfterId(Collection<EvalTaskStatus> statuses, long afterId, int limit);
 
     /**
-     * Finds tasks in the given statuses created before {@code cutoff}, ordered deterministically
-     * by {@code createdAt ASC, id ASC} for stale-task cleanup.
+     * Keyset-paginated lookup of tasks in {@code statuses} created before {@code cutoff} with
+     * {@code id > afterId}, ordered by {@code id ASC} and capped to {@code limit} rows for
+     * bounded stale-task sweeping.
      */
-    List<EvalTask> findByStatusInAndCreatedAtBefore(Collection<EvalTaskStatus> statuses, Instant cutoff);
+    List<EvalTask> findBatchByStatusInAndCreatedAtBeforeAfterId(Collection<EvalTaskStatus> statuses,
+                                                                Instant cutoff,
+                                                                long afterId,
+                                                                int limit);
 }

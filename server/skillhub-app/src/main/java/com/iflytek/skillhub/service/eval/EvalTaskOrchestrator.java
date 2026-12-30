@@ -259,6 +259,36 @@ public class EvalTaskOrchestrator {
         }
     }
 
+    /** Returns {@code true} if {@code taskId} is currently queued or executing in this JVM instance. */
+    public boolean isTaskActiveInCurrentProcess(Long taskId) {
+        return taskId != null && activeFutures.containsKey(taskId);
+    }
+
+    /**
+     * Aborts any residual local watchdog, worker future, and runner state for a task that has
+     * already been settled to a terminal status by lifecycle recovery.
+     */
+    public void forceAbortTaskExecution(Long taskId, String runtimeType) {
+        if (taskId == null) {
+            return;
+        }
+        cancelWatchdog(taskId);
+        if (runtimeType != null && !runtimeType.isBlank()) {
+            try {
+                EvalRunner runner = taskAppService.resolveRunnerOrThrow(runtimeType);
+                runner.cancel(taskId);
+                runner.release(taskId);
+            } catch (RuntimeException exception) {
+                log.debug("Runner cleanup hook skipped during recovery for task {}: {}",
+                        taskId, exception.getMessage());
+            }
+        }
+        FutureTask<Void> future = activeFutures.remove(taskId);
+        if (future != null) {
+            future.cancel(true);
+        }
+    }
+
     private void abortInFlightExecution(EvalTask task) {
         try {
             EvalRunner runner = taskAppService.resolveRunnerOrThrow(task.getRuntimeType());

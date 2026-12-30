@@ -103,7 +103,8 @@ class EvalPersistenceTest {
         task = taskRepository.save(task);
         entityManager.flush();
 
-        List<EvalTask> active = taskRepository.findByStatusIn(List.of(EvalTaskStatus.RUNNING));
+        List<EvalTask> active = taskRepository.findBatchByStatusInAfterId(
+                List.of(EvalTaskStatus.RUNNING), 0L, 10);
         assertThat(active).extracting(EvalTask::getId).contains(task.getId());
 
         EvalReport report = EvalReport.create(

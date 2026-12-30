@@ -54,6 +54,8 @@ public class EvalProperties {
 
     private final DockerProperties docker = new DockerProperties();
 
+    private final RecoveryProperties recovery = new RecoveryProperties();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -148,6 +150,95 @@ public class EvalProperties {
 
     public DockerProperties getDocker() {
         return docker;
+    }
+
+    public RecoveryProperties getRecovery() {
+        return recovery;
+    }
+
+    public static class RecoveryProperties {
+
+        /** Runs non-terminal task reconciliation automatically on {@code ApplicationReadyEvent}. */
+        private boolean startupEnabled = true;
+
+        /**
+         * Defaults to {@code false} so Kubernetes/Helm rolling restarts in multi-replica clusters
+         * never interrupt fresh tasks executing on peer replicas (settling only tasks past
+         * {@code createdAt + timeoutSeconds + graceSeconds}). Single-node deployments may opt into
+         * {@code true} for immediate post-restart convergence of all unowned non-terminal tasks.
+         */
+        private boolean startupReconcileAllUnowned = false;
+
+        /** Enables periodic background sweeping of expired tasks, orphan containers, and stage dirs. */
+        private boolean scheduledEnabled = true;
+
+        /** Fixed delay in milliseconds between background lifecycle sweeps (default 60s). */
+        private long sweepIntervalMs = 60_000L;
+
+        /** Grace buffer in seconds added onto a task's {@code timeoutSeconds} before forced sweep settlement. */
+        private int graceSeconds = 60;
+
+        /** Minimum age in seconds before an unreferenced task staging directory is deleted. */
+        private int orphanStageMinAgeSeconds = 120;
+
+        /** Maximum number of non-terminal tasks fetched per keyset-paginated recovery batch. */
+        private int batchSize = 200;
+
+        public boolean isStartupEnabled() {
+            return startupEnabled;
+        }
+
+        public void setStartupEnabled(boolean startupEnabled) {
+            this.startupEnabled = startupEnabled;
+        }
+
+        public boolean isStartupReconcileAllUnowned() {
+            return startupReconcileAllUnowned;
+        }
+
+        public void setStartupReconcileAllUnowned(boolean startupReconcileAllUnowned) {
+            this.startupReconcileAllUnowned = startupReconcileAllUnowned;
+        }
+
+        public boolean isScheduledEnabled() {
+            return scheduledEnabled;
+        }
+
+        public void setScheduledEnabled(boolean scheduledEnabled) {
+            this.scheduledEnabled = scheduledEnabled;
+        }
+
+        public long getSweepIntervalMs() {
+            return sweepIntervalMs;
+        }
+
+        public void setSweepIntervalMs(long sweepIntervalMs) {
+            this.sweepIntervalMs = sweepIntervalMs;
+        }
+
+        public int getGraceSeconds() {
+            return graceSeconds;
+        }
+
+        public void setGraceSeconds(int graceSeconds) {
+            this.graceSeconds = graceSeconds;
+        }
+
+        public int getOrphanStageMinAgeSeconds() {
+            return orphanStageMinAgeSeconds;
+        }
+
+        public void setOrphanStageMinAgeSeconds(int orphanStageMinAgeSeconds) {
+            this.orphanStageMinAgeSeconds = orphanStageMinAgeSeconds;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
+        }
     }
 
     public static class DockerProperties {
