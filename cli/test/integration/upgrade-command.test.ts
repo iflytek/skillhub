@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { strToU8, zipSync } from 'fflate'
@@ -229,6 +229,51 @@ describe('upgrade command', () => {
     expect(result.items[0]).toMatchObject({ action: 'failed' })
     expect(result.items[0]?.reason).toContain('installed target disappeared before upgrade commit')
     expect(await exists(skillDir)).toBe(false)
+    const inventory = JSON.parse(await readFile(join(env.home, '.skillhub', 'inventory.json'), 'utf-8'))
+    expect(inventory.records[0].targets[0]).toMatchObject({ version: '1.0.0', fingerprint: makeSkill('# v1').fingerprint })
+  })
+
+  test('upgrade refuses a target replaced by a symlink after planning', async () => {
+    const env = await createTempHome()
+    const skill = {
+      namespace: 'global',
+      slug: 'symlinked-late',
+      version: '1.0.0',
+      versionId: 1,
+      ...makeSkill('# v1')
+    }
+    const registry = await startFakeRegistry({ skills: [skill] })
+    registries.push(registry)
+    const rootDir = join(env.cwd, 'skills')
+    await mkdir(rootDir, { recursive: true })
+    await runCli(['install', '@global/symlinked-late', '--dir', rootDir, '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    }, { cwd: env.cwd })
+
+    skill.version = '1.1.0'
+    skill.versionId = 2
+    Object.assign(skill, makeSkill('# v2'))
+    const tokenForRegistry = async () => undefined
+    const plan = await planSkillUpgrades({
+      coordinates: ['@global/symlinked-late'],
+      registry: registry.url,
+      force: false,
+      home: env.home,
+      tokenForRegistry
+    })
+    const skillDir = join(rootDir, 'symlinked-late')
+    const outside = join(env.cwd, 'outside-upgrade')
+    await mkdir(outside, { recursive: true })
+    await writeFile(join(outside, 'SKILL.md'), '# untouched outside')
+    await rm(skillDir, { recursive: true })
+    await symlink(outside, skillDir, process.platform === 'win32' ? 'junction' : 'dir')
+
+    const result = await executeSkillUpgradePlan(plan, { home: env.home, tokenForRegistry })
+    expect(result.items[0]).toMatchObject({ action: 'failed' })
+    expect(result.items[0]?.reason).toContain('unsafe installation target')
+    expect((await lstat(skillDir)).isSymbolicLink()).toBe(true)
+    expect(await readFile(join(outside, 'SKILL.md'), 'utf8')).toBe('# untouched outside')
     const inventory = JSON.parse(await readFile(join(env.home, '.skillhub', 'inventory.json'), 'utf-8'))
     expect(inventory.records[0].targets[0]).toMatchObject({ version: '1.0.0', fingerprint: makeSkill('# v1').fingerprint })
   })

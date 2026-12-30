@@ -3,7 +3,7 @@ import { assertDirectTargetOwnership } from './inventory-ownership'
 import { captureInstallInventory } from './inventory-cas'
 import { randomUUID } from 'node:crypto'
 import type { InstallMove, InstallPreparation, InstallTransactionObserver, InstallTransactionWarning } from './install-transaction'
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { SkillHubClient } from '../clients/skillhub-client'
 import { InventoryStore, InventoryCommitUnknownError } from '../stores/inventory-store'
@@ -11,8 +11,10 @@ import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { extractZip } from '../platform/archive'
 import { readBoundedResponseBody } from '../platform/download'
-import { canonicalizeExistingPath, pathsOverlap, pathExists } from '../platform/paths'
+import { canonicalizeExistingPath, pathsOverlap } from '../platform/paths'
 import { diffSkillFiles, snapshotSkillDirectory } from './skill-fingerprint'
+import { assertOwnedRegularTree } from '../integrations/recovery-files'
+import { localPathSegmentIssue, resolveSafeLocalInstallTarget } from '../shared/local-slug-safety'
 import {
   readInstalledSkillMetadata,
   sameInstalledSkillSource,
@@ -47,6 +49,8 @@ export interface InstallOptions {
   client?: SkillHubClient | undefined
   /** Internal test seam for lock lifecycle failures; production uses acquireSkillTargetLock. */
   acquireTargetLock?: typeof acquireSkillTargetLock
+  /** Internal platform seam; production uses process.platform. */
+  platform?: NodeJS.Platform | undefined
   transactionObserver?: InstallTransactionObserver
   /** Internal adapter/test seam; the caller owns the trusted state directory. */
   inventoryStore?: InventoryStore
@@ -81,8 +85,16 @@ async function preflightInstallTargets(
   targets: AgentCandidate[],
   identity: InstalledSkillIdentity,
   force: boolean,
-  inventory: Inventory
+  inventory: Inventory,
+  platform: NodeJS.Platform
 ): Promise<Array<{ target: AgentCandidate; skillDir: string; canonicalSkillDir: string }>> {
+  const slugIssue = localPathSegmentIssue(identity.slug, platform)
+  if (slugIssue) {
+    throw new CliError(`unsafe local installation slug: ${slugIssue}`, EXIT.validation, {
+      reason: slugIssue,
+      next: 'use a skill slug that is a safe single directory name on this platform'
+    })
+  }
   const seenSkillDirs = new Set<string>()
   const preparedTargets: Array<{ target: AgentCandidate; skillDir: string; canonicalSkillDir: string }> = []
 
@@ -112,8 +124,8 @@ async function preflightInstallTargets(
       }
     }
     const resolvedTarget = { ...target, rootDir }
-    const skillDir = join(rootDir, identity.slug)
-    const exists = await pathExists(skillDir)
+    const skillDir = resolveSafeLocalInstallTarget(rootDir, identity.slug, platform)
+    const exists = await targetExists(skillDir)
     if (exists && !force) {
       throw new CliError(`skill already installed at ${skillDir}`, EXIT.filesystem, {
         path: skillDir,
@@ -142,7 +154,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
     registry: options.registry,
     namespace: options.namespace,
     slug: options.slug
-  }, options.force, inventory)
+  }, options.force, inventory, options.platform ?? process.platform)
   const previousTarget = (path: string) => inventory.items.flatMap(item => item.targets.map(target => ({ item, target })))
     .find(entry => entry.target.installDir === path)
   for (const prepared of preparedTargets) {
@@ -248,7 +260,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
       // Preserve the existing first-install conflict result when another installer won the race.
       if (!options.force) {
         for (const item of staged) {
-          if (await pathExists(item.skillDir)) {
+          if (await targetExists(item.skillDir)) {
             throw new CliError(`skill already installed at ${item.skillDir}`, EXIT.filesystem, {
               path: item.skillDir,
               next: 'pass --force to overwrite'
@@ -279,14 +291,14 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
       }
 
       for (const [index, item] of staged.entries()) {
-        const targetExists = await pathExists(item.skillDir)
-        if (!targetExists && options.requireExistingTargets) {
+        const exists = await targetExists(item.skillDir)
+        if (!exists && options.requireExistingTargets) {
           throw new CliError(`installed target disappeared before upgrade commit: ${item.skillDir}`, EXIT.validation, {
             path: item.skillDir,
             next: 'reinstall the Skill explicitly before upgrading it'
           })
         }
-        if (targetExists) {
+        if (exists) {
           if (!options.force) {
             throw new CliError(`skill already installed at ${item.skillDir}`, EXIT.filesystem, {
               path: item.skillDir,
@@ -469,6 +481,35 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** lstat-based existence so dangling symlinks and other non-directories cannot be replaced silently. */
+async function targetExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+/** Reject symlinks, non-current-uid trees and untracked .skillhub content before replacement. */
+export async function assertSafeReplaceableTarget(targetPath: string): Promise<void> {
+  try {
+    const info = await lstat(targetPath)
+    if (info.isSymbolicLink()) throw new Error('target is a symbolic link')
+    if (!info.isDirectory()) throw new Error('target is not a regular directory')
+    await assertOwnedRegularTree(targetPath)
+  } catch (error) {
+    if (error instanceof CliError) throw error
+    const reason = describeError(error)
+    throw new CliError(`unsafe installation target at ${targetPath}: ${reason}`, EXIT.filesystem, {
+      path: targetPath,
+      reason,
+      next: 'move or back up the existing directory; only a SkillHub-owned regular directory can be replaced'
+    })
+  }
+}
+
 async function assertReplaceableInstallation(
   metadataDir: string,
   inventoryInstallDir: string,
@@ -476,6 +517,7 @@ async function assertReplaceableInstallation(
   identity: InstalledSkillIdentity,
   inventory: Inventory
 ): Promise<void> {
+  await assertSafeReplaceableTarget(metadataDir)
   const metadataResult = await readInstalledSkillMetadata(metadataDir)
   if (metadataResult.status !== 'valid') {
     throw new CliError(`cannot verify SkillHub ownership of ${inventoryInstallDir}`, EXIT.filesystem, {
