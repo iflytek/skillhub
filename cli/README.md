@@ -281,6 +281,8 @@ For a custom path or an unsupported Agent directory, use `--dir` to specify the 
 
 DeepSeek Harness resolves project skills from the nearest Git repository root, while SkillHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
 
+> **DeepSeek Harness (`dsh`) name limit:** dsh discovers only packages whose `SKILL.md` `name` is ASCII kebab-case (`^[a-z0-9]+(?:-[a-z0-9]+)*$`). A package published with a Chinese or other non-ASCII `name` gets a matching non-ASCII slug; the SkillHub dsh plugin rejects it during install/import validation, and dsh does not discover or use it. Plain CLI `skillhub install --agent dsh` does not apply the dsh name rule: it may still write the directory and exit successfully, but the installed skill is not usable in dsh; `metadata.display-name` does not change that. To target dsh, publish with an ASCII kebab-case `name` and set `metadata.display-name` for the Chinese display title. The display name appears in SkillHub catalog and website pages, while installed dsh cards read the ASCII `name` from `SKILL.md`. Skills already published with a non-ASCII `name` cannot be renamed in place because slugs are immutable after first publication; publish a new skill with an ASCII name or wait for dsh support. This limit applies to the `dsh` target; publishing Unicode-slug packages and installing them to other targets is unchanged. See the [DeepSeek Harness integration guide](../docs/dsh-integration-en.md).
+
 OpenCode resolves its global config directory from `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME/opencode`, falling back to `~/.config/opencode`. When either variable is set, install user-scope OpenCode skills with `--dir "$OPENCODE_CONFIG_DIR/skills"` or `--dir "$XDG_CONFIG_HOME/opencode/skills"`. The previous `~/.opencode/skills` user directory is not discovered by OpenCode and is not used as a fallback; existing installs there must be reinstalled with `--scope user --agent opencode` (or moved manually) to reach the supported location.
 
 Earlier CLI releases also used unsupported directories for GitHub Copilot (`.github-copilot/skills` for both scopes) and Windsurf (`~/.windsurf/skills` for user scope). OpenCode and GitHub Copilot discover skills in `.claude/skills` and `.agents/skills` as compatibility sources, and Windsurf discovers `.agents/skills` and `~/.agents/skills`; those paths are not used as migration fallbacks. Reinstall existing GitHub Copilot or Windsurf installs with `--scope user|project --agent <profile>` (or move them manually) to reach the supported locations above.
@@ -678,6 +680,11 @@ Visibility options:
 After the server accepts a submission, the CLI displays the server's current status and the skill detail page URL.
 Statuses such as `SCANNING` and `PENDING_REVIEW` are successful asynchronous submissions, not confirmation that the
 skill is finally published. Check the Web page for the final publish or review state.
+
+> **Publishing for DeepSeek Harness (`dsh`):** Registry publication accepts Unicode names and slugs, but dsh
+> currently requires an ASCII kebab-case `SKILL.md` `name`. Use `name: my-skill` with
+> `metadata.display-name: 示例技能` (or another display title) for a Chinese title; see the install note above and
+> the [DeepSeek Harness integration guide](../docs/dsh-integration-en.md).
 
 ## ⬆️ Self-Update
 

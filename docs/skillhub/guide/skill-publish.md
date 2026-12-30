@@ -107,6 +107,15 @@ metadata:
 展示名随技能版本发布：已有公开版本的标题在更新审核通过后才改变。
 已有技能增加展示名无需数据库迁移，须发布新版本。
 
+> **面向 DeepSeek Harness（dsh）发布时**：DSH 当前只接受 ASCII kebab-case 的 `SKILL.md` `name`
+> （例如 `writer`、`meeting-notes`），不接受中文等 Unicode `name`。请使用 ASCII kebab-case `name`，
+> 并用 `metadata.display-name` 提供中文展示名；`name` 仍决定 slug、安装坐标和 DSH 调用名。
+> `metadata.display-name` 在 SkillHub 目录、详情页等网站界面可见；DSH 已安装卡片仍读取包内 ASCII
+> `name`（详见 [DSH 集成指南](https://github.com/iflytek/skillhub/blob/main/docs/dsh-integration.md)）。
+> 已首次发布的中文 `name` 技能不能原地改名：`slug` 首次发布后不可变；如需 DSH 目标，请用 ASCII
+> `name` + `metadata.display-name` 新发布一个技能，或等待 DSH 上游支持 Unicode `name`。此提示仅针对
+> DSH 目标，不限制 Registry 的 Unicode slug 支持。
+
 打包已有技能时，应一并保留其所需的脚本、参考文件、`agents/` 元数据和许可证文件。
 下一步发布命令的路径应指向该技能目录（本例为 `./my-skill`）。
 
@@ -298,4 +307,4 @@ GET /api/v1/skills/{namespace}/{slug}/resolve?version=1.2.0
 ## 包与标识限制
 
 - 单个技能包不超过 100MB（可配置）；不要把大小限制与文件数量限制混同。
-- 技能 slug 支持小写字母、数字、连字符和 Unicode 字符；发布前核对最终坐标。
+- 技能 slug 支持小写字母、数字、连字符和 Unicode 字符；发布前核对最终坐标。面向 DSH 时请使用 ASCII kebab-case `name` + `metadata.display-name`（见上文「准备元数据」）；Registry 仍支持 Unicode slug。
