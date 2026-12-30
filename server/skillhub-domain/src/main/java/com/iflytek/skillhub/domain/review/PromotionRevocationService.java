@@ -14,7 +14,6 @@ import com.iflytek.skillhub.domain.skill.service.SkillHardDeleteService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -165,10 +164,7 @@ public class PromotionRevocationService {
         }
         Skill target = skillRepository.findById(targetId)
                 .orElseThrow(() -> new DomainBadRequestException("promotion.revocation.not_active"));
-        if (!source.getId().equals(target.getSourceSkillId())
-                || !initial.getTargetNamespaceId().equals(target.getNamespaceId())
-                || !Objects.equals(source.getOwnerId(), target.getOwnerId())
-                || !source.getSlug().equals(target.getSlug())) {
+        if (!PromotionTargetLink.matches(initial, source, target)) {
             throw new DomainBadRequestException("promotion.revocation.target_changed");
         }
         return target;

@@ -217,6 +217,18 @@ class ReviewPermissionCheckerTest {
     }
 
     @Test
+    void namespaceOwnedMaintainerCanSubmitPromotionWhileMember() {
+        Skill sourceSkill = Skill.namespaceOwned(10L, "skill-a", SkillVisibility.PUBLIC);
+        sourceSkill.assignMaintainer("user-2");
+
+        assertTrue(checker.canSubmitPromotion(sourceSkill, "user-2",
+                Map.of(10L, NamespaceRole.MEMBER), Set.of()));
+        assertFalse(checker.canSubmitPromotion(sourceSkill, "user-2", Map.of(), Set.of()));
+        assertFalse(checker.canSubmitPromotion(sourceSkill, "user-1",
+                Map.of(10L, NamespaceRole.MEMBER), Set.of()));
+    }
+
+    @Test
     void submitterCanReadOwnPromotion() {
         PromotionRequest req = new PromotionRequest(1L, 1L, 1L, "user-1");
         assertTrue(checker.canReadPromotion(req, "user-1", Set.of()));

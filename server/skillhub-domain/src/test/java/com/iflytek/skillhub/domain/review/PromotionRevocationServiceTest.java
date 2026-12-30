@@ -94,6 +94,30 @@ class PromotionRevocationServiceTest {
     }
 
     @Test
+    void approvalAllowsTargetAfterSourceHandover() {
+        PromotionRevocationRequest request = new PromotionRevocationRequest(
+                40L, 10L, 30L, 2L, 1L, "foo", "owner-1", "withdraw");
+        setId(request, 50L);
+        source.convertToNamespaceOwned("maintainer-2");
+        when(revocationRepository.findById(50L)).thenReturn(Optional.of(request));
+        when(historyRepository.lockTarget(30L)).thenReturn(true);
+        when(skillRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(skillRepository.findById(30L)).thenReturn(Optional.of(target));
+        when(promotionRepository.findActiveInitialBySourceSkillId(10L)).thenReturn(Optional.of(initial));
+        Namespace global = new Namespace("global", "Global", "admin-1");
+        global.setType(NamespaceType.GLOBAL);
+        when(namespaceRepository.findById(1L)).thenReturn(Optional.of(global));
+        when(historyRepository.detachTarget(30L, "admin-1", Instant.parse("2026-10-09T00:00:00Z")))
+                .thenReturn(1);
+
+        PromotionRevocationRequest approved = service.approve(50L, "admin-1",
+                Set.of("SKILL_ADMIN"), "ok", null, null);
+
+        assertThat(approved.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
+        verify(hardDeleteService).hardDeleteRevokedPromotionTarget(target, "global", "admin-1", null, null);
+    }
+
+    @Test
     void directRevocationApprovesExistingPendingRequestInsteadOfCreatingAnother() {
         PromotionRevocationRequest pending = new PromotionRevocationRequest(
                 40L, 10L, 30L, 2L, 1L, "foo", "owner-1", "withdraw");
