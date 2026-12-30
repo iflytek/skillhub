@@ -259,14 +259,27 @@ try {
       }
       await openUpload();
       const previous = (await page.evaluate(() => window.accountWriteCounts())).upload;
+      for (const [reason, status] of [['HTTP_ERROR', 400], ['ACCESS_DENIED', 403], ['HTTP_ERROR', 409], ['RATE_LIMITED', 429]]) {
+        await page.evaluate(([reason, status]) => window.failNextAccountUpload(reason, status), [reason, status]);
+        await dialog.getByRole('button', { name: '确认上传' }).click();
+        await dialog.getByRole('alert').waitFor();
+        assert(await dialog.getByRole('button', { name: '核对上传信息' }).isEnabled(), 'An explicit rejection permits another review');
+        assert.equal(await dialog.getByText('请先到来源网页或“我的上传”核对结果。').count(), 0);
+        await dialog.locator('input[type=file]').setInputFiles({ name: 'corrected.zip', mimeType: 'application/zip', buffer: Buffer.from('corrected-package') });
+        await dialog.getByRole('button', { name: '核对上传信息' }).click();
+        await dialog.getByRole('button', { name: '确认上传' }).waitFor();
+      }
+      assert.equal((await page.evaluate(() => window.accountWriteCounts())).upload, previous + 4);
       await page.context().setOffline(true);
       await dialog.getByRole('button', { name: '确认上传' }).click();
       await dialog.getByRole('alert').filter({ hasText: '无法连接' }).waitFor();
-      assert.equal((await page.evaluate(() => window.accountWriteCounts())).upload, previous + 1);
+      assert.equal((await page.evaluate(() => window.accountWriteCounts())).upload, previous + 5);
+      assert(await dialog.getByRole('button', { name: '核对上传信息' }).isDisabled(), 'An unknown write result blocks another review');
+      await dialog.getByText('请先到来源网页或“我的上传”核对结果。').waitFor();
       await dialog.getByRole('button', { name: '取消' }).click();
       await page.context().setOffline(false);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.equal((await page.evaluate(() => window.accountWriteCounts())).upload, previous + 1, 'Reconnection does not replay a failed upload');
+      assert.equal((await page.evaluate(() => window.accountWriteCounts())).upload, previous + 5, 'Reconnection does not replay a failed upload');
     }
 
     await page.getByRole('button', { name: '我的上传', exact: true }).click();

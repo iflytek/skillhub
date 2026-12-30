@@ -44,6 +44,9 @@ const spaces = [{ id: 1, slug: 'design', displayName: '设计团队', type: 'TEA
   { id: 14, slug: 'global', displayName: '全局空间', type: 'GLOBAL', status: 'ACTIVE', currentUserRole: 'MEMBER' },
   { id: 15, slug: 'frozen-team', displayName: '冻结团队', type: 'TEAM', status: 'FROZEN', currentUserRole: 'ADMIN' },
   { id: 16, slug: 'catalog', displayName: '目录空间', type: 'CATALOG', status: 'ACTIVE', currentUserRole: 'ADMIN' }];
+let uploadFailure: { reason: string; status?: number } | undefined;
+Object.assign(window, { failNextAccountUpload: (reason: string, status?: number) => { uploadFailure = { reason, status }; } });
+
 const api = {
   accountIdentity: () => identity,
   connectAccount: async (_revision: string, token: string) => {
@@ -84,6 +87,11 @@ const api = {
   },
   publishUpload: async (_revision: string, namespace: string, _archive: string, visibility: Visibility) => {
     startWrite('upload');
+    if (uploadFailure) {
+      const failure = uploadFailure;
+      uploadFailure = undefined;
+      throw failure;
+    }
     const published = await new Promise<boolean>(resolve => { finishUpload = resolve; });
     uploadedPatch++;
     if (published) publishedPatch = uploadedPatch;
@@ -94,6 +102,9 @@ const api = {
 const remote = Object.fromEntries(Object.entries(api).map(([name, fn]) => [name, async (...args: unknown[]) => {
   try { return { ok: true, value: await Reflect.apply(fn, null, args) }; }
   catch (error) {
+    if (name === 'publishUpload' && error && typeof error === 'object' && 'reason' in error) {
+      return { ok: false, error: { code: 'skillhub/registry-error', details: error } };
+    }
     if (error instanceof TypeError) return { ok: false, error: { code: 'skillhub/registry-error', details: { reason: 'NETWORK_ERROR' } } };
     return { ok: false, error: { code: 'AUTH_REQUIRED', message: 'Token 无效，请重新输入。' } }; }
 }])) as unknown as AccountRemote;
