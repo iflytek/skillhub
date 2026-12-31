@@ -1,0 +1,10 @@
+diff --git a/lib/cli-engine/file-enumerator.js b/lib/cli-engine/file-enumerator.js
+--- a/lib/cli-engine/file-enumerator.js
++++ b/lib/cli-engine/file-enumerator.js
+@@ -409,5 +409,5 @@
+          */
+         const recursive = /\*\*|\/|\\/u.test(globPart);
+-        const selector = new Minimatch(absolutePath, minimatchOpts);
++        const selector = new Minimatch(absolutePath.split(path.sep).join("/"), minimatchOpts);
+ 
+         debug(`recursive? ${recursive}`);
