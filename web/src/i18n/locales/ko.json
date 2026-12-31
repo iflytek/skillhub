@@ -4399,12 +4399,14 @@
   "createToken": {
     "presetLabel": "권한 사전 설정",
     "presets": {
+      "default": "서버 기본값",
       "readonly": "읽기 및 다운로드",
       "candidate": "후보 제출",
       "private": "비공개 게시",
+      "full": "전체 권한",
       "custom": "사용자 지정"
     },
-    "capabilityHint": "계정 및 네임스페이스 권한도 적용됩니다. 삭제와 토큰 관리는 사용자 지정에서 명시적으로 허용해야 합니다.",
+    "capabilityHint": "계정 및 네임스페이스 권한도 적용됩니다. 전체 권한에는 삭제와 토큰 관리가 포함되며 사용자 지정에서도 개별 선택할 수 있습니다.",
     "title": "API 토큰 만들기",
     "description": "CLI 또는 API 접근을 위한 새 API 토큰을 만드세요",
     "nameLabel": "토큰 이름",
@@ -4439,13 +4441,19 @@
       "delete": "허용된 범위에서 스킬 삭제",
       "manage": "기존 권한 범위에서 스킬 관리",
       "publishPrivate": "비공개 스킬의 게시만 확인",
-      "submit": "스킬 업로드 및 후보 버전 제출"
+      "submit": "스킬 업로드 및 후보 버전 제출",
+      "notificationRead": "현재 계정의 알림 읽기",
+      "notificationManage": "알림을 읽음으로 표시하고 삭제",
+      "reviewRead": "현재 계정에 표시되는 검토 진행 상황과 대기열 읽기",
+      "reviewDecide": "기존 검토 권한 범위에서 검토 작업 승인 또는 거부"
     },
     "oneTimeHint": "전체 토큰은 생성 직후에만 표시됩니다",
     "presetDescriptions": {
+      "default": "서버의 기본 권한 집합 사용",
       "private": "PRIVATE 스킬의 게시 확인도 허용",
       "candidate": "스킬을 업로드하고 검토 후보 제출",
       "readonly": "접근 가능한 스킬 탐색 및 다운로드",
+      "full": "스킬, 네임스페이스, Suite 쓰기 호환, 삭제, 토큰 관리, 알림 및 검토 권한 포함",
       "custom": "필요한 권한을 하나씩 선택"
     },
     "scopeIdentifiers": "권한 식별자 보기",
@@ -4454,6 +4462,7 @@
     "expiresAtFuture": "미래의 만료 시간을 선택하세요.",
     "notGranted": "부여되지 않음",
     "skillCapabilities": "스킬 권한",
+    "tokenCapabilities": "토큰 권한",
     "nameHint": "용도를 알아볼 수 있는 이름을 지정하세요.",
     "manualCopyHint": "복사되지 않으면 토큰을 직접 선택하여 복사하세요.",
     "savedClose": "저장했으므로 닫기",
@@ -4986,7 +4995,11 @@
       "publishPrivate": "비공개 게시 확인",
       "manage": "스킬 관리",
       "delete": "스킬 삭제",
-      "tokenManage": "API 토큰 관리"
+      "tokenManage": "API 토큰 관리",
+      "notificationRead": "알림 읽기",
+      "notificationManage": "알림 상태 관리",
+      "reviewRead": "검토 작업 읽기",
+      "reviewDecide": "검토 작업 처리"
     },
     "title": "API 토큰",
     "createNew": "토큰 만들기",

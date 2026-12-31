@@ -143,7 +143,9 @@ CLI 不会为删除自动换发更宽 Token；本地卸载不需要远端删除�
 
 直接调用 Token API 可显式传 scopes 申请更小权限；省略时默认签发
 read + publish + delete + namespace:manage（包含成员读取），响应 `deprecatedDefault=false`。
-网页创建不再选择权限，操作仍受账号与空间角色约束，不默认授予 token:manage。
+网页创建支持服务端默认、只读下载、候选提交、私有发布、完整权限和自定义能力预设。
+完整权限包含删除、Token 管理、通知、审核和 Suite 写入兼容能力。操作仍受账号与空间角色约束，
+服务端默认权限不包含 `token:manage`。
 
 ## API 端点说明
 

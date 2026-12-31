@@ -10,5 +10,6 @@ public record TokenSummaryResponse(
         String expiresAt,
         String lastUsedAt,
         List<String> capabilities,
+        String scopeProfile,
         boolean legacyCompat
 ) {}

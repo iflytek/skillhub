@@ -4416,12 +4416,14 @@
   "createToken": {
     "presetLabel": "Capability preset",
     "presets": {
+      "default": "Server default",
       "readonly": "Read-only downloads",
       "candidate": "Candidate submission",
       "private": "Private publication",
+      "full": "Full access",
       "custom": "Custom"
     },
-    "capabilityHint": "Account and namespace permissions still apply. Delete and token management require explicit custom authorization.",
+    "capabilityHint": "Account and namespace permissions still apply. Full includes delete and token management, while Custom lets you select them explicitly.",
     "title": "Create API Token",
     "description": "Choose capabilities or start with a shortcut.",
     "nameLabel": "Token Name",
@@ -4456,6 +4458,7 @@
     "boundaryHint": "Account, namespace and resource-state restrictions still apply.",
     "scopeIdentifiers": "View capability identifiers",
     "skillCapabilities": "Skill capabilities",
+    "tokenCapabilities": "Token capabilities",
     "selectCapability": "Select at least one capability.",
     "expiresAtFuture": "Choose an expiration time in the future.",
     "oneTimeHint": "The full credential is shown only after creation",
@@ -4464,9 +4467,11 @@
     "savedClose": "Saved, close",
     "copied": "Copied",
     "presetDescriptions": {
+      "default": "Use the server's default capability set",
       "readonly": "Browse and download accessible skills",
       "candidate": "Upload and submit candidates for review",
       "private": "Also allow PRIVATE confirmation and publication",
+      "full": "Include skill, namespace, Suite write compatibility, delete, token management, notification and review capabilities",
       "custom": "Select each required capability"
     },
     "capabilityDescriptions": {
@@ -4477,7 +4482,11 @@
       "publishPrivate": "Confirm publication of private skills only",
       "manage": "Manage skills within existing permissions",
       "delete": "Perform permitted skill deletion operations",
-      "tokenManage": "Create and manage tokens with explicit authorization"
+      "tokenManage": "Create and manage tokens with explicit authorization",
+      "notificationRead": "Read in-app notifications for the current account",
+      "notificationManage": "Mark and delete the current account's notifications",
+      "reviewRead": "Read review progress and queues visible to the current account",
+      "reviewDecide": "Approve or reject review tasks within existing reviewer permissions"
     }
   },
   "starButton": {
@@ -5003,7 +5012,11 @@
       "publishPrivate": "Confirm private publication",
       "manage": "Manage skills",
       "delete": "Delete skills",
-      "tokenManage": "Manage API tokens"
+      "tokenManage": "Manage API tokens",
+      "notificationRead": "Read notifications",
+      "notificationManage": "Manage notification state",
+      "reviewRead": "Read review tasks",
+      "reviewDecide": "Decide review tasks"
     },
     "title": "API Tokens",
     "createNew": "Create Token",

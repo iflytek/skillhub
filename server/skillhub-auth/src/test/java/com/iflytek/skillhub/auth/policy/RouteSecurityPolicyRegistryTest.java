@@ -17,7 +17,8 @@ class RouteSecurityPolicyRegistryTest {
             Set.of("skill:submit", "skill:publish-private", "skill:manage", "suite:legacy-write");
     private static final Set<String> ALL_SCOPES = Set.of(
             "skill:read", "skill:submit", "skill:publish-private", "skill:manage",
-            "suite:legacy-write", "skill:delete", "token:manage");
+            "suite:legacy-write", "skill:delete", "token:manage", "notification:read",
+            "notification:manage", "review:read", "review:decide");
 
     private final RouteSecurityPolicyRegistry registry = new RouteSecurityPolicyRegistry();
 
@@ -189,6 +190,28 @@ class RouteSecurityPolicyRegistryTest {
                 "PUT", "/api/v1/skills/10/reviews/me", Set.of()).allowed());
         assertTrue(registry.authorizeApiToken(
                 "DELETE", "/api/v1/skills/10/reviews/me", Set.of()).allowed());
+    }
+
+    @Test
+    void notificationAndReviewCenterRoutesRequireDedicatedCapabilities() {
+        assertFalse(registry.authorizeApiToken("GET", "/api/v1/notifications", Set.of()).allowed());
+        assertTrue(registry.authorizeApiToken("GET", "/api/v1/notifications", Set.of("notification:read")).allowed());
+        assertFalse(registry.authorizeApiToken("PUT", "/api/v1/notifications/10/read",
+                Set.of("notification:read")).allowed());
+        assertTrue(registry.authorizeApiToken("PUT", "/api/v1/notifications/10/read",
+                Set.of("notification:manage")).allowed());
+        assertFalse(registry.authorizeApiToken("GET", "/api/v1/reviews", Set.of("notification:read")).allowed());
+        assertTrue(registry.authorizeApiToken("GET", "/api/v1/reviews", Set.of("review:read")).allowed());
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/reviews/10/approve",
+                Set.of("review:read")).allowed());
+        assertTrue(registry.authorizeApiToken("POST", "/api/v1/reviews/10/approve",
+                Set.of("review:decide")).allowed());
+        assertTrue(registry.authorizeApiToken("POST", "/api/v1/reviews",
+                Set.of("skill:submit")).allowed());
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/reviews/10/withdraw",
+                Set.of("review:decide")).allowed());
+        assertTrue(registry.authorizeApiToken("POST", "/api/v1/reviews/10/withdraw",
+                Set.of("skill:manage")).allowed());
     }
 
     @Test
