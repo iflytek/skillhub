@@ -7,9 +7,13 @@ export async function executeFixtureTool(ctx, root, input) {
   if (manifest.name !== '@deepseek-ai/dsh') throw new Error('Fixture Host package identity is unavailable.');
   const tools = ctx.tools;
   if (typeof tools?.execute !== 'function') throw new Error('Fixture tool execution service is unavailable.');
-  // Batch Hosts expose their schema projection and scoped executor registration.
-  const batchApi = typeof tools.schemas === 'function' && typeof tools.resolve === 'function'
+  // Older batch Hosts expose schema projection and scoped executor registration.
+  const executorBatchApi = typeof tools.schemas === 'function' && typeof tools.resolve === 'function'
     && typeof tools.setExecutor === 'function';
+  // DSH 0.3 uses scoped root registries, but still executes a raw call batch.
+  const registryBatchApi = typeof tools.get === 'function' && typeof tools.getAll === 'function'
+    && typeof tools.setRoot === 'function';
+  const batchApi = executorBatchApi || registryBatchApi;
   if (!batchApi) {
     if (typeof tools.schemas !== 'function' || typeof tools.executionMode !== 'function') {
       throw new Error('Fixture tool execution contract is unavailable.');

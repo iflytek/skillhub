@@ -15,6 +15,7 @@ async function fixture(run: (root: string, version: (release: string) => Promise
 const singleApi = { schemas() {}, executionMode() {} };
 // Public ToolsService surface in the rc.1/rc.3 batch Host; there is no modelSchema method.
 const batchApi = { schemas() {}, resolve() {}, setExecutor() {} };
+const registryBatchApi = { get() {}, getAll() {}, setRoot() {} };
 const input = { callId: 'exact-call', name: 'test_tool', arguments: { text: 'content', nested: [1, true] }, agent: {}, signal: new AbortController().signal };
 
 test('retained official Hosts use the original single-call interface exactly once', async () => {
@@ -69,5 +70,32 @@ test('future Hosts use their observed batch contract instead of an RC allowlist'
       expect(await executeFixtureTool(ctx, root, input)).toBe(result);
       expect(calls).toBe(1);
     }
+  });
+});
+
+
+test('DSH 0.3 scoped root registry executes a raw batch once without legacy methods', async () => {
+  await fixture(async (root, version) => {
+    for (const release of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']) {
+      await version(release);
+      let calls = 0;
+      const result = { isError: false, value: release };
+      const ctx = { tools: { ...registryBatchApi, execute: async (value: unknown) => {
+        calls++;
+        expect(value).toEqual({ calls: [{ type: 'tool-call', id: input.callId, name: input.name, arguments: JSON.stringify(input.arguments) }], agent: input.agent, signal: input.signal });
+        return { results: [{ callId: input.callId, result }] };
+      } } };
+      expect(await executeFixtureTool(ctx, root, input)).toBe(result);
+      expect(calls).toBe(1);
+    }
+  });
+});
+
+test('incomplete scoped root contracts fail without executing a mutation', async () => {
+  await fixture(async (root, version) => {
+    await version('0.3.0-rc.4');
+    let calls = 0;
+    await expect(executeFixtureTool({ tools: { get() {}, getAll() {}, execute: async () => { calls++; } } }, root, input)).rejects.toThrow('contract is unavailable');
+    expect(calls).toBe(0);
   });
 });
