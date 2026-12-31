@@ -51,7 +51,22 @@ Then enable only the protocols you need. The organization allowlist always uses 
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
 
-The Web side needs `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED`, and `SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` to render the matching entries; the Compose release manifest derives them from the backend switches. After editing the environment file, run `make validate-release-config`, roll every backend and Web instance, then read `runtime-config.js` from the external HTTPS entry to confirm the switches landed.
+The Web side needs `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED`, `SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED`, and `SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` to render the matching entries.
+
+**LDAP sign-in with release Compose.** Complete the shared settings above first. If `server.environment` in `compose.release.yml` omits the two LDAP sign-in variables in the table, setting them in `.env` alone will not pass them to the server. Save this override as `compose.ldap.yml`, replacing `acme` with the approved organization slug. Set the Web flag separately.
+
+```yaml
+services:
+  server:
+    environment:
+      SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED: "true"
+      SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS: "acme"
+  web:
+    environment:
+      SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED: "true"
+```
+
+With the same environment file and project options as your deployment, run `docker compose -f compose.release.yml -f compose.ldap.yml config --quiet` to validate the merged configuration syntax. Keep both `-f` arguments when updating the services. Check `runtime-config.js` at the public entry point, then probe, activate and test the connection as described below.
 
 ## Administrator: five console steps
 
