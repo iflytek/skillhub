@@ -20,5 +20,6 @@ export function clearSessionScopedQueries(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: ['reviews'] })
   queryClient.removeQueries({ queryKey: ['promotions'] })
   queryClient.removeQueries({ queryKey: ['reports'] })
+  queryClient.removeQueries({ queryKey: ['eval'] })
   queryClient.removeQueries({ queryKey: ['admin', 'users'] })
 }

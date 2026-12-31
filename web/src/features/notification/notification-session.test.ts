@@ -33,6 +33,8 @@ describe('clearSessionScopedQueries', () => {
     queryClient.setQueryData(['skills', 'search', { q: '', sort: 'relevance', page: 0, size: 12, starredOnly: false }], { items: [] })
     queryClient.setQueryData(['skills', 'subscriptions'], [{ hasVisibleSuites: true }])
     queryClient.setQueryData(['skills', 'subscriptions', 'page', { page: 0 }], { items: [{ hasVisibleSuites: true }] })
+    queryClient.setQueryData(['eval', 'datasets', 7], [{ id: 11, name: 'smoke-v1' }])
+    queryClient.setQueryData(['eval', 'tasks', 7], [{ id: 21, status: 'SUCCEEDED' }])
     queryClient.setQueryData(['catalog', 'metadata'], { title: 'SkillHub' })
 
     clearSessionScopedQueries(queryClient)
@@ -47,6 +49,8 @@ describe('clearSessionScopedQueries', () => {
     expect(queryClient.getQueryData(['skills', 'search', { q: '', sort: 'relevance', page: 0, size: 12, starredOnly: false }])).toBeUndefined()
     expect(queryClient.getQueryData(['skills', 'subscriptions'])).toBeUndefined()
     expect(queryClient.getQueryData(['skills', 'subscriptions', 'page', { page: 0 }])).toBeUndefined()
+    expect(queryClient.getQueryData(['eval', 'datasets', 7])).toBeUndefined()
+    expect(queryClient.getQueryData(['eval', 'tasks', 7])).toBeUndefined()
     expect(queryClient.getQueryData(['catalog', 'metadata'])).toEqual({ title: 'SkillHub' })
     queryClient.clear()
   })
