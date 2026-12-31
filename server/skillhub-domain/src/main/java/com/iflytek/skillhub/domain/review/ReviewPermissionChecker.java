@@ -38,8 +38,17 @@ public class ReviewPermissionChecker {
                                       String userId,
                                       Map<Long, NamespaceRole> userNamespaceRoles,
                                       Set<String> platformRoles) {
-        if (userId != null && userId.equals(skill.getOwnerId())) {
-            return true;
+        if (userId != null) {
+            if (skill.isNamespaceOwned()) {
+                // Membership in the source namespace is required; a departed maintainer keeps
+                // no review or promotion rights even though maintainerId remains recorded.
+                if (userId.equals(skill.getMaintainerId())
+                        && userNamespaceRoles.containsKey(skill.getNamespaceId())) {
+                    return true;
+                }
+            } else if (userId.equals(skill.getOwnerId())) {
+                return true;
+            }
         }
         if (hasPlatformReviewRole(platformRoles)) {
             return true;

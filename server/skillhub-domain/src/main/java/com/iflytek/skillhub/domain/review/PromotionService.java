@@ -244,8 +244,11 @@ public class PromotionService {
                 throw new DomainBadRequestException("promotion.already_promoted", sourceSkill.getId());
             }
             assertTargetSkillNotExists(approvedRequest, sourceSkill);
-            targetSkill = new Skill(approvedRequest.getTargetNamespaceId(), sourceSkill.getSlug(),
-                    sourceSkill.getOwnerId(), SkillVisibility.PUBLIC);
+            targetSkill = sourceSkill.isNamespaceOwned()
+                    ? Skill.namespaceOwned(approvedRequest.getTargetNamespaceId(), sourceSkill.getSlug(),
+                            SkillVisibility.PUBLIC)
+                    : new Skill(approvedRequest.getTargetNamespaceId(), sourceSkill.getSlug(),
+                            sourceSkill.getOwnerId(), SkillVisibility.PUBLIC);
             applySourceVersionMetadata(targetSkill, sourceSkill, sourceVersion);
             targetSkill.setSourceSkillId(sourceSkill.getId());
             targetSkill.setCreatedBy(reviewerId);
@@ -343,11 +346,13 @@ public class PromotionService {
     }
 
     private Skill requireActiveTarget(PromotionRequest initial, Skill sourceSkill, Long targetNamespaceId) {
+        if (initial == null || initial.getTargetSkillId() == null) {
+            throw new DomainBadRequestException("promotion.target_inactive", sourceSkill.getId());
+        }
         Skill target = skillRepository.findById(initial.getTargetSkillId())
                 .orElseThrow(() -> new DomainBadRequestException("promotion.target_inactive", sourceSkill.getId()));
-        if (!target.getNamespaceId().equals(targetNamespaceId)
-                || !sourceSkill.getId().equals(target.getSourceSkillId())
-                || !Objects.equals(sourceSkill.getOwnerId(), target.getOwnerId())
+        if (!targetNamespaceId.equals(target.getNamespaceId())
+                || !PromotionTargetLink.matches(initial, sourceSkill, target)
                 || target.getStatus() != SkillStatus.ACTIVE || target.isHidden()) {
             throw new DomainBadRequestException("promotion.target_inactive", sourceSkill.getId());
         }
@@ -443,9 +448,7 @@ public class PromotionService {
         }
         Skill target = skillRepository.findById(initial.getTargetSkillId())
                 .orElseThrow(() -> new DomainBadRequestException("promotion.target_inactive", sourceSkillId));
-        if (!source.getId().equals(target.getSourceSkillId())
-                || !Objects.equals(source.getOwnerId(), target.getOwnerId())
-                || !initial.getTargetNamespaceId().equals(target.getNamespaceId())) {
+        if (!PromotionTargetLink.matches(initial, source, target)) {
             throw new DomainBadRequestException("promotion.target_inactive", sourceSkillId);
         }
         String currentVersion = target.getLatestVersionId() == null ? null : skillVersionRepository

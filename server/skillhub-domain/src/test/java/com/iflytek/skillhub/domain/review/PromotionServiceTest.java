@@ -831,6 +831,67 @@ class PromotionServiceTest {
         }
 
         @Test
+        void sourceStateAllowsNamespaceOwnedSourceWithHistoricalTargetOwner() {
+            Skill source = createSourceSkill();
+            source.convertToNamespaceOwned("maintainer-b");
+            Skill target = linkedTarget();
+            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            when(ownerAccess.isResponsible(source, "maintainer-b", Set.of())).thenReturn(true);
+            when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
+                    .thenReturn(Optional.of(initialLink()));
+            when(skillRepository.findById(NEW_SKILL_ID)).thenReturn(Optional.of(target));
+
+            PromotionState state = promotionService.getSourceState(SOURCE_SKILL_ID, "maintainer-b",
+                    Map.of(), Set.of());
+
+            assertEquals("UPDATE", state.requestKind());
+            assertEquals(NEW_SKILL_ID, state.targetSkillId());
+        }
+
+        @Test
+        void sourceStateStillRejectsUserOwnedSourceWithDifferentTargetOwner() {
+            Skill source = createSourceSkill();
+            Skill target = new Skill(TARGET_NAMESPACE_ID, "my-skill", "other-owner", SkillVisibility.PUBLIC);
+            setField(target, "id", NEW_SKILL_ID);
+            target.setSourceSkillId(SOURCE_SKILL_ID);
+            when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            when(ownerAccess.isResponsible(source, USER_ID, Set.of())).thenReturn(true);
+            when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
+                    .thenReturn(Optional.of(initialLink()));
+            when(skillRepository.findById(NEW_SKILL_ID)).thenReturn(Optional.of(target));
+
+            DomainBadRequestException error = assertThrows(DomainBadRequestException.class,
+                    () -> promotionService.getSourceState(SOURCE_SKILL_ID, USER_ID, Map.of(), Set.of()));
+
+            assertEquals("promotion.target_inactive", error.messageCode());
+        }
+
+        @Test
+        void submitUpdateAllowsNamespaceOwnedSourceWithHistoricalTargetOwner() {
+            Skill source = createSourceSkill();
+            source.convertToNamespaceOwned("maintainer-b");
+            Skill target = linkedTarget();
+            SkillVersion version = createPublishedVersion();
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(version));
+            when(permissionChecker.canSubmitPromotion(source, "maintainer-b", Map.of())).thenReturn(true);
+            when(namespaceRepository.findById(TARGET_NAMESPACE_ID))
+                    .thenReturn(Optional.of(createGlobalNamespace()));
+            when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
+                    .thenReturn(Optional.of(initialLink()));
+            when(skillRepository.findById(NEW_SKILL_ID)).thenReturn(Optional.of(target));
+            when(promotionRequestRepository.save(any(PromotionRequest.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+
+            PromotionRequest result = promotionService.submitPromotion(
+                    SOURCE_SKILL_ID, SOURCE_VERSION_ID, TARGET_NAMESPACE_ID, "maintainer-b", Map.of());
+
+            assertEquals(PromotionRequestKind.UPDATE, result.getRequestKind());
+            assertEquals(NEW_SKILL_ID, result.getTargetSkillId());
+        }
+
+        @Test
         void sourceStateKeepsLinkedTargetVisibleWhenArchivedAndHidden() {
             Skill source = createSourceSkill();
             Skill target = linkedTarget();
@@ -908,6 +969,88 @@ class PromotionServiceTest {
                     NEW_SKILL_ID, pending.getVersion());
             verify(skillRepository, times(1)).save(target);
             verify(entityManager).lock(target, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        }
+
+        @Test
+        void approvesUpdateAfterSourceWasHandedOver() {
+            PromotionRequest pending = createPendingPromotion();
+            pending.setRequestKind(PromotionRequestKind.UPDATE);
+            pending.setTargetSkillId(NEW_SKILL_ID);
+            PromotionRequest approved = approvedPromotion(pending, "approved");
+            approved.setRequestKind(PromotionRequestKind.UPDATE);
+            approved.setTargetSkillId(NEW_SKILL_ID);
+            Skill source = createSourceSkill();
+            source.convertToNamespaceOwned("maintainer-b");
+            Skill target = linkedTarget();
+            SkillVersion sourceVersion = createPublishedVersion();
+            SkillVersion created = new SkillVersion(NEW_SKILL_ID, "1.0.0", USER_ID);
+            setField(created, "id", NEW_VERSION_ID);
+            when(promotionRequestRepository.findById(PROMOTION_ID))
+                    .thenReturn(Optional.of(pending), Optional.of(approved));
+            when(permissionChecker.canReviewPromotion(pending, REVIEWER_ID, Set.of("SKILL_ADMIN")))
+                    .thenReturn(true);
+            when(promotionRequestRepository.updateStatusWithVersion(
+                    PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "approved",
+                    NEW_SKILL_ID, pending.getVersion())).thenReturn(1);
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(source));
+            when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
+            when(promotionRequestRepository.findActiveInitialBySourceSkillId(SOURCE_SKILL_ID))
+                    .thenReturn(Optional.of(initialLink()));
+            when(skillRepository.findById(NEW_SKILL_ID)).thenReturn(Optional.of(target));
+            when(skillVersionRepository.findBySkillIdAndVersion(NEW_SKILL_ID, sourceVersion.getVersion()))
+                    .thenReturn(Optional.empty());
+            when(skillVersionRepository.save(any(SkillVersion.class))).thenReturn(created);
+            when(skillFileRepository.findByVersionId(SOURCE_VERSION_ID)).thenReturn(List.of());
+            when(promotionRequestRepository.save(approved)).thenReturn(approved);
+
+            PromotionRequest result = promotionService.approvePromotion(
+                    PROMOTION_ID, REVIEWER_ID, "approved", Set.of("SKILL_ADMIN"), Set.of());
+
+            assertEquals(NEW_SKILL_ID, result.getTargetSkillId());
+            assertEquals(NEW_VERSION_ID, target.getLatestVersionId());
+        }
+
+        @Test
+        void initialApprovalOfNamespaceOwnedSourceCreatesNamespaceOwnedCopy() {
+            PromotionRequest pr = createPendingPromotion();
+            PromotionRequest approvedRequest = approvedPromotion(pr, "LGTM");
+            Skill sourceSkill = createSourceSkill();
+            sourceSkill.convertToNamespaceOwned("maintainer-b");
+            SkillVersion sourceVersion = createPublishedVersion();
+            when(promotionRequestRepository.findById(PROMOTION_ID))
+                    .thenReturn(Optional.of(pr), Optional.of(approvedRequest));
+            when(permissionChecker.canReviewPromotion(pr, REVIEWER_ID, Set.of("SKILL_ADMIN"))).thenReturn(true);
+            when(promotionRequestRepository.updateStatusWithVersion(
+                    PROMOTION_ID, ReviewTaskStatus.APPROVED, REVIEWER_ID, "LGTM", null, pr.getVersion()))
+                    .thenReturn(1);
+            org.mockito.Mockito.lenient().when(skillRepository.findById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            org.mockito.Mockito.lenient().when(skillRepository.findLockedById(SOURCE_SKILL_ID)).thenReturn(Optional.of(sourceSkill));
+            when(skillVersionRepository.findById(SOURCE_VERSION_ID)).thenReturn(Optional.of(sourceVersion));
+            when(skillRepository.save(any(Skill.class))).thenAnswer(inv -> {
+                Skill s = inv.getArgument(0);
+                setField(s, "id", NEW_SKILL_ID);
+                return s;
+            });
+            when(skillVersionRepository.save(any(SkillVersion.class))).thenAnswer(inv -> {
+                SkillVersion v = inv.getArgument(0);
+                setField(v, "id", NEW_VERSION_ID);
+                return v;
+            });
+            when(skillFileRepository.findByVersionId(SOURCE_VERSION_ID)).thenReturn(List.of());
+            when(skillFileRepository.saveAll(anyList())).thenReturn(List.of());
+            when(promotionRequestRepository.save(approvedRequest)).thenReturn(approvedRequest);
+
+            promotionService.approvePromotion(
+                    PROMOTION_ID, REVIEWER_ID, "LGTM", Set.of("SKILL_ADMIN"), Set.of());
+
+            ArgumentCaptor<Skill> skillCaptor = ArgumentCaptor.forClass(Skill.class);
+            verify(skillRepository, times(2)).save(skillCaptor.capture());
+            Skill newSkill = skillCaptor.getAllValues().get(0);
+            assertTrue(newSkill.isNamespaceOwned());
+            assertNull(newSkill.getOwnerId());
+            assertNull(newSkill.getMaintainerId());
+            assertEquals(SOURCE_SKILL_ID, newSkill.getSourceSkillId());
         }
 
         @Test
