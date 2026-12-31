@@ -245,6 +245,8 @@ class SkillAuthoringControllerAuthorizationTest {
         assertThat(schemas.has("DraftRevisionDiffResponse")).isTrue();
         assertThat(schemas.has("RestoreDraftRevisionRequest")).isTrue();
         assertThat(schemas.has("RestoreDraftRevisionResponse")).isTrue();
+        assertThat(schemas.has("RuntimeBindingRequest")).isTrue();
+        assertThat(schemas.has("RuntimeBindingResponse")).isTrue();
         JsonNode paths = root.path("paths");
         for (String prefix : new String[] {"/api/v1/authoring", "/api/web/authoring"}) {
             assertThat(paths.path(prefix + "/drafts/{draftId}/revisions")
@@ -262,6 +264,13 @@ class SkillAuthoringControllerAuthorizationTest {
             assertThat(paths.path(prefix + "/drafts/{draftId}/revisions/{revision}/restore")
                     .path("post").path("operationId").asText())
                     .startsWith("restoreDraftRevision");
+            JsonNode runtimePath = paths.path(prefix + "/drafts/{draftId}/runtime");
+            assertThat(runtimePath.path("get").path("operationId").asText())
+                    .as("%s GET operationId", prefix)
+                    .startsWith("getDraftRuntimeBinding");
+            assertThat(runtimePath.path("put").path("operationId").asText())
+                    .as("%s PUT operationId", prefix)
+                    .startsWith("saveDraftRuntimeBinding");
         }
         assertThat(schemas.has("SubmitDraftRequest")).isTrue();
         assertThat(schemas.path("SubmitDraftRequest").path("properties").has("platformRoles")).isFalse();
