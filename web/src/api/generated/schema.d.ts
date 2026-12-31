@@ -3361,6 +3361,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/eval/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an active evaluation task and clean up execution resources */
+        post: operations["cancelEvalTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an active evaluation task and clean up execution resources */
+        post: operations["cancelEvalTask_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List evaluation tasks for a Skill */
+        get: operations["listEvalTasks"];
+        put?: never;
+        /** Create and enqueue an evaluation task for a Skill version */
+        post: operations["createEvalTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List evaluation tasks for a Skill */
+        get: operations["listEvalTasks_1"];
+        put?: never;
+        /** Create and enqueue an evaluation task for a Skill version */
+        post: operations["createEvalTask_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/datasets/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import, validate, and freeze a custom evaluation dataset */
+        post: operations["createCustomEvalDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/datasets/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import, validate, and freeze a custom evaluation dataset */
+        post: operations["createCustomEvalDataset_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/datasets/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate, validate, and freeze an auto evaluation dataset from SKILL.md */
+        post: operations["generateAutoEvalDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/datasets/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate, validate, and freeze an auto evaluation dataset from SKILL.md */
+        post: operations["generateAutoEvalDataset_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authoring/runs/{runId}/findings/{findingId}/dismiss": {
         parameters: {
             query?: never;
@@ -9503,6 +9641,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/eval/tasks/{taskId}/trajectory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Agent execution trajectory of a completed evaluation task */
+        get: operations["readEvalTaskTrajectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/tasks/{taskId}/trajectory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Agent execution trajectory of a completed evaluation task */
+        get: operations["readEvalTaskTrajectory_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/tasks/{taskId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the evaluation report of a completed evaluation task */
+        get: operations["getEvalTaskReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/tasks/{taskId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the evaluation report of a completed evaluation task */
+        get: operations["getEvalTaskReport_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/tasks/{taskId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a bounded slice of execution logs for an evaluation task */
+        get: operations["readEvalTaskLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/tasks/{taskId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a bounded slice of execution logs for an evaluation task */
+        get: operations["readEvalTaskLogs_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current status and metadata of an evaluation task */
+        get: operations["getEvalTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current status and metadata of an evaluation task */
+        get: operations["getEvalTask_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/datasets/{datasetId}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the immutable frozen snapshot of an evaluation dataset */
+        get: operations["getEvalDatasetSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/datasets/{datasetId}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the immutable frozen snapshot of an evaluation dataset */
+        get: operations["getEvalDatasetSnapshot_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/datasets/{datasetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get metadata of an evaluation dataset */
+        get: operations["getEvalDataset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/datasets/{datasetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get metadata of an evaluation dataset */
+        get: operations["getEvalDataset_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/eval/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List evaluation datasets for a Skill */
+        get: operations["listEvalDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eval/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List evaluation datasets for a Skill */
+        get: operations["listEvalDatasets_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/authoring/runs/{runId}/findings": {
         parameters: {
             query?: never;
@@ -14173,6 +14549,107 @@ export interface components {
             createdAt?: string;
             readAt?: string;
         };
+        ApiResponseEvalTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalTaskResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalTaskResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** Format: int64 */
+            skillId?: number;
+            /** Format: int64 */
+            skillVersionId?: number;
+            skillVersion?: string;
+            /** Format: int64 */
+            datasetId?: number;
+            runtimeType?: string;
+            status?: string;
+            statusReason?: string;
+            /** Format: int32 */
+            timeoutSeconds?: number;
+            cancelRequested?: boolean;
+            /** Format: int64 */
+            reportId?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        CreateEvalTaskRequest: {
+            /** Format: int64 */
+            skillId: number;
+            skillVersion?: string;
+            /** Format: int64 */
+            datasetId?: number;
+            autoGenerateDataset?: boolean;
+            autoDatasetName?: string;
+            /** Format: int32 */
+            autoCaseCount?: number;
+            runtimeType?: string;
+            /** Format: int32 */
+            timeoutSeconds?: number;
+        };
+        CreateCustomEvalDatasetRequest: {
+            /** Format: int64 */
+            skillId: number;
+            name: string;
+            datasetJson: string;
+        };
+        ApiResponseEvalDatasetResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalDatasetResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalDatasetResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            namespaceId?: number;
+            /** Format: int64 */
+            skillId?: number;
+            name?: string;
+            source?: string;
+            displayType?: string;
+            schemaVersion?: string;
+            status?: string;
+            frozen?: boolean;
+            /** Format: int32 */
+            caseCount?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            frozenAt?: string;
+        };
+        GenerateAutoEvalDatasetRequest: {
+            /** Format: int64 */
+            skillId: number;
+            name: string;
+            skillVersion?: string;
+            /** Format: int32 */
+            caseCount?: number;
+        };
         ApiResponseValidationFindingResponse: {
             /** Format: int32 */
             code?: number;
@@ -18108,6 +18585,139 @@ export interface components {
             /** Format: int64 */
             total: number;
             items: components["schemas"]["GithubRepositorySnapshotChange"][];
+        };
+        ApiResponseEvalTrajectoryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalTrajectoryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalTrajectoryResponse: {
+            /** Format: int64 */
+            taskId?: number;
+            trajectory?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ApiResponseEvalReportResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalReportResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalCaseResult: {
+            caseId?: string;
+            input?: string;
+            expected?: string;
+            actual?: string;
+            passed?: boolean;
+            /** Format: double */
+            score?: number;
+            reason?: string;
+        };
+        EvalReportResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            taskId?: number;
+            caseResults?: components["schemas"]["EvalCaseResult"][];
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int64 */
+            passedCount?: number;
+            /** Format: double */
+            passRate?: number;
+            /** Format: double */
+            overallScore?: number;
+            hasLog?: boolean;
+            hasTrajectory?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseEvalLogChunkResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalLogChunkResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalLogChunkResponse: {
+            /** Format: int64 */
+            taskId?: number;
+            content?: string;
+            /** Format: int64 */
+            offset?: number;
+            /** Format: int64 */
+            nextOffset?: number;
+            eof?: boolean;
+        };
+        ApiResponseListEvalTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalTaskResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseEvalDatasetSnapshotResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalDatasetSnapshotResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        EvalCaseSpec: {
+            caseId?: string;
+            input?: string;
+            rule?: components["schemas"]["EvalRuleSpec"];
+        };
+        EvalDatasetSnapshotResponse: {
+            dataset?: components["schemas"]["EvalDatasetResponse"];
+            snapshot?: components["schemas"]["EvalDatasetSpec"];
+        };
+        EvalDatasetSpec: {
+            schemaVersion?: string;
+            cases?: components["schemas"]["EvalCaseSpec"][];
+        };
+        EvalRuleSpec: {
+            /** @enum {string} */
+            type?: "EXACT" | "CONTAINS" | "REGEX" | "JSON_FIELD";
+            expected?: string;
+            field?: string;
+            /** Format: double */
+            weight?: number;
+        };
+        ApiResponseListEvalDatasetResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["EvalDatasetResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponseListValidationFindingResponse: {
             /** Format: int32 */
@@ -27378,6 +27988,238 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseGovernanceNotificationResponse"];
+                };
+            };
+        };
+    };
+    cancelEvalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    cancelEvalTask_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    listEvalTasks: {
+        parameters: {
+            query: {
+                skillId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    createEvalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEvalTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    listEvalTasks_1: {
+        parameters: {
+            query: {
+                skillId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    createEvalTask_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEvalTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    createCustomEvalDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomEvalDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    createCustomEvalDataset_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomEvalDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    generateAutoEvalDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateAutoEvalDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    generateAutoEvalDataset_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateAutoEvalDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
                 };
             };
         };
@@ -37669,6 +38511,320 @@ export interface operations {
                 };
                 content: {
                     "application/zip": string;
+                };
+            };
+        };
+    };
+    readEvalTaskTrajectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTrajectoryResponse"];
+                };
+            };
+        };
+    };
+    readEvalTaskTrajectory_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTrajectoryResponse"];
+                };
+            };
+        };
+    };
+    getEvalTaskReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalReportResponse"];
+                };
+            };
+        };
+    };
+    getEvalTaskReport_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalReportResponse"];
+                };
+            };
+        };
+    };
+    readEvalTaskLogs: {
+        parameters: {
+            query?: {
+                offset?: number;
+                maxBytes?: number;
+            };
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalLogChunkResponse"];
+                };
+            };
+        };
+    };
+    readEvalTaskLogs_1: {
+        parameters: {
+            query?: {
+                offset?: number;
+                maxBytes?: number;
+            };
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalLogChunkResponse"];
+                };
+            };
+        };
+    };
+    getEvalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    getEvalTask_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalTaskResponse"];
+                };
+            };
+        };
+    };
+    getEvalDatasetSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                datasetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetSnapshotResponse"];
+                };
+            };
+        };
+    };
+    getEvalDatasetSnapshot_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                datasetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetSnapshotResponse"];
+                };
+            };
+        };
+    };
+    getEvalDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                datasetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    getEvalDataset_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                datasetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    listEvalDatasets: {
+        parameters: {
+            query: {
+                skillId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEvalDatasetResponse"];
+                };
+            };
+        };
+    };
+    listEvalDatasets_1: {
+        parameters: {
+            query: {
+                skillId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEvalDatasetResponse"];
                 };
             };
         };
