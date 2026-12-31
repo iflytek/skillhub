@@ -10,7 +10,11 @@ A: Back up PostgreSQL, the configured skill storage, and deployment configuratio
 
 ## Q: What authentication methods are supported?
 
-A: Local accounts and configured OAuth2 providers are supported. Preset registrations include GitHub, GitLab, Feishu, and DingTalk; the login page and `/api/v1/auth/methods` describe available methods on your instance. Extensibility does not mean LDAP/SAML are built in. See the [private SSO contract](https://github.com/iflytek/skillhub/blob/main/docs/11-auth-extensibility-and-private-sso.md).
+A: Local accounts and configured OAuth2 providers are supported. Preset registrations include GitHub, GitLab, Feishu, and DingTalk; the login page and `/api/v1/auth/methods` describe available methods on your instance. Organizations can also configure [enterprise sign-in](./guide/enterprise-login.html).
+
+## Q: I found the LDAP sync flag in release Compose. How do I enable employee sign-in?
+
+A: `SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED` controls roster sync. For sign-in, enable LDAP for the organization on the server, expose the Web entry and activate the organization connection. Check the container settings in the [enterprise sign-in guide](./guide/enterprise-login.html) before testing with an employee account.
 
 ## Q: Is there a size limit for skill packages?
 

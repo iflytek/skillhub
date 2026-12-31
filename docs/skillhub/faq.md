@@ -10,7 +10,11 @@ A: 备份 PostgreSQL、实际使用的存储后端及部署配置。默认 relea
 
 ## Q: 支持哪些认证方式？
 
-A: 支持本地账号及已配置的 OAuth2 登录入口。当前预置注册包括 GitHub、GitLab、飞书和钉钉；实际入口以登录页和 `/api/v1/auth/methods` 为准。企业 SSO 需要按接入契约配置，不能把可扩展性当成已经内置 LDAP/SAML。参见 [认证与私有 SSO](https://github.com/iflytek/skillhub/blob/main/docs/11-auth-extensibility-and-private-sso.md)。
+A: 支持本地账号及已配置的 OAuth2 登录入口。当前预置注册包括 GitHub、GitLab、飞书和钉钉；实际入口以登录页和 `/api/v1/auth/methods` 为准。组织还可以配置[企业登录](./guide/enterprise-login.html)。
+
+## Q: 发布版 Compose 里只找到 LDAP 同步开关，怎么让员工登录？
+
+A: `SKILLHUB_IDENTITY_LDAP_SYNC_ENABLED` 控制花名册同步。员工登录还需要后端允许该组织使用 LDAP、Web 显示登录入口，以及已激活的组织连接。先按[企业登录指南](./guide/enterprise-login.html)检查实际传入容器的变量，再用测试账号试登。
 
 ## Q: 技能包大小有限制吗？
 

@@ -51,7 +51,22 @@ SESSION_COOKIE_SECURE=true
 | CAS | `SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS` |
 | SAML | `SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED` | `SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS` |
 
-Web 侧另需 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` 才会显示对应入口；Compose 发布清单已按后端开关自动推导。写入环境文件后运行 `make validate-release-config`，再滚动更新全部后端和 Web 实例，最后从外部 HTTPS 入口读取 `runtime-config.js` 确认开关已生效。
+Web 侧另需 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_CAS_ENABLED`、`SKILLHUB_WEB_AUTH_ENTERPRISE_SAML_ENABLED` 才会显示对应入口。
+
+**发布版 Compose 的 LDAP 登录配置。** 先完成上方通用配置。若 `compose.release.yml` 的 `server.environment` 缺少表中的两个 LDAP 登录变量，仅在 `.env` 里赋值不会把它们传给服务端。将以下内容保存为 `compose.ldap.yml`，用已获准的组织短名替换 `acme`。Web 开关需单独设置。
+
+```yaml
+services:
+  server:
+    environment:
+      SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED: "true"
+      SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS: "acme"
+  web:
+    environment:
+      SKILLHUB_WEB_AUTH_ENTERPRISE_LDAP_ENABLED: "true"
+```
+
+使用部署时的环境文件和项目参数，运行 `docker compose -f compose.release.yml -f compose.ldap.yml config --quiet` 检查合并配置的语法。更新服务时保留相同的两个 `-f` 参数。检查公网入口下的 `runtime-config.js`，再按下文探测、激活连接并试登。
 
 ## 管理员：控制台五步开通
 
